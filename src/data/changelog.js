@@ -8,6 +8,19 @@
  */
 export const changelog = [
   {
+    id: '2026-12-01-negocios-dinheiro-infra',
+    date: '2026-12-01',
+    title: 'Negócios: abas Dinheiro e Infra',
+    items: [
+      'Dinheiro mostra recebido, receita recorrente, custos e resultado do mês, sem misturar negociado com recebido.',
+      'Parcelas aparecem separadas em atrasadas, a receber e recebidas.',
+      'Cada custo pode ser rateado entre negócios, e a margem de cada um aparece ao lado.',
+      'Quando falta um número, a tela diz sem dado e o motivo, em vez de mostrar zero.',
+      'Infra mostra a saúde de servidores, agentes e sites, e quais clientes cada falha afeta.',
+      'Leitura antiga aparece como Sem leitura, nunca como tudo certo.',
+    ],
+  },
+  {
     id: '2026-12-01-negocios',
     date: '2026-12-01',
     title: 'Negócios: clientes, projetos e oportunidades',
@@ -17,7 +30,7 @@ export const changelog = [
       'Oportunidades ficam separadas por estágio: Potencial, Prospecção e Negociação.',
       'Negócio ligado a uma frente mostra o próximo passo dela.',
       'Abrir um negócio mostra escopo, combinado, links e a linha do tempo.',
-      'A aba Infra mostra a saúde dos serviços e o que cada falha afeta. Dinheiro fica como Sem leitura até os números chegarem.',
+      'Dinheiro e Infra aparecem como Sem leitura até os números começarem a chegar.',
     ],
   },
   {

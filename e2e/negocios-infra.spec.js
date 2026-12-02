@@ -2,7 +2,7 @@
 // Parte de banco vazio e cria a própria massa: cliente e negócio pela API de negócios, monitores e
 // leituras pelo lote do Argos. Grava dados, então roda só na pilha descartável:
 //   npm run build && node scripts/e2e-local-stack.mjs -- npx playwright test e2e/negocios-infra.spec.js
-// A pilha sobe a API com uma chave própria de teste e a repassa aqui em FORJA_API_KEY: o lote sai como o
+// A pilha sobe a API com uma chave própria de teste e a repassa aqui em PRAXIS_E2E_API_KEY: o lote sai como o
 // Argos manda (Bearer + X-Praxis-Actor: argos). Sem chave no ambiente, o lote sai pela sessão.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,7 +12,7 @@ import { latestRelease } from '../src/data/changelog.js';
 const LOCAL = process.env.PRAXIS_E2E_LOCAL_STACK === '1';
 const BASE = process.env.PRAXIS_E2E_BASE || '';
 const PASSWORD = process.env.PRAXIS_E2E_PASSWORD || '';
-const ARGOS_KEY = process.env.FORJA_API_KEY || '';
+const ARGOS_KEY = process.env.PRAXIS_E2E_API_KEY || '';
 const PRINTS = path.resolve('.agent-context/prints');
 
 const CLIENT = 'Rede Vidal E2E';

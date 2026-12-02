@@ -4,6 +4,7 @@ import { financeApiModule } from './financeApi';
 import { projectsApiModule } from './projectsApi';
 import { businessApiModule } from './businessApi';
 import { infraApiModule } from './infraApi';
+import { businessMoneyApiModule } from './businessMoneyApi';
 import { kindFromStatus } from '@/lib/apiFailure';
 import { isSessionLost, markSessionLost } from '@/lib/sessionGate';
 import { activeAccount, isForeignResponse, readOfflineEntry, reportAccountChanged, writeOfflineEntry } from '@/lib/accountScope';
@@ -222,6 +223,7 @@ export const praxisApi = {
   ...projectsApiModule(request),
   ...businessApiModule(request),
   ...infraApiModule(request),
+  ...businessMoneyApiModule(request),
 
 
   ideas: {

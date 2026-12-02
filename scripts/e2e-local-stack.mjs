@@ -22,10 +22,11 @@ const dist = path.join(root, 'dist');
 const apiPort = Number(process.env.PRAXIS_E2E_API_PORT || 18599);
 const webPort = Number(process.env.PRAXIS_E2E_WEB_PORT || 4179);
 const password = process.env.PRAXIS_E2E_PASSWORD || `e2e-${Math.random().toString(36).slice(2, 12)}`;
+// Chave de agente própria da pilha: a API de teste nunca cai na chave real da VPS.
+const agentKey = `e2e-k-${Math.random().toString(36).slice(2, 14)}`;
 // Segunda conta, sintética, para as provas de separação entre pessoas (fase 4).
 const secondUser = 'visita.e2e';
 const secondPassword = `e2e-b-${Math.random().toString(36).slice(2, 14)}`;
-const e2eApiKey = process.env.PRAXIS_E2E_API_KEY || `e2e-${Math.random().toString(36).slice(2, 14)}`;
 const separator = process.argv.indexOf('--');
 const command = separator >= 0 ? process.argv.slice(separator + 1) : [];
 
@@ -56,12 +57,11 @@ const api = spawn(process.env.PRAXIS_API_NODE || process.execPath, ['server.js']
     PRAXIS_WEB_AUTH: '1',
     PRAXIS_APP_PASSWORD: password,
     FORJA_APP_PASSWORD: password,
+    FORJA_API_KEY: agentKey,
     PRAXIS_COOKIE_SECURE: '0',
     FORJA_CALENDAR_SYNC_ENABLED: '0',
     PRAXIS_API_VERSION: 'e2e',
-    // Sem isto o server.js da cópia carrega as chaves REAIS da pasta de segredos. A pilha de teste
-    // usa chave própria (quem precisa da chave no teste passa PRAXIS_E2E_API_KEY) e nunca a da OpenAI.
-    FORJA_API_KEY: e2eApiKey,
+    // Sem isto o server.js da cópia carregaria a chave real da OpenAI da pasta de segredos.
     OPENAI_API_KEY: 'teste-sem-chave',
     PRAXIS_DATA_DIR: path.join(apiDir, 'data'),
     FORJA_TRANSCRIBE_PYTHON: process.env.PRAXIS_E2E_TRANSCRIBE_PYTHON || '/bin/false',
@@ -180,9 +180,8 @@ web.listen(webPort, '127.0.0.1', async () => {
     env: {
       ...process.env,
       PRAXIS_E2E_BASE: base,
-      // O teste que envia lote como agente usa a chave da própria pilha, nunca a de produção.
-      FORJA_API_KEY: e2eApiKey,
       PRAXIS_E2E_PASSWORD: password,
+      PRAXIS_E2E_API_KEY: agentKey,
       PRAXIS_E2E_USER2: secondUser,
       PRAXIS_E2E_PASSWORD2: secondPassword,
       PRAXIS_E2E_LOCAL_STACK: '1',
