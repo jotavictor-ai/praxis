@@ -29,6 +29,7 @@ import {
 import { cn } from '@/lib/utils';
 import { BusinessTimeline, DetailSection, DueLabel, FOCUS_RING, FrenteStep, PRESS, ROW_SURFACE, StageTag } from './BusinessBits';
 import { ClientForm, DealForm } from './BusinessForms';
+import DealHealth from './infra/DealHealth';
 
 const SHEET_CLASS =
   'w-full max-w-none overflow-y-auto border-white/10 bg-[#101319] px-4 pb-6 pt-6 sm:w-[min(680px,96vw)] sm:max-w-[680px] sm:px-7';
@@ -453,6 +454,7 @@ function DealPanel({ id, fallbackTitle, today, hidden, onOpenClient }) {
         ) : null}
         <MoneyBlock deal={deal} hidden={hidden} />
         <LinksBlock deal={deal} />
+        <DealHealth dealId={deal.id} />
         <section className="space-y-3 pt-2">
           <h3 className="text-sm font-semibold text-stone-100">Linha do tempo</h3>
           <BusinessTimeline events={data.events || []} today={today} />
