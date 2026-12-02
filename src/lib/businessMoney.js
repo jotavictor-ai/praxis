@@ -131,6 +131,17 @@ export function secondaryNumbers(summary) {
   };
 }
 
+/**
+ * A receber e o atrasado são a situação de hoje, qualquer que seja o mês escolhido. Fora do mês atual, a
+ * faixa leva a data de hoje ("hoje, 02/12"); no mês atual, nada (null).
+ */
+export function receivablePositionTag(month, todayYmd) {
+  const today = String(todayYmd || '');
+  if (!today || month === monthOf(today)) return null;
+  const day = formatDueDate(today, today);
+  return day ? `hoje, ${day}` : null;
+}
+
 // --- Tem leitura? ---
 
 const DEAL_CENTS = ['est_value_cents', 'setup_total_cents', 'monthly_cents'];

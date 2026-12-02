@@ -12,6 +12,7 @@ import {
   pipelineMissingText,
   topNumbers,
   secondaryNumbers,
+  receivablePositionTag,
   hasMoneyReading,
   dealHasValue,
   groupReceivables,
@@ -132,6 +133,13 @@ test('receita recorrente zero de verdade (nada em operação ou só produto pró
   assert.equal(n.recorrente.cents, 0);
   assert.equal(n.recorrente.note, 'nenhuma mensalidade em operação');
   assert.equal(byKey(topNumbers(SUMMARY, { receivables: 3, costs: 2 })).recorrente.note, 'por mês, em operação');
+});
+
+test('A receber e o atrasado são a situação de hoje: fora do mês atual, a faixa diz a data de hoje', () => {
+  assert.equal(receivablePositionTag('2026-12', TODAY), null, 'no mês atual não precisa');
+  assert.equal(receivablePositionTag('2026-11', TODAY), 'hoje, 10/12');
+  assert.equal(receivablePositionTag('2027-01', '2026-12-02'), 'hoje, 02/12');
+  assert.equal(receivablePositionTag('2026-11', ''), null);
 });
 
 test('zero verdadeiro aparece como zero: parcelas existem e nada entrou no mês', () => {

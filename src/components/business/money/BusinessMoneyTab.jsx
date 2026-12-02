@@ -12,6 +12,7 @@ import {
   monthName,
   monthOf,
   ownDealIds,
+  receivablePositionTag,
   resolveMonth,
   secondaryNumbers,
   shiftMonth,
@@ -56,14 +57,26 @@ function MonthPicker({ month, current, onChange }) {
   );
 }
 
-/** A receber e em negociação: abaixo dos quatro números, menores, e nunca somados ao recebido. */
-function SecondaryStrip({ summary, hidden }) {
+/**
+ * A receber e em negociação: abaixo dos quatro números, menores, e nunca somados ao recebido.
+ * A receber e o atrasado são a situação de hoje: fora do mês atual, a faixa leva a data de hoje.
+ */
+function SecondaryStrip({ summary, month, today, hidden }) {
   const { receivable, pipeline } = secondaryNumbers(summary);
   const parcelas = receivable.count === 1 ? '1 parcela em aberto' : `${receivable.count} parcelas em aberto`;
+  const position = receivablePositionTag(month, today);
   return (
     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2" data-testid="dinheiro-faixa">
       <div className="min-w-0 rounded-2xl border border-white/[0.06] px-4 py-3" data-testid="dinheiro-a-receber">
-        <p className="text-xs font-medium text-muted-foreground">A receber, ainda não entrou</p>
+        <p className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-xs font-medium text-muted-foreground">
+          <span>A receber, ainda não entrou</span>
+          {position ? (
+            <span className="tabular-nums text-stone-300" data-testid="dinheiro-a-receber-hoje">
+              <span className="sr-only">, </span>
+              {position}
+            </span>
+          ) : null}
+        </p>
         <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <Money cents={receivable.cents} hidden={hidden} className="text-lg font-semibold text-stone-100" />
           <span className="text-xs text-muted-foreground">{parcelas}</span>
@@ -143,7 +156,7 @@ export default function BusinessMoneyTab({ hidden, onOpenDeal, noReading }) {
         <MonthPicker month={month} current={current} onChange={pickMonth} />
         <div className={cn('space-y-3 transition-opacity duration-200', money.switching && 'opacity-60')}>
           <NumberStrip items={numbers} hidden={hidden} testId="dinheiro-numeros" />
-          <SecondaryStrip summary={money.summary} hidden={hidden} />
+          <SecondaryStrip summary={money.summary} month={month} today={day} hidden={hidden} />
         </div>
       </div>
 
