@@ -43,6 +43,7 @@ export const FULL_SHARE_BPS = 10000;
 /** Estágios com margem por negócio (entregando ou rodando). */
 export const MARGIN_STAGES = Object.freeze(['piloto', 'implantacao', 'operacao']);
 const OVERDUE_FILTER = 'atrasada';
+const OWN_PRODUCT = 'produto_proprio';
 const CONCENTRATION_DAYS = 90;
 const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
 
@@ -273,6 +274,13 @@ function addDays(day, delta) {
 
 /** Soma de centavos; `null` se algum valor falta (falta de dado nunca vira zero). */
 const sumOrNull = (values) => (values.some((value) => value === null) ? null : values.reduce((sum, value) => sum + value, 0));
+
+/**
+ * Mensalidade que conta na receita recorrente e na margem. Produto próprio sem mensalidade não é número
+ * faltando: ele só não tem contrato recorrente (zero de verdade). Negócio de cliente sem mensalidade
+ * continua sem dado (`null`).
+ */
+const recurringCents = (deal) => (deal.monthly_cents === null && deal.type === OWN_PRODUCT ? 0 : deal.monthly_cents);
 
 /** Atrasada: em aberto e vencida antes de hoje. Calculado na leitura, nunca gravado. */
 export const isOverdue = (receivable, day) => OPEN_STATUSES.includes(receivable.status) && receivable.due_on < day;
@@ -598,7 +606,8 @@ export function createBusinessMoneyService({ storage, today, now = () => new Dat
       .map(([clientId, cents]) => ({ client: clientSummary(clientById.get(clientId)), received_cents: cents, share_bps: Math.round((cents * FULL_SHARE_BPS) / windowTotal) }))
       .sort((a, b) => b.received_cents - a.received_cents || String(a.client?.name ?? '').localeCompare(String(b.client?.name ?? ''), 'pt-BR'));
 
-    // Margem: só a fração rateada de cada custo do mês; sem rateio ou custo sem valor = sem dado.
+    // Margem: só a fração rateada de cada custo do mês; sem rateio ou custo sem valor = sem dado. Produto
+    // próprio sem mensalidade entra com zero (a margem é o custo rateado, negativa).
     const margins = deals.filter((deal) => MARGIN_STAGES.includes(deal.stage)).map((deal) => {
       const shares = allocations.filter((allocation) => allocation.deal_id === deal.id);
       const parts = shares.map((allocation) => {
@@ -606,9 +615,10 @@ export function createBusinessMoneyService({ storage, today, now = () => new Dat
         return value === undefined ? 0 : value === null ? null : allocatedCents(value, allocation.share_bps);
       });
       const allocatedCost = shares.length ? sumOrNull(parts) : null;
+      const monthly = recurringCents(deal);
       return {
         deal: dealSummary(deal), monthly_cents: deal.monthly_cents, allocated_cost_cents: allocatedCost,
-        margin_cents: deal.monthly_cents === null || allocatedCost === null ? null : deal.monthly_cents - allocatedCost,
+        margin_cents: monthly === null || allocatedCost === null ? null : monthly - allocatedCost,
         hours_support_month: deal.hours_support_month,
       };
     });
@@ -627,7 +637,7 @@ export function createBusinessMoneyService({ storage, today, now = () => new Dat
     return {
       month, today: day,
       received_cents: receivedCents, received_count: received.length,
-      mrr_cents: sumOrNull(operating.map((deal) => deal.monthly_cents)), mrr_missing: operating.filter((deal) => deal.monthly_cents === null).length,
+      mrr_cents: sumOrNull(operating.map(recurringCents)), mrr_missing: operating.filter((deal) => recurringCents(deal) === null).length,
       receivable_cents: open.reduce((sum, r) => sum + r.amount_cents, 0), receivable_count: open.length,
       overdue_cents: overdue.reduce((sum, r) => sum + r.amount_cents, 0), overdue_count: overdue.length,
       costs_month_cents: costsMonth, costs_missing: costsMissing, costs_count: applicable.length,

@@ -290,4 +290,29 @@ test('dinheiro do negócio pela API: envio do Midas, autor, leituras e duas cont
     assert.equal(res.status, 400, 'os negócios da primeira conta não existem na segunda');
     assert.ok(res.json.problems.some((p) => p.reason.includes('agente')));
   });
+
+  await t.test('receita recorrente: produto próprio sem mensalidade não falta; negócio de cliente sem mensalidade falta', async () => {
+    const mrr = async () => {
+      const res = await call('GET', '/api/business/money/summary?month=2026-12', { cookie: B });
+      assert.equal(res.status, 200, res.text);
+      return [res.json.mrr_cents, res.json.mrr_missing];
+    };
+    const deal = async (body) => {
+      const res = await call('POST', '/api/business/deals', { cookie: B, body });
+      assert.equal(res.status, 201, res.text);
+      return res.json;
+    };
+    const own = await deal({ slug: 'catalogo-b', title: 'Catálogo', type: 'produto_proprio', category: 'software', stage: 'operacao' });
+    await deal({ slug: 'encarte-b', title: 'Encarte', type: 'produto_proprio', category: 'software', stage: 'operacao' });
+    assert.deepEqual(await mrr(), [0, 0], 'só produto próprio sem mensalidade: zero de verdade, nunca null');
+
+    const withFee = await call('PATCH', `/api/business/deals/${own.id}`, { cookie: B, body: { monthly_cents: 4900, expected_revision: own.revision } });
+    assert.equal(withFee.status, 200, withFee.text);
+    assert.deepEqual(await mrr(), [4900, 0], 'produto próprio com mensalidade soma');
+
+    const cliente = await call('POST', '/api/business/clients', { cookie: B, body: { slug: 'cliente-b', name: 'Cliente B', kind: 'empresa', status: 'ativo' } });
+    assert.equal(cliente.status, 201, cliente.text);
+    await deal({ slug: 'servico-b', title: 'Serviço', type: 'servico_recorrente', category: 'agente_ia', stage: 'operacao', client_id: 'cliente-b' });
+    assert.deepEqual(await mrr(), [null, 1], 'negócio de cliente sem mensalidade: sem dado com o contador');
+  });
 });

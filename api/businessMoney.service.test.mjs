@@ -418,6 +418,52 @@ for (const kind of ['sqlite', 'firestore']) {
     });
   });
 
+  test(`${kind}: produto próprio sem mensalidade não é número faltando; negócio de cliente sem mensalidade continua`, { skip }, async (t) => {
+    const f = await fixture(kind); t.after(f.close);
+    await f.as(async () => {
+      // O site (projeto de cliente, em operação) ganha mensalidade; dois produtos próprios entram em operação sem.
+      await f.business.createDeal({ slug: 'catalogo', title: 'Catálogo', type: 'produto_proprio', category: 'software', stage: 'operacao' }, 'ana');
+      await f.business.createDeal({ slug: 'encarte', title: 'Encarte', type: 'produto_proprio', category: 'software', stage: 'operacao' }, 'ana');
+      await f.money.ingestMidas({
+        generated_at: '2026-12-10T12:00:00Z',
+        deals: [{ slug: 'site', monthly_cents: 90000 }],
+        costs: [{ key: 'vps', name: 'VPS', amount_cents: 10000, cadence: 'mensal', category: 'infra', allocations: [{ deal_slug: 'catalogo', share_bps: 2500 }, { deal_slug: 'site', share_bps: 3000 }] }],
+      }, 'midas');
+      const own = await f.money.summary({ month: '2026-12' });
+      assert.deepEqual([own.mrr_cents, own.mrr_missing], [90000, 0], 'só o site soma; produto próprio sem mensalidade não falta');
+      const margin = Object.fromEntries(own.margins.map((m) => [m.deal.slug, m]));
+      assert.deepEqual([margin.catalogo.monthly_cents, margin.catalogo.allocated_cost_cents, margin.catalogo.margin_cents], [null, 2500, -2500],
+        'sem contrato recorrente: a margem é o custo rateado, negativo');
+      assert.deepEqual([margin.encarte.allocated_cost_cents, margin.encarte.margin_cents], [null, null], 'sem rateio: margem sem dado');
+      assert.equal(margin.site.margin_cents, 87000);
+
+      // Produto próprio com mensalidade entra na soma.
+      await f.money.ingestMidas({ generated_at: '2026-12-10T13:00:00Z', deals: [{ slug: 'encarte', monthly_cents: 4900 }] }, 'midas');
+      const paying = await f.money.summary({ month: '2026-12' });
+      assert.deepEqual([paying.mrr_cents, paying.mrr_missing], [94900, 0]);
+      assert.equal(paying.margins.find((m) => m.deal.slug === 'encarte').margin_cents, null, 'com mensalidade e sem rateio: sem dado');
+
+      // Negócio de cliente em operação sem mensalidade: sem dado com o contador, que não conta produto próprio.
+      await f.business.createDeal({ slug: 'servico-sem-valor', title: 'Serviço sem valor', type: 'servico_recorrente', category: 'outro', stage: 'operacao', client_id: 'rede' }, 'ana');
+      const client = await f.money.summary({ month: '2026-12' });
+      assert.deepEqual([client.mrr_cents, client.mrr_missing], [null, 1]);
+      assert.equal(client.margins.find((m) => m.deal.slug === 'servico-sem-valor').margin_cents, null);
+      assert.equal(client.margins.find((m) => m.deal.slug === 'catalogo').margin_cents, -2500);
+    });
+  });
+
+  test(`${kind}: só produto próprio em operação, sem mensalidade: receita recorrente zero de verdade`, { skip }, async (t) => {
+    const f = await fixture(kind); t.after(f.close);
+    await f.as(async () => {
+      const site = await f.storage.bizDeals.findUnique('slug', 'site');
+      await f.business.changeStage(site.id, { stage: 'encerrado', expected_revision: site.revision }, 'ana');
+      await f.business.createDeal({ slug: 'catalogo', title: 'Catálogo', type: 'produto_proprio', category: 'software', stage: 'operacao' }, 'ana');
+      const s = await f.money.summary({ month: '2026-12' });
+      assert.deepEqual([s.mrr_cents, s.mrr_missing], [0, 0]);
+      assert.deepEqual([s.pipeline_cents, s.pipeline_missing], [null, 1], 'a regra do pipeline não muda');
+    });
+  });
+
   test(`${kind}: resumo sem custo cadastrado e conta vazia: nada vira zero onde falta dado`, { skip }, async (t) => {
     const f = await fixture(kind); t.after(f.close);
     await f.as(async () => {
