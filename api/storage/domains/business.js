@@ -7,8 +7,9 @@
  * dentro de transação. Só a validação da linha é própria (afinidade à risca, códigos `business`).
  *
  * - `bizClients` e `bizDeals`: sem apagar nesta fase; `id` e `slug` não mudam depois de gravados.
- * - `bizEvents`: só inserção (sem alterar nem apagar). `activity(query)` é a leitura da Atividade (fase 5A):
- *   de todos os registros, `created_at` decrescente e, no empate, a inserção mais nova primeiro; filtros
+ * - `bizEvents`: só inserção (sem alterar nem apagar), com reserva de até 1000 numa transação: desde a
+ *   fase 5A o lote do dinheiro também grava por aqui (o antigo `bizMoneyEvents` saiu).
+ * - `bizEvents.activity(query)` é a leitura da Atividade (fase 5A): de todos os registros, `created_at` decrescente e, no empate, a inserção mais nova primeiro; filtros
  *   por igualdade (`actor`, `entity_type`, `kind`), `before` exclusivo (cursor = `created_at` do último
  *   item da página anterior) e `limit` de 1 a 100. A página nunca corta um grupo de mesmo `created_at`
  *   (um lote grava vários eventos no mesmo instante): se o item de número `limit` tem irmãos de mesmo
@@ -20,10 +21,12 @@ import { BUSINESS_TABLES, businessRow, businessPatch, businessQuery } from '../s
 import { sqliteFinanceTable } from '../sqlite/financeTable.js';
 import { firestoreFinanceTable } from '../firestore/financeTable.js';
 
-function count(value = 1) {
-  if (!Number.isSafeInteger(value) || value < 1 || value > 50) throw new StorageError('invalid_reservation');
+/** Teto de `reserve(n)` numa transação. Eventos vão até 1000: o lote do Midas grava um por negócio (200) e as propostas retidas. */
+const RESERVATION_MAX = { bizClients: 50, bizDeals: 50, bizEvents: 1000 };
+const counter = (max) => (value = 1) => {
+  if (!Number.isSafeInteger(value) || value < 1 || value > max) throw new StorageError('invalid_reservation');
   return [value];
-}
+};
 
 const ACTIVITY_FILTERS = ['actor', 'entity_type', 'kind'];
 export const ACTIVITY_MAX_LIMIT = 100;
@@ -84,7 +87,7 @@ function tableDomain(name, methods) {
   const def = BUSINESS_TABLES[name];
   const uniqueNames = (def.unique ?? []).map((rule) => rule.column);
   const all = {
-    reserve: ['read', count],
+    reserve: ['read', counter(RESERVATION_MAX[name])],
     get: ['read', (key) => [recordId(key)]],
     findUnique: ['read', (column, value) => {
       if (!uniqueNames.includes(column) || typeof value !== 'string' || value === '') throw new StorageError('invalid_unique_column');
