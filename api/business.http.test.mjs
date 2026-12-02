@@ -4,32 +4,22 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
+import { startSandboxApi, sandboxToday } from './test-support/sandboxApi.mjs';
 import { createTestDb } from './test-support/helpers.mjs';
 import { createStorage } from './storage/index.js';
 import { createSqliteDriver } from './storage/sqlite/driver.js';
 import { initBusinessSchema } from './lib/businessSchema.js';
 import { createBusinessService } from './services/business/index.js';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
 const PASS_A = `a-${Math.random().toString(36).slice(2)}-senha`;
 const PASS_B = `b-${Math.random().toString(36).slice(2)}-senha`;
 const API_KEY = `chave-${Math.random().toString(36).slice(2)}`;
-const TZ = 'America/Fortaleza';
 
-let sandbox; let apiDir; let server; let base; let log = '';
-
-function localToday() {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' })
-    .formatToParts(new Date()).filter((p) => p.type !== 'literal').map((p) => [p.type, p.value]));
-  return `${parts.year}-${parts.month}-${parts.day}`;
-}
+let api; let apiDir; let base;
 
 async function call(method, url, { cookie, key, actor, body } = {}) {
   const res = await fetch(base + url, {
@@ -50,52 +40,10 @@ async function call(method, url, { cookie, key, actor, body } = {}) {
 const login = (password, username) => call('POST', '/api/auth/login', { body: username ? { username, password } : { password } });
 
 test.before(async () => {
-  sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'praxis-negocios-'));
-  apiDir = path.join(sandbox, 'api');
-  fs.cpSync(here, apiDir, {
-    recursive: true,
-    filter: (src) => {
-      const name = path.basename(src);
-      return name !== 'node_modules' && name !== '.env' && name !== 'uploads' && name !== 'data' && !/\.db(-shm|-wal)?$/.test(name);
-    },
-  });
-  fs.symlinkSync(fs.realpathSync(path.join(here, 'node_modules')), path.join(apiDir, 'node_modules'));
-  const port = 19000 + Math.floor(Math.random() * 900);
-  base = `http://127.0.0.1:${port}`;
-  server = spawn(process.execPath, ['server.js'], {
-    cwd: apiDir,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    env: {
-      ...process.env,
-      PORT: String(port),
-      HOST: '127.0.0.1',
-      PRAXIS_WEB_AUTH: '1',
-      PRAXIS_APP_PASSWORD: PASS_A,
-      FORJA_APP_PASSWORD: PASS_A,
-      PRAXIS_COOKIE_SECURE: '0',
-      FORJA_CALENDAR_SYNC_ENABLED: '0',
-      FORJA_API_KEY: API_KEY,
-      FORJA_TIME_ZONE: TZ,
-      OPENAI_API_KEY: 'teste-sem-chave',
-      PRAXIS_CAPTURE_WEBHOOK_SECRET: `gancho-${Math.random().toString(36).slice(2)}`,
-      PRAXIS_API_VERSION: 'teste-negocios',
-      FORJA_TRANSCRIBE_PYTHON: '/bin/false',
-      PRAXIS_DATA_DIR: path.join(apiDir, 'data'),
-    },
-  });
-  server.stdout.on('data', (chunk) => { log += chunk; });
-  server.stderr.on('data', (chunk) => { log += chunk; });
-  for (let i = 0; i < 80; i += 1) {
-    try { if ((await fetch(`${base}/api/health`)).ok) return; } catch { /* ainda subindo */ }
-    await new Promise((resolve) => setTimeout(resolve, 150));
-  }
-  throw new Error(`API não subiu:\n${log.slice(-1500)}`);
+  api = await startSandboxApi({ apiKey: API_KEY, password: PASS_A, prefix: 'praxis-negocios-' });
+  ({ apiDir, base } = api);
 });
-
-test.after(() => {
-  server?.kill('SIGTERM');
-  if (sandbox) fs.rmSync(sandbox, { recursive: true, force: true });
-});
+test.after(() => api?.stop());
 
 test('negócios pela API: autor, cadastro, estágio, revisão, dinheiro, visão geral e duas contas', async (t) => {
   const made = spawnSync(process.execPath, ['scripts/create-user.mjs', 'bia.teste', 'Bia'], {
@@ -106,7 +54,7 @@ test('negócios pela API: autor, cadastro, estágio, revisão, dinheiro, visão 
   const B = (await login(PASS_B, 'bia.teste')).cookie;
   assert.ok(A && B);
   const agent = (actor = 'ana') => ({ key: API_KEY, actor });
-  const today = localToday();
+  const today = sandboxToday();
 
   await t.test('anônimo recebe 401 em leitura e gravação', async () => {
     assert.equal((await call('GET', '/api/business/overview')).status, 401);

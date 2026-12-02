@@ -1,0 +1,14 @@
+{
+  "clients": [
+    { "slug": "padaria-exemplo", "name": "Padaria Exemplo", "kind": "empresa", "status": "ativo", "contact_name": "Contato Fictício", "contact_channel": "whatsapp", "origin": "indicação" },
+    { "slug": "loja-ficticia", "name": "Loja Fictícia", "kind": "empresa", "status": "prospect", "origin": "prospecção" },
+    { "slug": "pessoa-exemplo", "name": "Pessoa Exemplo", "kind": "pessoa", "status": "prospect", "notes": "Cliente sintético para ensaio da carga" }
+  ],
+  "deals": [
+    { "slug": "padaria-exemplo-agente", "client_slug": "padaria-exemplo", "title": "Agente de pedidos", "type": "servico_recorrente", "category": "agente_ia", "stage": "piloto", "scope_summary": "Atendimento de pedidos pelo WhatsApp", "setup_total_cents": 150000, "monthly_cents": 49900, "contract_start": "2026-11-01", "contract_months": 12, "stack": "Node, SQLite" },
+    { "slug": "padaria-exemplo-site", "client_slug": "padaria-exemplo", "title": "Site institucional", "type": "projeto", "category": "site", "stage": "implantacao", "prod_url": "https://exemplo.invalid" },
+    { "slug": "loja-ficticia-catalogo", "client_slug": "loja-ficticia", "title": "Catálogo digital", "type": "projeto", "category": "software", "stage": "negociacao", "next_step": "Enviar proposta revisada", "next_step_due": "2026-12-15", "est_value_cents": 800000 },
+    { "slug": "pessoa-exemplo-cartao", "client_slug": "pessoa-exemplo", "title": "Cartão digital", "type": "projeto", "category": "cartao_digital", "stage": "perdido", "lost_reason": "Escolheu fazer sozinha" },
+    { "slug": "produto-exemplo", "client_slug": null, "title": "Produto próprio de exemplo", "type": "produto_proprio", "category": "software", "stage": "operacao", "frente_slug": "praxis" }
+  ]
+}
