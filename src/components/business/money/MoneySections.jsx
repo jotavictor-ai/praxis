@@ -9,6 +9,7 @@ import {
   barWidth,
   bpsToPercent,
   marginReason,
+  noFeeText,
   payerName,
   receivableDateText,
   receivableDescription,
@@ -233,7 +234,14 @@ function MarginCell({ cents, hidden, reason }) {
   return <Money cents={cents} hidden={hidden} className="text-sm font-semibold text-stone-100" />;
 }
 
-export function MarginsSection({ margins, allocated, hidden, onOpenDeal }) {
+/** Mensalidade ausente na coluna: "sem dado" quando falta (cliente); "sem contrato" no produto próprio. */
+function FeeCell({ margin, own, hidden }) {
+  if (margin.monthly_cents !== null) return <Money cents={margin.monthly_cents} hidden={hidden} />;
+  const text = noFeeText(margin, own);
+  return text === 'sem contrato' ? <span className="text-sm text-muted-foreground">{text}</span> : <NoData className="text-sm" />;
+}
+
+export function MarginsSection({ margins, allocated, own, hidden, onOpenDeal }) {
   if (!margins.length) return null;
   return (
     <section className="space-y-3" aria-labelledby="dinheiro-margem">
@@ -251,7 +259,7 @@ export function MarginsSection({ margins, allocated, hidden, onOpenDeal }) {
         </div>
         <ul className="space-y-2">
           {margins.map((margin) => {
-            const reason = marginReason(margin, allocated);
+            const reason = marginReason(margin, allocated, own);
             const hours = supportHoursText(margin.hours_support_month);
             return (
               <li key={margin.deal?.id} data-testid="margem-linha">
@@ -265,15 +273,15 @@ export function MarginsSection({ margins, allocated, hidden, onOpenDeal }) {
                       {margin.deal?.title}
                     </span>
                     <span className="block text-xs text-muted-foreground sm:hidden">
-                      {margin.monthly_cents === null ? 'sem mensalidade' : <Money cents={margin.monthly_cents} hidden={hidden} />}
+                      {margin.monthly_cents === null ? noFeeText(margin, own) : <Money cents={margin.monthly_cents} hidden={hidden} />}
                       {' − '}
                       {margin.allocated_cost_cents === null ? 'custo sem dado' : <Money cents={margin.allocated_cost_cents} hidden={hidden} />}
                       {hours ? ` · ${hours} de suporte` : ''}
                     </span>
                     <span className="hidden text-xs text-muted-foreground sm:block">{categoryLabel(margin.deal?.category)}</span>
                   </span>
-                  <span className="hidden text-right text-sm text-stone-200 sm:block">
-                    {margin.monthly_cents === null ? <NoData className="text-sm" /> : <Money cents={margin.monthly_cents} hidden={hidden} />}
+                  <span className="hidden text-right text-sm text-stone-200 sm:block" data-testid="margem-mensalidade">
+                    <FeeCell margin={margin} own={own} hidden={hidden} />
                   </span>
                   <span className="hidden text-right text-sm text-stone-200 sm:block">
                     {margin.allocated_cost_cents === null ? <NoData className="text-sm" /> : <Money cents={margin.allocated_cost_cents} hidden={hidden} />}

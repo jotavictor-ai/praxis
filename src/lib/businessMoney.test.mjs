@@ -26,6 +26,8 @@ import {
   monthCosts,
   allocatedDealIds,
   marginReason,
+  noFeeText,
+  ownDealIds,
   supportHoursText,
   barWidth,
   payerName,
@@ -68,8 +70,9 @@ test('valor com sinal: negativo com menos, oculto vira máscara, null fica null'
 });
 
 test('texto de "sem dado" a partir dos contadores, com plural certo', () => {
-  assert.equal(mrrMissingText(4), '4 negócios em operação sem mensalidade');
-  assert.equal(mrrMissingText(1), '1 negócio em operação sem mensalidade');
+  // O contador da API conta só negócio de cliente: produto próprio sem mensalidade não falta.
+  assert.equal(mrrMissingText(4), '4 negócios de cliente em operação sem mensalidade');
+  assert.equal(mrrMissingText(1), '1 negócio de cliente em operação sem mensalidade');
   assert.equal(mrrMissingText(0), null);
   assert.equal(costsMissingText(1), '1 custo sem valor');
   assert.equal(costsMissingText(3), '3 custos sem valor');
@@ -113,7 +116,7 @@ test('null nunca vira zero: custo sem valor deixa custos e resultado sem dado, c
 test('null nunca vira zero: mensalidade faltando e nada cadastrado', () => {
   const n = byKey(topNumbers({ ...SUMMARY, mrr_cents: null, mrr_missing: 4, received_cents: 0, received_count: 0, costs_month_cents: 0, costs_count: 0, result_cents: null }, { receivables: 0, costs: 0 }));
   assert.equal(n.recorrente.cents, null);
-  assert.equal(n.recorrente.note, '4 negócios em operação sem mensalidade');
+  assert.equal(n.recorrente.note, '4 negócios de cliente em operação sem mensalidade');
   // Sem nenhuma parcela registrada o recebido não é R$ 0: é sem dado.
   assert.equal(n.recebido.cents, null);
   assert.equal(n.recebido.note, 'nenhuma parcela registrada');
@@ -122,6 +125,13 @@ test('null nunca vira zero: mensalidade faltando e nada cadastrado', () => {
   assert.equal(n.custos.note, 'nenhum custo cadastrado');
   assert.equal(n.resultado.cents, null);
   assert.equal(n.resultado.note, 'sem custos cadastrados');
+});
+
+test('receita recorrente zero de verdade (nada em operação ou só produto próprio sem mensalidade)', () => {
+  const n = byKey(topNumbers({ ...SUMMARY, mrr_cents: 0, mrr_missing: 0 }, { receivables: 3, costs: 2 }));
+  assert.equal(n.recorrente.cents, 0);
+  assert.equal(n.recorrente.note, 'nenhuma mensalidade em operação');
+  assert.equal(byKey(topNumbers(SUMMARY, { receivables: 3, costs: 2 })).recorrente.note, 'por mês, em operação');
 });
 
 test('zero verdadeiro aparece como zero: parcelas existem e nada entrou no mês', () => {
@@ -252,12 +262,30 @@ test('custos do mês: só os que pesam, sem valor primeiro, depois maior valor',
   assert.deepEqual([...ids].sort(), ['d1', 'd2']);
 });
 
+test('produto próprio sem mensalidade: ids dos produtos próprios e a mensalidade escrita "sem contrato"', () => {
+  const own = ownDealIds([
+    { id: 'a', type: 'produto_proprio' }, { id: 'b', type: 'projeto' }, { id: 'c', type: 'servico_recorrente' }, null, { type: 'produto_proprio' },
+  ]);
+  assert.deepEqual([...own], ['a']);
+  assert.equal(noFeeText({ deal: { id: 'a' }, monthly_cents: null }, own), 'sem contrato');
+  assert.equal(noFeeText({ deal: { id: 'b' }, monthly_cents: null }, own), 'sem mensalidade');
+  assert.equal(noFeeText({ deal: { id: 'a' }, monthly_cents: 4900 }, own), null);
+  assert.equal(noFeeText({ deal: { id: 'b' }, monthly_cents: null }), 'sem mensalidade');
+});
+
 test('margem sem dado diz o motivo e nunca vira 100%', () => {
   const allocated = new Set(['com-rateio']);
   assert.equal(marginReason({ deal: { id: 'x' }, monthly_cents: 1000, allocated_cost_cents: 100, margin_cents: 900 }, allocated), null);
   assert.equal(marginReason({ deal: { id: 'x' }, monthly_cents: null, allocated_cost_cents: null, margin_cents: null }, allocated), 'sem mensalidade');
   assert.equal(marginReason({ deal: { id: 'x' }, monthly_cents: 1000, allocated_cost_cents: null, margin_cents: null }, allocated), 'sem rateio');
   assert.equal(marginReason({ deal: { id: 'com-rateio' }, monthly_cents: 1000, allocated_cost_cents: null, margin_cents: null }, allocated), 'custo sem valor');
+  // Produto próprio sem mensalidade não tem contrato recorrente: o motivo é o do custo, nunca a mensalidade.
+  const own = new Set(['proprio', 'proprio-rateado']);
+  const ownAllocated = new Set(['com-rateio', 'proprio-rateado']);
+  assert.equal(marginReason({ deal: { id: 'proprio' }, monthly_cents: null, allocated_cost_cents: null, margin_cents: null }, ownAllocated, own), 'sem rateio');
+  assert.equal(marginReason({ deal: { id: 'proprio-rateado' }, monthly_cents: null, allocated_cost_cents: null, margin_cents: null }, ownAllocated, own), 'custo sem valor');
+  assert.equal(marginReason({ deal: { id: 'proprio-rateado' }, monthly_cents: null, allocated_cost_cents: 2500, margin_cents: -2500 }, ownAllocated, own), null);
+  assert.equal(marginReason({ deal: { id: 'x' }, monthly_cents: null, allocated_cost_cents: null, margin_cents: null }, allocated, own), 'sem mensalidade');
   assert.equal(supportHoursText(4), '4 h/mês');
   assert.equal(supportHoursText(1.5), '1,5 h/mês');
   assert.equal(supportHoursText(null), null);

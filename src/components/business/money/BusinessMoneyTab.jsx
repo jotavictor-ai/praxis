@@ -11,6 +11,7 @@ import {
   monthLabel,
   monthName,
   monthOf,
+  ownDealIds,
   resolveMonth,
   secondaryNumbers,
   shiftMonth,
@@ -124,6 +125,7 @@ export default function BusinessMoneyTab({ hidden, onOpenDeal, noReading }) {
   const groups = useMemo(() => groupReceivables(money.receivables, month, day), [money.receivables, month, day]);
   const costs = useMemo(() => monthCosts(money.costs), [money.costs]);
   const allocated = useMemo(() => allocatedDealIds(money.costs), [money.costs]);
+  const own = useMemo(() => ownDealIds(money.deals), [money.deals]);
 
   if (money.read.status === 'error') return <SectionLoadError what="o dinheiro" read={money.read} testId="dinheiro-erro" />;
   if (!money.loaded) return <TabSkeleton />;
@@ -148,7 +150,7 @@ export default function BusinessMoneyTab({ hidden, onOpenDeal, noReading }) {
       <div className={cn('space-y-8 transition-opacity duration-200', money.switching && 'opacity-60')}>
         <ReceivablesSection groups={groups} monthName={monthName(month)} today={day} hidden={hidden} onOpenDeal={onOpenDeal} />
         <CostsSection costs={costs} registered={money.costs.length} hidden={hidden} onAllocate={setAllocating} />
-        <MarginsSection margins={money.summary.margins || []} allocated={allocated} hidden={hidden} onOpenDeal={onOpenDeal} />
+        <MarginsSection margins={money.summary.margins || []} allocated={allocated} own={own} hidden={hidden} onOpenDeal={onOpenDeal} />
         <ConcentrationSection entries={money.summary.concentration || []} hidden={hidden} />
       </div>
 

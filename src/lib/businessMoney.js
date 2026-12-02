@@ -70,8 +70,9 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 // --- "Sem dado" a partir dos contadores ---
 
+// A API conta só negócio de cliente: produto próprio sem mensalidade não tem contrato recorrente, não falta.
 export const mrrMissingText = (n) =>
-  n > 0 ? `${plural(n, 'negócio', 'negócios')} em operação sem mensalidade` : null;
+  n > 0 ? `${plural(n, 'negócio', 'negócios')} de cliente em operação sem mensalidade` : null;
 export const costsMissingText = (n) => (n > 0 ? `${plural(n, 'custo', 'custos')} sem valor` : null);
 export const pipelineMissingText = (n) =>
   n > 0 ? `${plural(n, 'oportunidade', 'oportunidades')} sem valor estimado` : null;
@@ -92,7 +93,7 @@ export function topNumbers(summary, counts = {}) {
 
   const mrr = s.mrr_cents === null || s.mrr_cents === undefined
     ? { cents: null, note: mrrMissingText(s.mrr_missing) || 'falta mensalidade' }
-    : { cents: s.mrr_cents, note: s.mrr_cents === 0 ? 'nenhum negócio em operação' : 'por mês, em operação' };
+    : { cents: s.mrr_cents, note: s.mrr_cents === 0 ? 'nenhuma mensalidade em operação' : 'por mês, em operação' };
 
   let costsMonth;
   if (costs === 0) costsMonth = { cents: null, note: 'nenhum custo cadastrado' };
@@ -290,13 +291,33 @@ export function allocatedDealIds(costs) {
 
 // --- Margem ---
 
+/** Ids dos produtos próprios, a partir da lista de negócios (o resumo do dinheiro não traz o tipo). */
+export function ownDealIds(deals) {
+  const ids = new Set();
+  for (const deal of deals || []) if (deal?.id && deal.type === 'produto_proprio') ids.add(deal.id);
+  return ids;
+}
+
+const noFee = (margin) => margin?.monthly_cents === null || margin?.monthly_cents === undefined;
+
+/**
+ * Mensalidade ausente na linha da margem: produto próprio "sem contrato" (não falta número, a API conta
+ * zero); negócio de cliente "sem mensalidade" (falta número). Com mensalidade, null.
+ * `own`: Set de ids de produto próprio (ownDealIds).
+ */
+export function noFeeText(margin, own) {
+  if (!noFee(margin)) return null;
+  return own?.has(margin?.deal?.id) ? 'sem contrato' : 'sem mensalidade';
+}
+
 /**
  * Motivo da margem sem dado: sem mensalidade, sem rateio ou custo sem valor. Com margem, null.
- * `allocated`: Set de ids de negócio com rateio (allocatedDealIds).
+ * `allocated`: Set de ids de negócio com rateio (allocatedDealIds). `own`: Set de ids de produto próprio,
+ * que sem mensalidade não tem contrato recorrente (o motivo é o do custo).
  */
-export function marginReason(margin, allocated) {
+export function marginReason(margin, allocated, own) {
   if (margin?.margin_cents !== null && margin?.margin_cents !== undefined) return null;
-  if (margin?.monthly_cents === null || margin?.monthly_cents === undefined) return 'sem mensalidade';
+  if (noFee(margin) && !own?.has(margin?.deal?.id)) return 'sem mensalidade';
   if (!allocated?.has(margin?.deal?.id)) return 'sem rateio';
   return 'custo sem valor';
 }
