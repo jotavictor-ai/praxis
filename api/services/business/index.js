@@ -6,16 +6,19 @@
  * grava, o registro também não fica. Nada de last-write-wins: `expected_revision` diferente da
  * revisão gravada devolve 409 `REVISION_CHANGED` sem gravar; cada gravação aceita soma 1.
  *
- * Autor (`actor`): `joao` (sessão) ou um agente; quem decide é a rota (`actor.js`).
+ * Autor (`actor`): `joao` (sessão) ou um agente; quem decide é a rota (`actor.js`). Quem pode gravar o
+ * quê é a matriz (`permissions.js`), conferida na rota; o registro de evento confere aqui, depois de ler
+ * o negócio (Athena só registra em negócio de categoria conteudo).
  */
 import { randomUUID } from 'node:crypto';
 import { recordId } from '../../storage/contract.js';
-import { isSessionActor } from './actor.js';
+import { isSessionActor, SESSION_ACTOR, AGENT_ACTORS } from './actor.js';
+import { authorize } from './permissions.js';
 import {
   BusinessError, invalid, CLIENT_KINDS, CLIENT_STATUSES, DEAL_TYPES, DEAL_CATEGORIES, STAGES, COMMERCIAL_STAGES,
   PORTFOLIO_STAGES, ARCHIVE_STAGES, STARTED_STAGES, EVENT_ENTITIES, EVENT_KINDS, MANUAL_EVENT_KINDS, MONEY_FIELDS,
   pickSlug, rejectUnknown, plainBody, optionalText, requiredText, oneOf, cents, hours, optionalDate, sortOrder,
-  expectedRevision, moneySummary, eventLimit,
+  expectedRevision, moneySummary, eventLimit, activityLimit, activityCursor,
 } from './rules.js';
 
 const OWN = 'produto_proprio';
@@ -65,7 +68,7 @@ function parseClientFields(body) {
   return out;
 }
 
-function parseDealFields(body, actor) {
+function parseDealFields(body) {
   const out = {};
   if (has(body, 'title')) out.title = requiredText(body.title, 'title_required', 'Informe o título do negócio');
   if (has(body, 'type')) out.type = oneOf(body.type, DEAL_TYPES, 'invalid_type', 'Tipo de negócio');
@@ -82,7 +85,7 @@ function parseDealFields(body, actor) {
   for (const field of DEAL_DATES) if (has(body, field)) out[field] = optionalDate(body[field], field);
   if (has(body, 'sort_order')) out.sort_order = sortOrder(body.sort_order);
   if (has(body, 'money_confirmed')) {
-    if (!isSessionActor(actor)) throw new BusinessError(403, 'money_confirm_forbidden', 'Só o João, pela sessão, confirma valores');
+    // Quem confirma (só o João) é da matriz, conferida na rota.
     if (body.money_confirmed !== 0 && body.money_confirmed !== 1) throw invalid('invalid_money_confirmed', 'money_confirmed precisa ser 0 ou 1');
     out.money_confirmed = body.money_confirmed;
   }
@@ -196,7 +199,7 @@ export function createBusinessService({ storage, now = () => new Date(), today, 
   async function createDeal(body, actor) {
     const input = plainBody(body);
     rejectUnknown(input, ['slug', 'stage', 'lost_reason', ...DEAL_EDITABLE]);
-    const fields = parseDealFields(input, actor);
+    const fields = parseDealFields(input);
     if (!has(fields, 'title')) throw invalid('title_required', 'Informe o título do negócio');
     if (!has(fields, 'type')) throw invalid('invalid_type', `Tipo de negócio inválido: use ${DEAL_TYPES.join(', ')}`);
     if (!has(fields, 'category')) throw invalid('invalid_category', `Categoria inválida: use ${DEAL_CATEGORIES.join(', ')}`);
@@ -249,7 +252,7 @@ export function createBusinessService({ storage, now = () => new Date(), today, 
     for (const field of STAGE_MANAGED) if (has(input, field)) throw invalid('stage_managed_field', `${field} muda pela rota de estágio`);
     rejectUnknown(input, [...DEAL_EDITABLE, 'expected_revision']);
     const expected = expectedRevision(input);
-    const fields = parseDealFields(input, actor);
+    const fields = parseDealFields(input);
     if (!Object.keys(fields).length) throw invalid('empty_patch', 'Nada para alterar');
     const session = isSessionActor(actor);
     return storage.transaction(async (tx) => {
@@ -353,8 +356,43 @@ export function createBusinessService({ storage, now = () => new Date(), today, 
       await tx.bizEvents.reserve(1);
       const entity = await resolveEntity((type) => (type === 'client' ? tx.bizClients : tx.bizDeals), entityType, input.entity_id);
       if (!entity) throw invalid('entity_not_found', `Registro não encontrado para ${entityType}: ${input.entity_id}`);
+      authorize(actor, 'event.create', { kind: input.kind, entity_type: entityType, category: entityType === 'deal' ? entity.category : null });
       return tx.bizEvents.create(eventRow({ entityType, entityId: entity.id, kind: input.kind, summary, actor, date }));
     });
+  }
+
+  // --- Atividade ---
+
+  /**
+   * GET /activity: eventos de todos os clientes e negócios, o mais recente primeiro (`created_at`), com o
+   * registro resumido. `before` = `created_at` do último item da página anterior; a página nunca corta um
+   * grupo de mesmo instante (veja `bizEvents.activity`). Registro que não existe mais: `entity` null.
+   * ceiling: lê clientes e negócios inteiros para montar o resumo de cada item.
+   */
+  async function activity({ actor, entity_type: entityType, kind, limit, before } = {}) {
+    const query = { limit: activityLimit(limit) };
+    if (actor !== undefined) query.actor = oneOf(actor, [SESSION_ACTOR, ...AGENT_ACTORS], 'invalid_actor', 'Autor (actor)');
+    if (entityType !== undefined) query.entity_type = oneOf(entityType, EVENT_ENTITIES, 'invalid_entity_type', 'entity_type');
+    if (kind !== undefined) query.kind = oneOf(kind, EVENT_KINDS, 'invalid_event_kind', 'Tipo de evento (kind)');
+    const cursor = activityCursor(before);
+    if (cursor !== null) query.before = cursor;
+    const [events, clients, deals] = await Promise.all([storage.bizEvents.activity(query), storage.bizClients.list(), storage.bizDeals.list()]);
+    const clientById = new Map(clients.map((client) => [client.id, client]));
+    const dealById = new Map(deals.map((deal) => [deal.id, deal]));
+    const brief = (client) => (client ? { id: client.id, slug: client.slug, name: client.name } : null);
+    const entityOf = (event) => {
+      if (event.entity_type === 'client') {
+        const client = clientById.get(event.entity_id);
+        return client ? { type: 'client', id: client.id, slug: client.slug, title: client.name, client: brief(client) } : null;
+      }
+      const deal = event.entity_type === 'deal' ? dealById.get(event.entity_id) : null;
+      if (!deal) return null;
+      return { type: 'deal', id: deal.id, slug: deal.slug, title: deal.title, client: brief(deal.client_id ? clientById.get(deal.client_id) : null) };
+    };
+    return events.map((event) => ({
+      id: event.id, kind: event.kind, summary: event.summary, actor: event.actor, date: event.date, created_at: event.created_at,
+      entity: entityOf(event),
+    }));
   }
 
   // --- Visão geral ---
@@ -407,6 +445,6 @@ export function createBusinessService({ storage, now = () => new Date(), today, 
   return Object.freeze({
     listClients, createClient, getClient, patchClient,
     listDeals, createDeal, getDeal, patchDeal, changeStage,
-    listEvents, createEvent, overview,
+    listEvents, createEvent, activity, overview,
   });
 }

@@ -130,6 +130,23 @@ export function moneySummary(fields, actor) {
   return `Dinheiro alterado por ${actor}: ${fields.map((field) => MONEY_LABELS[field] ?? field).join(', ')}`;
 }
 
+/** Limite da Atividade: inteiro de 1 a 100 (padrão 30). */
+export function activityLimit(raw) {
+  if (raw === undefined) return 30;
+  const value = typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : NaN;
+  if (!Number.isSafeInteger(value) || value < 1 || value > 100) throw invalid('invalid_limit', 'limit precisa ser inteiro de 1 a 100');
+  return value;
+}
+
+const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+/** Cursor da Atividade: o `created_at` do último item da página anterior, no formato gravado (ISO com milissegundos, UTC). */
+export function activityCursor(raw) {
+  if (raw === undefined) return null;
+  const valid = typeof raw === 'string' && STAMP.test(raw) && !Number.isNaN(Date.parse(raw)) && new Date(raw).toISOString() === raw;
+  if (!valid) throw invalid('invalid_before', 'before precisa ser o created_at do último item da página anterior (ex.: 2026-12-02T10:00:00.000Z)');
+  return raw;
+}
+
 /** Limite de leitura de eventos: inteiro de 1 a 200 (padrão 50). */
 export function eventLimit(raw) {
   if (raw === undefined) return 50;

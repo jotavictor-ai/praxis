@@ -1,6 +1,6 @@
 /**
  * Mission Control, fase 3A: contrato dos domínios do dinheiro do negócio (`bizReceivables`, `bizCosts`,
- * `bizCostAllocations` e o gravador de eventos em lote `bizMoneyEvents`) nos dois motores, com as
+ * `bizCostAllocations`, e os eventos em lote gravados por `bizEvents` com reserva de até 1000) nos dois motores, com as
  * mesmas asserções: linha à risca, filtros, ordem, UNIQUE (external_ref, key e o par custo e negócio),
  * troca de external_ref, remoção de rateio, rollback de transação e isolamento entre donos.
  * No SQLite roda sempre; no Firestore, só com o emulador ligado.
@@ -101,10 +101,10 @@ for (const kind of ['sqlite', 'firestore']) {
         await assert.rejects(() => s.bizCosts.patch('x', { key: 'y' }), { code: 'immutable_unique_field' });
         await assert.rejects(() => s.bizCostAllocations.patch('x', { deal_id: 'y' }), { code: 'immutable_allocation_pair' });
         await assert.rejects(() => s.bizCosts.patch('x', {}), { code: 'empty_patch' });
-        await assert.rejects(() => s.bizMoneyEvents.create(event('x', { summary: null })), { code: 'invalid_business_value' });
+        await assert.rejects(() => s.bizEvents.create(event('x', { summary: null })), { code: 'invalid_business_value' });
         assert.equal(typeof s.bizReceivables.remove, 'undefined', 'parcela não é apagada nesta fase');
         assert.equal(typeof s.bizCosts.remove, 'undefined', 'custo não é apagado nesta fase');
-        assert.equal(typeof s.bizMoneyEvents.get, 'undefined', 'o gravador de eventos só grava; a leitura é bizEvents');
+        assert.equal(s.bizMoneyEvents, undefined, 'fase 5A: o gravador à parte saiu; o lote grava por bizEvents');
         assert.deepEqual(await s.bizReceivables.list(), []);
       });
     });
@@ -190,8 +190,8 @@ for (const kind of ['sqlite', 'firestore']) {
 
     await t.test('eventos em lote: mais de 50 numa transação, lidos pelo histórico do negócio', async () => as('eventos', async () => {
       await s.transaction(async (tx) => {
-        await tx.bizMoneyEvents.reserve(60);
-        for (let i = 0; i < 60; i += 1) await tx.bizMoneyEvents.create(event(`ev-${String(i).padStart(2, '0')}`, { created_at: T1 }));
+        await tx.bizEvents.reserve(60);
+        for (let i = 0; i < 60; i += 1) await tx.bizEvents.create(event(`ev-${String(i).padStart(2, '0')}`, { created_at: T1 }));
       });
       const listed = await s.bizEvents.list({ entity_type: 'deal', entity_id: 'd1' });
       assert.equal(listed.length, 60);
@@ -200,8 +200,9 @@ for (const kind of ['sqlite', 'firestore']) {
       // Uma nova criação pela fase 1 continua a sequência sem colidir.
       await s.bizEvents.create(event('ev-depois'));
       assert.equal((await s.bizEvents.list({ entity_type: 'deal' })).at(-1).id, 'ev-depois');
-      await assert.rejects(() => s.transaction(async (tx) => { await tx.bizMoneyEvents.reserve(1001); }), { code: 'invalid_reservation' });
-      await assert.rejects(() => s.transaction(async (tx) => { await tx.bizMoneyEvents.create(event('sem-reserva')); }), { code: 'sequence_not_reserved' });
+      await s.transaction(async (tx) => { await tx.bizEvents.reserve(1000); });
+      await assert.rejects(() => s.transaction(async (tx) => { await tx.bizEvents.reserve(1001); }), { code: 'invalid_reservation' });
+      await assert.rejects(() => s.transaction(async (tx) => { await tx.bizEvents.create(event('sem-reserva')); }), { code: 'sequence_not_reserved' });
     }));
 
     await t.test('rollback: falha depois de gravar desfaz parcela, custo, rateio e evento, e libera os únicos', async () => as('rollback', async () => {
@@ -210,12 +211,12 @@ for (const kind of ['sqlite', 'firestore']) {
         await tx.bizReceivables.reserve(1);
         await tx.bizCosts.reserve(1);
         await tx.bizCostAllocations.reserve(1);
-        await tx.bizMoneyEvents.reserve(1);
+        await tx.bizEvents.reserve(1);
         await tx.bizReceivables.create(receivable('r1', { external_ref: 'pay_x' }));
         await tx.bizReceivables.patch('r-antes', { status: 'cancelada', external_ref: 'pay_y' }, null);
         await tx.bizCosts.create(cost('c1', { key: 'vps' }));
         await tx.bizCostAllocations.create(allocation('c1', 'd1'));
-        await tx.bizMoneyEvents.create(event('e1'));
+        await tx.bizEvents.create(event('e1'));
         throw new Error('falhou no meio');
       }), /falhou no meio/);
       assert.equal(await s.bizReceivables.get('r1'), null);

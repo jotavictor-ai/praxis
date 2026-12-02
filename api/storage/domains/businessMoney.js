@@ -12,15 +12,13 @@
  * - `bizCosts`: sem apagar; `key` não muda.
  * - `bizCostAllocations`: o id é o par custo e negócio; `patch` só muda a fração; `remove` apaga (trocar
  *   o rateio de um custo).
- * - `bizMoneyEvents`: só `reserve` e `create`, sobre a MESMA tabela e a mesma coleção de `bizEvents`
- *   (mesma sequência de inserção). Existe porque o envio do Midas pode gerar até um evento por negócio
- *   do lote (200) numa transação, e a reserva de `bizEvents` (fase 1) vai até 50. Leitura continua por
- *   `bizEvents`. Não use os dois para criar na mesma transação: cada um reservaria a sua faixa.
+ * - Eventos do envio do Midas: gravados por `bizEvents` (domínio dos negócios), cuja reserva vai até 1000
+ *   desde a fase 5A. O antigo `bizMoneyEvents` (mesma tabela, reserva à parte) saiu.
  */
 import { StorageError, recordId } from '../contract.js';
 import { documentId } from '../schema.mjs';
 import { sqliteStoredText } from '../sqliteSemantics.js';
-import { BUSINESS_TABLES, businessRow, businessPatch, businessQuery } from '../sqlite/businessTables.js';
+import { businessRow, businessPatch, businessQuery } from '../sqlite/businessTables.js';
 import { BUSINESS_MONEY_TABLES, checkAllocationRow, allocationPatch, receivablePatch } from '../sqlite/businessMoneyTables.js';
 import { sqliteFinanceTable } from '../sqlite/financeTable.js';
 import { firestoreFinanceTable } from '../firestore/financeTable.js';
@@ -110,5 +108,4 @@ export const DOMAINS = [
       patch: ['write', (key, fields) => [recordId(key), allocationPatch(bizCostAllocations, fields)]],
     },
   }),
-  domain('bizMoneyEvents', { def: BUSINESS_TABLES.bizEvents, methods: ['reserve', 'create'], collection: 'bizEvents' }),
 ];

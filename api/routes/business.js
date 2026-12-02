@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { asyncRoute } from '../lib/asyncRoute.js';
 import { resolveActor, AGENT_ACTORS } from '../services/business/actor.js';
 import { BusinessError } from '../services/business/rules.js';
+import { authorize } from '../services/business/permissions.js';
 
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -11,6 +12,9 @@ const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
  *
  * Autor: toda gravação (POST, PATCH) pela chave dos agentes exige `X-Praxis-Actor` válido; a sessão
  * grava como `joao`. Vale só para estas rotas: nenhuma outra rota da API muda.
+ * Quem pode gravar o quê: a matriz única (`services/business/permissions.js`), conferida antes do
+ * serviço (403 `actor_forbidden`). O registro de evento confere no serviço, porque depende da categoria
+ * do negócio lida na mesma transação.
  * Erros: `{ error: '<codigo>', message: '<frase em português>' }`; 500 não vaza detalhe interno.
  */
 export function createBusinessRouter({ business }) {
@@ -29,6 +33,13 @@ export function createBusinessRouter({ business }) {
     return next();
   });
 
+  /** Middleware da matriz: o contexto sai do pedido (corpo do PATCH, por exemplo). */
+  const allow = (action, context = () => ({})) => (req, _res, next) => {
+    authorize(req.businessActor, action, context(req));
+    next();
+  };
+  const patchFields = (req) => ({ body: req.body });
+
   const found = (res, value, what) => (value === null
     ? res.status(404).json({ error: 'not_found', message: `${what} não encontrado` })
     : res.json(value));
@@ -36,22 +47,26 @@ export function createBusinessRouter({ business }) {
   router.get('/overview', asyncRoute(async (_req, res) => { res.json(await business.overview()); }));
 
   router.get('/clients', asyncRoute(async (req, res) => { res.json(await business.listClients({ status: req.query.status })); }));
-  router.post('/clients', asyncRoute(async (req, res) => { res.status(201).json(await business.createClient(req.body, req.businessActor)); }));
+  router.post('/clients', allow('client.write'), asyncRoute(async (req, res) => { res.status(201).json(await business.createClient(req.body, req.businessActor)); }));
   router.get('/clients/:id', asyncRoute(async (req, res) => found(res, await business.getClient(req.params.id), 'Cliente')));
-  router.patch('/clients/:id', asyncRoute(async (req, res) => found(res, await business.patchClient(req.params.id, req.body, req.businessActor), 'Cliente')));
+  router.patch('/clients/:id', allow('client.write'), asyncRoute(async (req, res) => found(res, await business.patchClient(req.params.id, req.body, req.businessActor), 'Cliente')));
 
   router.get('/deals', asyncRoute(async (req, res) => {
     const { stage, client_id: clientId, type } = req.query;
     res.json(await business.listDeals({ stage, client_id: clientId, type }));
   }));
-  router.post('/deals', asyncRoute(async (req, res) => { res.status(201).json(await business.createDeal(req.body, req.businessActor)); }));
+  router.post('/deals', allow('deal.create'), allow('deal.patch', patchFields), asyncRoute(async (req, res) => { res.status(201).json(await business.createDeal(req.body, req.businessActor)); }));
   router.get('/deals/:id', asyncRoute(async (req, res) => found(res, await business.getDeal(req.params.id), 'Negócio')));
-  router.patch('/deals/:id', asyncRoute(async (req, res) => found(res, await business.patchDeal(req.params.id, req.body, req.businessActor), 'Negócio')));
-  router.post('/deals/:id/stage', asyncRoute(async (req, res) => found(res, await business.changeStage(req.params.id, req.body, req.businessActor), 'Negócio')));
+  router.patch('/deals/:id', allow('deal.patch', patchFields), asyncRoute(async (req, res) => found(res, await business.patchDeal(req.params.id, req.body, req.businessActor), 'Negócio')));
+  router.post('/deals/:id/stage', allow('deal.stage'), asyncRoute(async (req, res) => found(res, await business.changeStage(req.params.id, req.body, req.businessActor), 'Negócio')));
 
   router.get('/events', asyncRoute(async (req, res) => {
     const { entity_type: entityType, entity_id: entityId, limit } = req.query;
     found(res, await business.listEvents({ entity_type: entityType, entity_id: entityId, limit }), 'Registro');
+  }));
+  router.get('/activity', asyncRoute(async (req, res) => {
+    const { actor, entity_type: entityType, kind, limit, before } = req.query;
+    res.json(await business.activity({ actor, entity_type: entityType, kind, limit, before }));
   }));
   router.post('/events', asyncRoute(async (req, res) => { res.status(201).json(await business.createEvent(req.body, req.businessActor)); }));
 
