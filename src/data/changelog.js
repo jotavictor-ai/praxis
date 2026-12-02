@@ -8,6 +8,17 @@
  */
 export const changelog = [
   {
+    id: '2026-12-02-negocios-atividade',
+    date: '2026-12-02',
+    title: 'Negócios: quem mudou o quê',
+    items: [
+      'A visão geral ganhou o bloco Atividade, com as últimas mudanças feitas por você e pelos agentes.',
+      'Dá para filtrar por agente e tocar no negócio para abrir o detalhe.',
+      'Na aba Infra, o aviso do pior item fica recolhido em três linhas, com ver tudo.',
+      'Ao sair da aba Dinheiro, o mês escolhido não fica mais preso no endereço.',
+    ],
+  },
+  {
     id: '2026-12-01-negocios-dinheiro-infra',
     date: '2026-12-01',
     title: 'Negócios: abas Dinheiro e Infra',
