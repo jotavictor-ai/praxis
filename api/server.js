@@ -44,11 +44,14 @@ import { initProjectsSchema, seedProjectsIfEmpty } from './projects.js';
 import { initContinuityGuidanceSchema } from './continuityGuidance.js';
 import { initBusinessSchema } from './lib/businessSchema.js';
 import { initBusinessMoneySchema } from './lib/businessMoneySchema.js';
+import { initInfraSchema } from './lib/infraSchema.js';
 import { createProjectsRouter } from './routes/projects.js';
 import { createBusinessRouter } from './routes/business.js';
 import { createBusinessService } from './services/business/index.js';
 import { createBusinessMoneyRouter } from './routes/businessMoney.js';
 import { createBusinessMoneyService } from './services/business/money.js';
+import { createInfraRouter } from './routes/infra.js';
+import { createInfraService } from './services/infra/index.js';
 import { createProjectsService } from './services/personal/projects.js';
 import { createGuidanceService } from './services/personal/guidance.js';
 import { createInsightsService } from './services/personal/insights.js';
@@ -150,6 +153,8 @@ const SKIP_REASONS = new Set(['time', 'energy', 'context', 'other']);
 
 app.use(cors({ origin: true, credentials: true, exposedHeaders: ['X-Praxis-Account', 'X-Request-Id', 'X-Praxis-Api-Version'] }));
 app.use(createRequestLog({ version: resolveApiVersion(__dirname) }));
+// Envios em lote dos agentes (Midas e Argos) passam do limite padrão de 100 KB: corpo maior só nessas duas rotas.
+app.use(['/api/business/money/ingest', '/api/infra/ingest'], express.json({ limit: '2mb' }));
 app.use(express.json());
 
 const COOKIE_SECURE = !['0', 'false', 'no'].includes(
@@ -176,6 +181,7 @@ function prepareUserData(target, { personalSeeds }) {
   // Mission Control (negócios): só cria as tabelas que faltam, nenhuma existente muda.
   initBusinessSchema(target);
   initBusinessMoneySchema(target);
+  initInfraSchema(target);
   if (personalSeeds) seedProjectsIfEmpty(target);
 }
 
@@ -285,6 +291,7 @@ app.use('/api/projects', createProjectsRouter({ projects: createProjectsService(
 // Mission Control (negócios): clientes, negócios e histórico; autor da gravação só nestas rotas.
 app.use('/api/business/money', createBusinessMoneyRouter({ money: createBusinessMoneyService({ storage: storageRuntime.storage, today: () => getLocalDateString() }) }));
 app.use('/api/business', createBusinessRouter({ business: createBusinessService({ storage: storageRuntime.storage, today: () => getLocalDateString() }) }));
+app.use('/api/infra', createInfraRouter({ infra: createInfraService({ storage: storageRuntime.storage }) }));
 app.post('/api/finance/seed', legacyOnly('personal_seed', 'Dados de partida não existem para esta conta'));
 app.post('/api/finance/sync', legacyOnly('bank_not_linked', 'Banco não ligado a esta conta'));
 app.use('/api/finance', createFinanceRouter({ db, getLocalDateString, storage: storageRuntime.storage }));
