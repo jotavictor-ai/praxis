@@ -42,6 +42,7 @@ import { initFinanceSchema, seedFinanceIfEmpty } from './finance.js';
 import { createFinanceRouter } from './routes/finance.js';
 import { initProjectsSchema, seedProjectsIfEmpty } from './projects.js';
 import { initContinuityGuidanceSchema } from './continuityGuidance.js';
+import { initBusinessSchema } from './lib/businessSchema.js';
 import { createProjectsRouter } from './routes/projects.js';
 import { createProjectsService } from './services/personal/projects.js';
 import { createGuidanceService } from './services/personal/guidance.js';
@@ -167,6 +168,8 @@ function prepareUserData(target, { personalSeeds }) {
   // Fila da agenda e virada do dia moram no storage: a tabela precisa existir em TODO banco de conta.
   initTaskCalendarQueueSchema(target);
   initDayRolloverSchema(target);
+  // Mission Control (negócios): só cria as tabelas que faltam, nenhuma existente muda.
+  initBusinessSchema(target);
   if (personalSeeds) seedProjectsIfEmpty(target);
 }
 

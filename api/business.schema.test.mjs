@@ -1,0 +1,81 @@
+/**
+ * Mission Control, fase 1: subida em banco já existente. Monta o esquema atual num arquivo
+ * temporário (mesma sequência do `prepareUserData` do servidor, com as sementes do dono), guarda as
+ * colunas e as contagens de todas as tabelas, sobe o esquema novo duas vezes e confere que nada antigo
+ * mudou e que as três tabelas novas existem vazias, com as colunas do contrato.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import Database from 'better-sqlite3';
+import { initializeDatabase } from './lib/dbInit.js';
+import { initCaptureQueueSchema } from './captureQueue.js';
+import { initPurchaseSchema } from './purchaseList.js';
+import { initFinanceSchema, seedFinanceIfEmpty } from './finance.js';
+import { initProjectsSchema, seedProjectsIfEmpty } from './projects.js';
+import { initContinuityGuidanceSchema } from './continuityGuidance.js';
+import { initTaskCalendarQueueSchema } from './lib/taskCalendarQueue.js';
+import { initDayRolloverSchema } from './lib/dayRollover.js';
+import { initAuthSchema } from './praxisAuth.js';
+import { initBusinessSchema } from './lib/businessSchema.js';
+import { BUSINESS_TABLES } from './storage/sqlite/businessTables.js';
+
+const NEW_TABLES = ['biz_clients', 'biz_deals', 'biz_events'];
+
+function currentSchema(db) {
+  initializeDatabase(db);
+  initCaptureQueueSchema(db);
+  initPurchaseSchema(db);
+  initFinanceSchema(db);
+  seedFinanceIfEmpty(db);
+  initProjectsSchema(db);
+  initContinuityGuidanceSchema(db);
+  initTaskCalendarQueueSchema(db);
+  initDayRolloverSchema(db);
+  seedProjectsIfEmpty(db);
+  initAuthSchema(db);
+}
+
+function snapshot(db) {
+  const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").pluck().all();
+  return Object.fromEntries(tables.map((name) => [name, {
+    columns: db.prepare(`PRAGMA table_info("${name}")`).all(),
+    rows: db.prepare(`SELECT COUNT(*) FROM "${name}"`).pluck().get(),
+  }]));
+}
+
+test('subida em banco existente: tabelas antigas intactas, três tabelas novas vazias, idempotente', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'praxis-biz-schema-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'conta.db');
+  const first = new Database(file);
+  currentSchema(first);
+  first.prepare("INSERT INTO tasks (id, title) VALUES ('t1', 'Tarefa que já existia')").run();
+  const before = snapshot(first);
+  first.close();
+  for (const name of NEW_TABLES) assert.equal(before[name], undefined, `${name} não existe antes`);
+  assert.ok(before.projects.rows > 0 && before.tasks.rows === 1, 'banco de partida tem dados');
+
+  const db = new Database(file);
+  t.after(() => db.close());
+  initBusinessSchema(db);
+  initBusinessSchema(db);
+  const after = snapshot(db);
+
+  for (const [name, info] of Object.entries(before)) assert.deepEqual(after[name], info, `${name} não mudou`);
+  assert.deepEqual(Object.keys(after).filter((name) => !before[name]).sort(), NEW_TABLES);
+  for (const def of Object.values(BUSINESS_TABLES)) {
+    const columns = after[def.table].columns;
+    assert.equal(after[def.table].rows, 0, `${def.table} nasce vazia`);
+    assert.deepEqual(columns.map((c) => [c.name, c.type]), def.columns, `${def.table}: colunas e tipos do contrato`);
+    assert.deepEqual(columns.filter((c) => c.notnull || c.pk).map((c) => c.name).sort(), [...def.notNull].sort(), `${def.table}: NOT NULL do contrato`);
+  }
+  const uniques = (table) => db.prepare(`PRAGMA index_list("${table}")`).all().filter((i) => i.unique && i.origin === 'u')
+    .map((i) => db.prepare(`PRAGMA index_info("${i.name}")`).all().map((c) => c.name).join(','));
+  assert.deepEqual(uniques('biz_clients'), ['slug']);
+  assert.deepEqual(uniques('biz_deals'), ['slug']);
+  assert.deepEqual(uniques('biz_events'), []);
+  assert.throws(() => db.prepare("INSERT INTO biz_clients (id, slug, name, kind, status, revision, created_date, updated_date) VALUES ('a', 's', 'n', 'empresa', 'ativo', 0, 'x', 'x'), ('b', 's', 'n', 'empresa', 'ativo', 0, 'x', 'x')").run(), /UNIQUE/);
+});
