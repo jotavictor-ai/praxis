@@ -180,7 +180,19 @@ curl -s "http://127.0.0.1:18556/api/business/activity?actor=midas&limit=30" \
 
 **Nunca grava:** confirmação de valores, envio em lote de dinheiro, rateio de custo, envio em lote de infra.
 
-Criar cliente:
+### Como o Alfred usa de verdade
+
+O Alfred não chama a API por curl: usa a ferramenta única `hermes_apps_access` com `app="praxis"`. O conector põe a chave e o cabeçalho `X-Praxis-Actor: alfred` sozinho (fixo no código, nunca vem do payload). Os curls mais abaixo ficam como referência do que o conector chama.
+
+- **Operações:** leitura `business.overview`, `business.deals.list`, `business.deals.get`, `business.clients.list` e `business.activity`; gravação `business.clients.create`, `business.clients.update`, `business.deals.create`, `business.deals.update`, `business.deals.change_stage` e `business.events.create`. Campos exatos: `operation="describe"` com `payload={"operation": "business.deals.update"}`.
+- **Prévia e aplicação:** toda gravação é prévia por padrão (`dry_run=true`) e não grava nada; a prévia de alteração lê o registro uma vez e mostra antes e depois. Para aplicar o que o João pediu, o mesmo payload com `dry_run=false` e um `request_id` estável. Repetir com o mesmo `request_id` devolve o resultado salvo, sem gravar de novo. Depois de aplicar, o conector relê o registro e confere o autor `alfred` no histórico.
+- **Revisão:** antes de `business.deals.update` e `business.deals.change_stage`, ler `business.deals.get` e mandar em `expected_revision` a `revision` lida (cliente: a `revision` que vem em `business.clients.list`). Com `REVISION_CHANGED`, reler, mostrar ao João o que mudou e só então mandar de novo, com `request_id` novo.
+- **Limpar campo:** o payload não aceita `null`. Para esvaziar, `clear` com a lista de campos, por exemplo `{"id": "cardapio-digital", "clear": ["next_step_due", "frente_slug"], "expected_revision": 4}`; o conector manda `null` no corpo. Em negócio: datas, frente, valores, horas, ordem e textos; o cliente só sai quando o negócio é ou vira `produto_proprio`. Em cliente: contato, `asaas_name`, `origin` e `notes`. Um campo não pode vir em `clear` e com valor ao mesmo tempo.
+- **Recusa e incerteza:** recusa da API (400, 403, 404, 409) volta com `error`, a `message` em português, `written: false` e `next_step`; nada foi gravado e a recusa fica salva no `request_id` (corrigir e mandar com `request_id` novo). Qualquer outra falha fica pendente: nunca reenviar nem trocar o `request_id` para forçar.
+- **Valores:** `money_confirmed` não existe no payload do Alfred, e valor que o João confirmou volta `MONEY_CONFIRMED`: não sobrescrever, registrar evento `dinheiro` ou avisar o João.
+- **Fora da ferramenta por enquanto:** ajuste de monitor e as leituras de dinheiro e infra do negócio (a matriz permite o monitor, mas o conector não tem a operação).
+
+Referência da API. Criar cliente:
 
 ```bash
 curl -s -X POST http://127.0.0.1:18556/api/business/clients \
