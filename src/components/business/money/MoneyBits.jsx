@@ -66,7 +66,7 @@ export function NumberStrip({ items, hidden, compact = false, testId }) {
             <dt
               className={cn(
                 'flex items-start gap-1 text-xs font-medium leading-4 text-muted-foreground',
-                !compact && 'min-h-8 lg:min-h-0',
+                compact ? 'min-h-8 xl:min-h-0' : 'min-h-8 lg:min-h-0',
               )}
             >
               <span className="min-w-0 [text-wrap:balance]">{item.label}</span>

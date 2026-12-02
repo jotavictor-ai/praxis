@@ -150,7 +150,7 @@ function CostCard({ cost, hidden, onAllocate }) {
   const shares = [...(cost.allocations || [])].sort((a, b) => b.share_bps - a.share_bps);
   return (
     <li
-      className="grid grid-cols-1 gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:gap-6"
+      className="grid grid-cols-1 gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4 md:grid-cols-[minmax(0,15rem)_minmax(0,32rem)_auto] md:gap-x-8"
       data-testid="custo"
     >
       <div className="min-w-0 space-y-1">
@@ -168,9 +168,13 @@ function CostCard({ cost, hidden, onAllocate }) {
           {meta}
           {cost.paid_by ? ` · pago por ${cost.paid_by}` : ''}
         </p>
-        {cost.cadence === 'anual' && !missing ? <p className="text-xs text-muted-foreground">Anual dividido por 12.</p> : null}
+        {cost.cadence === 'anual' && cost.amount_cents !== null ? (
+          <p className="text-xs text-muted-foreground">
+            <Money cents={cost.amount_cents} hidden={hidden} unitClassName="text-[1em]" /> por ano
+          </p>
+        ) : null}
       </div>
-      <div className="min-w-0 space-y-3">
+      <div className="min-w-0">
         <ul className="space-y-1.5" aria-label={`Rateio de ${cost.name}`}>
           {shares.map((share) => (
             <AllocationLine
@@ -186,6 +190,8 @@ function CostCard({ cost, hidden, onAllocate }) {
             <AllocationLine label="Estrutura, sem rateio" bps={leftover} cents={cost.unallocated_cents} hidden={hidden} muted testId="rateio-sobra" />
           ) : null}
         </ul>
+      </div>
+      <div className="md:justify-self-end">
         <Button type="button" variant="outline" className={OUTLINE_PILL} onClick={() => onAllocate(cost)} aria-label={`Ratear ${cost.name}`}>
           Ratear
         </Button>
@@ -244,44 +250,44 @@ export function MarginsSection({ margins, allocated, hidden, onOpenDeal }) {
           <span className="text-right">Suporte</span>
         </div>
         <ul className="space-y-2">
-        {margins.map((margin) => {
-          const reason = marginReason(margin, allocated);
-          const hours = supportHoursText(margin.hours_support_month);
-          return (
-            <li key={margin.deal?.id} data-testid="margem-linha">
-              <button
-                type="button"
-                onClick={() => margin.deal && onOpenDeal(margin.deal)}
-                className={cn(MARGIN_GRID, 'group w-full min-w-0 px-3.5 py-3 text-left', ROW_SURFACE, FOCUS_RING, PRESS)}
-              >
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium leading-snug text-stone-100 [overflow-wrap:anywhere] group-hover:text-white">
-                    {margin.deal?.title}
+          {margins.map((margin) => {
+            const reason = marginReason(margin, allocated);
+            const hours = supportHoursText(margin.hours_support_month);
+            return (
+              <li key={margin.deal?.id} data-testid="margem-linha">
+                <button
+                  type="button"
+                  onClick={() => margin.deal && onOpenDeal(margin.deal)}
+                  className={cn(MARGIN_GRID, 'group w-full min-w-0 px-3.5 py-3 text-left', ROW_SURFACE, FOCUS_RING, PRESS)}
+                >
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium leading-snug text-stone-100 [overflow-wrap:anywhere] group-hover:text-white">
+                      {margin.deal?.title}
+                    </span>
+                    <span className="block text-xs text-muted-foreground sm:hidden">
+                      {margin.monthly_cents === null ? 'sem mensalidade' : <Money cents={margin.monthly_cents} hidden={hidden} />}
+                      {' − '}
+                      {margin.allocated_cost_cents === null ? 'custo sem dado' : <Money cents={margin.allocated_cost_cents} hidden={hidden} />}
+                      {hours ? ` · ${hours} de suporte` : ''}
+                    </span>
+                    <span className="hidden text-xs text-muted-foreground sm:block">{categoryLabel(margin.deal?.category)}</span>
                   </span>
-                  <span className="block text-xs text-muted-foreground sm:hidden">
-                    {margin.monthly_cents === null ? 'sem mensalidade' : <Money cents={margin.monthly_cents} hidden={hidden} />}
-                    {' − '}
-                    {margin.allocated_cost_cents === null ? 'custo sem dado' : <Money cents={margin.allocated_cost_cents} hidden={hidden} />}
-                    {hours ? ` · ${hours} de suporte` : ''}
+                  <span className="hidden text-right text-sm text-stone-200 sm:block">
+                    {margin.monthly_cents === null ? <NoData className="text-sm" /> : <Money cents={margin.monthly_cents} hidden={hidden} />}
                   </span>
-                  <span className="hidden text-xs text-muted-foreground sm:block">{categoryLabel(margin.deal?.category)}</span>
-                </span>
-                <span className="hidden text-right text-sm text-stone-200 sm:block">
-                  {margin.monthly_cents === null ? <NoData className="text-sm" /> : <Money cents={margin.monthly_cents} hidden={hidden} />}
-                </span>
-                <span className="hidden text-right text-sm text-stone-200 sm:block">
-                  {margin.allocated_cost_cents === null ? <NoData className="text-sm" /> : <Money cents={margin.allocated_cost_cents} hidden={hidden} />}
-                </span>
-                <span className="text-right" data-testid="margem-valor">
-                  <MarginCell cents={margin.margin_cents} hidden={hidden} reason={reason} />
-                </span>
-                <span className="hidden text-right text-xs tabular-nums text-muted-foreground sm:block">
-                  {hours || '—'}
-                </span>
-              </button>
-            </li>
-          );
-        })}
+                  <span className="hidden text-right text-sm text-stone-200 sm:block">
+                    {margin.allocated_cost_cents === null ? <NoData className="text-sm" /> : <Money cents={margin.allocated_cost_cents} hidden={hidden} />}
+                  </span>
+                  <span className="text-right" data-testid="margem-valor">
+                    <MarginCell cents={margin.margin_cents} hidden={hidden} reason={reason} />
+                  </span>
+                  <span className="hidden text-right text-xs tabular-nums text-muted-foreground sm:block">
+                    {hours || '—'}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       </div>
     </section>
