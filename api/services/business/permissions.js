@@ -19,11 +19,20 @@ export const DEAL_MONEY_FIELDS = Object.freeze([...MONEY_FIELDS, 'hours_setup', 
 /** Campos que não pedem permissão própria no PATCH (só conferem a leitura feita). */
 const NEUTRAL_FIELDS = ['expected_revision'];
 
+/** Congela a matriz inteira (listas internas também): ninguém muda permissão em tempo de execução. */
+function deepFreeze(value) {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const inner of Object.values(value)) deepFreeze(inner);
+  }
+  return value;
+}
+
 /**
  * Ação -> área, frase e quem pode. `event.create` é por autor: tipos aceitos e, se houver, a única
  * categoria de negócio onde ele registra (sem categoria = cliente ou qualquer negócio).
  */
-export const PERMISSIONS = Object.freeze({
+export const PERMISSIONS = deepFreeze({
   'client.write': { area: 'negocios', label: 'criar e editar cliente', actors: OWNERS },
   'deal.create': { area: 'negocios', label: 'criar negócio', actors: OWNERS },
   'deal.general': { area: 'negocios', label: 'editar os campos gerais do negócio', actors: OWNERS },
@@ -59,7 +68,9 @@ function eventLabel(rule) {
 export function allowedFor(actor) {
   const out = { negocios: [], dinheiro: [], infra: [] };
   for (const entry of Object.values(PERMISSIONS)) {
-    if (entry.rules) { if (entry.rules[actor]) out[entry.area].push(eventLabel(entry.rules[actor])); } else if (entry.actors.includes(actor)) out[entry.area].push(entry.label);
+    const rule = entry.rules?.[actor];
+    if (rule) out[entry.area].push(eventLabel(rule));
+    else if (entry.actors?.includes(actor)) out[entry.area].push(entry.label);
   }
   return out;
 }
