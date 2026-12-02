@@ -102,8 +102,9 @@ export const EVENT_KIND_LABELS = Object.freeze({
   incidente: 'Incidente',
 });
 
+// A sessão do navegador grava como `joao`: o dono pediu "Jota" como nome dele em toda a área Negócios.
 const ACTOR_LABELS = Object.freeze({
-  joao: 'João',
+  joao: 'Jota',
   ana: 'A.N.A.',
   argos: 'Argos',
   midas: 'Midas',
@@ -112,8 +113,12 @@ const ACTOR_LABELS = Object.freeze({
   alfred: 'Alfred',
 });
 
-export function actorLabel(actor) {
-  if (!actor) return '';
+/**
+ * Nome de quem gravou, o mesmo na linha do tempo, na Atividade e no filtro. Autor desconhecido sai como
+ * veio; ausente devolve `fallback` (vazio por padrão).
+ */
+export function actorLabel(actor, fallback = '') {
+  if (!actor) return fallback;
   return ACTOR_LABELS[actor] || String(actor);
 }
 

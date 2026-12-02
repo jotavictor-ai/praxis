@@ -11,14 +11,11 @@ import { fortalezaAddDays, fortalezaDateKey } from './dates.js';
 /** Tamanho da página pedida à API e quantas linhas cada "Ver mais" acrescenta. */
 export const ACTIVITY_PAGE_SIZE = 10;
 
-/** Ordem dos autores no filtro. A sessão do navegador grava como `joao`: na tela, "Você". */
+/** Ordem dos autores no filtro. A sessão do navegador grava como `joao` ("Jota", pelo `actorLabel`). */
 export const ACTIVITY_ACTORS = Object.freeze(['ana', 'alfred', 'midas', 'argos', 'seneca', 'athena', 'joao']);
 
-/** Quem gravou, com o nome que a tela usa. Autor ausente vira "Alguém" (nunca linha sem sujeito). */
-export function activityActorLabel(actor) {
-  if (actor === 'joao') return 'Você';
-  return actorLabel(actor) || 'Alguém';
-}
+/** Autor ausente na Atividade: "Alguém" (nunca linha sem sujeito). */
+export const ACTIVITY_NO_ACTOR = 'Alguém';
 
 const TIME_ZONE = 'America/Fortaleza';
 
@@ -89,7 +86,7 @@ export function activityFilterOptions(items, selected = null) {
   const others = [...seen].filter((actor) => !ACTIVITY_ACTORS.includes(actor)).sort();
   return [
     { actor: null, label: 'Todos' },
-    ...[...known, ...others].map((actor) => ({ actor, label: activityActorLabel(actor) })),
+    ...[...known, ...others].map((actor) => ({ actor, label: actorLabel(actor, ACTIVITY_NO_ACTOR) })),
   ];
 }
 

@@ -27,6 +27,7 @@ import {
   businessErrorCode,
   isRevisionConflict,
   describeEvent,
+  actorLabel,
   formatDueDate,
   opportunityColumns,
   countKnownDeals,
@@ -182,8 +183,19 @@ test('linha do tempo: troca de estágio sai com rótulos e o autor pelo nome', (
   const withNote = describeEvent({ kind: 'estagio', summary: 'Fechou na reunião', payload_json: '{"from":"negociacao","to":"implantacao"}' });
   assert.deepEqual(withNote, { label: 'Estágio', text: 'Fechou na reunião', detail: 'Negociação → Implantação' });
   assert.deepEqual(describeEvent({ kind: 'nota', summary: 'Ligar na sexta' }), { label: 'Nota', text: 'Ligar na sexta', detail: null });
-  assert.equal(describeEvent({ kind: 'dinheiro', summary: 'Dinheiro alterado por joao: mensalidade' }).text, 'Dinheiro alterado por João: mensalidade');
+  assert.equal(describeEvent({ kind: 'dinheiro', summary: 'Dinheiro alterado por joao: mensalidade' }).text, 'Dinheiro alterado por Jota: mensalidade');
   assert.equal(describeEvent({ kind: 'estagio', summary: 'x', payload_json: 'quebrado' }).text, 'x');
+});
+
+test('autor: o dono (sessão, joao) é "Jota" em toda a área; agentes pelo nome; ausente usa o reserva', () => {
+  assert.equal(actorLabel('joao'), 'Jota');
+  assert.deepEqual(['ana', 'alfred', 'midas', 'argos', 'seneca', 'athena'].map((actor) => actorLabel(actor)),
+    ['A.N.A.', 'Alfred', 'Midas', 'Argos', 'Sêneca', 'Athena']);
+  assert.equal(actorLabel('hermes'), 'hermes');
+  assert.equal(actorLabel(null), '');
+  assert.equal(actorLabel('', 'Alguém'), 'Alguém');
+  assert.equal(actorLabel(undefined, 'Alguém'), 'Alguém');
+  assert.equal(actorLabel('joao', 'Alguém'), 'Jota');
 });
 
 test('data de retorno curta, com ano só quando muda', () => {

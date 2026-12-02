@@ -3,9 +3,10 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
 import { SectionLoadError, SectionLoading } from '@/components/shared/SectionRead';
+import { actorLabel } from '@/lib/business';
 import {
+  ACTIVITY_NO_ACTOR,
   ACTIVITY_PAGE_SIZE,
-  activityActorLabel,
   activityEntity,
   activityFilterOptions,
   activitySummary,
@@ -87,7 +88,7 @@ function ActivityRow({ item, now, hidden, onOpenDeal, onOpenClient }) {
         )}
       >
         <span className="col-start-1 row-start-1 min-w-0 truncate text-[13px]">
-          <span className="font-semibold text-stone-100" data-testid="atividade-autor">{activityActorLabel(item.actor)}</span>
+          <span className="font-semibold text-stone-100" data-testid="atividade-autor">{actorLabel(item.actor, ACTIVITY_NO_ACTOR)}</span>
           <span className="text-muted-foreground"> · {summary.label}</span>
         </span>
         <span className="col-start-2 row-start-1 whitespace-nowrap text-right text-xs tabular-nums text-muted-foreground lg:col-start-4">
@@ -168,7 +169,7 @@ export default function ActivityBlock({ hidden, onOpenDeal, onOpenClient }) {
       ? <SectionLoadError what="a atividade" read={currentRead} testId="atividade-filtro-erro" className="bg-transparent" />
       : <RowsLoading />;
   } else if (!items.length) {
-    list = <p className="py-2 text-sm text-muted-foreground" data-testid="atividade-vazia">Nada de {activityActorLabel(actor)} por aqui.</p>;
+    list = <p className="py-2 text-sm text-muted-foreground" data-testid="atividade-vazia">Nada de {actorLabel(actor, ACTIVITY_NO_ACTOR)} por aqui.</p>;
   } else {
     list = (
       <ul className="divide-y divide-white/[0.06]" data-testid="atividade-lista" aria-busy={current.isFetching || undefined}>

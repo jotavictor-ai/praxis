@@ -1,6 +1,6 @@
 // Negócios › Atividade (Mission Control, fase 5B): bloco Atividade na visão geral e os acabamentos da QA
 // (resumo longo do Pior agora, "sem horas" na margem, mês fora da URL ao trocar de aba, botão Fechar).
-// Parte de banco vazio e cria a própria massa com autores diferentes: a sessão (Você) e a chave de agente
+// Parte de banco vazio e cria a própria massa com autores diferentes: a sessão (Jota) e a chave de agente
 // da pilha com X-Praxis-Actor ana, alfred e midas, cada um no que a matriz deixa gravar, e o Argos no
 // lote de infra. Grava dados, então roda só na pilha descartável:
 //   npm run build && node scripts/e2e-local-stack.mjs -- npx playwright test e2e/negocios-atividade.spec.js
@@ -77,7 +77,7 @@ async function openSession(browser, size, { path: target = '/negocios', before }
   return { context, page, consoleErrors };
 }
 
-/** Gravação pela sessão do navegador (autor joao, "Você" na tela). */
+/** Gravação pela sessão do navegador (autor joao, "Jota" na tela). */
 async function api(page, method, url, data) {
   const res = await page.request.fetch(url, { method, data });
   expect(res.ok(), `${method} ${url} → ${res.status()} ${await res.text()}`).toBeTruthy();
@@ -185,7 +185,7 @@ test('banco vazio: sem nenhuma gravação o bloco Atividade não aparece', async
 
 test('massa com quatro autores: cada linha com o autor certo, o resumo, o registro e quando', async ({ browser }) => {
   const { context, page, consoleErrors } = await openSession(browser, PHONE);
-  // Sessão: cliente e o cardápio (dois "criado" do João).
+  // Sessão: cliente e o cardápio (dois "criado" do Jota).
   const client = await api(page, 'POST', '/api/business/clients', { name: CLIENT, kind: 'empresa', status: 'ativo' });
   const menu = await api(page, 'POST', '/api/business/deals', {
     slug: 'cardapio-bom-pao', title: MENU, type: 'projeto', category: 'site', stage: 'potencial', client_id: client.id,
@@ -209,7 +209,7 @@ test('massa com quatro autores: cada linha com o autor certo, o resumo, o regist
   await expect(rows(page)).toHaveCount(7);
   const lines = await readRows(page);
   expect(lines.map((line) => line.actor)).toEqual(['midas', 'alfred', 'alfred', 'ana', 'ana', 'joao', 'joao']);
-  expect(lines.map((line) => line.who)).toEqual(['Midas', 'Alfred', 'Alfred', 'A.N.A.', 'A.N.A.', 'Você', 'Você']);
+  expect(lines.map((line) => line.who)).toEqual(['Midas', 'Alfred', 'Alfred', 'A.N.A.', 'A.N.A.', 'Jota', 'Jota']);
   expect(lines[0].text).toContain('Dinheiro alterado por Midas: mensalidade');
   expect(lines[0].text).toContain(AGENT);
   expect(lines[1].text).toContain(ALFRED_DECISION);
@@ -223,7 +223,7 @@ test('massa com quatro autores: cada linha com o autor certo, o resumo, o regist
   // Poucos itens: nada de "Ver mais".
   await expect(block(page).getByTestId('atividade-ver-mais')).toHaveCount(0);
   // Chips: Todos e só quem aparece, na ordem da tela.
-  await expect(block(page).getByTestId('atividade-filtro').getByRole('button')).toHaveText(['Todos', 'A.N.A.', 'Alfred', 'Midas', 'Você']);
+  await expect(block(page).getByTestId('atividade-filtro').getByRole('button')).toHaveText(['Todos', 'A.N.A.', 'Alfred', 'Midas', 'Jota']);
   await expect(chip(page, 'Todos')).toHaveAttribute('aria-pressed', 'true');
   expect(consoleErrors, 'zero erro de console').toEqual([]);
   await context.close();
@@ -244,9 +244,9 @@ test('filtro por agente refaz a consulta na API e mostra só aquele autor', asyn
   // Os chips continuam todos: filtrar não esconde os outros autores.
   await expect(block(page).getByTestId('atividade-filtro').getByRole('button')).toHaveCount(5);
 
-  await chip(page, 'Você').click();
+  await chip(page, 'Jota').click();
   await expect(rows(page)).toHaveCount(2);
-  expect((await readRows(page)).every((line) => line.who === 'Você')).toBe(true);
+  expect((await readRows(page)).every((line) => line.who === 'Jota')).toBe(true);
   expect(seen.some((q) => q.actor === 'joao' && q.limit === '10')).toBe(true);
 
   await chip(page, 'Todos').click();

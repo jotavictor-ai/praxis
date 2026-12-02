@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { actorLabel } from './business.js';
 import {
   ACTIVITY_PAGE_SIZE,
-  activityActorLabel,
+  ACTIVITY_NO_ACTOR,
   activityEntity,
   activityFilterOptions,
   activitySummary,
@@ -16,17 +17,18 @@ import {
 const at = (iso) => Date.parse(iso);
 const item = (id, actor = 'ana', createdAt = '2026-12-02T15:00:00.000Z', extra = {}) => ({ id, actor, created_at: createdAt, kind: 'nota', summary: `Nota ${id}`, ...extra });
 
-test('autor: nome da tela para cada agente; a sessão é "Você"; ausente nunca fica sem sujeito', () => {
-  assert.equal(activityActorLabel('ana'), 'A.N.A.');
-  assert.equal(activityActorLabel('alfred'), 'Alfred');
-  assert.equal(activityActorLabel('midas'), 'Midas');
-  assert.equal(activityActorLabel('argos'), 'Argos');
-  assert.equal(activityActorLabel('seneca'), 'Sêneca');
-  assert.equal(activityActorLabel('athena'), 'Athena');
-  assert.equal(activityActorLabel('joao'), 'Você');
-  assert.equal(activityActorLabel(null), 'Alguém');
-  assert.equal(activityActorLabel(''), 'Alguém');
-  assert.equal(activityActorLabel('hermes'), 'hermes');
+test('autor: a Atividade usa o mesmo rótulo da linha do tempo ("Jota"); ausente nunca fica sem sujeito', () => {
+  const label = (actor) => actorLabel(actor, ACTIVITY_NO_ACTOR);
+  assert.equal(label('ana'), 'A.N.A.');
+  assert.equal(label('alfred'), 'Alfred');
+  assert.equal(label('midas'), 'Midas');
+  assert.equal(label('argos'), 'Argos');
+  assert.equal(label('seneca'), 'Sêneca');
+  assert.equal(label('athena'), 'Athena');
+  assert.equal(label('joao'), 'Jota');
+  assert.equal(label(null), 'Alguém');
+  assert.equal(label(''), 'Alguém');
+  assert.equal(label('hermes'), 'hermes');
 });
 
 test('quando: hoje com a hora falada, ontem e data curta, no fuso de Fortaleza com relógio injetado', () => {
@@ -75,7 +77,7 @@ test('filtro: "Todos" e só os autores da lista carregada, na ordem da tela', ()
     { actor: 'ana', label: 'A.N.A.' },
     { actor: 'alfred', label: 'Alfred' },
     { actor: 'midas', label: 'Midas' },
-    { actor: 'joao', label: 'Você' },
+    { actor: 'joao', label: 'Jota' },
   ]);
   // Um autor só: filtro não tem o que separar.
   assert.deepEqual(activityFilterOptions([item('1', 'ana'), item('2', 'ana')]), []);

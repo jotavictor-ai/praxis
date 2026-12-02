@@ -272,7 +272,8 @@ test('registra nota e ela aparece na linha do tempo com autor e data', async ({ 
   const timeline = sheet(page).getByTestId('linha-do-tempo');
   const line = timeline.locator('li').filter({ hasText: NOTE });
   await expect(line).toContainText('Nota');
-  await expect(line).toContainText('João');
+  await expect(line).toContainText('Jota');
+  await expect(line).not.toContainText('João');
   await expect(line).toContainText(/\d{2}\/\d{2}/);
   await expect(sheet(page).getByLabel('Registrar nota')).toHaveValue('');
   await context.close();
