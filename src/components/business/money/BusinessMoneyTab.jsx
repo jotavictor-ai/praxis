@@ -71,10 +71,10 @@ function SecondaryStrip({ summary, month, today, hidden }) {
         <p className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-xs font-medium text-muted-foreground">
           <span>A receber, ainda não entrou</span>
           {position ? (
-            <span className="tabular-nums text-stone-300" data-testid="dinheiro-a-receber-hoje">
+            <>
               <span className="sr-only">, </span>
-              {position}
-            </span>
+              <span className="tabular-nums text-stone-300" data-testid="dinheiro-a-receber-hoje">{position}</span>
+            </>
           ) : null}
         </p>
         <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">

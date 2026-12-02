@@ -500,8 +500,15 @@ for (const size of SIZES) {
         await expect(panel(page)).not.toContainText('R$');
       }
       if (item.id === 'visao') {
-        await expect(page.getByTestId('visao-dinheiro')).toHaveAttribute('data-reading', 'value');
-        await expect(page.getByTestId('visao-dinheiro')).not.toContainText('R$');
+        const money = page.getByTestId('visao-dinheiro');
+        await expect(money).toHaveAttribute('data-reading', 'value');
+        // Sem parcela nem custo: recebido, custos e resultado ficam sem dado, nunca R$ 0.
+        for (const key of ['recebido', 'custos', 'resultado']) {
+          await expect(money.getByTestId(`dinheiro-numero-${key}`)).toHaveAttribute('data-reading', 'none');
+          await expect(money.getByTestId(`dinheiro-numero-${key}`)).not.toContainText('R$');
+        }
+        // Em operação só há produto próprio sem mensalidade: não falta número, a receita recorrente é zero de verdade.
+        await expect(money.getByTestId('dinheiro-numero-recorrente')).toHaveText(/^Receita recorrente contratadaR\$\s?0,00nenhuma mensalidade em operação$/);
         await expect(page.getByTestId('visao-infra')).toContainText('Sem leitura');
       }
       if (item.id === 'portfolio') await expect(panel(page)).toContainText(MAIN_EDITED);

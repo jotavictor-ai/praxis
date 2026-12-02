@@ -30,6 +30,8 @@ const CDL = 'CDL Balsas E2E';
 const AGENTE = 'Agente de atendimento';
 const SITE = 'Site institucional';
 const CEDELITO = 'Cedelito';
+const CATALOGO = 'Catálogo próprio';
+const TODAY_SHORT = `${TODAY.slice(8, 10)}/${TODAY.slice(5, 7)}`;
 
 test.skip(!LOCAL, 'Grava dados: rode pela pilha local (scripts/e2e-local-stack.mjs).');
 test.describe.configure({ mode: 'serial' });
@@ -463,6 +465,11 @@ test('mês pela URL: mês inválido cai no atual, setas trocam o mês e o voltar
   await expect(page.getByTestId('parcelas-recebidas')).toContainText(`Nada recebido em ${monthName(PREV)}.`);
   await expect(number(page, 'recebido')).toContainText('R$ 0,00');
   await expect(picker.getByRole('button', { name: `Voltar para ${monthName(MONTH)}` })).toBeVisible();
+  // A receber e o atrasado não são do mês escolhido: são a situação de hoje, e a faixa diz a data.
+  const receivable = page.getByTestId('dinheiro-a-receber');
+  await expect(receivable.getByTestId('dinheiro-a-receber-hoje')).toHaveText(`hoje, ${TODAY_SHORT}`);
+  await expect(receivable).toContainText('R$ 2.300,00');
+  await expect(page.getByTestId('dinheiro-atrasado')).toContainText('R$ 1.500,00');
 
   await page.goto('/negocios?aba=dinheiro&mes=2026-13');
   await expect(picker).toContainText(monthLabel(MONTH));
@@ -483,8 +490,10 @@ test('mês pela URL: mês inválido cai no atual, setas trocam o mês e o voltar
   await expect(page).toHaveURL(/\/negocios\?aba=dinheiro$/);
   await expect(picker).toContainText(monthLabel(MONTH));
   await expect(number(page, 'recebido')).toContainText('R$ 4.000,00');
+  await expect(page.getByTestId('dinheiro-a-receber-hoje')).toHaveCount(0);
   await page.goBack();
   await expect(picker).toContainText(monthLabel(NEXT));
+  await expect(page.getByTestId('dinheiro-a-receber-hoje')).toHaveText(`hoje, ${TODAY_SHORT}`);
   expect(await page.evaluate(() => window.__semRecarga)).toBe(true);
   await context.close();
 });
@@ -502,6 +511,44 @@ test('bloco da visão geral com dado: quatro números, atrasado e caminho para a
   await block.getByRole('button', { name: 'Abrir Dinheiro' }).click();
   await expect(tab(page, 'Dinheiro')).toHaveAttribute('aria-selected', 'true');
   await expect(page).toHaveURL(/aba=dinheiro/);
+  await context.close();
+});
+
+test('produto próprio em operação sem mensalidade não deixa a receita recorrente sem dado', async ({ browser }) => {
+  const { context, page } = await openSession(browser, DESKTOP);
+  await api(page, 'POST', '/api/business/deals', {
+    slug: 'catalogo-e2e', title: CATALOGO, type: 'produto_proprio', category: 'software', stage: 'operacao',
+  });
+  await midas(page, {
+    costs: [{ key: 'catalogo-e2e-hospedagem', name: 'Hospedagem do catálogo', amount_cents: 2500, cadence: 'mensal', category: 'infra', allocations: [{ deal_slug: 'catalogo-e2e', share_bps: 10000 }] }],
+  });
+  await page.reload();
+  const recurring = number(page, 'recorrente');
+  await expect(recurring).toHaveAttribute('data-reading', 'value');
+  await expect(recurring).toContainText('R$ 1.500,00');
+  await expect(recurring).toContainText('por mês, em operação');
+  await expect(recurring).not.toContainText('sem dado');
+  // Na margem, o produto próprio não tem contrato recorrente: a margem é o custo dele, negativa.
+  const own = page.getByTestId('margem-linha').filter({ hasText: CATALOGO });
+  await expect(own.getByTestId('margem-mensalidade')).toHaveText('sem contrato');
+  await expect(own.getByTestId('margem-valor')).toContainText('−R$ 25,00');
+  await expect(own.getByTestId('margem-valor')).not.toContainText('sem dado');
+
+  // Negócio de cliente em operação sem mensalidade continua deixando a receita sem dado, com o motivo.
+  const rede = (await api(page, 'GET', '/api/business/clients')).find((client) => client.name === REDE);
+  const support = await api(page, 'POST', '/api/business/deals', {
+    slug: 'suporte-e2e', title: 'Suporte mensal', type: 'servico_recorrente', category: 'outro', stage: 'operacao', client_id: rede.id,
+  });
+  await page.reload();
+  await expect(recurring).toHaveAttribute('data-reading', 'none');
+  await expect(recurring).toContainText('sem dado');
+  await expect(recurring).toContainText('1 negócio de cliente em operação sem mensalidade');
+  await expect(page.getByTestId('margem-linha').filter({ hasText: 'Suporte mensal' }).getByTestId('margem-valor')).toContainText('sem mensalidade');
+
+  // Encerrado, sai da conta e a receita volta a ter valor (o resto do arquivo segue com a massa de antes).
+  await api(page, 'POST', `/api/business/deals/${support.id}/stage`, { stage: 'encerrado', expected_revision: support.revision });
+  await page.reload();
+  await expect(recurring).toContainText('R$ 1.500,00');
   await context.close();
 });
 

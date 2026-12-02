@@ -283,6 +283,48 @@ test('Ver mais traz a página seguinte pelo cursor, sem repetir item, e some qua
   await context.close();
 });
 
+test('chip de autor que só tem gravação na segunda página aparece pela sondagem e filtra', async ({ browser }) => {
+  // Depois das 8 notas extras, a primeira página (10) não tem nenhuma gravação do Jota: as duas dele estão na segunda.
+  const { context, page } = await openSession(browser, DESKTOP);
+  const seen = watchActivity(page);
+  await page.reload();
+  await expect(rows(page)).toHaveCount(10);
+  expect((await readRows(page)).some((line) => line.actor === 'joao'), 'primeira página sem o Jota').toBe(false);
+  // Todo autor com gravação ganha chip; quem não tem (Argos, Sêneca, Athena) não ganha.
+  await expect(block(page).getByTestId('atividade-filtro').getByRole('button')).toHaveText(['Todos', 'A.N.A.', 'Alfred', 'Midas', 'Jota']);
+  const probes = seen.filter((q) => q.limit === '1');
+  expect(probes.map((q) => q.actor).sort(), 'uma sondagem por autor conhecido').toEqual(['alfred', 'ana', 'argos', 'athena', 'joao', 'midas', 'seneca']);
+  expect(probes.every((q) => !q.before)).toBe(true);
+
+  await chip(page, 'Jota').click();
+  await expect(block(page)).toHaveAttribute('data-actor', 'joao');
+  await expect(rows(page)).toHaveCount(2);
+  expect((await readRows(page)).map((line) => line.who)).toEqual(['Jota', 'Jota']);
+  await context.close();
+});
+
+test('a sondagem não segura o bloco: sem resposta ou com falha, vale a lista carregada', async ({ browser }) => {
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  const { context, page, consoleErrors } = await openSession(browser, PHONE, {
+    before: (p) => p.route('**/api/business/activity**', async (route) => {
+      if (new URL(route.request().url()).searchParams.get('limit') !== '1') return route.fallback();
+      await held;
+      return route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"internal_error","message":"e2e"}' });
+    }),
+  });
+  // Sondagem presa: as linhas e os chips da página carregada já estão na tela.
+  await expect(rows(page)).toHaveCount(10);
+  await expect(block(page).getByTestId('atividade-filtro').getByRole('button')).toHaveText(['Todos', 'A.N.A.', 'Alfred', 'Midas']);
+  // Sondagem falhou: continua o comportamento de antes, sem erro no bloco.
+  release();
+  await expect.poll(() => consoleErrors.filter((text) => /status of 500/.test(text)).length).toBeGreaterThan(0);
+  await expect(block(page).getByTestId('atividade-filtro').getByRole('button')).toHaveText(['Todos', 'A.N.A.', 'Alfred', 'Midas']);
+  await expect(rows(page)).toHaveCount(10);
+  await expect(page.getByTestId('visao-atividade-erro')).toHaveCount(0);
+  await context.close();
+});
+
 test('tocar no negócio ou no cliente da linha abre o detalhe', async ({ browser }) => {
   const { context, page } = await openSession(browser, PHONE);
   // Depois das notas extras, a troca de estágio está na segunda página.
@@ -291,6 +333,10 @@ test('tocar no negócio ou no cliente da linha abre o detalhe', async ({ browser
   await stageRow.getByRole('button').click();
   await expect(sheet(page).getByRole('heading', { name: MENU })).toBeVisible();
   await expect(sheet(page).getByTestId('detalhe-estagio')).toContainText('Negociação');
+  // A linha do tempo usa o mesmo nome da Atividade para o dono: "Jota", nunca "João" nem "Você".
+  const created = sheet(page).getByTestId('linha-do-tempo').locator('li').filter({ hasText: `Negócio criado: ${MENU}` });
+  await expect(created).toContainText('Jota');
+  await expect(sheet(page).getByTestId('linha-do-tempo')).not.toContainText(/João|Você/);
   await sheet(page).getByRole('button', { name: 'Fechar' }).click();
   await expect(sheet(page)).toHaveCount(0);
 
@@ -447,7 +493,9 @@ for (const size of SIZES) {
     await chip(page, 'Todos').click();
     await block(page).getByTestId('atividade-ver-mais').click();
     await expect(rows(page)).toHaveCount(15);
+    await expect(rows(page).last().getByTestId('atividade-autor')).toHaveText('Jota');
     await expectNoSidewaysScroll(page, `${size.name} ver mais`);
+    if (shoot) await shootBlock(page, path.join(PRINTS, `atividade-${size.name}-jota.png`));
     expect(await textTooCloseToEdges(page, '[data-testid="visao-atividade"]'), `${size.name} bloco aberto: texto a 10 px da borda`).toEqual([]);
 
     await rows(page).filter({ hasText: 'Potencial → Negociação' }).getByRole('button').click();
