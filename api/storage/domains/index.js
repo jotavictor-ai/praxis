@@ -18,6 +18,7 @@ import { DOMAINS as PHASE3 } from './phase3.js';
 import { DOMAINS as PHASE4 } from './phase4.js';
 import { DOMAINS as PHASE5 } from './phase5.js';
 import { DOMAINS as BUSINESS } from './business.js';
+import { DOMAINS as INFRA } from './infra.js';
 
 export const BUILT_IN = Object.freeze(['tasks', 'weeklyReviews', 'purchases']);
 
@@ -32,4 +33,4 @@ export function checkDomains(domains) {
   return Object.freeze([...domains]);
 }
 
-export const EXTRA_DOMAINS = checkDomains([...PHASE3, ...PHASE4, ...PHASE5, ...BUSINESS]);
+export const EXTRA_DOMAINS = checkDomains([...PHASE3, ...PHASE4, ...PHASE5, ...BUSINESS, ...INFRA]);

@@ -43,6 +43,7 @@ import { createFinanceRouter } from './routes/finance.js';
 import { initProjectsSchema, seedProjectsIfEmpty } from './projects.js';
 import { initContinuityGuidanceSchema } from './continuityGuidance.js';
 import { initBusinessSchema } from './lib/businessSchema.js';
+import { initInfraSchema } from './lib/infraSchema.js';
 import { createProjectsRouter } from './routes/projects.js';
 import { createBusinessRouter } from './routes/business.js';
 import { createBusinessService } from './services/business/index.js';
@@ -172,6 +173,7 @@ function prepareUserData(target, { personalSeeds }) {
   initDayRolloverSchema(target);
   // Mission Control (negócios): só cria as tabelas que faltam, nenhuma existente muda.
   initBusinessSchema(target);
+  initInfraSchema(target);
   if (personalSeeds) seedProjectsIfEmpty(target);
 }
 
