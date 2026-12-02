@@ -4,6 +4,7 @@ import { SectionHeader } from '@/components/layout/PraxisPage';
 import { opportunityColumns } from '@/lib/business';
 import { cn } from '@/lib/utils';
 import { ClientGroupHeader, DealCard, NoReadingBlock, OpportunityCard } from './BusinessBits';
+import InfraOverviewBlock from './infra/InfraOverviewBlock';
 
 export const MONEY_NO_READING = 'Os números entram quando o Midas começar a enviar.';
 export const INFRA_NO_READING = 'A saúde dos serviços entra quando o Argos começar a enviar.';
@@ -150,7 +151,7 @@ export default function BusinessOverview({ overview, today, hidden, onOpenDeal, 
 
       <section className="grid grid-cols-1 gap-3 md:grid-cols-2" aria-label="Dinheiro e Infra">
         <NoReadingBlock title="Dinheiro" sentence={MONEY_NO_READING} icon={Wallet} testId="visao-dinheiro" />
-        <NoReadingBlock title="Infra" sentence={INFRA_NO_READING} icon={Server} testId="visao-infra" />
+        <InfraOverviewBlock onGoTab={onGoTab} onOpenDeal={onOpenDeal} empty={<NoReadingBlock title="Infra" sentence={INFRA_NO_READING} icon={Server} testId="visao-infra" />} />
       </section>
     </div>
   );
