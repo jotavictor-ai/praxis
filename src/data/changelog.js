@@ -17,7 +17,7 @@ export const changelog = [
       'Oportunidades ficam separadas por estágio: Potencial, Prospecção e Negociação.',
       'Negócio ligado a uma frente mostra o próximo passo dela.',
       'Abrir um negócio mostra escopo, combinado, links e a linha do tempo.',
-      'Dinheiro e Infra aparecem como Sem leitura até os números começarem a chegar.',
+      'A aba Infra mostra a saúde dos serviços e o que cada falha afeta. Dinheiro fica como Sem leitura até os números chegarem.',
     ],
   },
   {

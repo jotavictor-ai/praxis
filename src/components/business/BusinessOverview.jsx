@@ -149,7 +149,7 @@ export default function BusinessOverview({ overview, today, hidden, onOpenDeal, 
         <OpportunitiesPreview overview={overview} today={today} hidden={hidden} onOpenDeal={onOpenDeal} />
       </section>
 
-      <section className="grid grid-cols-1 gap-3 md:grid-cols-2" aria-label="Dinheiro e Infra">
+      <section className="grid grid-cols-1 items-start gap-3 md:grid-cols-2" aria-label="Dinheiro e Infra">
         <NoReadingBlock title="Dinheiro" sentence={MONEY_NO_READING} icon={Wallet} testId="visao-dinheiro" />
         <InfraOverviewBlock onGoTab={onGoTab} onOpenDeal={onOpenDeal} empty={<NoReadingBlock title="Infra" sentence={INFRA_NO_READING} icon={Server} testId="visao-infra" />} />
       </section>
