@@ -245,7 +245,7 @@ export function needsMoneyConfirmation(deal) {
 export const REVISION_CHANGED = 'REVISION_CHANGED';
 
 const ERROR_MESSAGES = Object.freeze({
-  REVISION_CHANGED: 'Este registro mudou em outro lugar. Os dados foram recarregados e o que você digitou continua aqui: confira e salve de novo.',
+  REVISION_CHANGED: 'Este registro mudou em outro lugar. Os dados foram recarregados e o que você digitou ficou aqui: confira e salve de novo.',
   SLUG_TAKEN: 'Já existe um registro com esse nome. Use um nome um pouco diferente.',
   MONEY_CONFIRMED: 'Estes valores já foram confirmados e não mudam por aqui.',
   ACTOR_REQUIRED: 'A gravação foi recusada porque o autor não foi identificado.',
