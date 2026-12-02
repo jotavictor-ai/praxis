@@ -4,6 +4,7 @@ import { SectionHeader } from '@/components/layout/PraxisPage';
 import { opportunityColumns } from '@/lib/business';
 import { cn } from '@/lib/utils';
 import { ClientGroupHeader, DealCard, NoReadingBlock, OpportunityCard } from './BusinessBits';
+import ActivityBlock from './activity/ActivityBlock';
 import InfraOverviewBlock from './infra/InfraOverviewBlock';
 import BusinessMoneyBlock from './money/BusinessMoneyBlock';
 
@@ -154,6 +155,8 @@ export default function BusinessOverview({ overview, today, hidden, onOpenDeal, 
         <BusinessMoneyBlock hidden={hidden} onGoTab={onGoTab} noReading={<NoReadingBlock title="Dinheiro" sentence={MONEY_NO_READING} icon={Wallet} testId="visao-dinheiro" />} />
         <InfraOverviewBlock onGoTab={onGoTab} onOpenDeal={onOpenDeal} empty={<NoReadingBlock title="Infra" sentence={INFRA_NO_READING} icon={Server} testId="visao-infra" />} />
       </section>
+
+      <ActivityBlock hidden={hidden} onOpenDeal={onOpenDeal} onOpenClient={onOpenClient} />
     </div>
   );
 }

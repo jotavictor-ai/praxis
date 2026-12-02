@@ -5,7 +5,7 @@
 // seguinte quando o que já chegou acabou. Aqui ficam o nome de quem gravou, o "quando" com relógio
 // injetado e fuso de Fortaleza, os autores do filtro, a junção das páginas e o resumo de tela.
 
-import { actorLabel, describeEvent, formatDueDate, STAGES } from './business.js';
+import { MONEY_MASK, actorLabel, describeEvent, formatDueDate, STAGES } from './business.js';
 import { fortalezaAddDays, fortalezaDateKey } from './dates.js';
 
 /** Tamanho da página pedida à API e quantas linhas cada "Ver mais" acrescenta. */
@@ -52,9 +52,10 @@ const AUTO_STAGE = /^De ([a-z_]+) para ([a-z_]+)$/;
 /**
  * Resumo de tela de um item. A troca de estágio sem nota chega como "De negociacao para implantacao"
  * (a atividade não traz o payload): vira "Negociação → Implantação", como na linha do tempo.
- * O resto passa pela mesma regra da linha do tempo (dinheiro cita o autor pelo nome).
+ * O resto passa pela mesma regra da linha do tempo (dinheiro cita o autor pelo nome). Com valores
+ * ocultos, valor em reais escrito no resumo também some.
  */
-export function activitySummary(item) {
+export function activitySummary(item, hidden = false) {
   const summary = String(item?.summary ?? '').trim();
   let payload = null;
   if (item?.kind === 'estagio') {
@@ -62,7 +63,15 @@ export function activitySummary(item) {
     if (match && STAGES.includes(match[1]) && STAGES.includes(match[2])) payload = { from: match[1], to: match[2] };
   }
   const view = describeEvent({ kind: item?.kind, summary, payload });
-  return { label: view.label, text: view.text || 'Sem resumo' };
+  return { label: view.label, text: maskMoneyText(view.text, hidden) || 'Sem resumo' };
+}
+
+const MONEY_IN_TEXT = /R\$\s?\d[\d.]*(?:,\d{1,2})?/g;
+
+/** Com valores ocultos, todo "R$ 1.500,00" escrito num resumo livre vira a máscara. */
+export function maskMoneyText(text, hidden) {
+  const value = String(text ?? '');
+  return hidden ? value.replace(MONEY_IN_TEXT, MONEY_MASK) : value;
 }
 
 /**

@@ -8,6 +8,7 @@ import {
   activitySummary,
   activityWhen,
   activityWindow,
+  maskMoneyText,
   mergeActivityPages,
   nextActivityCursor,
 } from './businessActivity.js';
@@ -56,6 +57,15 @@ test('resumo: troca de estágio automática ganha os rótulos; nota e dinheiro s
   assert.deepEqual(activitySummary({ kind: 'dinheiro', summary: 'Dinheiro alterado por alfred: mensalidade' }), { label: 'Dinheiro', text: 'Dinheiro alterado por Alfred: mensalidade' });
   assert.deepEqual(activitySummary({ kind: 'nota', summary: '  Pediu retorno  ' }), { label: 'Nota', text: 'Pediu retorno' });
   assert.deepEqual(activitySummary({ kind: 'nota', summary: '' }), { label: 'Nota', text: 'Sem resumo' });
+});
+
+test('valores ocultos: reais escritos no resumo livre viram a máscara', () => {
+  assert.equal(maskMoneyText('Pagou R$ 1.500,00 e falta R$300', true), 'Pagou R$ ••••• e falta R$ •••••');
+  assert.equal(maskMoneyText('Pagou R$ 1.500,00', false), 'Pagou R$ 1.500,00');
+  assert.equal(maskMoneyText('Sem valor nenhum', true), 'Sem valor nenhum');
+  assert.equal(maskMoneyText(null, true), '');
+  assert.deepEqual(activitySummary({ kind: 'dinheiro', summary: 'Recebeu R$ 900,50 da entrada' }, true), { label: 'Dinheiro', text: 'Recebeu R$ ••••• da entrada' });
+  assert.deepEqual(activitySummary({ kind: 'dinheiro', summary: 'Recebeu R$ 900,50 da entrada' }), { label: 'Dinheiro', text: 'Recebeu R$ 900,50 da entrada' });
 });
 
 test('filtro: "Todos" e só os autores da lista carregada, na ordem da tela', () => {

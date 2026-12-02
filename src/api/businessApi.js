@@ -26,5 +26,6 @@ export const businessApiModule = (request) => ({
       list: (params = {}) => request(`/api/business/events${query(params)}`),
       create: (data) => request('/api/business/events', { method: 'POST', body: JSON.stringify(data) }),
     },
+    activity: (params = {}) => request(`/api/business/activity${query(params)}`),
   },
 });
