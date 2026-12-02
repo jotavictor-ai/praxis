@@ -7,8 +7,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import Database from 'better-sqlite3';
 import { startSandboxApi } from './test-support/sandboxApi.mjs';
+import { createTestDb } from './test-support/helpers.mjs';
+import { createStorage } from './storage/index.js';
+import { createSqliteDriver } from './storage/sqlite/driver.js';
+import { initBusinessSchema } from './lib/businessSchema.js';
+import { initInfraSchema } from './lib/infraSchema.js';
+import { createBusinessService } from './services/business/index.js';
+import { createInfraService } from './services/infra/index.js';
 
 const PASS_A = `a-${Math.random().toString(36).slice(2)}-senha`;
 const PASS_B = `b-${Math.random().toString(36).slice(2)}-senha`;
@@ -308,10 +316,235 @@ test('infra pela API: envio do Argos, autor, tudo ou nada, limites, concorrênci
     }
   });
 
-  await t.test('segunda conta não alcança os monitores da primeira', async () => {
+  await t.test('visão de infra: estado, idade, impacto e pior item pela API', async () => {
+    assert.equal((await call('GET', '/api/infra/overview')).status, 401, 'anônimo');
+    const res = await call('GET', '/api/infra/overview', { key: API_KEY });
+    assert.equal(res.status, 200, res.text);
+    const o = res.json;
+    assert.equal(o.available, true);
+    assert.ok(!Number.isNaN(Date.parse(o.generated_at)));
+    assert.deepEqual(o.groups.map((g) => g.kind), ['servidor', 'agente', 'site', 'backup']);
+    const card = (key) => o.groups.flatMap((g) => g.monitors).find((m) => m.key === key);
+    assert.equal(card('agente:rise').state, 'falha');
+    assert.equal(card('agente:rise').summary, 'gateway fora');
+    assert.equal(card('agente:folha').state, 'sem_leitura');
+    assert.equal(card('agente:folha').stale, false);
+    assert.equal(card('servidor:hermes').state, 'atencao');
+    assert.deepEqual(card('agente:rise').deals.map((d) => [d.slug, d.client?.slug]), [['site-cdl', 'rede-vidal']]);
+    assert.deepEqual(card('agente:rise').impact.monitors.map((m) => m.key), ['agente:folha']);
+    assert.deepEqual(card('agente:rise').impact.clients.map((c) => c.slug), ['rede-vidal']);
+    assert.equal(o.worst.key, 'agente:rise');
+    assert.equal(o.counts.falha, 1);
+  });
+
+  await t.test('lista de monitores: todos com o estado, filtro por negócio (id ou slug)', async () => {
+    const all = await call('GET', '/api/infra/monitors', { cookie: A });
+    assert.equal(all.status, 200, all.text);
+    assert.deepEqual(all.json.map((m) => m.key), ['servidor:hermes', 'agente:folha', 'agente:rise', 'site:cdl-balsas', 'backup:praxis']);
+    assert.ok(all.json.every((m) => m.active === 1 && m.sort_order === null && typeof m.state === 'string'));
+    const byDeal = await call('GET', '/api/infra/monitors?deal=rise', { cookie: A });
+    assert.deepEqual(byDeal.json.map((m) => m.key), ['site:cdl-balsas', 'backup:praxis']);
+    assert.deepEqual((await call('GET', `/api/infra/monitors?deal=${site.json.id}`, { cookie: A })).json.map((m) => m.key), ['agente:rise', 'site:cdl-balsas']);
+    assert.deepEqual((await call('GET', '/api/infra/monitors?deal=nao-existe', { cookie: A })).json, []);
+  });
+
+  await t.test('histórico de um monitor: padrão 30, máximo 200, mais recentes primeiro', async () => {
+    const res = await call('GET', '/api/infra/monitors/site:cdl-balsas/readings', { key: API_KEY });
+    assert.equal(res.status, 200, res.text);
+    assert.equal(res.json.length, 30);
+    assert.equal(res.json[0].summary, 'leitura 0');
+    assert.ok(res.json.every((r, i) => i === 0 || r.checked_at < res.json[i - 1].checked_at));
+    assert.deepEqual(Object.keys(res.json[0]).sort(), ['checked_at', 'metrics', 'received_at', 'source', 'status', 'summary']);
+    assert.equal((await call('GET', '/api/infra/monitors/site:cdl-balsas/readings?limit=200', { cookie: A })).json.length, 200);
+    const metrics = (await call('GET', '/api/infra/monitors/servidor:hermes/readings?limit=5', { cookie: A })).json;
+    assert.deepEqual(metrics.find((r) => r.checked_at === t1).metrics, { disk: 0.4, load: [0.1, 0.2] });
+    for (const limit of ['0', '201', 'abc', '1.5']) {
+      const bad = await call('GET', `/api/infra/monitors/site:cdl-balsas/readings?limit=${limit}`, { cookie: A });
+      assert.equal(bad.status, 400, limit);
+      assert.equal(bad.json.error, 'invalid_limit');
+    }
+    assert.equal((await call('GET', '/api/infra/monitors/site:nao-existe/readings', { cookie: A })).status, 404);
+  });
+
+  await t.test('PATCH do monitor: sessão, ana e alfred mudam active, sort_order e negócios; campo do Argos é 400', async () => {
+    const res = await call('PATCH', '/api/infra/monitors/site:cdl-balsas', { cookie: A, body: { sort_order: 1, deals: ['site-cdl'] } });
+    assert.equal(res.status, 200, res.text);
+    assert.equal(res.json.sort_order, 1);
+    assert.deepEqual(res.json.deals.map((d) => d.slug), ['site-cdl']);
+    assert.deepEqual(tables().links.filter((l) => l.monitor_id === 'site:cdl-balsas').map((l) => l.deal_id), [site.json.id]);
+    const off = await call('PATCH', '/api/infra/monitors/backup:praxis', { key: API_KEY, actor: 'alfred', body: { active: 0 } });
+    assert.equal(off.status, 200, off.text);
+    assert.equal(off.json.active, 0);
+    const ana = await call('PATCH', '/api/infra/monitors/backup:praxis', { key: API_KEY, actor: 'ana', body: { deals: [] } });
+    assert.equal(ana.status, 200, ana.text);
+    assert.deepEqual(ana.json.deals, []);
+    for (const actor of ['argos', 'midas', 'seneca']) {
+      const forbidden = await call('PATCH', '/api/infra/monitors/backup:praxis', { key: API_KEY, actor, body: { active: 1 } });
+      assert.equal(forbidden.status, 403, actor);
+      assert.equal(forbidden.json.error, 'actor_forbidden');
+    }
+    assert.equal((await call('PATCH', '/api/infra/monitors/backup:praxis', { key: API_KEY, body: { active: 1 } })).json.error, 'ACTOR_REQUIRED');
+    for (const field of ['name', 'kind', 'host_label', 'parent_key', 'expected_every_minutes', 'key']) {
+      const argosField = await call('PATCH', '/api/infra/monitors/backup:praxis', { cookie: A, body: { [field]: 'x' } });
+      assert.equal(argosField.status, 400, field);
+      assert.equal(argosField.json.error, 'argos_field', field);
+    }
+    assert.equal((await call('PATCH', '/api/infra/monitors/backup:praxis', { cookie: A, body: { dono: 'x' } })).json.error, 'unknown_field');
+    assert.equal((await call('PATCH', '/api/infra/monitors/backup:praxis', { cookie: A, body: {} })).json.error, 'empty_patch');
+    assert.equal((await call('PATCH', '/api/infra/monitors/backup:praxis', { cookie: A, body: { active: 2 } })).json.error, 'invalid_active');
+    assert.equal((await call('PATCH', '/api/infra/monitors/backup:praxis', { cookie: A, body: { sort_order: 1.5 } })).json.error, 'invalid_sort_order');
+    assert.equal((await call('PATCH', '/api/infra/monitors/backup:praxis', { cookie: A, body: { deals: ['nao-existe'] } })).json.error, 'deal_not_found');
+    assert.equal((await call('PATCH', '/api/infra/monitors/backup:praxis', { cookie: A, body: { deals: 'rise' } })).json.error, 'invalid_deals');
+    assert.equal((await call('PATCH', '/api/infra/monitors/site:nao-existe', { cookie: A, body: { active: 0 } })).status, 404);
+    const after = tables().monitors.find((m) => m.key === 'backup:praxis');
+    assert.deepEqual([after.active, after.name], [0, 'Backup'], 'recusas não gravaram');
+    const o = (await call('GET', '/api/infra/overview', { cookie: A })).json;
+    assert.equal(o.groups.some((g) => g.kind === 'backup'), false, 'monitor inativo sai da visão');
+    // O Argos não desfaz a escolha do João: active ausente no lote mantém o valor gravado.
+    await ingest({ generated_at: ago(0), monitors: [{ key: 'backup:praxis', kind: 'backup', name: 'Backup', expected_every_minutes: 1440 }] });
+    assert.equal(tables().monitors.find((m) => m.key === 'backup:praxis').active, 0);
+    assert.equal(tables().monitors.find((m) => m.key === 'site:cdl-balsas').sort_order, 1, 'o envio não toca sort_order');
+  });
+
+  await t.test('segunda conta não alcança os monitores da primeira e vê tudo vazio', async () => {
     const res = await ingest({ generated_at: ago(0), readings: [{ monitor_key: 'servidor:hermes', status: 'falha', summary: 'invasão', checked_at: ago(1) }] }, { cookie: B });
     assert.equal(res.status, 400, 'o monitor da outra conta não existe aqui');
     assert.equal(res.json.problems[0].list, 'readings');
     assert.equal(tables().readings.some((r) => r.summary === 'invasão'), false);
+    const o = (await call('GET', '/api/infra/overview', { cookie: B })).json;
+    assert.deepEqual([o.available, o.counts, o.worst, o.groups], [false, { ok: 0, atencao: 0, falha: 0, sem_leitura: 0 }, null, []]);
+    assert.deepEqual((await call('GET', '/api/infra/monitors', { cookie: B })).json, []);
+    assert.equal((await call('GET', '/api/infra/monitors/servidor:hermes/readings', { cookie: B })).status, 404);
+    assert.equal((await call('PATCH', '/api/infra/monitors/servidor:hermes', { cookie: B, body: { active: 0 } })).status, 404);
+    assert.equal(tables().monitors.find((m) => m.key === 'servidor:hermes').active, 1);
+  });
+});
+
+test('serviço: estado com relógio injetado, impacto e pior item', async (t) => {
+  const scope = new AsyncLocalStorage();
+  const db = createTestDb({ withProjects: true });
+  initBusinessSchema(db);
+  initInfraSchema(db);
+  t.after(() => db.close());
+  const storage = createStorage({ driver: createSqliteDriver({ open: () => db }), currentOwner: () => scope.getStore() });
+  const T0 = Date.parse('2026-12-02T12:00:00.000Z');
+  let clock = new Date(T0);
+  const minutes = (n) => new Date(T0 + n * 60000);
+  const infra = createInfraService({ storage, now: () => clock });
+  const business = createBusinessService({ storage, today: () => '2026-12-02', now: () => clock });
+  const cards = (o) => Object.fromEntries(o.groups.flatMap((g) => g.monitors).map((m) => [m.key, m]));
+
+  await scope.run('dono', async () => {
+    await t.test('sem monitor ativo: available false', async () => {
+      assert.deepEqual(await infra.overview(), {
+        generated_at: clock.toISOString(), available: false,
+        counts: { ok: 0, atencao: 0, falha: 0, sem_leitura: 0 }, worst: null, groups: [],
+      });
+    });
+
+    const rede = await business.createClient({ slug: 'rede', name: 'Rede Vidal', kind: 'empresa' }, 'ana');
+    const outro = await business.createClient({ slug: 'outro', name: 'Outro Cliente', kind: 'empresa' }, 'ana');
+    const rise = await business.createDeal({ slug: 'rise', title: 'Rise', type: 'servico_recorrente', category: 'agente_ia', client_id: 'rede' }, 'ana');
+    const painel = await business.createDeal({ slug: 'painel', title: 'Painel', type: 'projeto', category: 'software', client_id: 'outro' }, 'ana');
+    await business.createDeal({ slug: 'proprio', title: 'Próprio', type: 'produto_proprio', category: 'software' }, 'ana');
+    await infra.ingestArgos({
+      generated_at: clock.toISOString(),
+      monitors: [
+        { key: 'servidor:hermes', kind: 'servidor', name: 'VPS Hermes', expected_every_minutes: 60 },
+        { key: 'agente:rise', kind: 'agente', name: 'Rise', parent_key: 'servidor:hermes', expected_every_minutes: 60, deal_slugs: ['rise'] },
+        { key: 'automacao:relatorio', kind: 'automacao', name: 'Relatório', parent_key: 'agente:rise', expected_every_minutes: 60, deal_slugs: ['painel', 'rise', 'proprio'] },
+        { key: 'agente:zeta', kind: 'agente', name: 'Zeta', expected_every_minutes: 60 },
+        { key: 'agente:alfa', kind: 'agente', name: 'Alfa', expected_every_minutes: 60 },
+        { key: 'site:sem', kind: 'site', name: 'Sem leitura', expected_every_minutes: 60 },
+        { key: 'backup:off', kind: 'backup', name: 'Desligado', expected_every_minutes: 60, active: 0 },
+        { key: 'banco:velho', kind: 'banco', name: 'Banco', expected_every_minutes: 30 },
+      ],
+      readings: [
+        { monitor_key: 'servidor:hermes', status: 'falha', summary: 'sem resposta', checked_at: minutes(0).toISOString() },
+        { monitor_key: 'agente:rise', status: 'ok', summary: 'respondendo', checked_at: minutes(0).toISOString() },
+        { monitor_key: 'agente:rise', status: 'falha', summary: 'antiga', checked_at: minutes(-5).toISOString() },
+        { monitor_key: 'automacao:relatorio', status: 'ok', summary: 'rodou', checked_at: minutes(0).toISOString() },
+        { monitor_key: 'agente:zeta', status: 'atencao', summary: 'lento', checked_at: minutes(0).toISOString() },
+        { monitor_key: 'agente:alfa', status: 'ok', summary: 'ok', checked_at: minutes(0).toISOString() },
+        { monitor_key: 'backup:off', status: 'falha', summary: 'não conta', checked_at: minutes(0).toISOString() },
+        { monitor_key: 'banco:velho', status: 'ok', summary: 'ok antigo', checked_at: minutes(-100).toISOString() },
+      ],
+    }, 'argos');
+    await infra.patchMonitor('agente:zeta', { sort_order: 1 }, 'joao');
+
+    await t.test('dentro do intervalo aparece o status enviado; leitura velha nunca é ok; sem leitura é sem_leitura', async () => {
+      clock = minutes(30);
+      const o = await infra.overview();
+      assert.equal(o.generated_at, clock.toISOString());
+      assert.equal(o.available, true);
+      const c = cards(o);
+      assert.deepEqual(Object.keys(c['agente:rise']).sort(), ['age_minutes', 'checked_at', 'deals', 'expected_every_minutes', 'host_label', 'impact', 'key',
+        'kind', 'name', 'parent_key', 'reported_status', 'stale', 'state', 'summary'].sort());
+      assert.deepEqual([c['agente:rise'].state, c['agente:rise'].reported_status, c['agente:rise'].summary, c['agente:rise'].age_minutes, c['agente:rise'].stale],
+        ['ok', 'ok', 'respondendo', 30, false], 'a última leitura vale, não a mais grave');
+      assert.equal(c['agente:rise'].checked_at, minutes(0).toISOString());
+      assert.deepEqual([c['site:sem'].state, c['site:sem'].reported_status, c['site:sem'].age_minutes, c['site:sem'].stale, c['site:sem'].checked_at, c['site:sem'].summary],
+        ['sem_leitura', null, null, false, null, null]);
+      assert.deepEqual([c['banco:velho'].state, c['banco:velho'].reported_status, c['banco:velho'].stale, c['banco:velho'].age_minutes], ['sem_leitura', 'ok', true, 130]);
+      assert.equal(c['backup:off'], undefined, 'inativo fora dos grupos');
+      assert.deepEqual(o.counts, { ok: 3, atencao: 1, falha: 1, sem_leitura: 2 }, 'inativo fora das contagens');
+      assert.deepEqual(o.groups.map((g) => [g.kind, g.monitors.map((m) => m.key)]), [
+        ['servidor', ['servidor:hermes']],
+        ['agente', ['agente:zeta', 'agente:alfa', 'agente:rise']],
+        ['site', ['site:sem']],
+        ['banco', ['banco:velho']],
+        ['automacao', ['automacao:relatorio']],
+      ]);
+    });
+
+    await t.test('fronteira: exatamente 2 vezes o intervalo ainda vale; um minuto depois vira sem_leitura com stale', async () => {
+      clock = minutes(120);
+      let c = cards(await infra.overview());
+      assert.deepEqual([c['agente:rise'].state, c['agente:rise'].stale, c['agente:rise'].age_minutes], ['ok', false, 120]);
+      clock = minutes(121);
+      c = cards(await infra.overview());
+      assert.deepEqual([c['agente:rise'].state, c['agente:rise'].stale, c['agente:rise'].reported_status, c['agente:rise'].age_minutes], ['sem_leitura', true, 'ok', 121]);
+      assert.deepEqual([c['servidor:hermes'].state, c['servidor:hermes'].reported_status], ['sem_leitura', 'falha'], 'falha velha também vira sem leitura');
+    });
+
+    await t.test('impacto: servidor em falha lista dependentes em cadeia, negócios e clientes sem repetir; ok tem impacto vazio', async () => {
+      clock = minutes(30);
+      const o = await infra.overview();
+      const c = cards(o);
+      const hermes = c['servidor:hermes'];
+      assert.equal(hermes.state, 'falha');
+      assert.deepEqual(hermes.impact.monitors, [
+        { key: 'agente:rise', kind: 'agente', name: 'Rise' },
+        { key: 'automacao:relatorio', kind: 'automacao', name: 'Relatório' },
+      ]);
+      assert.deepEqual(hermes.impact.deals.map((d) => d.slug), ['painel', 'proprio', 'rise'], 'por título, sem repetir');
+      assert.deepEqual(hermes.impact.deals.find((d) => d.slug === 'rise'), { id: rise.id, slug: 'rise', title: 'Rise' });
+      assert.deepEqual(hermes.impact.clients, [{ id: outro.id, slug: 'outro', name: 'Outro Cliente' }, { id: rede.id, slug: 'rede', name: 'Rede Vidal' }]);
+      assert.deepEqual(c['agente:rise'].impact, { monitors: [], deals: [], clients: [] });
+      assert.deepEqual(c['agente:rise'].deals, [{ id: rise.id, slug: 'rise', title: 'Rise', client: { id: rede.id, slug: 'rede', name: 'Rede Vidal' } }]);
+      assert.deepEqual(c['automacao:relatorio'].deals.map((d) => [d.slug, d.client?.slug ?? null]), [['painel', 'outro'], ['proprio', null], ['rise', 'rede']]);
+      assert.deepEqual(c['agente:zeta'].impact, { monitors: [], deals: [], clients: [] }, 'atenção sem dependente nem negócio');
+      assert.deepEqual(c['site:sem'].impact, { monitors: [], deals: [], clients: [] });
+      assert.equal(painel.slug, 'painel');
+    });
+
+    await t.test('pior item: falha antes de atenção e sem leitura; desempate por impacto e depois pelo mais antigo', async () => {
+      clock = minutes(30);
+      assert.equal((await infra.overview()).worst.key, 'servidor:hermes');
+      // Outra falha sem impacto e mais antiga: o servidor continua o pior por ter impacto maior.
+      await infra.ingestArgos({ generated_at: clock.toISOString(), readings: [{ monitor_key: 'agente:alfa', status: 'falha', summary: 'caiu', checked_at: minutes(10).toISOString() }] }, 'argos');
+      await infra.ingestArgos({ generated_at: clock.toISOString(), readings: [{ monitor_key: 'agente:zeta', status: 'falha', summary: 'caiu', checked_at: minutes(5).toISOString() }] }, 'argos');
+      let o = await infra.overview();
+      assert.equal(o.worst.key, 'servidor:hermes');
+      // Sem impacto dos dois lados: vence a leitura mais antiga.
+      await infra.ingestArgos({ generated_at: clock.toISOString(), readings: [{ monitor_key: 'servidor:hermes', status: 'ok', summary: 'voltou', checked_at: minutes(1).toISOString() }] }, 'argos');
+      o = await infra.overview();
+      assert.equal(o.worst.key, 'agente:zeta');
+      assert.equal(o.worst.age_minutes, 25);
+      assert.deepEqual(o.counts, { ok: 3, atencao: 0, falha: 2, sem_leitura: 2 });
+      // Só sem leitura e ok: o pior é sem leitura.
+      clock = minutes(1000);
+      assert.equal((await infra.overview()).worst.state, 'sem_leitura');
+    });
   });
 });

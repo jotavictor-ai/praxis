@@ -29,7 +29,15 @@ export function createInfraRouter({ infra }) {
     return next();
   });
 
+  const found = (res, value) => (value === null
+    ? res.status(404).json({ error: 'not_found', message: 'Monitor não encontrado' })
+    : res.json(value));
+
   router.post('/ingest/argos', asyncRoute(async (req, res) => { res.json(await infra.ingestArgos(req.body, req.infraActor)); }));
+  router.get('/overview', asyncRoute(async (_req, res) => { res.json(await infra.overview()); }));
+  router.get('/monitors', asyncRoute(async (req, res) => { res.json(await infra.listMonitors({ deal: req.query.deal })); }));
+  router.get('/monitors/:key/readings', asyncRoute(async (req, res) => found(res, await infra.listReadings(req.params.key, { limit: req.query.limit }))));
+  router.patch('/monitors/:key', asyncRoute(async (req, res) => found(res, await infra.patchMonitor(req.params.key, req.body, req.infraActor))));
 
   // O Express só reconhece tratador de erro com 4 parâmetros.
   router.use((error, _req, res, _next) => {
