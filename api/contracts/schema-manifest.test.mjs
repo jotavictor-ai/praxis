@@ -1,13 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { BUSINESS_TABLES } from '../storage/sqlite/businessTables.js';
 const manifest=()=>JSON.parse(fs.readFileSync(new URL('../../docs/migration/schema-manifest.json',import.meta.url),'utf8'));
-test('all captured tables and three lazy tables have explicit destination',()=>{
+test('all captured tables, three lazy tables and the Mission Control tables have explicit destination',()=>{
  const rows=manifest().tables;
- assert.equal(rows.length,59);assert.equal(new Set(rows.map(r=>r.table)).size,59);
+ assert.equal(rows.length,62);assert.equal(new Set(rows.map(r=>r.table)).size,62);
  assert.equal(rows.filter(r=>r.presentAtCapture).length,56);
- assert.deepEqual(rows.filter(r=>!r.presentAtCapture).map(r=>r.table).sort(),['alfred_payment_receipts','finance_obligation_confirmations','finance_obligation_requests']);
+ assert.deepEqual(rows.filter(r=>r.optionalLazy).map(r=>r.table).sort(),['alfred_payment_receipts','finance_obligation_confirmations','finance_obligation_requests']);
+ assert.deepEqual(rows.filter(r=>!r.presentAtCapture&&!r.optionalLazy).map(r=>r.table).sort(),['biz_clients','biz_deals','biz_events']);
  for(const r of rows){assert.ok(r.target);assert.ok(r.columns.length);assert.ok(r.cutoverPolicy);}
+});
+test('Mission Control tables match the storage contract: columns, integer cents and Firestore path',()=>{
+ const camel=(name)=>name.replace(/_([a-z])/g,(_,c)=>c.toUpperCase());
+ for(const def of Object.values(BUSINESS_TABLES)){
+  const row=manifest().tables.find(r=>r.table===def.table);
+  assert.ok(row,def.table);assert.equal(row.group,'business');
+  assert.equal(row.target,`users/{uid}/${camel(def.table)}/{stableId}`);
+  assert.deepEqual(row.columns.map(c=>[c.name,c.sqlType]),def.columns);
+  assert.deepEqual(row.columns.filter(c=>!c.nullable).map(c=>c.name).sort(),[...def.notNull].sort());
+  for(const c of row.columns.filter(c=>c.name.endsWith('_cents'))){assert.equal(c.sqlType,'INTEGER',c.name);assert.equal(c.targetEncoding,'preserve_value_and_null_semantics',c.name);}
+  assert.deepEqual(row.indexes.filter(i=>i.unique&&!i.columns.includes('id')).map(i=>i.columns.join(',')),(def.unique??[]).map(u=>u.column));
+ }
 });
 test('financial decimal columns require exact cents conversion',()=>{
  for(const t of manifest().tables.filter(t=>t.group==='finance'))for(const c of t.columns.filter(c=>c.sqlType==='REAL'))assert.equal(c.targetEncoding,'integer_cents_exact_conversion',`${t.table}.${c.name}`);
