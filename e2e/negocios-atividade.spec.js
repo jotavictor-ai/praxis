@@ -278,7 +278,8 @@ test('Ver mais traz a página seguinte pelo cursor, sem repetir item, e some qua
   expect(all.slice(0, 10)).toEqual(first);
   expect(all.at(-1)).toContain(`Cliente criado: ${CLIENT}`);
   await expect(more).toHaveCount(0);
-  expect(seen.filter((q) => !q.before).length, 'a primeira página não foi pedida de novo').toBe(1);
+  // A sondagem dos autores (limit=1 por autor) também lê sem cursor: conta só a página do bloco (limit=10).
+  expect(seen.filter((q) => !q.before && !q.actor && q.limit === '10').length, 'a primeira página não foi pedida de novo').toBe(1);
   await context.close();
 });
 

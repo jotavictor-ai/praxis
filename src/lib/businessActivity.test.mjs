@@ -4,7 +4,9 @@ import { actorLabel } from './business.js';
 import {
   ACTIVITY_PAGE_SIZE,
   ACTIVITY_NO_ACTOR,
+  ACTIVITY_PROBE_STALE_MS,
   activityEntity,
+  activityProbeActors,
   activityFilterOptions,
   activitySummary,
   activityWhen,
@@ -85,6 +87,32 @@ test('filtro: "Todos" e só os autores da lista carregada, na ordem da tela', ()
   // Autor escolhido fica no filtro mesmo fora da lista; desconhecido vai no fim.
   assert.deepEqual(activityFilterOptions([item('1', 'ana')], 'athena').map((o) => o.actor), [null, 'ana', 'athena']);
   assert.deepEqual(activityFilterOptions([item('1', 'zeus'), item('2', 'ana')]).map((o) => o.label), ['Todos', 'A.N.A.', 'zeus']);
+});
+
+test('sondagem: autor com pelo menos uma gravação entra; vazio, falha ou ainda sem resposta não', () => {
+  assert.deepEqual(activityProbeActors([
+    { actor: 'ana', data: [item('1', 'ana')] },
+    { actor: 'alfred', data: [] },
+    { actor: 'midas', data: undefined },
+    { actor: 'argos', data: [item('2', 'argos')], isError: true },
+    { actor: 'joao', data: [item('3', 'joao')] },
+    null,
+    { data: [item('4', 'seneca')] },
+  ]), ['ana', 'joao']);
+  assert.deepEqual(activityProbeActors(undefined), []);
+  assert.ok(ACTIVITY_PROBE_STALE_MS >= 2 * 60_000 && ACTIVITY_PROBE_STALE_MS <= 10 * 60_000, 'cache de alguns minutos');
+});
+
+test('chips com a sondagem: autor que só tem gravação além da página carregada ganha chip; sem gravação, não', () => {
+  const loaded = [item('1', 'ana'), item('2', 'midas')];
+  // Athena só aparece na segunda página: a sondagem traz o chip dela, na ordem fixa.
+  assert.deepEqual(activityFilterOptions(loaded, null, ['athena', 'ana']).map((o) => o.label), ['Todos', 'A.N.A.', 'Midas', 'Athena']);
+  // Um autor só na lista carregada, mas a sondagem achou outro: o filtro aparece.
+  assert.deepEqual(activityFilterOptions([item('1', 'ana')], null, ['ana', 'joao']).map((o) => o.label), ['Todos', 'A.N.A.', 'Jota']);
+  // Sondagem que falhou (lista vazia): vale só a lista carregada, como antes.
+  assert.deepEqual(activityFilterOptions(loaded, null, []), activityFilterOptions(loaded));
+  // Sondagem vazia não inventa chip: um autor só continua sem filtro.
+  assert.deepEqual(activityFilterOptions([item('1', 'ana')], null, ['ana']), []);
 });
 
 test('páginas: junta na ordem de chegada sem repetir item, mesmo com página repetida ou sobreposta', () => {

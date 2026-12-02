@@ -1,14 +1,17 @@
 import React, { useMemo, useState } from 'react';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueries } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
 import { SectionLoadError, SectionLoading } from '@/components/shared/SectionRead';
 import { actorLabel } from '@/lib/business';
 import {
+  ACTIVITY_ACTORS,
   ACTIVITY_NO_ACTOR,
   ACTIVITY_PAGE_SIZE,
+  ACTIVITY_PROBE_STALE_MS,
   activityEntity,
   activityFilterOptions,
+  activityProbeActors,
   activitySummary,
   activityWhen,
   activityWindow,
@@ -33,7 +36,26 @@ function useActivity(actor, enabled = true) {
   });
 }
 
-/** Chips discretos de autor: "Todos" e quem aparece na lista. Tocar refaz a consulta. */
+const authorsFromProbes = (results) => activityProbeActors(results.map((result, index) => ({
+  actor: ACTIVITY_ACTORS[index], data: result.data, isError: result.isError,
+})));
+
+/**
+ * Quem tem pelo menos uma gravação: uma leitura de um item por autor conhecido, em paralelo e em cache por
+ * alguns minutos. Não segura o bloco: os chips entram quando a resposta chega; falha vale como sem resposta.
+ */
+function useActivityAuthors() {
+  return useQueries({
+    queries: ACTIVITY_ACTORS.map((actor) => ({
+      queryKey: ['business', 'activity', 'autores', actor],
+      queryFn: () => praxisApi.business.activity({ limit: 1, actor }),
+      staleTime: ACTIVITY_PROBE_STALE_MS,
+    })),
+    combine: authorsFromProbes,
+  });
+}
+
+/** Chips discretos de autor: "Todos" e quem tem gravação. Tocar refaz a consulta. */
 function ActorFilter({ options, selected, onSelect }) {
   if (!options.length) return null;
   return (
@@ -138,13 +160,14 @@ export default function ActivityBlock({ hidden, onOpenDeal, onOpenClient }) {
   const now = useNow();
   const all = useActivity(null);
   const filtered = useActivity(actor, actor !== null);
+  const probed = useActivityAuthors();
   const current = actor === null ? all : filtered;
 
   const allRead = buildSectionRead([all]);
   const currentRead = buildSectionRead([current]);
   const allItems = useMemo(() => mergeActivityPages(all.data?.pages), [all.data]);
   const items = useMemo(() => mergeActivityPages(current.data?.pages), [current.data]);
-  const options = useMemo(() => activityFilterOptions(allItems, actor), [allItems, actor]);
+  const options = useMemo(() => activityFilterOptions(allItems, actor, probed), [allItems, actor, probed]);
 
   if (!all.data) {
     if (allRead.status === 'error') return <SectionLoadError what="a atividade" read={allRead} testId="visao-atividade-erro" />;

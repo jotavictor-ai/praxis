@@ -3,7 +3,8 @@
 // `before` = `created_at` do último item da página anterior. Um lote gravado no mesmo instante vem
 // sempre inteiro, então a página pode passar do limite: a tela mostra de 10 em 10 e só pede a página
 // seguinte quando o que já chegou acabou. Aqui ficam o nome de quem gravou, o "quando" com relógio
-// injetado e fuso de Fortaleza, os autores do filtro, a junção das páginas e o resumo de tela.
+// injetado e fuso de Fortaleza, os autores do filtro (com a sondagem de quem tem gravação além da página
+// carregada), a junção das páginas e o resumo de tela.
 
 import { MONEY_MASK, actorLabel, describeEvent, formatDueDate, STAGES } from './business.js';
 import { fortalezaAddDays, fortalezaDateKey } from './dates.js';
@@ -71,14 +72,31 @@ export function maskMoneyText(text, hidden) {
   return hidden ? value.replace(MONEY_IN_TEXT, MONEY_MASK) : value;
 }
 
+/** Quanto a sondagem dos autores vale em cache antes de ser refeita. */
+export const ACTIVITY_PROBE_STALE_MS = 5 * 60_000;
+
 /**
- * Autores do filtro: "Todos" e só quem aparece na lista carregada, na ordem fixa da tela.
- * Autor fora da lista conhecida entra no fim. O autor escolhido continua no filtro mesmo que tenha
- * saído da lista (para dar para voltar a "Todos" sem sumir o chip ativo).
- * Um autor só (e nenhum escolhido): filtro não aparece (lista vazia).
+ * Autores com pelo menos uma gravação, pela sondagem leve (uma leitura `limit=1` por autor conhecido).
+ * `probes`: [{ actor, data, isError }]. Sondagem vazia, que falhou ou que ainda não voltou não conta.
  */
-export function activityFilterOptions(items, selected = null) {
-  const seen = new Set();
+export function activityProbeActors(probes) {
+  const out = [];
+  for (const probe of probes || []) {
+    if (!probe?.actor || probe.isError || !Array.isArray(probe.data) || !probe.data.length) continue;
+    out.push(probe.actor);
+  }
+  return out;
+}
+
+/**
+ * Autores do filtro: "Todos" e quem tem gravação, na ordem fixa da tela: quem aparece na lista carregada
+ * mais quem a sondagem achou (`probed`, de activityProbeActors), mesmo que só exista em página seguinte.
+ * Sem sondagem (falhou ou não voltou), só a lista carregada. Autor fora da lista conhecida entra no fim.
+ * O autor escolhido continua no filtro mesmo que tenha saído da lista (para dar para voltar a "Todos" sem
+ * sumir o chip ativo). Um autor só (e nenhum escolhido): filtro não aparece (lista vazia).
+ */
+export function activityFilterOptions(items, selected = null, probed = []) {
+  const seen = new Set(probed || []);
   for (const item of items || []) if (item?.actor) seen.add(item.actor);
   if (selected) seen.add(selected);
   if (seen.size < 2 && !selected) return [];
