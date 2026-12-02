@@ -12,6 +12,7 @@ import BusinessOverview, { INFRA_NO_READING, MONEY_NO_READING } from '@/componen
 import BusinessPortfolio from '@/components/business/BusinessPortfolio';
 import BusinessOpportunities from '@/components/business/BusinessOpportunities';
 import BusinessSheet from '@/components/business/BusinessSheet';
+import BusinessMoneyTab from '@/components/business/money/BusinessMoneyTab';
 import { useHideMoney } from '@/hooks/useHideMoney';
 import { buildSectionRead, isReadable } from '@/lib/readState';
 import { DEFAULT_BUSINESS_TAB, clientsOutsidePortfolio, isBusinessEmpty, resolveBusinessTab } from '@/lib/business';
@@ -69,7 +70,7 @@ export default function Negocios() {
 
   let content = null;
   if (tab === 'dinheiro') {
-    content = <PraxisEmptyState compact icon={Wallet} title="Sem leitura" description={MONEY_NO_READING} />;
+    content = <BusinessMoneyTab hidden={hide.hidden} onOpenDeal={openDeal} noReading={<PraxisEmptyState compact icon={Wallet} title="Sem leitura" description={MONEY_NO_READING} />} />;
   } else if (tab === 'infra') {
     content = <PraxisEmptyState compact icon={Server} title="Sem leitura" description={INFRA_NO_READING} />;
   } else if (read.status === 'error') {
