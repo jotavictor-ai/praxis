@@ -1,0 +1,154 @@
+import React, { useMemo, useState } from 'react';
+import { SectionLoadError, SectionLoading, StaleCopyNote } from '@/components/shared/SectionRead';
+import { buildSectionRead, isReadable } from '@/lib/readState';
+import { dependentsText, freshness, indexMonitors, kindLabel, parentName, sortGroupMonitors, whereText } from '@/lib/infra';
+import { cn } from '@/lib/utils';
+import { FOCUS_RING, PRESS, ROW_SURFACE } from '../BusinessBits';
+import InfraMonitorSheet from './InfraMonitorSheet';
+import { DealTag, ImpactLine, InfraCounts, StateBadge, toneOf, useInfraOverview, useNow } from './InfraBits';
+
+function TabSkeleton() {
+  return (
+    <div className="space-y-6">
+      <SectionLoading className="h-[7.5rem] lg:h-[4.75rem]" label="Carregando a infra" />
+      <SectionLoading className="h-36" label="Carregando o pior item" />
+      <SectionLoading className="h-40" label="Carregando os monitores" />
+    </div>
+  );
+}
+
+/** O item em pior estado, num destaque quieto: o que é, o que o Argos disse, a idade e quem ele afeta. */
+function WorstItem({ card, parent, now, onOpenMonitor, onOpenDeal }) {
+  const fresh = freshness(card, now);
+  const where = whereText(card, parent);
+  const dependents = dependentsText(card.impact?.monitors);
+  const summary = String(card.summary || '').trim();
+  return (
+    <section
+      className={cn('space-y-2 rounded-2xl border p-4 sm:p-5', toneOf(card.state).box)}
+      aria-labelledby="infra-pior-titulo"
+      data-testid="infra-pior"
+      data-state={card.state}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h2 id="infra-pior-titulo" className="text-xs font-medium text-muted-foreground">
+          Pior agora
+        </h2>
+        <StateBadge state={card.state} />
+      </div>
+      <button
+        type="button"
+        onClick={() => onOpenMonitor(card)}
+        className={cn('block max-w-full rounded-md text-left text-lg font-semibold leading-snug text-stone-50 [overflow-wrap:anywhere] hover:text-white', FOCUS_RING)}
+      >
+        {card.name}
+      </button>
+      {where ? <p className="text-xs text-muted-foreground">{where}</p> : null}
+      {fresh.kind === 'fresh' && summary ? (
+        <p className="text-[15px] leading-snug text-stone-100 [overflow-wrap:anywhere] [text-wrap:pretty]">{summary}</p>
+      ) : null}
+      <p className={cn('text-xs', fresh.kind === 'fresh' ? 'text-muted-foreground' : 'text-stone-300')}>{fresh.text}</p>
+      <div className="space-y-1 border-t border-white/[0.06] pt-2.5">
+        <ImpactLine impact={card.impact} onOpenDeal={onOpenDeal} />
+        {dependents ? <p className="text-sm text-stone-300" data-testid="infra-dependentes">{dependents}</p> : null}
+        {!dependents && !card.impact?.deals?.length ? (
+          <p className="text-sm text-muted-foreground">Nenhum negócio ligado a este monitor.</p>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+/** Um monitor: tocar abre o histórico; os negócios ligados ficam embaixo, tocáveis por conta própria. */
+function MonitorRow({ card, parent, now, onOpen, onOpenDeal }) {
+  const fresh = freshness(card, now);
+  const where = whereText(card, parent);
+  const summary = String(card.summary || '').trim();
+  return (
+    <li className={cn('flex min-w-0 flex-col', ROW_SURFACE)} data-testid="infra-monitor" data-key={card.key} data-state={card.state}>
+      <button
+        type="button"
+        onClick={() => onOpen(card)}
+        className={cn('group flex w-full min-w-0 flex-1 flex-col gap-1.5 rounded-xl p-3.5 text-left', FOCUS_RING, PRESS)}
+      >
+        <span className="flex w-full min-w-0 items-start justify-between gap-3">
+          <span className="min-w-0 text-sm font-medium leading-snug text-stone-100 [overflow-wrap:anywhere] group-hover:text-white">
+            {card.name}
+          </span>
+          <StateBadge state={card.state} className="mt-px" />
+        </span>
+        {where ? <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{where}</span> : null}
+        {fresh.kind === 'fresh' && summary ? (
+          <span className="line-clamp-2 text-[13px] leading-snug text-stone-300 [overflow-wrap:anywhere] [text-wrap:pretty]">{summary}</span>
+        ) : null}
+        <span className={cn('mt-auto pt-0.5 text-xs', fresh.kind === 'stale' ? 'text-stone-400' : 'text-muted-foreground')} data-testid="infra-frescor">
+          {fresh.text}
+        </span>
+      </button>
+      {card.deals?.length ? (
+        <div className="flex flex-wrap gap-1.5 border-t border-white/[0.05] px-3.5 pb-3 pt-2.5">
+          {card.deals.map((deal) => (
+            <DealTag key={deal.id} deal={deal} onOpen={onOpenDeal} />
+          ))}
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+/**
+ * Aba Infra de Negócios: contagem por estado, o pior item e os monitores por tipo.
+ * `empty` é o estado Sem leitura de quando o Argos ainda não mandou nenhum monitor.
+ */
+export default function InfraTab({ empty, onOpenDeal }) {
+  const query = useInfraOverview();
+  const read = buildSectionRead([query]);
+  const now = useNow();
+  const [openKey, setOpenKey] = useState(null);
+  const overview = query.data;
+  const byKey = useMemo(() => indexMonitors(overview), [overview]);
+  const parentOf = (card) => parentName(card.parent_key, byKey);
+
+  if (read.status === 'error') return <SectionLoadError what="a infra" read={read} testId="infra-erro" />;
+  if (!isReadable(read) || !overview) return <TabSkeleton />;
+  if (!overview.available) return empty;
+
+  const worst = overview.worst ? byKey.get(overview.worst.key) || overview.worst : null;
+  const open = openKey ? byKey.get(openKey) || null : null;
+  const openMonitor = (card) => setOpenKey(card.key);
+
+  return (
+    <div className="space-y-8" data-testid="infra-aba">
+      <div className="space-y-2">
+        <StaleCopyNote read={read} />
+        <InfraCounts counts={overview.counts} />
+      </div>
+
+      {worst ? (
+        <WorstItem card={worst} parent={parentOf(worst)} now={now} onOpenMonitor={openMonitor} onOpenDeal={onOpenDeal} />
+      ) : null}
+
+      {overview.groups.map((group) => (
+        <section key={group.kind} className="space-y-2.5" aria-labelledby={`infra-grupo-${group.kind}`} data-testid={`infra-grupo-${group.kind}`}>
+          <h3 id={`infra-grupo-${group.kind}`} className="flex items-center gap-2 px-1 text-sm font-semibold text-stone-100">
+            {kindLabel(group.kind)}
+            <span className="text-xs font-medium tabular-nums text-muted-foreground/70">{group.monitors.length}</span>
+          </h3>
+          <ul className="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3">
+            {sortGroupMonitors(group.monitors).map((card) => (
+              <MonitorRow key={card.key} card={card} parent={parentOf(card)} now={now} onOpen={openMonitor} onOpenDeal={onOpenDeal} />
+            ))}
+          </ul>
+        </section>
+      ))}
+
+      <InfraMonitorSheet
+        card={open}
+        parent={open ? parentOf(open) : null}
+        now={now}
+        onClose={() => setOpenKey(null)}
+        onOpenDeal={onOpenDeal}
+      />
+    </div>
+  );
+}
