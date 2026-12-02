@@ -81,7 +81,7 @@ function ActivityRow({ item, now, hidden, onOpenDeal, onOpenClient }) {
         {...(open ? { type: 'button', onClick: open } : {})}
         className={cn(
           'group -mx-2 grid w-[calc(100%+1rem)] min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 rounded-lg px-2 py-2.5 text-left',
-          'lg:grid-cols-[9.5rem_minmax(0,1fr)_minmax(0,15rem)_6.5rem] lg:items-baseline lg:gap-x-4',
+          'lg:grid-cols-[9.5rem_minmax(0,1.4fr)_minmax(0,1fr)_6.5rem] lg:items-baseline lg:gap-x-4',
           open && 'transition-colors duration-150 hover:bg-white/[0.035]',
           open && FOCUS_RING,
         )}
@@ -105,7 +105,7 @@ function ActivityRow({ item, now, hidden, onOpenDeal, onOpenClient }) {
         >
           <span className="truncate font-medium">{entity.title}</span>
           {entity.clientName && entity.clientName !== entity.title ? (
-            <span className="hidden shrink truncate text-muted-foreground sm:inline lg:hidden xl:inline">· {entity.clientName}</span>
+            <span className="hidden min-w-0 shrink-[999] truncate text-muted-foreground sm:inline lg:hidden xl:inline">· {entity.clientName}</span>
           ) : null}
           {open ? (
             <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
