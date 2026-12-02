@@ -52,10 +52,14 @@ export default function Negocios() {
   const empty = readable && isBusinessEmpty(overview, clients);
   const otherClients = useMemo(() => (readable ? clientsOutsidePortfolio(clients, overview) : []), [readable, clients, overview]);
 
-  /** Aba nova entra no histórico (o voltar do navegador volta de aba); a visão geral não suja a URL. */
+  /**
+   * Aba nova entra no histórico (o voltar do navegador volta de aba); a visão geral não suja a URL.
+   * O mês é só da aba Dinheiro: sai da URL nas outras, e o voltar devolve a entrada com o mês.
+   */
   const goTab = (id) => {
     if (id === tab) return;
     const next = new URLSearchParams(searchParams);
+    if (id !== 'dinheiro') next.delete('mes');
     if (id === DEFAULT_BUSINESS_TAB) next.delete('aba');
     else next.set('aba', id);
     setSearchParams(next);

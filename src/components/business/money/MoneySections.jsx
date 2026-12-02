@@ -281,8 +281,8 @@ export function MarginsSection({ margins, allocated, hidden, onOpenDeal }) {
                   <span className="text-right" data-testid="margem-valor">
                     <MarginCell cents={margin.margin_cents} hidden={hidden} reason={reason} />
                   </span>
-                  <span className="hidden text-right text-xs tabular-nums text-muted-foreground sm:block">
-                    {hours || '—'}
+                  <span className="hidden text-right text-xs tabular-nums text-muted-foreground sm:block" data-testid="margem-suporte">
+                    {hours || 'sem horas'}
                   </span>
                 </button>
               </li>

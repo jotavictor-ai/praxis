@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { SectionLoadError, SectionLoading, StaleCopyNote } from '@/components/shared/SectionRead';
 import { buildSectionRead, isReadable } from '@/lib/readState';
 import { dependentsText, freshness, indexMonitors, kindLabel, parentName, sortGroupMonitors, whereText } from '@/lib/infra';
@@ -13,6 +13,56 @@ function TabSkeleton() {
       <SectionLoading className="h-[7.5rem] lg:h-[4.75rem]" label="Carregando a infra" />
       <SectionLoading className="h-36" label="Carregando o pior item" />
       <SectionLoading className="h-40" label="Carregando os monitores" />
+    </div>
+  );
+}
+
+/**
+ * Resumo do Argos recolhido em três linhas (pode vir com várias linhas técnicas e tomar a tela do
+ * celular). "ver tudo" abre no lugar e "ver menos" recolhe; sem texto cortado, nenhum dos dois aparece.
+ */
+function ClampedSummary({ text }) {
+  const ref = useRef(null);
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [cut, setCut] = useState(false);
+
+  // Só mede recolhido: aberto, o texto inteiro não diz se ele cabia em três linhas.
+  const measure = useCallback(() => {
+    const node = ref.current;
+    if (node && !open) setCut(node.scrollHeight - node.clientHeight > 1);
+  }, [open]);
+
+  useLayoutEffect(() => {
+    measure();
+    const node = ref.current;
+    const observer = node && typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    observer?.observe(node);
+    return () => observer?.disconnect();
+  }, [measure, text]);
+
+  return (
+    <div className="space-y-0.5">
+      <p
+        ref={ref}
+        id={id}
+        className={cn('text-[15px] leading-snug text-stone-100 [overflow-wrap:anywhere] [text-wrap:pretty]', !open && 'line-clamp-3')}
+        data-testid="infra-pior-resumo"
+        data-open={open ? 'true' : 'false'}
+      >
+        {text}
+      </p>
+      {cut || open ? (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={() => setOpen((value) => !value)}
+          className={cn('-ml-1 inline-flex min-h-9 items-center rounded-md px-1 text-xs font-medium text-stone-300 underline decoration-white/25 underline-offset-4 hover:text-white', FOCUS_RING)}
+        >
+          {open ? 'ver menos' : 'ver tudo'}
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -44,9 +94,7 @@ function WorstItem({ card, parent, now, onOpenMonitor, onOpenDeal }) {
         {card.name}
       </button>
       {where ? <p className="text-xs text-muted-foreground">{where}</p> : null}
-      {fresh.kind === 'fresh' && summary ? (
-        <p className="text-[15px] leading-snug text-stone-100 [overflow-wrap:anywhere] [text-wrap:pretty]">{summary}</p>
-      ) : null}
+      {fresh.kind === 'fresh' && summary ? <ClampedSummary key={card.key} text={summary} /> : null}
       <p className={cn('text-xs', fresh.kind === 'fresh' ? 'text-muted-foreground' : 'text-stone-300')}>{fresh.text}</p>
       <div className="space-y-1 border-t border-white/[0.06] pt-2.5">
         <ImpactLine impact={card.impact} onOpenDeal={onOpenDeal} />
