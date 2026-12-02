@@ -385,6 +385,105 @@ test('aba pela URL, valor desconhecido cai na visão geral e o voltar troca de a
   await context.close();
 });
 
+test('1440 px: clientes numa grade equilibrada e Produtos próprios em seção própria logo abaixo', async ({ browser }) => {
+  const { context, page } = await openSession(browser, DESKTOP);
+  // Massa como a real: dois clientes com um negócio cada no portfólio e cinco produtos próprios.
+  const cdl = await api(page, 'POST', '/api/business/clients', { name: 'CDL Balsas E2E', kind: 'empresa', status: 'ativo' });
+  await api(page, 'POST', '/api/business/deals', {
+    title: 'Site institucional', type: 'projeto', category: 'site', stage: 'implantacao', client_id: cdl.id, frente_slug: 'praxis',
+  });
+  for (const title of ['Jota Fit E2E', 'CatálogoZap E2E', 'CarteiraZap E2E', 'EncarteZap E2E']) {
+    await api(page, 'POST', '/api/business/deals', { title, type: 'produto_proprio', category: 'software', stage: 'operacao' });
+  }
+  await page.reload();
+  const grid = page.getByTestId('visao-grade-clientes');
+  const groups = grid.getByTestId('grupo-cliente');
+  await expect(groups).toHaveCount(2);
+  const own = page.getByTestId('grupo-produtos-proprios');
+  await expect(own.getByTestId('negocio-cartao')).toHaveCount(5);
+  await expect(grid.getByTestId('negocio-cartao')).toHaveCount(2);
+
+  const heights = [];
+  for (const group of await groups.all()) heights.push((await group.boundingBox()).height);
+  const spread = Math.max(...heights) - Math.min(...heights);
+  expect(spread, `colunas dos clientes com alturas parecidas (${heights.join(', ')})`).toBeLessThanOrEqual(24);
+
+  const gridBox = await grid.boundingBox();
+  const ownBox = await own.boundingBox();
+  expect(ownBox.y, 'Produtos próprios começa abaixo da grade de clientes').toBeGreaterThanOrEqual(gridBox.y + gridBox.height);
+  expect(ownBox.y - (gridBox.y + gridBox.height), 'e logo abaixo, sem buraco').toBeLessThanOrEqual(40);
+  // Cinco cartões em três colunas: duas fileiras, todas as fileiras começando na mesma borda esquerda.
+  const cards = await own.getByTestId('negocio-cartao').all();
+  const xs = new Set();
+  const ys = new Set();
+  for (const card of cards) {
+    const box = await card.boundingBox();
+    xs.add(Math.round(box.x));
+    ys.add(Math.round(box.y));
+  }
+  expect(xs.size, 'três colunas no computador').toBe(3);
+  expect(ys.size, 'duas fileiras').toBe(2);
+  await context.close();
+});
+
+// 345 = 360 menos uma barra de rolagem fixa de 15 px; ali vale também a fonte de reserva da casa
+// (Arial ou Liberation Sans, mais larga que a Inter), que aparece enquanto a Inter não chega.
+for (const { width, fallbackFont } of [{ width: 360, fallbackFont: false }, { width: 345, fallbackFont: true }]) {
+  test(`${width} px${fallbackFont ? ' com a fonte de reserva' : ''}: ações do cabeçalho com folga da borda do cartão`, async ({ browser }) => {
+    const size = { name: String(width), viewport: { width, height: 780 }, mobile: true };
+    const { context, page } = await openSession(browser, size);
+    const header = page.getByTestId('negocios-cabecalho');
+    if (fallbackFont) {
+      await page.addStyleTag({ content: "[data-testid=negocios-cabecalho] * { font-family: 'Inter Fallback', sans-serif !important; }" });
+    }
+    await page.evaluate(() => document.fonts.ready);
+    const card = await header.boundingBox();
+    for (const name of ['Novo negócio', 'Novo cliente', /valores/]) {
+      const button = header.getByRole('button', { name });
+      await expect(button).toBeVisible();
+      const box = await button.boundingBox();
+      expect(box.x - card.x, `${name}: folga da borda esquerda do cartão`).toBeGreaterThanOrEqual(12);
+      expect(card.x + card.width - (box.x + box.width), `${name}: folga da borda direita do cartão`).toBeGreaterThanOrEqual(12);
+      if (typeof name === 'string') {
+        const overflow = await button.evaluate((el) => el.scrollWidth - el.clientWidth);
+        expect(overflow, `${name}: texto inteiro dentro do botão`).toBeLessThanOrEqual(0);
+      }
+    }
+    await context.close();
+  });
+}
+
+for (const size of [SIZES[0], SIZES[1]]) {
+  test(`${size.name} px: abas com esmaecimento do lado escondido e a ativa à vista por link direto`, async ({ browser }) => {
+    const { context, page } = await openSession(browser, size, { path: '/negocios?aba=infra' });
+    const list = page.getByRole('tablist', { name: 'Áreas de Negócios' });
+    const infra = await tab(page, 'Infra').boundingBox();
+    expect(infra.x, 'Infra começa dentro da janela').toBeGreaterThanOrEqual(0);
+    expect(infra.x + infra.width, 'Infra termina dentro da janela').toBeLessThanOrEqual(size.viewport.width);
+    const listBox = await list.boundingBox();
+    expect(infra.x + infra.width, 'Infra inteira dentro da fileira').toBeLessThanOrEqual(listBox.x + listBox.width + 0.5);
+    await expect(list).toHaveAttribute('data-fade-right', 'false');
+    await expect(list).toHaveAttribute('data-fade-left', 'true');
+
+    await page.goto('/negocios?aba=dinheiro');
+    const money = await tab(page, 'Dinheiro').boundingBox();
+    expect(money.x + money.width, 'Dinheiro inteira na janela').toBeLessThanOrEqual(size.viewport.width);
+    await expect(list).toHaveAttribute('data-fade-right', 'true');
+
+    await page.goto('/negocios');
+    await expect(list).toHaveAttribute('data-fade-left', 'false');
+    await expect(list).toHaveAttribute('data-fade-right', 'true');
+    // Rolar até o fim apaga o esmaecimento da direita.
+    await list.evaluate((el) => {
+      el.scrollLeft = el.scrollWidth;
+    });
+    await expect(list).toHaveAttribute('data-fade-right', 'false');
+    await expect(list).toHaveAttribute('data-fade-left', 'true');
+    await expectNoSidewaysScroll(page, `${size.name} abas`);
+    await context.close();
+  });
+}
+
 for (const size of SIZES) {
   test(`${size.name} px: cinco abas e o detalhe sem rolagem lateral e sem erro de console`, async ({ browser }) => {
     const { context, page, consoleErrors } = await openSession(browser, size);

@@ -60,23 +60,29 @@ function PortfolioPreview({ overview, onOpenDeal, onOpenClient }) {
   if (!groups.length && !own.length) {
     return <p className="text-sm text-muted-foreground">Nenhum negócio no portfólio ainda.</p>;
   }
-  // Cada cliente é uma coluna com os cartões empilhados: a primeira tela mostra todos os clientes.
+  // Clientes numa grade própria (cada cliente com seus cartões) e Produtos próprios numa seção
+  // abaixo, em grade: um grupo grande não estica a fileira dos clientes nem abre buraco embaixo deles.
+  const cardsGrid = 'grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3';
   return (
-    <div className="grid grid-cols-1 gap-x-4 gap-y-5 md:grid-cols-2 xl:grid-cols-3">
-      {groups.map((group) => (
-        <div key={group.client.id} className="min-w-0 space-y-1.5" data-testid="grupo-cliente">
-          <ClientGroupHeader name={group.client.name} onOpen={() => onOpenClient(group.client)} />
-          <div className="space-y-2">
-            {group.deals.map((deal) => (
-              <DealCard key={deal.id} deal={deal} onOpen={onOpenDeal} />
-            ))}
-          </div>
+    <div className="space-y-6">
+      {groups.length ? (
+        <div className="grid grid-cols-1 items-start gap-x-4 gap-y-5 md:grid-cols-2 xl:grid-cols-3" data-testid="visao-grade-clientes">
+          {groups.map((group) => (
+            <div key={group.client.id} className="min-w-0 space-y-1.5" data-testid="grupo-cliente">
+              <ClientGroupHeader name={group.client.name} onOpen={() => onOpenClient(group.client)} />
+              <div className="space-y-2">
+                {group.deals.map((deal) => (
+                  <DealCard key={deal.id} deal={deal} onOpen={onOpenDeal} />
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
-      ))}
+      ) : null}
       {own.length ? (
-        <div className="min-w-0 space-y-1.5" data-testid="grupo-produtos-proprios">
+        <div className="space-y-1.5" data-testid="grupo-produtos-proprios">
           <h3 className="flex min-h-11 items-center px-1 text-sm font-semibold text-stone-100">Produtos próprios</h3>
-          <div className="space-y-2">
+          <div className={cardsGrid}>
             {own.map((deal) => (
               <DealCard key={deal.id} deal={deal} onOpen={onOpenDeal} />
             ))}

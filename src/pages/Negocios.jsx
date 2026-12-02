@@ -128,7 +128,7 @@ export default function Negocios() {
 
   return (
     <div className="praxis-page space-y-6">
-      <section className="praxis-page-hero !p-4 sm:!p-6">
+      <section className="praxis-page-hero !p-4 sm:!p-6" data-testid="negocios-cabecalho">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-4">
           <div className="min-w-0 flex-1 space-y-1">
             <p className="praxis-kicker-row">
@@ -137,15 +137,17 @@ export default function Negocios() {
             </p>
             <h1 className="praxis-title text-2xl font-bold leading-[1.15] sm:text-4xl">Negócios</h1>
           </div>
-          {/* No celular: ocultar valores ao lado do título e as duas ações embaixo, lado a lado. */}
+          {/* No celular: ocultar valores ao lado do título e as duas ações embaixo, lado a lado.
+              Se não couberem (tela estreita, barra de rolagem fixa, fonte de reserva mais larga),
+              a segunda desce e cada uma ocupa a linha: nunca passam da borda do cartão. */}
           <HideMoneyButton hide={hide} className="order-2 sm:order-3" />
-          <div className="order-3 flex w-full items-center gap-2 sm:order-2 sm:w-auto">
-            <Button type="button" className="h-10 flex-1 rounded-full px-4 font-semibold sm:flex-none" onClick={() => newDeal()}>
-              <Plus className="mr-1.5 h-4 w-4" aria-hidden />
+          <div className="order-3 flex w-full flex-wrap items-center gap-2 sm:order-2 sm:w-auto sm:flex-nowrap">
+            <Button type="button" className="h-10 flex-auto gap-1.5 rounded-full px-3 font-semibold sm:flex-none sm:px-4" onClick={() => newDeal()}>
+              <Plus className="h-4 w-4" aria-hidden />
               Novo negócio
             </Button>
-            <Button type="button" variant="outline" className="h-10 flex-1 rounded-full border-white/15 px-4 sm:flex-none" onClick={newClient}>
-              <UserPlus className="mr-1.5 h-4 w-4" aria-hidden />
+            <Button type="button" variant="outline" className="h-10 flex-auto gap-1.5 rounded-full border-white/15 px-3 sm:flex-none sm:px-4" onClick={newClient}>
+              <UserPlus className="h-4 w-4" aria-hidden />
               Novo cliente
             </Button>
           </div>
