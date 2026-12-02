@@ -493,13 +493,13 @@ for (const size of SIZES) {
       await page.goto(item.id === 'visao' ? '/negocios' : `/negocios?aba=${item.id}`);
       await expect(tab(page, item.label)).toHaveAttribute('aria-selected', 'true');
       await expect(panel(page)).not.toHaveAttribute('aria-busy', 'true');
-      if (item.id === 'dinheiro') await expect(panel(page)).toContainText('Os números entram quando o Midas começar a enviar.');
-      if (item.id === 'dinheiro' || item.id === 'infra') {
+      if (item.id === 'dinheiro') await expect(page.getByTestId('dinheiro-numeros')).toBeVisible();
+      if (item.id === 'infra') {
         await expect(panel(page)).toContainText('Sem leitura');
         await expect(panel(page)).not.toContainText('R$');
       }
       if (item.id === 'visao') {
-        await expect(page.getByTestId('visao-dinheiro')).toHaveAttribute('data-reading', 'none');
+        await expect(page.getByTestId('visao-dinheiro')).toHaveAttribute('data-reading', 'value');
         await expect(page.getByTestId('visao-dinheiro')).not.toContainText('R$');
         await expect(page.getByTestId('visao-infra')).toContainText('Sem leitura');
       }
