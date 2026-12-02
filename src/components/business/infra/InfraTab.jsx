@@ -128,19 +128,23 @@ export default function InfraTab({ empty, onOpenDeal }) {
         <WorstItem card={worst} parent={parentOf(worst)} now={now} onOpenMonitor={openMonitor} onOpenDeal={onOpenDeal} />
       ) : null}
 
-      {overview.groups.map((group) => (
-        <section key={group.kind} className="space-y-2.5" aria-labelledby={`infra-grupo-${group.kind}`} data-testid={`infra-grupo-${group.kind}`}>
-          <h3 id={`infra-grupo-${group.kind}`} className="flex items-center gap-2 px-1 text-sm font-semibold text-stone-100">
-            {kindLabel(group.kind)}
-            <span className="text-xs font-medium tabular-nums text-muted-foreground/70">{group.monitors.length}</span>
-          </h3>
-          <ul className="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3">
-            {sortGroupMonitors(group.monitors).map((card) => (
-              <MonitorRow key={card.key} card={card} parent={parentOf(card)} now={now} onOpen={openMonitor} onOpenDeal={onOpenDeal} />
-            ))}
-          </ul>
-        </section>
-      ))}
+      {/* Grupos em colunas que se equilibram sozinhas (cada grupo inteiro numa coluna): com poucos
+          monitores por tipo, uma grade por grupo deixava dois terços da largura vazios no computador. */}
+      <div className="-mb-7 gap-x-4 md:columns-2 xl:columns-3" data-testid="infra-grupos">
+        {overview.groups.map((group) => (
+          <section key={group.kind} className="mb-7 break-inside-avoid space-y-2.5" aria-labelledby={`infra-grupo-${group.kind}`} data-testid={`infra-grupo-${group.kind}`}>
+            <h3 id={`infra-grupo-${group.kind}`} className="flex items-center gap-2 px-1 text-sm font-semibold text-stone-100">
+              {kindLabel(group.kind)}
+              <span className="text-xs font-medium tabular-nums text-muted-foreground/70">{group.monitors.length}</span>
+            </h3>
+            <ul className="space-y-2.5">
+              {sortGroupMonitors(group.monitors).map((card) => (
+                <MonitorRow key={card.key} card={card} parent={parentOf(card)} now={now} onOpen={openMonitor} onOpenDeal={onOpenDeal} />
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
 
       <InfraMonitorSheet
         card={open}
