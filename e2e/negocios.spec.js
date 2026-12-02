@@ -17,6 +17,7 @@ const CLIENT = 'Rede Vidal E2E';
 const MAIN = 'Software de processos';
 const MAIN_EDITED = 'Software de processos v2';
 const LOST = 'E-commerce';
+const OPEN = 'Cedelito';
 const OWN = 'Praxis E2E';
 const NOTE = 'Ligar para o Raul na sexta';
 const FRENTE_STEP = 'Validar o fluxo real em campo';
@@ -94,6 +95,14 @@ async function pick(page, label, option) {
 async function closeSheet(page) {
   await sheet(page).getByRole('button', { name: 'Fechar' }).click();
   await expect(sheet(page)).toHaveCount(0);
+}
+
+/** Painel aberto e parado: a animação de entrada terminou (print e medida não pegam o meio do caminho). */
+async function settledSheet(page) {
+  const box = sheet(page);
+  await expect(box).toBeVisible();
+  await box.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
+  return box.boundingBox();
 }
 
 async function expectNoSidewaysScroll(page, what) {
@@ -231,6 +240,11 @@ test('Perdido só habilita o botão com o motivo', async ({ browser }) => {
   await api(page, 'POST', '/api/business/deals', {
     title: LOST, type: 'projeto', category: 'software', stage: 'negociacao', client_id: client.id,
   });
+  // Outra oportunidade que fica aberta: só a escolhida sai da lista.
+  await api(page, 'POST', '/api/business/deals', {
+    title: OPEN, type: 'servico_recorrente', category: 'agente_ia', stage: 'prospeccao', client_id: client.id,
+    next_step: 'Apresentar a demonstração', est_value_cents: 450000,
+  });
   await page.reload();
   await page.getByTestId('oportunidade-cartao').filter({ hasText: LOST }).click();
   await pick(page, 'Mudar para', 'Perdido');
@@ -246,6 +260,7 @@ test('Perdido só habilita o botão com o motivo', async ({ browser }) => {
   await expect(sheet(page)).toContainText('Motivo da perda: Fechou com outro fornecedor');
   await closeSheet(page);
   await expect(panel(page)).not.toContainText(LOST);
+  await expect(page.getByTestId('coluna-prospeccao')).toContainText(OPEN);
   await context.close();
 });
 
@@ -397,9 +412,10 @@ for (const size of SIZES) {
     await page.getByTestId('negocio-cartao').filter({ hasText: MAIN_EDITED }).click();
     await expect(sheet(page).getByRole('heading', { name: MAIN_EDITED })).toBeVisible();
     await expect(sheet(page).getByTestId('linha-do-tempo')).toContainText(NOTE);
+    const box = await settledSheet(page);
     await expectNoSidewaysScroll(page, `${size.name} detalhe`);
-    const box = await sheet(page).boundingBox();
-    if (size.mobile) expect(box.width, 'detalhe em tela cheia no celular').toBeGreaterThanOrEqual(size.viewport.width - 1);
+    expect(Math.abs(box.x + box.width - size.viewport.width), 'painel encostado na borda direita, inteiro na janela').toBeLessThanOrEqual(1);
+    if (size.mobile) expect(box.x, 'detalhe em tela cheia no celular').toBeLessThanOrEqual(1);
     else expect(box.width, 'painel lateral no computador').toBeLessThan(size.viewport.width / 2 + 40);
     if (shoot) await page.screenshot({ path: path.join(PRINTS, `${size.name}-detalhe.png`) });
     expect(consoleErrors, 'zero erro de console').toEqual([]);
