@@ -29,6 +29,7 @@ import {
 import { cn } from '@/lib/utils';
 import { BusinessTimeline, DetailSection, DueLabel, FOCUS_RING, FrenteStep, PRESS, ROW_SURFACE, StageTag } from './BusinessBits';
 import { ClientForm, DealForm } from './BusinessForms';
+import DealMoneyConfirm from './money/DealMoneyConfirm';
 
 const SHEET_CLASS =
   'w-full max-w-none overflow-y-auto border-white/10 bg-[#101319] px-4 pb-6 pt-6 sm:w-[min(680px,96vw)] sm:max-w-[680px] sm:px-7';
@@ -226,6 +227,7 @@ function MoneyBlock({ deal, hidden }) {
       ) : (
         <p className="text-sm text-muted-foreground">Nada combinado ainda.</p>
       )}
+      <DealMoneyConfirm deal={deal} hidden={hidden} />
     </DetailSection>
   );
 }
