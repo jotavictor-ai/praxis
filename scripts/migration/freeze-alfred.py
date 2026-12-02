@@ -2,20 +2,25 @@
 """Snapshot/check de contratos, somente describe; nunca chama dispatch nem credenciais.
 
 Não certifica execução do MCP público nem equivalência de um backend novo.
+
+PRAXIS_ALFRED_ADAPTER aponta para outro adaptador (um candidato fora da pasta viva); o padrão é o
+adaptador vivo. O campo `adapter` gravado no catálogo continua sendo o caminho vivo.
 """
 import argparse
 import importlib.util
 import json
+import os
 from pathlib import Path
 import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-ADAPTER = Path('/root/.hermes/workspaces/labs/hermes-gpt/extensions/apps_access/praxis_adapter.py')
+LIVE_ADAPTER = Path('/root/.hermes/workspaces/labs/hermes-gpt/extensions/apps_access/praxis_adapter.py')
+ADAPTER = Path(os.environ.get('PRAXIS_ALFRED_ADAPTER') or LIVE_ADAPTER)
 MOUNTS = {'tasks':'tasks','habits':'habits','wellness':'wellness','focus':'focus',
           'goals':'goals','rituals':'rituals','purchases':'purchases','settings':'user',
           'gamification':'gamification','insights':'insights','weeklyReviews':'weekly-reviews',
-          'projects':'projects','finance':'finance','ops':'categories'}
+          'projects':'projects','finance':'finance','ops':'categories','business':'business'}
 DIRECT = {
     'local-readonly': {'kind':'direct_sqlite_read', 'wrapper':'finance_read.py',
                       'implementation':'finance_read.mjs', 'table_scope':'finance_*'},
@@ -44,13 +49,17 @@ def route_declarations():
             found.append((method.upper(), '/api/finance' + route, str(p.relative_to(ROOT))))
     return found
 
-def capture():
+def describe():
+    sys.dont_write_bytecode = True  # Nada de __pycache__ ao lado do adaptador (a pasta viva é só leitura).
     spec = importlib.util.spec_from_file_location('alfred_contract_capture', ADAPTER)
     if spec is None or spec.loader is None:
         raise RuntimeError('adapter_loader_unavailable')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    catalog = module.describe()  # Pure metadata; do NOT call dispatch to capture examples.
+    return module.describe()  # Pure metadata; do NOT call dispatch to capture examples.
+
+def capture():
+    catalog = describe()
     routes = route_declarations()
     mappings = {}
     for operation, definition in sorted(catalog['operations'].items()):
@@ -63,7 +72,7 @@ def capture():
             raise ValueError('operation_without_route: ' + operation)
         mappings[operation] = {'kind':'http', 'method':method, 'path':route, 'files':matches}
     return {'format_version':1, 'scope':'Local adapter describe + static primary route declarations, not public MCP execution',
-            'adapter':str(ADAPTER), 'catalog':catalog, 'mappings':mappings,
+            'adapter':str(LIVE_ADAPTER), 'catalog':catalog, 'mappings':mappings,
             'required_semantics':['preview_before_sensitive_write','stable_request_id','pending_not_auto_retried',
                                   'PF_only_finance','bank_freshness_not_read_time','CAS_project_and_guidance',
                                   'task_XP_recurrence_atomic','fixed_confirmation_not_cash_payment']}
@@ -73,7 +82,11 @@ def main():
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument('--output', type=Path)
     group.add_argument('--check', type=Path)
+    group.add_argument('--operations', action='store_true', help='lista, em JSON, as operações que o adaptador apontado descreve')
     args = parser.parse_args()
+    if args.operations:
+        print(json.dumps(list(describe()['operations'])))
+        return 0
     live = capture()
     if args.check:
         if not args.check.is_file():

@@ -2840,7 +2840,7 @@
         "method": "POST",
         "path": "/api/business/deals",
         "write": true,
-        "description": "Header X-Praxis-Actor: alfred is fixed and mandatory (missing = 400 ACTOR_REQUIRED; outside the Mission Control permission matrix = 403 actor_forbidden, never retry). client_id (id or slug) is required unless type is produto_proprio, which has no client. stage defaults to potencial; perdido requires lost_reason, and lost_reason is only for perdido. Money in integer cents; unknown values are omitted, never 0. Never sends money_confirmed (only João confirms). SLUG_TAKEN (409): read the existing deal instead of creating another.",
+        "description": "Header X-Praxis-Actor: alfred is fixed and mandatory (missing = 400 ACTOR_REQUIRED; outside the Mission Control permission matrix = 403 actor_forbidden, never retry). client_id (id or slug) is required unless type is produto_proprio, which has no client. stage defaults to potencial; perdido requires lost_reason, and lost_reason is only for perdido. Money in integer cents; unknown values are omitted, never 0. Never sends money_confirmed (only João confirms). SLUG_TAKEN (409): read the existing deal instead of creating another. Preview (dry_run) never writes. API refusals (400, 403, 404, 409) mean nothing was written and are saved under the request_id: fix and send with a new request_id. Any other failure stays pending: never resend.",
         "payload_schema": {
           "type": "object",
           "properties": {
@@ -3006,7 +3006,7 @@
         "method": "PATCH",
         "path": "/api/business/deals/{id}",
         "write": true,
-        "description": "Header X-Praxis-Actor: alfred is fixed and mandatory (missing = 400 ACTOR_REQUIRED; outside the Mission Control permission matrix = 403 actor_forbidden, never retry). id accepts id or slug. expected_revision from the latest business.deals.get is mandatory; REVISION_CHANGED (409) requires reread and user review, never blind retry. Stage, slug and lost_reason do not change here (stage goes through business.deals.change_stage). Empty string clears an optional text. MONEY_CONFIRMED (409): João confirmed these values; do not overwrite, register a dinheiro event or tell João.",
+        "description": "Header X-Praxis-Actor: alfred is fixed and mandatory (missing = 400 ACTOR_REQUIRED; outside the Mission Control permission matrix = 403 actor_forbidden, never retry). id accepts id or slug. expected_revision from the latest business.deals.get is mandatory; REVISION_CHANGED (409) requires reread and user review, never blind retry. Stage, slug and lost_reason do not change here (stage goes through business.deals.change_stage). Empty string clears an optional text. clear lists optional fields to empty (sent as null), such as next_step_due, contract_start, frente_slug, money and hours; client_id can be cleared only when type is or becomes produto_proprio. A field cannot be in clear and also have a value. MONEY_CONFIRMED (409): João confirmed these values; do not overwrite, register a dinheiro event or tell João. Preview reads the deal once and shows before and after. Preview (dry_run) never writes. API refusals (400, 403, 404, 409) mean nothing was written and are saved under the request_id: fix and send with a new request_id. Any other failure stays pending: never resend.",
         "payload_schema": {
           "type": "object",
           "properties": {
@@ -3143,6 +3143,35 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 9007199254740991
+            },
+            "clear": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "client_id",
+                  "frente_slug",
+                  "scope_summary",
+                  "next_step",
+                  "next_step_due",
+                  "est_value_cents",
+                  "setup_total_cents",
+                  "monthly_cents",
+                  "contract_start",
+                  "contract_months",
+                  "terms_note",
+                  "contract_ref",
+                  "hours_setup",
+                  "hours_support_month",
+                  "stack",
+                  "prod_url",
+                  "repo_path",
+                  "doc_url",
+                  "sort_order"
+                ]
+              },
+              "maxItems": 19,
+              "uniqueItems": true
             }
           },
           "required": [
@@ -3157,7 +3186,7 @@
         "method": "POST",
         "path": "/api/business/deals/{id}/stage",
         "write": true,
-        "description": "Header X-Praxis-Actor: alfred is fixed and mandatory (missing = 400 ACTOR_REQUIRED; outside the Mission Control permission matrix = 403 actor_forbidden, never retry). id accepts id or slug. expected_revision from the latest business.deals.get is mandatory; REVISION_CHANGED (409) requires reread and user review, never blind retry. Writes a stage event in the timeline with the optional note. perdido requires lost_reason; lost_reason is only for perdido; the current stage again is 400 same_stage.",
+        "description": "Header X-Praxis-Actor: alfred is fixed and mandatory (missing = 400 ACTOR_REQUIRED; outside the Mission Control permission matrix = 403 actor_forbidden, never retry). id accepts id or slug. expected_revision from the latest business.deals.get is mandatory; REVISION_CHANGED (409) requires reread and user review, never blind retry. Writes a stage event in the timeline with the optional note. perdido requires lost_reason; lost_reason is only for perdido; the current stage again is 400 same_stage. Preview (dry_run) never writes. API refusals (400, 403, 404, 409) mean nothing was written and are saved under the request_id: fix and send with a new request_id. Any other failure stays pending: never resend.",
         "payload_schema": {
           "type": "object",
           "properties": {
@@ -3210,7 +3239,7 @@
         "method": "POST",
         "path": "/api/business/events",
         "write": true,
-        "description": "Header X-Praxis-Actor: alfred is fixed and mandatory (missing = 400 ACTOR_REQUIRED; outside the Mission Control permission matrix = 403 actor_forbidden, never retry). Registers a manual event (follow-up, decision, note) on a client or deal; entity_id accepts id or slug. criado and estagio are automatic and refused here. date defaults to today in Fortaleza.",
+        "description": "Header X-Praxis-Actor: alfred is fixed and mandatory (missing = 400 ACTOR_REQUIRED; outside the Mission Control permission matrix = 403 actor_forbidden, never retry). Registers a manual event (follow-up, decision, note) on a client or deal; entity_id accepts id or slug. criado and estagio are automatic and refused here. date defaults to today in Fortaleza. Preview (dry_run) never writes. API refusals (400, 403, 404, 409) mean nothing was written and are saved under the request_id: fix and send with a new request_id. Any other failure stays pending: never resend.",
         "payload_schema": {
           "type": "object",
           "properties": {
@@ -3263,7 +3292,7 @@
         "method": "POST",
         "path": "/api/business/clients",
         "write": true,
-        "description": "Header X-Praxis-Actor: alfred is fixed and mandatory (missing = 400 ACTOR_REQUIRED; outside the Mission Control permission matrix = 403 actor_forbidden, never retry). status defaults to prospect; slug is generated from the name when absent. SLUG_TAKEN (409): read the existing client instead of creating another.",
+        "description": "Header X-Praxis-Actor: alfred is fixed and mandatory (missing = 400 ACTOR_REQUIRED; outside the Mission Control permission matrix = 403 actor_forbidden, never retry). status defaults to prospect; slug is generated from the name when absent. SLUG_TAKEN (409): read the existing client instead of creating another. Preview (dry_run) never writes. API refusals (400, 403, 404, 409) mean nothing was written and are saved under the request_id: fix and send with a new request_id. Any other failure stays pending: never resend.",
         "payload_schema": {
           "type": "object",
           "properties": {
@@ -3322,6 +3351,94 @@
           "required": [
             "name",
             "kind"
+          ],
+          "additionalProperties": false
+        },
+        "transport": "HTTP with fixed header X-Praxis-Actor: alfred"
+      },
+      "business.clients.update": {
+        "method": "PATCH",
+        "path": "/api/business/clients/{id}",
+        "write": true,
+        "description": "Header X-Praxis-Actor: alfred is fixed and mandatory (missing = 400 ACTOR_REQUIRED; outside the Mission Control permission matrix = 403 actor_forbidden, never retry). id accepts id or slug. expected_revision is the client revision from the latest business.clients.list; REVISION_CHANGED (409) requires reread and user review, never blind retry. slug does not change. Empty string or clear empties contact_name, contact_channel, asaas_name, origin and notes; a field cannot be in clear and also have a value. The route writes no timeline event for client edits. Preview reads the client once and shows before and after. Preview (dry_run) never writes. API refusals (400, 403, 404, 409) mean nothing was written and are saved under the request_id: fix and send with a new request_id. Any other failure stays pending: never resend.",
+        "payload_schema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "empresa",
+                "pessoa"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "prospect",
+                "ativo",
+                "encerrado"
+              ]
+            },
+            "contact_name": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            },
+            "contact_channel": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            },
+            "asaas_name": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            },
+            "origin": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            },
+            "notes": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            },
+            "expected_revision": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "clear": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "contact_name",
+                  "contact_channel",
+                  "asaas_name",
+                  "origin",
+                  "notes"
+                ]
+              },
+              "maxItems": 5,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "id",
+            "expected_revision"
           ],
           "additionalProperties": false
         },
@@ -3960,6 +4077,14 @@
       "kind": "http",
       "method": "POST",
       "path": "/api/business/clients",
+      "files": [
+        "api/routes/business.js"
+      ]
+    },
+    "business.clients.update": {
+      "kind": "http",
+      "method": "PATCH",
+      "path": "/api/business/clients/{id}",
       "files": [
         "api/routes/business.js"
       ]

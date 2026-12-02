@@ -10,7 +10,8 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const contractPath = path.join(ROOT, 'api/contracts/alfred.json');
 const collector = path.join(ROOT, 'scripts/migration/freeze-alfred.py');
 const contract = () => JSON.parse(fs.readFileSync(contractPath, 'utf8'));
-const check = (file) => spawnSync('python3', [collector, '--check', file], { encoding:'utf8', timeout:30000 });
+// -B: o coletor carrega o adaptador (o vivo, por padrão) e não pode deixar __pycache__ na pasta dele.
+const check = (file) => spawnSync('python3', ['-B', collector, '--check', file], { encoding:'utf8', timeout:30000 });
 
 // --- Base (as 71 operações capturadas do adaptador) e as operações de Negócios (fase 5B) ---
 
@@ -21,6 +22,7 @@ const BASE_SHA256 = '9281f31a48cf0a4532b2af5cb0cce0e85bb4bffcc55306de3efca4cfabf
 const BUSINESS_OPS = Object.freeze([
   'business.overview', 'business.deals.list', 'business.deals.get', 'business.clients.list', 'business.activity',
   'business.deals.create', 'business.deals.update', 'business.deals.change_stage', 'business.events.create', 'business.clients.create',
+  'business.clients.update',
 ]);
 const BUSINESS_TRANSPORT = 'HTTP with fixed header X-Praxis-Actor: alfred';
 const isBusiness = (name) => name.startsWith('business.');
@@ -36,6 +38,17 @@ function baselineText(c) {
   return JSON.stringify({ operations: b.catalog.operations, mappings: b.mappings }, null, 2);
 }
 const sha256 = (text) => crypto.createHash('sha256').update(text, 'utf8').digest('hex');
+
+/**
+ * Modo da conferência com o adaptador apontado (PRAXIS_ALFRED_ADAPTER; padrão, o vivo):
+ * - completo: ele já descreve Negócios, então o catálogo inteiro precisa bater com ele;
+ * - base: ele ainda não descreve (o vivo até a publicação), então só as 71 da base.
+ */
+const described = spawnSync('python3', ['-B', collector, '--operations'], { encoding:'utf8', timeout:30000 });
+const POINTED = described.status === 0 ? JSON.parse(described.stdout) : null;
+const FULL = Boolean(POINTED?.some(isBusiness));
+const MODE = POINTED === null ? 'indisponível' : FULL ? `completo (${POINTED.length} operações)` : `base (${POINTED.length} operações, sem Negócios)`;
+console.log(`# alfred.contract: modo ${MODE}; adaptador ${process.env.PRAXIS_ALFRED_ADAPTER || 'vivo'}`);
 
 function withTempFile(content, fn) {
   const dir=fs.mkdtempSync(path.join(process.env.TMPDIR||'/root/.hermes/cache/scratch','alfred-contract-'));
@@ -102,14 +115,31 @@ test('CAS fields protecting projects and daily guidance remain in the contract',
   assert.ok(ops['projects.update'].payload_schema.properties.expected_revision);
   assert.ok(ops['guidance.set'].payload_schema.properties.expected_generated_at);
 });
-test('live local adapter and primary route map still match the captured contract',()=>{
-  // O adaptador (fora do repo) ainda não descreve Negócios: confere a base, que é o que ele captura.
+test(`live local adapter and primary route map still match the captured contract (modo ${MODE})`,(t)=>{
+  assert.ok(POINTED,`o coletor não leu o adaptador: ${described.stderr}`);
+  t.diagnostic(`modo ${MODE}`);
+  if(FULL) {
+    // O adaptador apontado já descreve Negócios: o catálogo inteiro é a captura dele.
+    assert.deepEqual(POINTED.filter(isBusiness),[...BUSINESS_OPS]);
+    const r=check(contractPath);
+    assert.equal(r.status,0,r.stderr);
+    assert.match(r.stdout,new RegExp(`contract_match: operations=${71+BUSINESS_OPS.length}$`,'m'));
+    return;
+  }
+  // O adaptador ainda não descreve Negócios: confere a base, que é o que ele captura.
+  assert.equal(POINTED.length,71);
   const r=withTempFile(baseline(contract()),check);
   assert.equal(r.status,0,r.stderr);
   assert.match(r.stdout,/contract_match: operations=71/);
 });
 test('counterproof: contract checker rejects removing a payment safety field',()=>{
-  const c=baseline(contract()); delete c.catalog.operations['finance.bill.confirm_payment'].payload_schema.properties.preview_hash;
+  const c=FULL?contract():baseline(contract()); delete c.catalog.operations['finance.bill.confirm_payment'].payload_schema.properties.preview_hash;
+  const r=withTempFile(c,check);
+  assert.equal(r.status,1);assert.match(r.stderr,/contract_drift/);
+});
+test('contraprova no modo completo: catálogo sem o campo clear de Negócios é drift',(t)=>{
+  if(!FULL) { t.skip(`modo ${MODE}: o adaptador apontado não descreve Negócios`); return; }
+  const c=contract(); delete c.catalog.operations['business.deals.update'].payload_schema.properties.clear;
   const r=withTempFile(c,check);
   assert.equal(r.status,1);assert.match(r.stderr,/contract_drift/);
 });
@@ -148,9 +178,23 @@ test('negócios: leituras sem autor, escritas com X-Praxis-Actor alfred, cada um
     }
   }
   // Alteração de registro existente confere a revisão lida (409 REVISION_CHANGED na divergência).
-  for(const name of ['business.deals.update','business.deals.change_stage']) {
+  for(const name of ['business.deals.update','business.deals.change_stage','business.clients.update']) {
     assert.ok(c.catalog.operations[name].payload_schema.required.includes('expected_revision'),name);
     assert.match(c.catalog.operations[name].description,/REVISION_CHANGED/,name);
+  }
+  // clear (limpar campo): só campos opcionais do próprio esquema, nunca obrigatórios nem a confirmação de valores.
+  for(const [name,size] of [['business.deals.update',19],['business.clients.update',5]]) {
+    const schema=c.catalog.operations[name].payload_schema;
+    const items=schema.properties.clear.items.enum;
+    assert.equal(items.length,size,name);
+    assert.equal(schema.properties.clear.maxItems,size,name);
+    for(const field of items) {
+      assert.ok(Object.hasOwn(schema.properties,field),`${name}: ${field}`);
+      assert.ok(!schema.required.includes(field)&&!['id','expected_revision','money_confirmed','stage','slug','lost_reason'].includes(field),`${name}: ${field}`);
+    }
+  }
+  for(const name of BUSINESS_OPS.filter((n)=>!['business.deals.update','business.clients.update'].includes(n))) {
+    assert.equal(Object.hasOwn(c.catalog.operations[name].payload_schema.properties,'clear'),false,name);
   }
   for(const name of ['business.deals.create','business.events.create','business.clients.create']) {
     assert.equal(Object.hasOwn(c.catalog.operations[name].payload_schema.properties,'expected_revision'),false,name);
@@ -201,6 +245,9 @@ test('negócios: cada operação, com todos os campos do esquema, é aceita pela
       assert.deepEqual(validate(op.payload_schema,payload),[],name);
       const rest={ ...payload };
       const url=op.path.replace(/\{(\w+)\}/g,(_m,key)=>{ const v=rest[key]; delete rest[key]; return encodeURIComponent(v); });
+      // clear vira null no corpo, como o adaptador manda.
+      for(const field of rest.clear||[]) rest[field]=null;
+      delete rest.clear;
       if(op.method==='GET') return send('GET',url+(Object.keys(rest).length?`?${new URLSearchParams(Object.entries(rest).map(([k,v])=>[k,String(v)]))}`:''),undefined,options);
       return send(op.method,url,rest,options);
     };
@@ -219,6 +266,10 @@ test('negócios: cada operação, com todos os campos do esquema, é aceita pela
     await full('business.clients.create',{ slug:'padaria-contrato', name:'Padaria Contrato', kind:'empresa', status:'ativo', contact_name:'Rita', contact_channel:'WhatsApp', asaas_name:'Padaria Contrato LTDA', origin:'Indicação', notes:'Prefere falar à tarde' },201);
     const clients=(await full('business.clients.list',{ status:'ativo' },200)).r.json;
     assert.deepEqual(clients.map((x)=>x.slug),['padaria-contrato']);
+    await full('business.clients.update',{ id:'padaria-contrato', name:'Padaria Contrato 2', kind:'empresa', status:'ativo', contact_name:'Rita B', contact_channel:'Telefone', asaas_name:'Padaria 2 LTDA', origin:'Site', notes:'Mudou', expected_revision:0 },200);
+    const clearClient=c['business.clients.update'].payload_schema.properties.clear.items.enum;
+    const cleared=(await full('business.clients.update',{ id:'padaria-contrato', clear:clearClient, expected_revision:1 },200)).r.json;
+    for(const field of clearClient) assert.equal(cleared[field],null,field);
 
     const dealFields={
       title:'Cardápio Contrato', type:'projeto', category:'site', client_id:'padaria-contrato', frente_slug:'frente-contrato',
@@ -234,6 +285,11 @@ test('negócios: cada operação, com todos os campos do esquema, é aceita pela
     const read=async ()=>(await full('business.deals.get',{ id:'cardapio-contrato' },200)).r.json.deal;
     let deal=await read();
     await full('business.deals.update',{ id:'cardapio-contrato', ...dealFields, title:'Cardápio Contrato 2', monthly_cents:18000, expected_revision:deal.revision },200);
+    deal=await read();
+    // Todo campo de clear é aceito vazio pela rota (client_id só some quando vira produto próprio).
+    const clearDeal=c['business.deals.update'].payload_schema.properties.clear.items.enum;
+    const emptied=(await full('business.deals.update',{ id:'cardapio-contrato', type:'produto_proprio', clear:clearDeal, expected_revision:deal.revision },200)).r.json;
+    for(const field of clearDeal) assert.equal(emptied[field],null,field);
     deal=await read();
     await full('business.deals.change_stage',{ id:'cardapio-contrato', stage:'negociacao', note:'Voltou a conversar', expected_revision:deal.revision },200);
     deal=await read();
