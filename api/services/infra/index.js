@@ -4,25 +4,20 @@
  * a idade dela. Estado, impacto e pior item são calculados na leitura com o relógio injetado (`now`):
  * veja `state.js`.
  *
- * Autor (`actor`, decidido pela rota em `business/actor.js`):
- * - envio do lote: o Argos ou a sessão do João;
- * - PATCH do monitor (active, sort_order e negócios): a sessão, a A.N.A. ou o Alfred. Os outros campos
- *   do monitor são do Argos e só mudam pelo envio.
+ * Autor (`actor`, decidido pela rota em `business/actor.js`): quem pode enviar o lote e ajustar o monitor
+ * vem da matriz única (`business/permissions.js`), conferida na rota. O PATCH do monitor só muda active,
+ * sort_order e negócios; os outros campos do monitor são do Argos e só mudam pelo envio.
  */
 import { recordId } from '../../storage/contract.js';
 import { opsMonitorId, opsLinkId } from '../../storage/sqlite/infraTables.js';
-import { BusinessError, invalid, plainBody, rejectUnknown, sortOrder } from '../business/rules.js';
+import { invalid, plainBody, rejectUnknown, sortOrder } from '../business/rules.js';
 import { createInfraIngest, dealIndex } from './ingest.js';
 import { buildCards, worstCard } from './state.js';
 import { isMonitorKey, readingsLimit, MAX_DEALS_PER_MONITOR } from './rules.js';
 
-const INGEST_ACTORS = Object.freeze(['argos', 'joao']);
-const PATCH_ACTORS = Object.freeze(['joao', 'ana', 'alfred']);
 const ARGOS_FIELDS = Object.freeze(['key', 'kind', 'name', 'host_label', 'parent_key', 'expected_every_minutes']);
 const PATCH_FIELDS = Object.freeze(['active', 'sort_order', 'deals']);
 const STATES = ['ok', 'atencao', 'falha', 'sem_leitura'];
-
-const forbidden = (message) => new BusinessError(403, 'actor_forbidden', message);
 
 function parseMonitorPatch(body) {
   const input = plainBody(body);
@@ -55,8 +50,8 @@ export function createInfraService({ storage, now = () => new Date(), writeBudge
   }
   const ingest = createInfraIngest({ storage, now, writeBudget });
 
+  /** `actor` já conferido pela rota (matriz); vira a origem das leituras. */
   async function ingestArgos(body, actor) {
-    if (!INGEST_ACTORS.includes(actor)) throw forbidden('Só o Argos ou a sessão do João enviam leituras de infra');
     return ingest.ingestArgos(body, actor);
   }
 
@@ -118,8 +113,7 @@ export function createInfraService({ storage, now = () => new Date(), writeBudge
   }
 
   /** PATCH /monitors/:key: active, sort_order e o conjunto de negócios (troca inteira). */
-  async function patchMonitor(key, body, actor) {
-    if (!PATCH_ACTORS.includes(actor)) throw forbidden('Só a sessão do João, a A.N.A. ou o Alfred ajustam um monitor');
+  async function patchMonitor(key, body) {
     const changes = parseMonitorPatch(body);
     const found = await storage.transaction(async (tx) => {
       const current = await findMonitor(tx.opsMonitors, key);

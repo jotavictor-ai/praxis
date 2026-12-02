@@ -86,6 +86,17 @@ async function sampleData(s) {
   await s.bizEvents.create(event('e7', { date: '2026-12-01', created_at: T1 }));
 }
 
+const T1A = '2026-12-02T10:00:00.000Z', T2A = '2026-12-02T10:00:01.000Z', T3A = '2026-12-02T10:00:02.000Z', T4A = '2026-12-02T10:00:03.000Z';
+/** Eventos da atividade: três no mesmo created_at (um lote), inseridos fora da ordem de tempo. */
+async function activityData(s) {
+  await s.bizEvents.create(event('a3', { entity_type: 'deal', entity_id: 'd1', kind: 'incidente', actor: 'argos', created_at: T3A }));
+  await s.bizEvents.create(event('a1', { kind: 'nota', actor: 'ana', created_at: T1A }));
+  await s.bizEvents.create(event('a2a', { entity_type: 'deal', entity_id: 'd1', kind: 'dinheiro', actor: 'midas', created_at: T2A }));
+  await s.bizEvents.create(event('a2b', { entity_type: 'deal', entity_id: 'd2', kind: 'dinheiro', actor: 'midas', created_at: T2A }));
+  await s.bizEvents.create(event('a2c', { entity_type: 'deal', entity_id: 'd3', kind: 'dinheiro', actor: 'midas', created_at: T2A }));
+  await s.bizEvents.create(event('a4', { entity_type: 'deal', entity_id: 'd1', kind: 'entrega', actor: 'ana', created_at: T4A }));
+}
+
 for (const kind of ['sqlite', 'firestore']) {
   test(`${kind}: contrato dos negócios (clientes, negócios e histórico)`, { skip: kind === 'firestore' && !process.env.FIRESTORE_EMULATOR_HOST }, async (t) => {
     const f = await fixture(kind); t.after(f.close);
@@ -149,6 +160,28 @@ for (const kind of ['sqlite', 'firestore']) {
       assert.deepEqual((await s.bizEvents.list({ entity_type: 'client', entity_id: 'c1' })).map((r) => r.id), ['e4', 'e3', 'e1', 'e7', 'e2'], 'empate total: ordem de inserção');
       assert.deepEqual((await s.bizEvents.list({ entity_type: 'deal' })).map((r) => r.id), ['e5']);
       assert.deepEqual((await s.bizEvents.list()).map((r) => r.id), ['e5', 'e4', 'e3', 'e1', 'e6', 'e7', 'e2']);
+    }));
+
+    await t.test('atividade: mais recentes primeiro, filtros, cursor e empate completo na página', async () => as('atividade', async () => {
+      await activityData(s);
+      const ids = async (query) => (await s.bizEvents.activity(query)).map((r) => r.id);
+      assert.deepEqual(await ids({ limit: 100 }), ['a4', 'a3', 'a2c', 'a2b', 'a2a', 'a1'], 'created_at decrescente; empate pela inserção mais nova');
+      assert.deepEqual(await ids({ limit: 2 }), ['a4', 'a3']);
+      assert.deepEqual(await ids({ limit: 3 }), ['a4', 'a3', 'a2c', 'a2b', 'a2a'], 'a página não corta um grupo de mesmo created_at');
+      assert.deepEqual(await ids({ limit: 1, before: T4A }), ['a3']);
+      assert.deepEqual(await ids({ limit: 1, before: T3A }), ['a2c', 'a2b', 'a2a']);
+      assert.deepEqual(await ids({ limit: 5, before: T2A }), ['a1']);
+      assert.deepEqual(await ids({ limit: 5, before: T1A }), []);
+      assert.deepEqual(await ids({ limit: 100, actor: 'midas' }), ['a2c', 'a2b', 'a2a']);
+      assert.deepEqual(await ids({ limit: 100, entity_type: 'client' }), ['a1']);
+      assert.deepEqual(await ids({ limit: 100, kind: 'entrega' }), ['a4']);
+      assert.deepEqual(await ids({ limit: 100, actor: 'ana', entity_type: 'deal' }), ['a4']);
+      assert.deepEqual(await ids({ limit: 100, actor: 'ana', before: T4A }), ['a1']);
+      assert.deepEqual(Object.keys((await s.bizEvents.activity({ limit: 1 }))[0]), columnNames(BUSINESS_TABLES.bizEvents));
+      for (const bad of [{}, { limit: 0 }, { limit: 101 }, { limit: '3' }, { limit: 1.5 }, { limit: 3, before: 7 }, { limit: 3, actor: 1 }, { limit: 3, entity_id: 'x' }]) {
+        await assert.rejects(() => s.bizEvents.activity(bad), { code: 'invalid_business_query' }, JSON.stringify(bad));
+      }
+      assert.deepEqual(await as('vazio', () => s.bizEvents.activity({ limit: 30 })), []);
     }));
 
     await t.test('slug único por conta: repetido é already_exists, fora e dentro de transação', async () => as('slug', async () => {
@@ -234,5 +267,14 @@ test('negócios: mesmas linhas e mesma ordem, byte a byte, nos dois motores', { 
       await s.bizEvents.list(), await s.bizEvents.list({ entity_type: 'client', entity_id: 'c1' }),
     ]);
   });
+  const activity = (f) => f.as('paridade-atividade', async () => {
+    await activityData(f.storage);
+    const s = f.storage;
+    return JSON.stringify([
+      await s.bizEvents.activity({ limit: 100 }), await s.bizEvents.activity({ limit: 3 }),
+      await s.bizEvents.activity({ limit: 1, before: T3A, actor: 'midas', entity_type: 'deal', kind: 'dinheiro' }),
+    ]);
+  });
+  assert.equal(await activity(fire), await activity(sql));
   assert.equal(await replay(fire), await replay(sql));
 });

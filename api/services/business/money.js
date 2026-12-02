@@ -309,7 +309,7 @@ function costView(cost, allocations, dealById, month) {
 }
 
 export function createBusinessMoneyService({ storage, today, now = () => new Date(), newId = randomUUID, chunkWeight = DEFAULT_CHUNK_WEIGHT }) {
-  for (const name of ['bizDeals', 'bizClients', 'bizEvents', 'bizReceivables', 'bizCosts', 'bizCostAllocations', 'bizMoneyEvents']) {
+  for (const name of ['bizDeals', 'bizClients', 'bizEvents', 'bizReceivables', 'bizCosts', 'bizCostAllocations']) {
     if (!storage?.[name]) throw new TypeError('business money service requires storage');
   }
   if (typeof storage.transaction !== 'function') throw new TypeError('business money service requires storage');
@@ -501,7 +501,7 @@ export function createBusinessMoneyService({ storage, today, now = () => new Dat
     allocationPatch: (op) => specs.bizCostAllocations.patch[1](op.id, op.fields),
     allocationRemove: (op) => specs.bizCostAllocations.remove[1](op.id),
     dealPatch: (op) => specs.bizDeals.patch[1](op.id, op.fields),
-    event: (op) => specs.bizMoneyEvents.create[1](op.row),
+    event: (op) => specs.bizEvents.create[1](op.row),
   };
 
   /** Reservas (leituras) primeiro, depois as escritas, numa transação já aberta. */
@@ -510,7 +510,7 @@ export function createBusinessMoneyService({ storage, today, now = () => new Dat
     if (count('receivableCreate')) await tx.bizReceivables.reserve(count('receivableCreate'));
     if (count('costCreate')) await tx.bizCosts.reserve(count('costCreate'));
     if (count('allocationCreate')) await tx.bizCostAllocations.reserve(count('allocationCreate'));
-    if (count('event')) await tx.bizMoneyEvents.reserve(count('event'));
+    if (count('event')) await tx.bizEvents.reserve(count('event'));
     for (const op of list) {
       switch (op.t) {
         case 'receivableCreate': await tx.bizReceivables.create(op.row); break;
@@ -521,7 +521,7 @@ export function createBusinessMoneyService({ storage, today, now = () => new Dat
         case 'allocationPatch': await tx.bizCostAllocations.patch(op.id, op.fields); break;
         case 'allocationRemove': await tx.bizCostAllocations.remove(op.id); break;
         case 'dealPatch': await tx.bizDeals.patch(op.id, op.fields); break;
-        case 'event': await tx.bizMoneyEvents.create(op.row); break;
+        case 'event': await tx.bizEvents.create(op.row); break;
         default: throw new Error(`operação desconhecida: ${op.t}`);
       }
     }

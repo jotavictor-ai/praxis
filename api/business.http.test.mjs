@@ -172,14 +172,18 @@ test('negócios pela API: autor, cadastro, estágio, revisão, dinheiro, visão 
   });
 
   await t.test('troca de estágio: evento estagio com from/to e nota; revisão soma 1; conflito é 409 sem gravar', async () => {
-    const res = await call('POST', `/api/business/deals/${site.slug}/stage`, { ...agent('seneca'), body: { stage: 'piloto', note: 'Cliente topou o piloto', expected_revision: 0 } });
+    // Fase 5A: Sêneca não troca estágio (matriz); o Alfred troca.
+    const seneca = await call('POST', `/api/business/deals/${site.slug}/stage`, { ...agent('seneca'), body: { stage: 'piloto', note: 'Cliente topou o piloto', expected_revision: 0 } });
+    assert.equal(seneca.status, 403);
+    assert.equal(seneca.json.error, 'actor_forbidden');
+    const res = await call('POST', `/api/business/deals/${site.slug}/stage`, { ...agent('alfred'), body: { stage: 'piloto', note: 'Cliente topou o piloto', expected_revision: 0 } });
     assert.equal(res.status, 200, res.text);
     assert.equal(res.json.deal.stage, 'piloto');
     assert.equal(res.json.deal.revision, 1);
     assert.equal(res.json.deal.started_on, today);
     assert.equal(res.json.event.kind, 'estagio');
     assert.equal(res.json.event.summary, 'Cliente topou o piloto');
-    assert.equal(res.json.event.actor, 'seneca');
+    assert.equal(res.json.event.actor, 'alfred');
     assert.deepEqual(JSON.parse(res.json.event.payload_json), { from: 'potencial', to: 'piloto' });
     site = res.json.deal;
     const stale = await call('POST', `/api/business/deals/${site.slug}/stage`, { ...agent(), body: { stage: 'operacao', expected_revision: 0 } });
@@ -255,26 +259,34 @@ test('negócios pela API: autor, cadastro, estágio, revisão, dinheiro, visão 
     assert.equal(confirm.status, 200, confirm.text);
     assert.equal(confirm.json.money_confirmed, 1);
 
-    const blocked = await call('PATCH', `/api/business/deals/${site.slug}`, { ...agent('midas'), body: { est_value_cents: 999, next_step: 'não grava', expected_revision: 6 } });
+    // Fase 5A: o Midas não mexe em campo geral (403 antes de tudo); a A.N.A. mexe e esbarra no valor confirmado.
+    const midasGeneral = await call('PATCH', `/api/business/deals/${site.slug}`, { ...agent('midas'), body: { est_value_cents: 999, next_step: 'não grava', expected_revision: 6 } });
+    assert.equal(midasGeneral.status, 403);
+    assert.equal(midasGeneral.json.error, 'actor_forbidden');
+    const blocked = await call('PATCH', `/api/business/deals/${site.slug}`, { ...agent('ana'), body: { est_value_cents: 999, next_step: 'não grava', expected_revision: 6 } });
     assert.equal(blocked.status, 409);
     assert.equal(blocked.json.error, 'MONEY_CONFIRMED');
     const still = (await call('GET', `/api/business/deals/${site.slug}`, { cookie: A })).json.deal;
     assert.deepEqual([still.est_value_cents, still.next_step, still.revision, still.money_confirmed], [500000, null, 6, 1]);
 
-    const same = await call('PATCH', `/api/business/deals/${site.slug}`, { ...agent('midas'), body: { est_value_cents: 500000, next_step: 'Ligar', expected_revision: 6 } });
+    const same = await call('PATCH', `/api/business/deals/${site.slug}`, { ...agent('ana'), body: { est_value_cents: 500000, next_step: 'Ligar', expected_revision: 6 } });
     assert.equal(same.status, 200, same.text);
     assert.equal(same.json.money_confirmed, 1, 'valor igual ao confirmado não desconfirma');
-    assert.equal(same.json.money_source, 'midas');
+    assert.equal(same.json.money_source, 'midas', 'valor igual não troca a fonte');
     events = (await call('GET', `/api/business/events?entity_type=deal&entity_id=${site.slug}`, { cookie: A })).json;
     assert.equal(events.filter((e) => e.kind === 'dinheiro').length, 2, 'mudança do agente e confirmação do João; o valor igual não gera evento');
     site = same.json;
   });
 
   await t.test('eventos manuais: nota entra; tipo automático e entidade inexistente são recusados', async () => {
-    const note = await call('POST', '/api/business/events', { ...agent('athena'), body: { entity_type: 'deal', entity_id: site.slug, kind: 'entrega', summary: 'Entregou a primeira versão', date: '2026-11-30' } });
+    // Fase 5A: Athena só registra em negócio de conteúdo; este é um site.
+    const athena = await call('POST', '/api/business/events', { ...agent('athena'), body: { entity_type: 'deal', entity_id: site.slug, kind: 'entrega', summary: 'Entregou a primeira versão', date: '2026-11-30' } });
+    assert.equal(athena.status, 403);
+    assert.equal(athena.json.error, 'actor_forbidden');
+    const note = await call('POST', '/api/business/events', { ...agent('alfred'), body: { entity_type: 'deal', entity_id: site.slug, kind: 'entrega', summary: 'Entregou a primeira versão', date: '2026-11-30' } });
     assert.equal(note.status, 201, note.text);
     assert.equal(note.json.entity_id, site.id);
-    assert.equal(note.json.actor, 'athena');
+    assert.equal(note.json.actor, 'alfred');
     assert.equal(note.json.date, '2026-11-30');
     assert.equal((await call('POST', '/api/business/events', { ...agent(), body: { entity_type: 'deal', entity_id: site.id, kind: 'estagio', summary: 'x' } })).json.error, 'invalid_event_kind');
     assert.equal((await call('POST', '/api/business/events', { ...agent(), body: { entity_type: 'deal', entity_id: 'nao-existe', kind: 'nota', summary: 'x' } })).json.error, 'entity_not_found');
