@@ -23,6 +23,8 @@ import { initBusinessSchema } from './lib/businessSchema.js';
 import { initInfraSchema } from './lib/infraSchema.js';
 import { INFRA_TABLES } from './storage/sqlite/infraTables.js';
 
+const manifest = () => JSON.parse(fs.readFileSync(new URL('../docs/migration/schema-manifest.json', import.meta.url), 'utf8'));
+
 const NEW_TABLES = ['ops_monitor_links', 'ops_monitors', 'ops_readings'];
 
 function currentSchema(db) {
@@ -84,4 +86,23 @@ test('subida em banco existente: tabelas antigas intactas, três tabelas de infr
   const insertReading = db.prepare("INSERT INTO ops_readings (id, monitor_id, status, summary, checked_at, received_at, source) VALUES (?, 'm', 'ok', 's', 't', 't', 'argos')");
   insertReading.run('r1');
   assert.throws(() => insertReading.run('r2'), /UNIQUE/, 'mesmo (monitor, checked_at) com outro id também é recusado pelo SQLite');
+});
+
+test('manifesto de esquema: tabelas da infra com colunas, NOT NULL, unicidade e caminho no Firestore do contrato', () => {
+  const camel = (name) => name.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
+  const uniques = { ops_monitors: ['key'], ops_monitor_links: ['monitor_id,deal_id'], ops_readings: ['monitor_id,checked_at'] };
+  const rows = manifest().tables;
+  for (const def of Object.values(INFRA_TABLES)) {
+    const row = rows.find((r) => r.table === def.table);
+    assert.ok(row, def.table);
+    assert.equal(row.group, 'infra');
+    assert.equal(row.presentAtCapture, false);
+    assert.equal(row.optionalLazy, false);
+    assert.equal(row.target, `users/{uid}/${camel(def.table)}/{stableId}`);
+    assert.deepEqual(row.columns.map((c) => [c.name, c.sqlType]), def.columns);
+    assert.deepEqual(row.columns.filter((c) => !c.nullable).map((c) => c.name).sort(), [...def.notNull].sort());
+    assert.deepEqual(row.indexes.filter((i) => i.unique && !i.columns.includes('id')).map((i) => i.columns.join(',')), uniques[def.table]);
+    assert.ok(row.cutoverPolicy && row.firestoreIndexDesign);
+  }
+  assert.deepEqual(rows.slice(-3).map((r) => r.table), ['ops_monitors', 'ops_monitor_links', 'ops_readings'], 'acrescentadas no fim da lista');
 });
