@@ -2685,6 +2685,647 @@
           ],
           "additionalProperties": false
         }
+      },
+      "business.overview": {
+        "method": "GET",
+        "path": "/api/business/overview",
+        "write": false,
+        "description": "Read-only Mission Control overview: portfolio by client, own products, open opportunities by stage and counts. Money and infra are read by their own routes, not here.",
+        "payload_schema": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "business.deals.list": {
+        "method": "GET",
+        "path": "/api/business/deals",
+        "write": false,
+        "description": "Read-only list of deals (all stages unless filtered). client_id accepts id or slug; unknown client returns an empty list.",
+        "payload_schema": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "enum": [
+                "potencial",
+                "prospeccao",
+                "negociacao",
+                "piloto",
+                "implantacao",
+                "operacao",
+                "pausado",
+                "encerrado",
+                "perdido"
+              ]
+            },
+            "client_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "projeto",
+                "servico_recorrente",
+                "produto_proprio"
+              ]
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "business.deals.get": {
+        "method": "GET",
+        "path": "/api/business/deals/{id}",
+        "write": false,
+        "description": "Read-only. id accepts id or slug. Returns deal (with revision), client, frente and the 20 most recent events. Read this before business.deals.update or business.deals.change_stage.",
+        "payload_schema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "business.clients.list": {
+        "method": "GET",
+        "path": "/api/business/clients",
+        "write": false,
+        "description": "Read-only list of clients, ordered by name.",
+        "payload_schema": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "prospect",
+                "ativo",
+                "encerrado"
+              ]
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "business.activity": {
+        "method": "GET",
+        "path": "/api/business/activity",
+        "write": false,
+        "description": "Read-only feed of what changed in every client and deal, newest first, with author (actor). limit defaults to 30. Next page: before = created_at of the last item of the previous page; stop when a page comes back empty. Events written in the same instant always come together, so a page can exceed limit.",
+        "payload_schema": {
+          "type": "object",
+          "properties": {
+            "actor": {
+              "type": "string",
+              "enum": [
+                "joao",
+                "ana",
+                "argos",
+                "midas",
+                "seneca",
+                "athena",
+                "alfred"
+              ]
+            },
+            "entity_type": {
+              "type": "string",
+              "enum": [
+                "client",
+                "deal"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "criado",
+                "estagio",
+                "entrega",
+                "decisao",
+                "nota",
+                "dinheiro",
+                "incidente"
+              ]
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "before": {
+              "type": "string",
+              "minLength": 24,
+              "maxLength": 24,
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "business.deals.create": {
+        "method": "POST",
+        "path": "/api/business/deals",
+        "write": true,
+        "description": "Header X-Praxis-Actor: alfred is fixed and mandatory (missing = 400 ACTOR_REQUIRED; outside the Mission Control permission matrix = 403 actor_forbidden, never retry). client_id (id or slug) is required unless type is produto_proprio, which has no client. stage defaults to potencial; perdido requires lost_reason, and lost_reason is only for perdido. Money in integer cents; unknown values are omitted, never 0. Never sends money_confirmed (only João confirms). SLUG_TAKEN (409): read the existing deal instead of creating another.",
+        "payload_schema": {
+          "type": "object",
+          "properties": {
+            "slug": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+            },
+            "stage": {
+              "type": "string",
+              "enum": [
+                "potencial",
+                "prospeccao",
+                "negociacao",
+                "piloto",
+                "implantacao",
+                "operacao",
+                "pausado",
+                "encerrado",
+                "perdido"
+              ]
+            },
+            "lost_reason": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "projeto",
+                "servico_recorrente",
+                "produto_proprio"
+              ]
+            },
+            "category": {
+              "type": "string",
+              "enum": [
+                "agente_ia",
+                "site",
+                "software",
+                "cartao_digital",
+                "conteudo",
+                "outro"
+              ]
+            },
+            "client_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+            },
+            "frente_slug": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+            },
+            "scope_summary": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            },
+            "next_step": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            },
+            "next_step_due": {
+              "type": "string",
+              "minLength": 10,
+              "maxLength": 10,
+              "format": "date"
+            },
+            "est_value_cents": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "setup_total_cents": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "monthly_cents": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "contract_start": {
+              "type": "string",
+              "minLength": 10,
+              "maxLength": 10,
+              "format": "date"
+            },
+            "contract_months": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1200
+            },
+            "terms_note": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            },
+            "contract_ref": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            },
+            "hours_setup": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100000
+            },
+            "hours_support_month": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100000
+            },
+            "stack": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            },
+            "prod_url": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            },
+            "repo_path": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            },
+            "doc_url": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            },
+            "sort_order": {
+              "type": "integer",
+              "minimum": -1000000,
+              "maximum": 1000000
+            }
+          },
+          "required": [
+            "title",
+            "type",
+            "category"
+          ],
+          "additionalProperties": false
+        },
+        "transport": "HTTP with fixed header X-Praxis-Actor: alfred"
+      },
+      "business.deals.update": {
+        "method": "PATCH",
+        "path": "/api/business/deals/{id}",
+        "write": true,
+        "description": "Header X-Praxis-Actor: alfred is fixed and mandatory (missing = 400 ACTOR_REQUIRED; outside the Mission Control permission matrix = 403 actor_forbidden, never retry). id accepts id or slug. expected_revision from the latest business.deals.get is mandatory; REVISION_CHANGED (409) requires reread and user review, never blind retry. Stage, slug and lost_reason do not change here (stage goes through business.deals.change_stage). Empty string clears an optional text. MONEY_CONFIRMED (409): João confirmed these values; do not overwrite, register a dinheiro event or tell João.",
+        "payload_schema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "projeto",
+                "servico_recorrente",
+                "produto_proprio"
+              ]
+            },
+            "category": {
+              "type": "string",
+              "enum": [
+                "agente_ia",
+                "site",
+                "software",
+                "cartao_digital",
+                "conteudo",
+                "outro"
+              ]
+            },
+            "client_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+            },
+            "frente_slug": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+            },
+            "scope_summary": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            },
+            "next_step": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            },
+            "next_step_due": {
+              "type": "string",
+              "minLength": 10,
+              "maxLength": 10,
+              "format": "date"
+            },
+            "est_value_cents": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "setup_total_cents": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "monthly_cents": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "contract_start": {
+              "type": "string",
+              "minLength": 10,
+              "maxLength": 10,
+              "format": "date"
+            },
+            "contract_months": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1200
+            },
+            "terms_note": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            },
+            "contract_ref": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            },
+            "hours_setup": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100000
+            },
+            "hours_support_month": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100000
+            },
+            "stack": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            },
+            "prod_url": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            },
+            "repo_path": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            },
+            "doc_url": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            },
+            "sort_order": {
+              "type": "integer",
+              "minimum": -1000000,
+              "maximum": 1000000
+            },
+            "expected_revision": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "id",
+            "expected_revision"
+          ],
+          "additionalProperties": false
+        },
+        "transport": "HTTP with fixed header X-Praxis-Actor: alfred"
+      },
+      "business.deals.change_stage": {
+        "method": "POST",
+        "path": "/api/business/deals/{id}/stage",
+        "write": true,
+        "description": "Header X-Praxis-Actor: alfred is fixed and mandatory (missing = 400 ACTOR_REQUIRED; outside the Mission Control permission matrix = 403 actor_forbidden, never retry). id accepts id or slug. expected_revision from the latest business.deals.get is mandatory; REVISION_CHANGED (409) requires reread and user review, never blind retry. Writes a stage event in the timeline with the optional note. perdido requires lost_reason; lost_reason is only for perdido; the current stage again is 400 same_stage.",
+        "payload_schema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+            },
+            "stage": {
+              "type": "string",
+              "enum": [
+                "potencial",
+                "prospeccao",
+                "negociacao",
+                "piloto",
+                "implantacao",
+                "operacao",
+                "pausado",
+                "encerrado",
+                "perdido"
+              ]
+            },
+            "note": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            },
+            "lost_reason": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            },
+            "expected_revision": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "id",
+            "stage",
+            "expected_revision"
+          ],
+          "additionalProperties": false
+        },
+        "transport": "HTTP with fixed header X-Praxis-Actor: alfred"
+      },
+      "business.events.create": {
+        "method": "POST",
+        "path": "/api/business/events",
+        "write": true,
+        "description": "Header X-Praxis-Actor: alfred is fixed and mandatory (missing = 400 ACTOR_REQUIRED; outside the Mission Control permission matrix = 403 actor_forbidden, never retry). Registers a manual event (follow-up, decision, note) on a client or deal; entity_id accepts id or slug. criado and estagio are automatic and refused here. date defaults to today in Fortaleza.",
+        "payload_schema": {
+          "type": "object",
+          "properties": {
+            "entity_type": {
+              "type": "string",
+              "enum": [
+                "client",
+                "deal"
+              ]
+            },
+            "entity_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "entrega",
+                "decisao",
+                "nota",
+                "dinheiro",
+                "incidente"
+              ]
+            },
+            "summary": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            },
+            "date": {
+              "type": "string",
+              "minLength": 10,
+              "maxLength": 10,
+              "format": "date"
+            }
+          },
+          "required": [
+            "entity_type",
+            "entity_id",
+            "kind",
+            "summary"
+          ],
+          "additionalProperties": false
+        },
+        "transport": "HTTP with fixed header X-Praxis-Actor: alfred"
+      },
+      "business.clients.create": {
+        "method": "POST",
+        "path": "/api/business/clients",
+        "write": true,
+        "description": "Header X-Praxis-Actor: alfred is fixed and mandatory (missing = 400 ACTOR_REQUIRED; outside the Mission Control permission matrix = 403 actor_forbidden, never retry). status defaults to prospect; slug is generated from the name when absent. SLUG_TAKEN (409): read the existing client instead of creating another.",
+        "payload_schema": {
+          "type": "object",
+          "properties": {
+            "slug": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "empresa",
+                "pessoa"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "prospect",
+                "ativo",
+                "encerrado"
+              ]
+            },
+            "contact_name": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            },
+            "contact_channel": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            },
+            "asaas_name": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            },
+            "origin": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            },
+            "notes": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 4000
+            }
+          },
+          "required": [
+            "name",
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        "transport": "HTTP with fixed header X-Praxis-Actor: alfred"
       }
     },
     "dry_run_default": true,
@@ -3241,6 +3882,86 @@
       "path": "/api/wellness",
       "files": [
         "api/routes/wellness.js"
+      ]
+    },
+    "business.overview": {
+      "kind": "http",
+      "method": "GET",
+      "path": "/api/business/overview",
+      "files": [
+        "api/routes/business.js"
+      ]
+    },
+    "business.deals.list": {
+      "kind": "http",
+      "method": "GET",
+      "path": "/api/business/deals",
+      "files": [
+        "api/routes/business.js"
+      ]
+    },
+    "business.deals.get": {
+      "kind": "http",
+      "method": "GET",
+      "path": "/api/business/deals/{id}",
+      "files": [
+        "api/routes/business.js"
+      ]
+    },
+    "business.clients.list": {
+      "kind": "http",
+      "method": "GET",
+      "path": "/api/business/clients",
+      "files": [
+        "api/routes/business.js"
+      ]
+    },
+    "business.activity": {
+      "kind": "http",
+      "method": "GET",
+      "path": "/api/business/activity",
+      "files": [
+        "api/routes/business.js"
+      ]
+    },
+    "business.deals.create": {
+      "kind": "http",
+      "method": "POST",
+      "path": "/api/business/deals",
+      "files": [
+        "api/routes/business.js"
+      ]
+    },
+    "business.deals.update": {
+      "kind": "http",
+      "method": "PATCH",
+      "path": "/api/business/deals/{id}",
+      "files": [
+        "api/routes/business.js"
+      ]
+    },
+    "business.deals.change_stage": {
+      "kind": "http",
+      "method": "POST",
+      "path": "/api/business/deals/{id}/stage",
+      "files": [
+        "api/routes/business.js"
+      ]
+    },
+    "business.events.create": {
+      "kind": "http",
+      "method": "POST",
+      "path": "/api/business/events",
+      "files": [
+        "api/routes/business.js"
+      ]
+    },
+    "business.clients.create": {
+      "kind": "http",
+      "method": "POST",
+      "path": "/api/business/clients",
+      "files": [
+        "api/routes/business.js"
       ]
     }
   },
