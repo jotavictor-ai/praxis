@@ -60,7 +60,10 @@ export function createInfraService({ storage, now = () => new Date(), writeBudge
     return ingest.ingestArgos(body, actor);
   }
 
-  /** Cartões de todos os monitores (ativos e inativos), já na ordem de exibição. */
+  /**
+   * Cartões de todos os monitores (ativos e inativos), já na ordem de exibição.
+   * ceiling: lê todas as leituras (até 200 por monitor) para achar a última de cada um.
+   */
   async function readCards() {
     const [monitors, readings, links, deals, clients] = await Promise.all([
       storage.opsMonitors.list(), storage.opsReadings.list(), storage.opsMonitorLinks.list(), storage.bizDeals.list(), storage.bizClients.list(),
