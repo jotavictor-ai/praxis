@@ -8,6 +8,16 @@
  */
 export const changelog = [
   {
+    id: '2026-12-02-negocios-receita',
+    date: '2026-12-02',
+    title: 'Negócios: receita recorrente e atividade',
+    items: [
+      'Produtos próprios sem mensalidade não escondem mais a receita dos contratos ativos.',
+      'Ao consultar outro mês, A receber mostra a data de hoje para deixar claro de quando é o saldo em aberto.',
+      'Suas alterações aparecem como Jota. O filtro de atividade inclui quem gravou antes da primeira página.',
+    ],
+  },
+  {
     id: '2026-12-02-negocios-atividade',
     date: '2026-12-02',
     title: 'Negócios: quem mudou o quê',
