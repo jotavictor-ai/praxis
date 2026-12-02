@@ -47,6 +47,8 @@ import { initBusinessMoneySchema } from './lib/businessMoneySchema.js';
 import { createProjectsRouter } from './routes/projects.js';
 import { createBusinessRouter } from './routes/business.js';
 import { createBusinessService } from './services/business/index.js';
+import { createBusinessMoneyRouter } from './routes/businessMoney.js';
+import { createBusinessMoneyService } from './services/business/money.js';
 import { createProjectsService } from './services/personal/projects.js';
 import { createGuidanceService } from './services/personal/guidance.js';
 import { createInsightsService } from './services/personal/insights.js';
@@ -281,6 +283,7 @@ registerOpsRoutes(app, { apiDir: __dirname });
 app.use('/api/purchases', createPurchasesRouter({ purchases }));
 app.use('/api/projects', createProjectsRouter({ projects: createProjectsService({ storage: storageRuntime.storage }), guidance: createGuidanceService({ storage: storageRuntime.storage }), getLocalDateString }));
 // Mission Control (negócios): clientes, negócios e histórico; autor da gravação só nestas rotas.
+app.use('/api/business/money', createBusinessMoneyRouter({ money: createBusinessMoneyService({ storage: storageRuntime.storage, today: () => getLocalDateString() }) }));
 app.use('/api/business', createBusinessRouter({ business: createBusinessService({ storage: storageRuntime.storage, today: () => getLocalDateString() }) }));
 app.post('/api/finance/seed', legacyOnly('personal_seed', 'Dados de partida não existem para esta conta'));
 app.post('/api/finance/sync', legacyOnly('bank_not_linked', 'Banco não ligado a esta conta'));
