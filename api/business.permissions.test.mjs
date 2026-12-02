@@ -247,7 +247,7 @@ test('403 diz em português o que aquele autor pode fazer ali', async () => {
 });
 
 test('leitura continua livre para qualquer autor (e sem autor) pela chave', async () => {
-  const reads = ['/api/business/overview', '/api/business/deals', '/api/business/events',
+  const reads = ['/api/business/overview', '/api/business/deals', '/api/business/events', '/api/business/activity',
     '/api/business/money/summary', '/api/business/money/costs', '/api/infra/overview', '/api/infra/monitors'];
   for (const actor of [...ACTORS.filter((a) => a !== 'joao'), undefined]) {
     for (const url of reads) assert.equal((await call('GET', url, { key: API_KEY, actor })).status, 200, `${url} por ${actor}`);

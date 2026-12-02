@@ -12,13 +12,13 @@
  */
 import { randomUUID } from 'node:crypto';
 import { recordId } from '../../storage/contract.js';
-import { isSessionActor } from './actor.js';
+import { isSessionActor, SESSION_ACTOR, AGENT_ACTORS } from './actor.js';
 import { authorize } from './permissions.js';
 import {
   BusinessError, invalid, CLIENT_KINDS, CLIENT_STATUSES, DEAL_TYPES, DEAL_CATEGORIES, STAGES, COMMERCIAL_STAGES,
   PORTFOLIO_STAGES, ARCHIVE_STAGES, STARTED_STAGES, EVENT_ENTITIES, EVENT_KINDS, MANUAL_EVENT_KINDS, MONEY_FIELDS,
   pickSlug, rejectUnknown, plainBody, optionalText, requiredText, oneOf, cents, hours, optionalDate, sortOrder,
-  expectedRevision, moneySummary, eventLimit,
+  expectedRevision, moneySummary, eventLimit, activityLimit, activityCursor,
 } from './rules.js';
 
 const OWN = 'produto_proprio';
@@ -361,6 +361,40 @@ export function createBusinessService({ storage, now = () => new Date(), today, 
     });
   }
 
+  // --- Atividade ---
+
+  /**
+   * GET /activity: eventos de todos os clientes e negócios, o mais recente primeiro (`created_at`), com o
+   * registro resumido. `before` = `created_at` do último item da página anterior; a página nunca corta um
+   * grupo de mesmo instante (veja `bizEvents.activity`). Registro que não existe mais: `entity` null.
+   * ceiling: lê clientes e negócios inteiros para montar o resumo de cada item.
+   */
+  async function activity({ actor, entity_type: entityType, kind, limit, before } = {}) {
+    const query = { limit: activityLimit(limit) };
+    if (actor !== undefined) query.actor = oneOf(actor, [SESSION_ACTOR, ...AGENT_ACTORS], 'invalid_actor', 'Autor (actor)');
+    if (entityType !== undefined) query.entity_type = oneOf(entityType, EVENT_ENTITIES, 'invalid_entity_type', 'entity_type');
+    if (kind !== undefined) query.kind = oneOf(kind, EVENT_KINDS, 'invalid_event_kind', 'Tipo de evento (kind)');
+    const cursor = activityCursor(before);
+    if (cursor !== null) query.before = cursor;
+    const [events, clients, deals] = await Promise.all([storage.bizEvents.activity(query), storage.bizClients.list(), storage.bizDeals.list()]);
+    const clientById = new Map(clients.map((client) => [client.id, client]));
+    const dealById = new Map(deals.map((deal) => [deal.id, deal]));
+    const brief = (client) => (client ? { id: client.id, slug: client.slug, name: client.name } : null);
+    const entityOf = (event) => {
+      if (event.entity_type === 'client') {
+        const client = clientById.get(event.entity_id);
+        return client ? { type: 'client', id: client.id, slug: client.slug, title: client.name, client: brief(client) } : null;
+      }
+      const deal = event.entity_type === 'deal' ? dealById.get(event.entity_id) : null;
+      if (!deal) return null;
+      return { type: 'deal', id: deal.id, slug: deal.slug, title: deal.title, client: brief(deal.client_id ? clientById.get(deal.client_id) : null) };
+    };
+    return events.map((event) => ({
+      id: event.id, kind: event.kind, summary: event.summary, actor: event.actor, date: event.date, created_at: event.created_at,
+      entity: entityOf(event),
+    }));
+  }
+
   // --- Visão geral ---
 
   async function overview() {
@@ -411,6 +445,6 @@ export function createBusinessService({ storage, now = () => new Date(), today, 
   return Object.freeze({
     listClients, createClient, getClient, patchClient,
     listDeals, createDeal, getDeal, patchDeal, changeStage,
-    listEvents, createEvent, overview,
+    listEvents, createEvent, activity, overview,
   });
 }

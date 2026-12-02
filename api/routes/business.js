@@ -64,6 +64,10 @@ export function createBusinessRouter({ business }) {
     const { entity_type: entityType, entity_id: entityId, limit } = req.query;
     found(res, await business.listEvents({ entity_type: entityType, entity_id: entityId, limit }), 'Registro');
   }));
+  router.get('/activity', asyncRoute(async (req, res) => {
+    const { actor, entity_type: entityType, kind, limit, before } = req.query;
+    res.json(await business.activity({ actor, entity_type: entityType, kind, limit, before }));
+  }));
   router.post('/events', asyncRoute(async (req, res) => { res.status(201).json(await business.createEvent(req.body, req.businessActor)); }));
 
   // O Express só reconhece tratador de erro com 4 parâmetros.
