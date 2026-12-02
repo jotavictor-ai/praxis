@@ -34,6 +34,7 @@ test('login visível em 390px (quando auth web ativa)', async ({ page }) => {
 const AUTH_ROUTES = [
   { path: '/', name: 'Hoje' },
   { path: '/frentes', name: 'Frentes' },
+  { path: '/negocios', name: 'Negócios' },
   { path: '/compras', name: 'Compras' },
   { path: '/habitos', name: 'Hábitos' },
   { path: '/tarefas', name: 'Tarefas' },

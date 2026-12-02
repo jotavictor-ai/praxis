@@ -13,6 +13,7 @@ import {
   Wallet,
   Layers,
   Flame,
+  Briefcase,
 } from "lucide-react";
 
 export const JOTA_FIT_URL = "https://jota-fit.web.app";
@@ -38,6 +39,7 @@ export const secondaryNavItems = [
   // Jota Fit virou app próprio (fase 7, 2026-10-15): a aba só abre o app novo.
   { path: "/jota-fit", label: "Jota Fit", icon: Dumbbell, external: JOTA_FIT_URL },
   { path: "/frentes", label: "Frentes", icon: Layers },
+  { path: "/negocios", label: "Negócios", icon: Briefcase },
   { path: "/ideias", label: "Ideias", icon: Lightbulb },
   { path: "/metas", label: "Metas", icon: Target },
   { path: "/financas", label: "Finanças", icon: Wallet },
