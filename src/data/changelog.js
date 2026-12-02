@@ -8,6 +8,19 @@
  */
 export const changelog = [
   {
+    id: '2026-12-01-negocios',
+    date: '2026-12-01',
+    title: 'Negócios: clientes, projetos e oportunidades',
+    items: [
+      'Novo item Negócios no menu, logo depois de Frentes.',
+      'Visão geral mostra cada cliente com seus negócios e os produtos próprios.',
+      'Oportunidades ficam separadas por estágio: Potencial, Prospecção e Negociação.',
+      'Negócio ligado a uma frente mostra o próximo passo dela.',
+      'Abrir um negócio mostra escopo, combinado, links e a linha do tempo.',
+      'Dinheiro e Infra aparecem como Sem leitura até os números começarem a chegar.',
+    ],
+  },
+  {
     id: '2026-11-14-hoje-habitos-tarefas',
     date: '2026-11-14',
     title: 'Hoje, Hábitos e Tarefas mais curtos',
