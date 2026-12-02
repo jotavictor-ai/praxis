@@ -145,8 +145,10 @@ for (const kind of ['sqlite', 'firestore']) {
       assert.deepEqual((await s.bizReceivables.list({ deal_id: 'd1', status: 'prevista' })).map((r) => r.id), ['r-dez-empate', 'r-dez-b']);
       assert.deepEqual((await s.bizCosts.list()).map((r) => r.id), ['ia', 'anual', 'vps'], 'custos por nome');
       assert.deepEqual((await s.bizCostAllocations.list({ cost_id: 'vps' })).map((r) => r.deal_id), ['d1', 'd2'], 'rateios por criação');
-      assert.deepEqual((await s.bizCostAllocations.list({ deal_id: 'd1' })).map((r) => r.cost_id), ['vps', 'ia']);
-      assert.deepEqual((await s.bizCostAllocations.list()).map((r) => r.id), ['vps:d1', 'ia:d1', 'vps:d2']);
+      assert.deepEqual((await s.bizCostAllocations.list({ deal_id: 'd1' })).map((r) => r.cost_id), ['ia', 'vps'], 'empate: fração maior primeiro');
+      assert.deepEqual((await s.bizCostAllocations.list()).map((r) => r.id), ['ia:d1', 'vps:d1', 'vps:d2']);
+      await s.bizCostAllocations.create(allocation('vps', 'd0', { share_bps: 4000, created_at: T1 }));
+      assert.deepEqual((await s.bizCostAllocations.list({ cost_id: 'vps' })).map((r) => r.deal_id), ['d0', 'd1', 'd2'], 'empate total: pelo id, não pela inserção');
     }));
 
     await t.test('únicos: external_ref quando preenchido, key do custo e o par custo e negócio', async () => as('unicos', async () => {

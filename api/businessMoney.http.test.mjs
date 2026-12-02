@@ -218,4 +218,76 @@ test('dinheiro do negócio pela API: envio do Midas, autor, leituras e duas cont
       rw.close();
     }
   });
+
+  await t.test('leituras: anônimo 401; chave de agente lê sem autor', async () => {
+    for (const url of ['/api/business/money/summary', '/api/business/money/receivables', '/api/business/money/costs']) {
+      assert.equal((await call('GET', url)).status, 401, url);
+      assert.equal((await call('GET', url, { key: API_KEY })).status, 200, url);
+    }
+    assert.equal((await call('PUT', '/api/business/money/costs/vps/allocations', { body: { allocations: [] } })).status, 401);
+  });
+
+  await t.test('resumo do mês: centavos inteiros, mês inválido é 400', async () => {
+    const res = await call('GET', '/api/business/money/summary?month=2026-11', { cookie: A });
+    assert.equal(res.status, 200, res.text);
+    assert.equal(res.json.month, '2026-11');
+    assert.equal(res.json.received_cents, 250000, 'implantação recebida em 06/11');
+    assert.equal(res.json.costs_missing, 1, 'o custo sem valor gravado pela sessão');
+    assert.equal(res.json.result_cents, null, 'custo sem dado deixa o resultado sem dado');
+    for (const [key, value] of Object.entries(res.json)) {
+      if (key.endsWith('_cents')) assert.ok(value === null || Number.isSafeInteger(value), `${key}: ${value}`);
+    }
+    const margin = res.json.margins.find((m) => m.deal.slug === 'agente');
+    assert.deepEqual([margin.monthly_cents, margin.allocated_cost_cents, margin.margin_cents], [150000, 4000, 146000]);
+    const bad = await call('GET', '/api/business/money/summary?month=11-2026', { cookie: A });
+    assert.equal(bad.status, 400);
+    assert.deepEqual(Object.keys(bad.json).sort(), ['error', 'message']);
+    assert.equal(bad.json.error, 'invalid_month');
+  });
+
+  await t.test('parcelas: filtros, atraso calculado e negócio e cliente resumidos', async () => {
+    const agente = await call('GET', '/api/business/money/receivables?deal=agente', { cookie: A });
+    assert.equal(agente.status, 200, agente.text);
+    assert.ok(agente.json.length >= 2);
+    assert.ok(agente.json.every((r) => r.deal.slug === 'agente' && r.client.slug === 'rede' && typeof r.overdue === 'boolean'));
+    const recebidas = (await call('GET', '/api/business/money/receivables?status=recebida&from=2026-11-01&to=2026-11-30', { cookie: A })).json;
+    assert.deepEqual(recebidas.map((r) => r.external_ref), ['pay_1']);
+    assert.deepEqual((await call('GET', '/api/business/money/receivables?deal=nao-existe', { cookie: A })).json, []);
+    assert.equal((await call('GET', '/api/business/money/receivables?status=paga', { cookie: A })).json.error, 'invalid_status');
+  });
+
+  await t.test('custos e troca do rateio: sessão e Midas trocam; outro agente 403; acima de 100% recusado', async () => {
+    const costs = (await call('GET', '/api/business/money/costs', { cookie: A })).json;
+    const vps = costs.find((c) => c.key === 'vps');
+    assert.deepEqual([vps.month_cents, vps.allocated_cents, vps.unallocated_cents], [10000, 7000, 3000]);
+    assert.deepEqual(vps.allocations.map((a) => [a.deal.slug, a.share_bps]), [['agente', 4000], ['site', 3000]]);
+    const url = '/api/business/money/costs/vps/allocations';
+    const body = { allocations: [{ deal: 'site', share_bps: 5000 }] };
+    assert.equal((await call('PUT', url, { key: API_KEY, body })).json.error, 'ACTOR_REQUIRED');
+    assert.equal((await call('PUT', url, { key: API_KEY, actor: 'ana', body })).status, 403);
+    const over = await call('PUT', url, { cookie: A, body: { allocations: [{ deal: 'site', share_bps: 6000 }, { deal: 'agente', share_bps: 4001 }] } });
+    assert.equal(over.status, 400);
+    assert.equal(over.json.error, 'allocation_over_full');
+    assert.equal((await call('PUT', '/api/business/money/costs/nao-existe/allocations', { cookie: A, body })).status, 404);
+    const bySession = await call('PUT', url, { cookie: A, body });
+    assert.equal(bySession.status, 200, bySession.text);
+    assert.deepEqual(bySession.json.allocations.map((a) => [a.deal.slug, a.share_bps]), [['site', 5000]]);
+    assert.equal(bySession.json.unallocated_cents, 5000);
+    const byMidas = await call('PUT', `/api/business/money/costs/${vps.id}/allocations`, { ...midas, body: { allocations: [] } });
+    assert.equal(byMidas.status, 200, byMidas.text);
+    assert.deepEqual(byMidas.json.allocations, []);
+    assert.equal(raw.prepare('SELECT COUNT(*) FROM biz_cost_allocations WHERE cost_id = ?').pluck().get(vps.id), 0);
+  });
+
+  await t.test('segunda conta vê tudo vazio e não alcança a primeira', async () => {
+    const summary = (await call('GET', '/api/business/money/summary?month=2026-12', { cookie: B })).json;
+    assert.deepEqual([summary.received_cents, summary.receivable_cents, summary.costs_count, summary.result_cents, summary.margins, summary.concentration],
+      [0, 0, 0, null, [], []]);
+    assert.deepEqual((await call('GET', '/api/business/money/receivables', { cookie: B })).json, []);
+    assert.deepEqual((await call('GET', '/api/business/money/costs', { cookie: B })).json, []);
+    assert.equal((await call('PUT', '/api/business/money/costs/vps/allocations', { cookie: B, body: { allocations: [] } })).status, 404);
+    const res = await call('POST', INGEST, { cookie: B, body: batch() });
+    assert.equal(res.status, 400, 'os negócios da primeira conta não existem na segunda');
+    assert.ok(res.json.problems.some((p) => p.reason.includes('agente')));
+  });
 });

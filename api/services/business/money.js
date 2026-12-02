@@ -26,8 +26,9 @@ import { randomUUID } from 'node:crypto';
 import { allocationId } from '../../storage/sqlite/businessMoneyTables.js';
 import { DOMAINS as MONEY_DOMAINS } from '../../storage/domains/businessMoney.js';
 import { DOMAINS as BUSINESS_DOMAINS } from '../../storage/domains/business.js';
+import { recordId } from '../../storage/contract.js';
 import {
-  BusinessError, invalid, MONEY_FIELDS, plainBody, rejectUnknown, optionalText, requiredText, oneOf, cents, hours,
+  BusinessError, invalid, MONEY_FIELDS, COMMERCIAL_STAGES, plainBody, rejectUnknown, optionalText, requiredText, oneOf, cents, hours,
   optionalDate, isDate, moneySummary,
 } from './rules.js';
 
@@ -39,6 +40,11 @@ export const COST_CADENCES = Object.freeze(['mensal', 'anual', 'avulso']);
 export const COST_CATEGORIES = Object.freeze(['infra', 'ia', 'ferramenta', 'imposto', 'outro']);
 export const BATCH_LIMITS = Object.freeze({ deals: 200, receivables: 500, costs: 200, allocations: 1000 });
 export const FULL_SHARE_BPS = 10000;
+/** Estágios com margem por negócio (entregando ou rodando). */
+export const MARGIN_STAGES = Object.freeze(['piloto', 'implantacao', 'operacao']);
+const OVERDUE_FILTER = 'atrasada';
+const CONCENTRATION_DAYS = 90;
+const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
 
 const LISTS = ['deals', 'receivables', 'costs'];
 const DEAL_ITEM_FIELDS = ['est_value_cents', 'setup_total_cents', 'monthly_cents', 'contract_start', 'contract_months', 'terms_note', 'hours_setup', 'hours_support_month'];
@@ -253,6 +259,55 @@ export const costApplies = (cost, month) => cost.active === 1 && (cost.cadence !
 /** Parte do custo do mês que cabe a um rateio, arredondada ao centavo por rateio. */
 export const allocatedCents = (monthCents, shareBps) => Math.round((monthCents * shareBps) / FULL_SHARE_BPS);
 
+/** Mês `AAAA-MM` do pedido (padrão: o mês de hoje). */
+function parseMonth(raw, day) {
+  if (raw === undefined) return day.slice(0, 7);
+  if (typeof raw !== 'string' || !MONTH.test(raw)) throw invalid('invalid_month', 'month precisa ser AAAA-MM');
+  return raw;
+}
+
+function addDays(day, delta) {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
+}
+
+/** Soma de centavos; `null` se algum valor falta (falta de dado nunca vira zero). */
+const sumOrNull = (values) => (values.some((value) => value === null) ? null : values.reduce((sum, value) => sum + value, 0));
+
+/** Atrasada: em aberto e vencida antes de hoje. Calculado na leitura, nunca gravado. */
+export const isOverdue = (receivable, day) => OPEN_STATUSES.includes(receivable.status) && receivable.due_on < day;
+
+const dealSummary = (deal) => (deal ? { id: deal.id, slug: deal.slug, title: deal.title, stage: deal.stage, category: deal.category } : null);
+const clientSummary = (client) => (client ? { id: client.id, slug: client.slug, name: client.name } : null);
+
+/** Chave que nenhum registro pode ter (vazia ou longa demais) = inexistente. */
+function usableKey(key) {
+  try { recordId(key); return true; } catch { return false; }
+}
+async function findBy(repo, key, unique) {
+  if (typeof key !== 'string' || !usableKey(key)) return null;
+  return (await repo.get(key)) ?? (await repo.findUnique(unique, key));
+}
+
+/** Custo com rateios, valor do mês e a sobra sem rateio. */
+function costView(cost, allocations, dealById, month) {
+  const monthCents = costMonthCents(cost, month);
+  const shares = allocations.map((allocation) => ({
+    id: allocation.id, deal: dealSummary(dealById.get(allocation.deal_id)), share_bps: allocation.share_bps,
+    month_cents: monthCents === null ? null : allocatedCents(monthCents, allocation.share_bps),
+  }));
+  const allocated = monthCents === null ? null : shares.reduce((sum, share) => sum + share.month_cents, 0);
+  return {
+    ...cost,
+    allocations: shares,
+    applies: costApplies(cost, month),
+    month_cents: monthCents,
+    allocated_bps: allocations.reduce((sum, allocation) => sum + allocation.share_bps, 0),
+    allocated_cents: allocated,
+    unallocated_cents: monthCents === null ? null : monthCents - allocated,
+  };
+}
+
 export function createBusinessMoneyService({ storage, today, now = () => new Date(), newId = randomUUID, chunkWeight = DEFAULT_CHUNK_WEIGHT }) {
   for (const name of ['bizDeals', 'bizClients', 'bizEvents', 'bizReceivables', 'bizCosts', 'bizCostAllocations', 'bizMoneyEvents']) {
     if (!storage?.[name]) throw new TypeError('business money service requires storage');
@@ -321,6 +376,8 @@ export function createBusinessMoneyService({ storage, today, now = () => new Dat
       } else if (natural.length > 1) {
         return problem('receivables', index, 'Mais de uma parcela gravada com o mesmo negócio, tipo e vencimento: mande external_ref');
       } else row = natural[0] ?? null;
+      const final = { received_on: null, ...(row ?? {}), ...item.fields };
+      if (final.status === 'recebida' && final.received_on === null) return problem('receivables', index, 'Parcela recebida precisa de received_on (a data do recebimento)');
       if (row) {
         if (claimed.has(row.id)) return problem('receivables', index, `Parcela repetida no lote: é a mesma do item ${claimed.get(row.id)}`);
         claimed.set(row.id, index);
@@ -503,5 +560,157 @@ export function createBusinessMoneyService({ storage, today, now = () => new Dat
     throw new Error('business_money_batch_too_many_commits');
   }
 
-  return Object.freeze({ ingestMidas });
+  async function readAll() {
+    const [deals, clients, receivables, costs, allocations] = await Promise.all([
+      storage.bizDeals.list(), storage.bizClients.list(), storage.bizReceivables.list(), storage.bizCosts.list(), storage.bizCostAllocations.list(),
+    ]);
+    return { deals, clients, receivables, costs, allocations, dealById: new Map(deals.map((deal) => [deal.id, deal])), clientById: new Map(clients.map((client) => [client.id, client])) };
+  }
+
+  /** GET /summary?month=AAAA-MM. Centavos inteiros ou `null` (com contador do que faltou). */
+  async function summary({ month: rawMonth } = {}) {
+    const day = today();
+    const month = parseMonth(rawMonth, day);
+    const { deals, receivables, costs, allocations, dealById, clientById } = await readAll();
+    const inMonth = (date) => typeof date === 'string' && date.slice(0, 7) === month;
+
+    const received = receivables.filter((r) => r.status === 'recebida' && inMonth(r.received_on));
+    const open = receivables.filter((r) => OPEN_STATUSES.includes(r.status));
+    const overdue = open.filter((r) => isOverdue(r, day));
+    const operating = deals.filter((deal) => deal.stage === 'operacao');
+    const pipeline = deals.filter((deal) => COMMERCIAL_STAGES.includes(deal.stage));
+    const applicable = costs.filter((cost) => costApplies(cost, month));
+    const monthOf = new Map(costs.map((cost) => [cost.id, costMonthCents(cost, month)]));
+    const costsMissing = applicable.filter((cost) => monthOf.get(cost.id) === null).length;
+    const costsMonth = sumOrNull(applicable.map((cost) => monthOf.get(cost.id)));
+    const receivedCents = received.reduce((sum, r) => sum + r.amount_cents, 0);
+
+    // Concentração: recebido nos últimos 90 dias (hoje incluso) por cliente do negócio.
+    const since = addDays(day, -(CONCENTRATION_DAYS - 1));
+    const byClient = new Map();
+    for (const r of receivables) {
+      if (r.status !== 'recebida' || !r.received_on || r.received_on < since || r.received_on > day) continue;
+      const clientId = dealById.get(r.deal_id)?.client_id ?? null;
+      byClient.set(clientId, (byClient.get(clientId) ?? 0) + r.amount_cents);
+    }
+    const windowTotal = [...byClient.values()].reduce((sum, value) => sum + value, 0);
+    const concentration = [...byClient.entries()]
+      .map(([clientId, cents]) => ({ client: clientSummary(clientById.get(clientId)), received_cents: cents, share_bps: Math.round((cents * FULL_SHARE_BPS) / windowTotal) }))
+      .sort((a, b) => b.received_cents - a.received_cents || String(a.client?.name ?? '').localeCompare(String(b.client?.name ?? ''), 'pt-BR'));
+
+    // Margem: só a fração rateada de cada custo do mês; sem rateio ou custo sem valor = sem dado.
+    const margins = deals.filter((deal) => MARGIN_STAGES.includes(deal.stage)).map((deal) => {
+      const shares = allocations.filter((allocation) => allocation.deal_id === deal.id);
+      const parts = shares.map((allocation) => {
+        const value = monthOf.get(allocation.cost_id);
+        return value === undefined ? 0 : value === null ? null : allocatedCents(value, allocation.share_bps);
+      });
+      const allocatedCost = shares.length ? sumOrNull(parts) : null;
+      return {
+        deal: dealSummary(deal), monthly_cents: deal.monthly_cents, allocated_cost_cents: allocatedCost,
+        margin_cents: deal.monthly_cents === null || allocatedCost === null ? null : deal.monthly_cents - allocatedCost,
+        hours_support_month: deal.hours_support_month,
+      };
+    });
+
+    const unallocated = applicable.map((cost) => {
+      const view = costView(cost, allocations.filter((allocation) => allocation.cost_id === cost.id), dealById, month);
+      return { cost: { id: cost.id, key: cost.key, name: cost.name, category: cost.category }, month_cents: view.month_cents, allocated_cents: view.allocated_cents, unallocated_cents: view.unallocated_cents };
+    });
+
+    const byCategory = new Map();
+    for (const r of received) {
+      const category = dealById.get(r.deal_id)?.category ?? 'outro';
+      byCategory.set(category, (byCategory.get(category) ?? 0) + r.amount_cents);
+    }
+
+    return {
+      month, today: day,
+      received_cents: receivedCents, received_count: received.length,
+      mrr_cents: sumOrNull(operating.map((deal) => deal.monthly_cents)), mrr_missing: operating.filter((deal) => deal.monthly_cents === null).length,
+      receivable_cents: open.reduce((sum, r) => sum + r.amount_cents, 0), receivable_count: open.length,
+      overdue_cents: overdue.reduce((sum, r) => sum + r.amount_cents, 0), overdue_count: overdue.length,
+      costs_month_cents: costsMonth, costs_missing: costsMissing, costs_count: applicable.length,
+      // Antes de impostos. Sem custo cadastrado ou com custo sem valor, o resultado fica sem dado.
+      result_cents: !costs.length || costsMonth === null ? null : receivedCents - costsMonth,
+      pipeline_cents: sumOrNull(pipeline.map((deal) => deal.est_value_cents)), pipeline_missing: pipeline.filter((deal) => deal.est_value_cents === null).length,
+      concentration,
+      margins,
+      unallocated,
+      by_category: [...byCategory.entries()].map(([category, cents]) => ({ category, received_cents: cents }))
+        .sort((a, b) => b.received_cents - a.received_cents || a.category.localeCompare(b.category)),
+    };
+  }
+
+  /** GET /receivables?status=&deal=&from=&to= (deal: id ou slug; status também aceita `atrasada`). */
+  async function listReceivables({ status, deal: dealRef, from, to } = {}) {
+    const day = today();
+    const query = {};
+    if (status !== undefined && status !== OVERDUE_FILTER) query.status = oneOf(status, RECEIVABLE_STATUSES, 'invalid_status', `Situação da parcela (use ${OVERDUE_FILTER} ou)`);
+    const start = from === undefined ? null : optionalDate(from, 'from');
+    const end = to === undefined ? null : optionalDate(to, 'to');
+    if (start && end && start > end) throw invalid('invalid_range', 'from precisa ser antes de to');
+    if (dealRef !== undefined) {
+      const deal = await findBy(storage.bizDeals, dealRef, 'slug');
+      if (!deal) return [];
+      query.deal_id = deal.id;
+    }
+    const [rows, deals, clients] = await Promise.all([storage.bizReceivables.list(query), storage.bizDeals.list(), storage.bizClients.list()]);
+    const dealById = new Map(deals.map((deal) => [deal.id, deal]));
+    const clientById = new Map(clients.map((client) => [client.id, client]));
+    return rows
+      .filter((r) => (!start || r.due_on >= start) && (!end || r.due_on <= end))
+      .filter((r) => status !== OVERDUE_FILTER || isOverdue(r, day))
+      .map((r) => {
+        const deal = dealById.get(r.deal_id) ?? null;
+        return { ...r, overdue: isOverdue(r, day), deal: dealSummary(deal), client: clientSummary(deal?.client_id ? clientById.get(deal.client_id) : null) };
+      });
+  }
+
+  /** GET /costs?month=: cada custo com rateios, valor do mês e sobra sem rateio. */
+  async function listCosts({ month: rawMonth } = {}) {
+    const month = parseMonth(rawMonth, today());
+    const { costs, allocations, dealById } = await readAll();
+    return costs.map((cost) => costView(cost, allocations.filter((allocation) => allocation.cost_id === cost.id), dealById, month));
+  }
+
+  /**
+   * PUT /costs/:id/allocations { allocations: [{ deal, share_bps }] }: troca o rateio inteiro do custo numa
+   * transação (cria, muda a fração, remove). `:id` e `deal` aceitam id ou chave (key / slug).
+   */
+  async function replaceAllocations(costRef, body) {
+    const input = plainBody(body);
+    rejectUnknown(input, ['allocations']);
+    const wantedList = parseAllocations(input.allocations, 'deal');
+    const stamp = now().toISOString();
+    const result = await storage.transaction(async (tx) => {
+      const cost = await findBy(tx.bizCosts, costRef, 'key');
+      if (!cost) return null;
+      const wanted = new Map();
+      for (const entry of wantedList) {
+        const deal = await findBy(tx.bizDeals, entry.ref, 'slug');
+        if (!deal) throw invalid('deal_not_found', `Negócio não encontrado: ${entry.ref}`);
+        if (wanted.has(deal.id)) throw invalid('allocation_repeated', `Negócio repetido no rateio: ${entry.ref}`);
+        wanted.set(deal.id, entry.share_bps);
+      }
+      const current = await tx.bizCostAllocations.list({ cost_id: cost.id });
+      const creates = [...wanted].filter(([dealId]) => !current.some((a) => a.deal_id === dealId));
+      const patches = current.filter((a) => wanted.has(a.deal_id) && wanted.get(a.deal_id) !== a.share_bps);
+      const removes = current.filter((a) => !wanted.has(a.deal_id));
+      if (!creates.length && !patches.length && !removes.length) return cost;
+      if (creates.length) await tx.bizCostAllocations.reserve(creates.length);
+      for (const allocation of removes) await tx.bizCostAllocations.remove(allocation.id);
+      for (const allocation of patches) await tx.bizCostAllocations.patch(allocation.id, { share_bps: wanted.get(allocation.deal_id) });
+      for (const [dealId, share] of creates) {
+        await tx.bizCostAllocations.create({ id: allocationId(cost.id, dealId), cost_id: cost.id, deal_id: dealId, share_bps: share, created_at: stamp });
+      }
+      await tx.bizCosts.patch(cost.id, { updated_at: stamp });
+      return { ...cost, updated_at: stamp };
+    });
+    if (!result) return null;
+    const [allocations, deals] = await Promise.all([storage.bizCostAllocations.list({ cost_id: result.id }), storage.bizDeals.list()]);
+    return costView(result, allocations, new Map(deals.map((deal) => [deal.id, deal])), today().slice(0, 7));
+  }
+
+  return Object.freeze({ ingestMidas, summary, listReceivables, listCosts, replaceAllocations });
 }

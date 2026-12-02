@@ -211,6 +211,7 @@ for (const kind of ['sqlite', 'firestore']) {
         [(b) => { b.deals.push({ slug: 'agente' }); }, 'deals', 1, /repetid/],
         [(b) => { b.deals.push({ slug: 'fantasma' }); }, 'deals', 1, /fantasma/],
         [(b) => { b.costs[1].cadence = 'avulso'; }, 'costs', 1, /incurred_on/],
+        [(b) => { b.receivables[1].status = 'recebida'; }, 'receivables', 1, /received_on/],
       ];
       for (const [mutate, list, index, reason] of cases) {
         const body = batch();
@@ -324,3 +325,180 @@ test('limites do lote: 500 parcelas, 200 negócios e 200 custos; acima disso 400
     await assert.rejects(f.money.ingestMidas({ generated_at: '2026-12-10T12:00:00Z', extra: 1 }, 'midas'), { code: 'invalid_batch' });
   });
 });
+
+/** Conta de conferência com números sintéticos (hoje = 2026-12-10, mês 2026-12). */
+async function conferencia(f) {
+  const rede = (await f.storage.bizClients.findUnique('slug', 'rede')).slug;
+  await f.business.createClient({ slug: 'outro', name: 'Outro Cliente', kind: 'pessoa', status: 'ativo' }, 'ana');
+  await f.business.createDeal({ slug: 'sem-rateio', title: 'Sem rateio', type: 'servico_recorrente', category: 'site', stage: 'operacao', client_id: 'outro' }, 'ana');
+  await f.business.createDeal({ slug: 'potencial', title: 'Potencial', type: 'projeto', category: 'software', stage: 'potencial', client_id: rede }, 'ana');
+  await f.business.createDeal({ slug: 'encerrado', title: 'Encerrado', type: 'projeto', category: 'site', stage: 'encerrado', client_id: rede }, 'ana');
+  return f.money.ingestMidas({
+    generated_at: '2026-12-10T12:00:00Z',
+    deals: [
+      { slug: 'agente', monthly_cents: 150000, hours_support_month: 4 },
+      { slug: 'site', monthly_cents: 90000 },
+      { slug: 'sem-rateio', monthly_cents: 50000 },
+      { slug: 'app', est_value_cents: 300000 },
+      { slug: 'potencial', est_value_cents: 100000 },
+      { slug: 'encerrado', monthly_cents: 999999, est_value_cents: 999999 },
+    ],
+    receivables: [
+      { deal_slug: 'agente', kind: 'implantacao', amount_cents: 250000, due_on: '2026-11-05', status: 'recebida', received_on: '2026-11-06', external_ref: 'r-nov' },
+      { deal_slug: 'agente', kind: 'mensalidade', amount_cents: 150000, due_on: '2026-12-03', status: 'recebida', received_on: '2026-12-03', external_ref: 'r-dez' },
+      { deal_slug: 'sem-rateio', kind: 'mensalidade', amount_cents: 50000, due_on: '2026-12-01', status: 'recebida', received_on: '2026-12-02' },
+      { deal_slug: 'agente', kind: 'mensalidade', amount_cents: 150000, due_on: '2026-12-09', status: 'cobrada', external_ref: 'r-atrasada' },
+      { deal_slug: 'site', kind: 'avulso', amount_cents: 80000, due_on: '2026-12-10', status: 'prevista' },
+      { deal_slug: 'site', kind: 'mensalidade', amount_cents: 90000, due_on: '2026-08-01', status: 'recebida', received_on: '2026-08-01' },
+      { deal_slug: 'site', kind: 'implantacao', amount_cents: 70000, due_on: '2026-10-01', status: 'cancelada' },
+    ],
+    costs: [
+      { key: 'vps', name: 'VPS', amount_cents: 10000, cadence: 'mensal', category: 'infra', allocations: [{ deal_slug: 'agente', share_bps: 4000 }, { deal_slug: 'site', share_bps: 3000 }] },
+      { key: 'dominio', name: 'Domínio', amount_cents: 120000, cadence: 'anual', category: 'ferramenta' },
+      { key: 'avulso-nov', name: 'Avulso de novembro', amount_cents: 7777, cadence: 'avulso', incurred_on: '2026-11-20', category: 'outro' },
+      { key: 'parado', name: 'Parado', amount_cents: 5555, cadence: 'mensal', category: 'outro', active: 0, allocations: [{ deal_slug: 'site', share_bps: 10000 }] },
+    ],
+  }, 'midas');
+}
+
+for (const kind of ['sqlite', 'firestore']) {
+  const skip = kind === 'firestore' && !process.env.FIRESTORE_EMULATOR_HOST;
+
+  test(`${kind}: conta de conferência do resumo do mês`, { skip }, async (t) => {
+    const f = await fixture(kind); t.after(f.close);
+    await f.as(async () => {
+      await conferencia(f);
+      const ids = Object.fromEntries((await f.storage.bizDeals.list()).map((deal) => [deal.slug, deal.id]));
+      const s = await f.money.summary({});
+      assert.equal(s.month, '2026-12', 'padrão: mês de hoje');
+      assert.equal(s.received_cents, 200000, 'recebidas com received_on em dezembro');
+      assert.equal(s.received_count, 2);
+      assert.deepEqual([s.mrr_cents, s.mrr_missing], [140000, 0], 'site + sem-rateio, em operação');
+      assert.deepEqual([s.receivable_cents, s.receivable_count], [230000, 2], 'prevista e cobrada em aberto');
+      assert.deepEqual([s.overdue_cents, s.overdue_count], [150000, 1], 'só a cobrada vencida ontem; vencer hoje não é atraso');
+      assert.deepEqual([s.costs_month_cents, s.costs_missing], [20000, 0], 'VPS 100,00 + domínio 1.200,00/12; avulso de outro mês e inativo fora');
+      assert.equal(s.result_cents, 180000);
+      assert.deepEqual([s.pipeline_cents, s.pipeline_missing], [400000, 0]);
+      assert.deepEqual(s.concentration, [
+        { client: { id: s.concentration[0].client.id, slug: 'rede', name: 'Rede Teste' }, received_cents: 400000, share_bps: 8889 },
+        { client: { id: s.concentration[1].client.id, slug: 'outro', name: 'Outro Cliente' }, received_cents: 50000, share_bps: 1111 },
+      ], 'últimos 90 dias: a de agosto fica fora');
+      const margin = Object.fromEntries(s.margins.map((m) => [m.deal.slug, m]));
+      assert.deepEqual(Object.keys(margin).sort(), ['agente', 'sem-rateio', 'site']);
+      assert.deepEqual([margin.agente.monthly_cents, margin.agente.allocated_cost_cents, margin.agente.margin_cents, margin.agente.hours_support_month], [150000, 4000, 146000, 4]);
+      assert.deepEqual([margin.site.allocated_cost_cents, margin.site.margin_cents], [3000, 87000], 'o custo inativo rateado não pesa');
+      assert.deepEqual([margin['sem-rateio'].allocated_cost_cents, margin['sem-rateio'].margin_cents], [null, null], 'sem rateio: margem sem dado, nunca 100%');
+      assert.equal(margin.agente.deal.id, ids.agente);
+      assert.deepEqual(s.unallocated.map((u) => [u.cost.key, u.month_cents, u.allocated_cents, u.unallocated_cents]), [
+        ['dominio', 10000, 0, 10000], ['vps', 10000, 7000, 3000],
+      ]);
+      assert.deepEqual(s.by_category, [{ category: 'agente_ia', received_cents: 150000 }, { category: 'site', received_cents: 50000 }]);
+
+      const nov = await f.money.summary({ month: '2026-11' });
+      assert.deepEqual([nov.received_cents, nov.costs_month_cents, nov.result_cents], [250000, 27777, 222223], 'o avulso entra no mês dele');
+
+      // Custo sem valor: custo do mês e resultado sem dado, com o contador; a margem de quem o rateia também.
+      await f.money.ingestMidas({ generated_at: '2026-12-10T13:00:00Z', costs: [{ key: 'ia', name: 'IA', amount_cents: null, cadence: 'mensal', category: 'ia', allocations: [{ deal_slug: 'site', share_bps: 2000 }] }] }, 'midas');
+      const missing = await f.money.summary({ month: '2026-12' });
+      assert.deepEqual([missing.costs_month_cents, missing.costs_missing, missing.result_cents], [null, 1, null]);
+      const site = missing.margins.find((m) => m.deal.slug === 'site');
+      assert.deepEqual([site.allocated_cost_cents, site.margin_cents], [null, null]);
+      assert.equal(missing.margins.find((m) => m.deal.slug === 'agente').margin_cents, 146000);
+      assert.deepEqual(missing.unallocated.find((u) => u.cost.key === 'ia'), { cost: missing.unallocated.find((u) => u.cost.key === 'ia').cost, month_cents: null, allocated_cents: null, unallocated_cents: null });
+
+      // Negócio em operação sem mensalidade: receita recorrente sem dado, com o contador.
+      await f.business.createDeal({ slug: 'op-sem-valor', title: 'Operação sem valor', type: 'projeto', category: 'outro', stage: 'operacao', client_id: 'rede' }, 'ana');
+      await f.business.createDeal({ slug: 'neg-sem-valor', title: 'Negociação sem valor', type: 'projeto', category: 'outro', stage: 'negociacao', client_id: 'rede' }, 'ana');
+      const noMrr = await f.money.summary({ month: '2026-12' });
+      assert.deepEqual([noMrr.mrr_cents, noMrr.mrr_missing, noMrr.pipeline_cents, noMrr.pipeline_missing], [null, 1, null, 1]);
+      assert.equal(noMrr.margins.find((m) => m.deal.slug === 'op-sem-valor').margin_cents, null);
+
+      await assert.rejects(f.money.summary({ month: '2026-13' }), { code: 'invalid_month' });
+      await assert.rejects(f.money.summary({ month: '2026-1' }), { code: 'invalid_month' });
+    });
+  });
+
+  test(`${kind}: resumo sem custo cadastrado e conta vazia: nada vira zero onde falta dado`, { skip }, async (t) => {
+    const f = await fixture(kind); t.after(f.close);
+    await f.as(async () => {
+      const empty = await f.money.summary({ month: '2026-12' });
+      assert.deepEqual(empty, {
+        month: '2026-12', today: TODAY,
+        received_cents: 0, received_count: 0,
+        mrr_cents: null, mrr_missing: 1,
+        receivable_cents: 0, receivable_count: 0, overdue_cents: 0, overdue_count: 0,
+        costs_month_cents: 0, costs_missing: 0, costs_count: 0,
+        result_cents: null,
+        pipeline_cents: null, pipeline_missing: 1,
+        concentration: [], margins: empty.margins, unallocated: [], by_category: [],
+      });
+      assert.deepEqual(empty.margins.map((m) => [m.deal.slug, m.margin_cents]), [['agente', null], ['site', null]]);
+    });
+  });
+
+  test(`${kind}: parcelas com atraso calculado, filtros e negócio e cliente resumidos`, { skip }, async (t) => {
+    const f = await fixture(kind); t.after(f.close);
+    await f.as(async () => {
+      await conferencia(f);
+      const all = await f.money.listReceivables({});
+      assert.equal(all.length, 7);
+      assert.deepEqual(all.map((r) => r.due_on), ['2026-08-01', '2026-10-01', '2026-11-05', '2026-12-01', '2026-12-03', '2026-12-09', '2026-12-10']);
+      const late = all.find((r) => r.external_ref === 'r-atrasada');
+      assert.equal(late.overdue, true);
+      assert.deepEqual(late.deal, { id: late.deal_id, slug: 'agente', title: 'Agente', stage: 'piloto', category: 'agente_ia' });
+      assert.deepEqual(late.client, { id: late.client.id, slug: 'rede', name: 'Rede Teste' });
+      assert.equal(all.find((r) => r.due_on === '2026-12-10').overdue, false, 'vence hoje: ainda não atrasou');
+      assert.equal(all.find((r) => r.status === 'cancelada').overdue, false, 'cancelada nunca atrasa');
+      assert.deepEqual((await f.money.listReceivables({ status: 'atrasada' })).map((r) => r.external_ref), ['r-atrasada']);
+      assert.deepEqual((await f.money.listReceivables({ status: 'recebida' })).map((r) => r.due_on), ['2026-08-01', '2026-11-05', '2026-12-01', '2026-12-03']);
+      const agenteId = late.deal_id;
+      assert.equal((await f.money.listReceivables({ deal: 'agente' })).length, 3);
+      assert.equal((await f.money.listReceivables({ deal: agenteId })).length, 3, 'deal aceita id ou slug');
+      assert.deepEqual(await f.money.listReceivables({ deal: 'nao-existe' }), []);
+      assert.deepEqual((await f.money.listReceivables({ from: '2026-12-01', to: '2026-12-09' })).map((r) => r.due_on), ['2026-12-01', '2026-12-03', '2026-12-09']);
+      await assert.rejects(f.money.listReceivables({ status: 'paga' }), { code: 'invalid_status' });
+      await assert.rejects(f.money.listReceivables({ from: '2026-02-30' }), { code: 'invalid_date' });
+      await assert.rejects(f.money.listReceivables({ from: '2026-12-10', to: '2026-12-01' }), { code: 'invalid_range' });
+    });
+  });
+
+  test(`${kind}: custos com rateios, valor do mês e sobra; troca do rateio inteiro numa transação`, { skip }, async (t) => {
+    const f = await fixture(kind); t.after(f.close);
+    await f.as(async () => {
+      await conferencia(f);
+      const costs = await f.money.listCosts({});
+      assert.deepEqual(costs.map((c) => [c.key, c.applies, c.month_cents, c.allocated_bps, c.allocated_cents, c.unallocated_cents]), [
+        ['avulso-nov', false, 0, 0, 0, 0],
+        ['dominio', true, 10000, 0, 0, 10000],
+        ['parado', false, 0, 10000, 0, 0],
+        ['vps', true, 10000, 7000, 7000, 3000],
+      ]);
+      const vps = costs.find((c) => c.key === 'vps');
+      assert.deepEqual(vps.allocations.map((a) => [a.deal.slug, a.share_bps, a.month_cents]), [['agente', 4000, 4000], ['site', 3000, 3000]]);
+      assert.deepEqual(Object.keys(vps.allocations[0].deal).sort(), ['category', 'id', 'slug', 'stage', 'title']);
+      assert.equal((await f.money.listCosts({ month: '2026-11' })).find((c) => c.key === 'avulso-nov').month_cents, 7777);
+
+      const site = await f.storage.bizDeals.findUnique('slug', 'site');
+      const replaced = await f.money.replaceAllocations('vps', { allocations: [{ deal: site.id, share_bps: 2500 }, { deal: 'sem-rateio', share_bps: 2500 }] }, 'joao');
+      assert.deepEqual(replaced.allocations.map((a) => [a.deal.slug, a.share_bps]).sort(), [['sem-rateio', 2500], ['site', 2500]]);
+      assert.deepEqual([replaced.allocated_bps, replaced.unallocated_cents, replaced.updated_at], [5000, 5000, NOW().toISOString()]);
+      const stored = await f.storage.bizCostAllocations.list({ cost_id: vps.id });
+      assert.deepEqual(stored.map((a) => [a.deal_id, a.share_bps]).sort(), [[site.id, 2500], [(await f.storage.bizDeals.findUnique('slug', 'sem-rateio')).id, 2500]].sort());
+      assert.equal((await f.money.replaceAllocations(vps.id, { allocations: [{ deal: 'site', share_bps: 2500 }, { deal: 'sem-rateio', share_bps: 2500 }] }, 'midas')).allocated_bps, 5000, ':id aceita id ou key');
+
+      const before = await snapshot(f.storage);
+      await assert.rejects(f.money.replaceAllocations('vps', { allocations: [{ deal: 'site', share_bps: 6000 }, { deal: 'agente', share_bps: 4001 }] }, 'joao'), { code: 'allocation_over_full' });
+      await assert.rejects(f.money.replaceAllocations('vps', { allocations: [{ deal: 'fantasma', share_bps: 10 }] }, 'joao'), { code: 'deal_not_found' });
+      await assert.rejects(f.money.replaceAllocations('vps', { allocations: [{ deal: 'site', share_bps: 10 }, { deal: site.id, share_bps: 10 }] }, 'joao'), { code: 'allocation_repeated' });
+      await assert.rejects(f.money.replaceAllocations('vps', { allocations: [{ deal: 'site', share_bps: 0 }] }, 'joao'), { code: 'invalid_share' });
+      await assert.rejects(f.money.replaceAllocations('vps', { rateio: [] }, 'joao'), { code: 'unknown_field' });
+      await assert.rejects(f.money.replaceAllocations('vps', {}, 'joao'), { code: 'invalid_allocations' });
+      assert.equal(await f.money.replaceAllocations('nao-existe', { allocations: [] }, 'joao'), null);
+      assert.equal(await snapshot(f.storage), before, 'nada mudou nas recusas');
+
+      const cleared = await f.money.replaceAllocations('vps', { allocations: [] }, 'joao');
+      assert.deepEqual([cleared.allocations, cleared.unallocated_cents], [[], 10000]);
+      assert.deepEqual(await f.storage.bizCostAllocations.list({ cost_id: vps.id }), []);
+    });
+  });
+}

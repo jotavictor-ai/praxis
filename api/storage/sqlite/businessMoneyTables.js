@@ -38,7 +38,8 @@ export const BUSINESS_MONEY_TABLES = Object.freeze({
     table: 'biz_cost_allocations',
     columns: [text('id'), text('cost_id'), text('deal_id'), int('share_bps'), text('created_at')],
     money: [], notNull: ['id', 'cost_id', 'deal_id', 'share_bps', 'created_at'],
-    order: [{ col: 'created_at' }],
+    // Sem empate pela inserção: no SQLite o índice único (cost_id, deal_id) muda a ordem de varredura.
+    order: [{ col: 'created_at' }, { col: 'share_bps', desc: true }, { col: 'id' }],
     filters: ['cost_id', 'deal_id'],
     // Único composto: garantido pelo id (= par). Fica aqui para o esquema e o manifesto.
     uniquePairs: [['cost_id', 'deal_id']],

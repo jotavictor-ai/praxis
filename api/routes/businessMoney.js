@@ -39,6 +39,18 @@ export function createBusinessMoneyRouter({ money }) {
 
   router.post('/ingest/midas', asyncRoute(async (req, res) => { res.json(await money.ingestMidas(req.body, req.businessActor)); }));
 
+  router.get('/summary', asyncRoute(async (req, res) => { res.json(await money.summary({ month: req.query.month })); }));
+  router.get('/receivables', asyncRoute(async (req, res) => {
+    const { status, deal, from, to } = req.query;
+    res.json(await money.listReceivables({ status, deal, from, to }));
+  }));
+  router.get('/costs', asyncRoute(async (req, res) => { res.json(await money.listCosts({ month: req.query.month })); }));
+  router.put('/costs/:id/allocations', asyncRoute(async (req, res) => {
+    const cost = await money.replaceAllocations(req.params.id, req.body, req.businessActor);
+    if (!cost) return res.status(404).json({ error: 'not_found', message: 'Custo não encontrado' });
+    return res.json(cost);
+  }));
+
   // O Express só reconhece tratador de erro com 4 parâmetros.
   router.use((error, _req, res, _next) => {
     if (error instanceof BusinessError) return res.status(error.status).json({ error: error.code, message: error.message, ...error.extra });
