@@ -19,8 +19,8 @@ import { sqliteFinanceTable } from '../sqlite/financeTable.js';
 import { firestoreFinanceTable } from '../firestore/financeTable.js';
 
 function count(value = 1) {
-  // Um envio cria até 300 leituras numa transação (SQLite); o Firestore quebra em blocos menores.
-  if (!Number.isSafeInteger(value) || value < 1 || value > 500) throw new StorageError('invalid_reservation');
+  // Um envio no SQLite cria tudo numa transação: até 100 monitores, 300 leituras e 100 x 20 vínculos.
+  if (!Number.isSafeInteger(value) || value < 1 || value > 5000) throw new StorageError('invalid_reservation');
   return [value];
 }
 

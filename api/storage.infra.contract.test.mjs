@@ -17,6 +17,7 @@ import { INFRA_TABLES, opsMonitorId, opsReadingId, opsLinkId } from './storage/s
 import { columnNames } from './storage/sqlite/financeTables.js';
 import { initBusinessSchema } from './lib/businessSchema.js';
 import { initInfraSchema } from './lib/infraSchema.js';
+import { createInfraService } from './services/infra/index.js';
 
 async function infraFixture(kind) {
   const scope = new AsyncLocalStorage(), databases = new Map();
@@ -208,3 +209,115 @@ test('infra: mesmas linhas e mesma ordem, byte a byte, nos dois motores', { skip
   });
   assert.equal(await replay(fire), await replay(sql));
 });
+
+/**
+ * Conta as escritas de cada tentativa de transação (create/patch/remove + 1 por sequência reservada),
+ * para provar o limite por commit do Firestore, que o emulador não aplica.
+ */
+function countingStorage(storage) {
+  const commits = [];
+  const writes = new Set(['create', 'patch', 'remove', 'upsert']);
+  return {
+    commits,
+    storage: {
+      ...storage,
+      transaction: (callback) => storage.transaction((tx) => {
+        const attempt = { writes: 0 };
+        commits.push(attempt);
+        const wrapped = Object.fromEntries(Object.entries(tx).map(([domain, repo]) => [domain, Object.fromEntries(Object.entries(repo).map(([method, fn]) => [method,
+          (...args) => {
+            if (writes.has(method)) attempt.writes += 1;
+            if (method === 'reserve') attempt.writes += 1;
+            return fn(...args);
+          }]))]));
+        return callback(wrapped);
+      }),
+    },
+  };
+}
+
+const NOW = new Date('2026-12-02T12:00:00.000Z');
+const at = (minutesAgo) => new Date(NOW.getTime() - minutesAgo * 60000).toISOString();
+const sendReadings = (key, from, count) => ({
+  generated_at: NOW.toISOString(),
+  monitors: [{ key, kind: 'servidor', name: key, expected_every_minutes: 60 }],
+  readings: Array.from({ length: count }, (_, i) => ({ monitor_key: key, status: 'ok', summary: `leitura ${from + i}`, checked_at: at(10000 - from - i) })),
+});
+
+for (const kind of ['sqlite', 'firestore']) {
+  test(`${kind}: envio do Argos (retenção, concorrência e limite de escritas por commit)`, { skip: kind === 'firestore' && !process.env.FIRESTORE_EMULATOR_HOST }, async (t) => {
+    const f = await infraFixture(kind); t.after(f.close);
+    const { storage: s, as } = f;
+
+    await t.test('retenção: 250 leituras em dois lotes deixam as 200 mais recentes', async () => as('retencao', async () => {
+      const infra = createInfraService({ storage: s, now: () => NOW });
+      const one = await infra.ingestArgos(sendReadings('servidor:hermes', 0, 150), 'argos');
+      assert.deepEqual(one.readings, { created: 150, duplicated: 0, pruned: 0 });
+      const two = await infra.ingestArgos(sendReadings('servidor:hermes', 150, 100), 'argos');
+      assert.deepEqual(two.readings, { created: 100, duplicated: 0, pruned: 50 });
+      const kept = await s.opsReadings.list({ monitor_id: 'servidor:hermes' });
+      assert.equal(kept.length, 200);
+      assert.equal(kept[0].summary, 'leitura 249', 'a mais recente fica');
+      assert.equal(kept.at(-1).summary, 'leitura 50', 'as 50 mais antigas saíram');
+      // Reenviar o primeiro lote não traz as podadas de volta nem muda nada.
+      const again = await infra.ingestArgos(sendReadings('servidor:hermes', 0, 150), 'argos');
+      assert.deepEqual(again.readings, { created: 0, duplicated: 100, pruned: 50 });
+      assert.deepEqual(await s.opsReadings.list({ monitor_id: 'servidor:hermes' }), kept);
+    }));
+
+    await t.test('dois envios iguais em paralelo: uma leitura por (monitor, checked_at), os dois respondem', async () => as('paralelo', async () => {
+      const infra = createInfraService({ storage: s, now: () => NOW });
+      const body = sendReadings('agente:rise', 0, 20);
+      const results = await Promise.all([infra.ingestArgos(body, 'argos'), infra.ingestArgos(body, 'argos')]);
+      assert.equal(results[0].readings.created + results[1].readings.created, 20);
+      assert.equal(results[0].readings.duplicated + results[1].readings.duplicated, 20);
+      assert.equal(results[0].monitors.created + results[1].monitors.created, 1);
+      const rows = await s.opsReadings.list({ monitor_id: 'agente:rise' });
+      assert.equal(rows.length, 20);
+      assert.equal(new Set(rows.map((r) => r.checked_at)).size, 20);
+    }));
+
+    await t.test('lote grande: no Firestore sai em blocos dentro do limite de escritas, monitor inteiro por bloco; no SQLite, uma transação', async () => as('blocos', async () => {
+      const counted = countingStorage(s);
+      const infra = createInfraService({ storage: counted.storage, now: () => NOW, writeBudget: 60 });
+      const body = {
+        generated_at: NOW.toISOString(),
+        monitors: ['site:a', 'site:b', 'site:c'].map((key) => ({ key, kind: 'site', name: key, expected_every_minutes: 60 })),
+        readings: ['site:a', 'site:b', 'site:c'].flatMap((key) => Array.from({ length: 40 }, (_, i) => ({ monitor_key: key, status: 'ok', summary: `${key} ${i}`, checked_at: at(i + 1) }))),
+      };
+      const result = await infra.ingestArgos(body, 'argos');
+      assert.deepEqual(result, { monitors: { created: 3, updated: 0, unchanged: 0 }, readings: { created: 120, duplicated: 0, pruned: 0 } });
+      for (const key of ['site:a', 'site:b', 'site:c']) assert.equal((await s.opsReadings.list({ monitor_id: key })).length, 40);
+      if (kind === 'sqlite') assert.equal(counted.commits.length, 1);
+      else {
+        assert.ok(counted.commits.length >= 3, `blocos: ${counted.commits.length}`);
+        assert.ok(counted.commits.every((c) => c.writes <= 60), JSON.stringify(counted.commits));
+      }
+      // Reenvio: nada a gravar, uma transação só, contagens do lote inteiro.
+      counted.commits.length = 0;
+      assert.deepEqual(await infra.ingestArgos(body, 'argos'), { monitors: { created: 0, updated: 0, unchanged: 3 }, readings: { created: 0, duplicated: 120, pruned: 0 } });
+      assert.equal(counted.commits.length, 1);
+      assert.equal(counted.commits[0].writes, 0);
+    }));
+
+    await t.test('limite real: 300 leituras sobre monitores cheios cabem em commits de até 450 escritas', async () => as('cheio', async () => {
+      const counted = countingStorage(s);
+      const infra = createInfraService({ storage: counted.storage, now: () => NOW });
+      await infra.ingestArgos(sendReadings('servidor:x', 0, 200), 'argos');
+      await infra.ingestArgos(sendReadings('servidor:y', 0, 200), 'argos');
+      counted.commits.length = 0;
+      const body = {
+        generated_at: NOW.toISOString(),
+        readings: ['servidor:x', 'servidor:y'].flatMap((key) => Array.from({ length: 150 }, (_, i) => ({ monitor_key: key, status: 'atencao', summary: `nova ${i}`, checked_at: at(i) }))),
+      };
+      const result = await infra.ingestArgos(body, 'argos');
+      assert.deepEqual(result.readings, { created: 300, duplicated: 0, pruned: 300 });
+      for (const key of ['servidor:x', 'servidor:y']) {
+        const rows = await s.opsReadings.list({ monitor_id: key });
+        assert.equal(rows.length, 200);
+        assert.equal(rows.filter((r) => r.status === 'atencao').length, 150);
+      }
+      if (kind === 'firestore') assert.ok(counted.commits.length >= 2 && counted.commits.every((c) => c.writes <= 450), JSON.stringify(counted.commits));
+    }));
+  });
+}
