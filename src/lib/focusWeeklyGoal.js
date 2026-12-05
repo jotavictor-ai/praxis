@@ -1,5 +1,5 @@
 import { weekRange } from './taskLenses.js';
-import { MAX_SESSION_SECONDS } from '../../api/lib/focusLimits.js';
+import { MAX_SESSION_SECONDS } from './apiShared/focusLimits.js';
 
 /** Projeção só a partir de quarta (índice 2, semana começando na segunda). */
 const PROJECTION_FROM_DAY_INDEX = 2;

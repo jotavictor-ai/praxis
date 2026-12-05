@@ -1,4 +1,4 @@
-import { routineDays } from '../../api/lib/dayStreak.js';
+import { routineDays } from './apiShared/dayStreak.js';
 
 /** Para quem já tem os itens do dia em memória, usa a mesma contagem servida em /day-streak. */
 export function computeDayLeft({ tasks, habits = [], habitLogs, today }) {
