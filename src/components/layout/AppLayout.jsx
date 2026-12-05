@@ -6,6 +6,8 @@ import { useFortalezaToday } from '@/hooks/useFortalezaToday';
 import { MotionConfig } from 'framer-motion';
 import Sidebar from './Sidebar';
 import MobileBottomNav from './MobileBottomNav';
+import { DuplicateChoiceProvider } from '@/components/shared/DuplicateChoice';
+import GlobalSearch from './GlobalSearch';
 import MobileTopBar from './MobileTopBar';
 import { RouteSkeleton } from './PageSkeletons';
 import ParticleBackground from '@/components/shared/ParticleBackground';
@@ -22,6 +24,7 @@ const IDLE_PREFETCH = [...new Set([...mobileNavItems, ...primaryNavItems].map((i
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const location = useLocation();
   const isLogin = location.pathname === '/login';
   const today = useFortalezaToday();
@@ -41,13 +44,14 @@ export default function AppLayout() {
     // reducedMotion="user": com movimento reduzido no sistema, o framer-motion não move nada.
     // transition padrão = tween curto; sem mola implícita onde a tela não definiu transição.
     <MotionConfig reducedMotion="user" transition={tweenFast}>
+      <DuplicateChoiceProvider>
       <div className="praxis-app min-h-screen bg-background relative">
         <PraxisLevelUpListener />
         <ParticleBackground />
         <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} streakQuery={streakQuery} />
 
         <div className="lg:pl-72 relative z-10">
-          {!isLogin ? <MobileTopBar menuOpen={sidebarOpen} onOpenMenu={() => setSidebarOpen(true)} streakQuery={streakQuery} /> : null}
+          {!isLogin ? <MobileTopBar onSearch={() => setSearchOpen(true)} menuOpen={sidebarOpen} onOpenMenu={() => setSidebarOpen(true)} streakQuery={streakQuery} /> : null}
           <main
             className={
               isLogin
@@ -66,9 +70,11 @@ export default function AppLayout() {
         </div>
 
         {!isLogin ? <MobileBottomNav /> : null}
+        <GlobalSearch open={searchOpen} onOpenChange={setSearchOpen} />
         <WhatsNewDialog />
         <PendingIntentPrompt />
       </div>
+      </DuplicateChoiceProvider>
     </MotionConfig>
   );
 }

@@ -103,7 +103,8 @@ const setup = {
   clockTables: ['habits', 'habit_logs'],
 };
 
-const J = (path, body) => ['POST', path, body];
+// O roteiro do oráculo repete o título “x” para testar afinidade dos demais campos.
+const J = (path, body) => ['POST', path, path === '/habits' && body?.title === 'x' ? { ...body, allow_duplicate: true } : body];
 const GETS = [
   ['GET', '/habits'], ['GET', '/habits?status=all'], ['GET', '/habits?status=paused'], ['GET', '/habits?status=archived'], ['GET', '/habits?status=lixo'],
   ['GET', `/habits?date=${day(1)}`], ['GET', '/habits?date=2026-11-16&status=all'], ['GET', '/habits?status='],

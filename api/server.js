@@ -31,6 +31,7 @@ import { createPurchasesRouter } from './routes/purchases.js';
 import { createSettingsRouter } from './routes/settings.js';
 import { createSettingsService } from './services/personal/settings.js';
 import { createGamificationRouter } from './routes/gamification.js';
+import { createSearchRouter } from './routes/search.js';
 import { createInsightsRouter, registerPraxiaRoutes } from './routes/insights.js';
 import { createWeeklyReviewsRouter } from './routes/weeklyReviews.js';
 import { registerParseVoiceRoutes } from './routes/parseVoice.js';
@@ -284,6 +285,7 @@ const tasks = createTasksService({
 });
 
 // --- Domain routes ---
+app.use('/api/search', createSearchRouter(storageRuntime.storage));
 app.use('/api/categories', createCategoriesRouter(CATEGORIES));
 registerOpsRoutes(app, { apiDir: __dirname });
 app.use('/api/purchases', createPurchasesRouter({ purchases }));

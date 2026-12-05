@@ -1,5 +1,6 @@
+import { useDuplicateChoice } from '@/components/shared/DuplicateChoice';
 import React, { useRef, useState, useEffect } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { praxisApi } from '@/api/praxisClient';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import PillTabs from '@/components/layout/PillTabs';
@@ -26,7 +27,6 @@ import QuickTaskInput from '@/components/habits-tasks/QuickTaskInput';
 import TaskRecurrenceBadge from '@/components/habits-tasks/TaskRecurrenceBadge';
 import { notifyPraxisRecurrenceSpawned } from '@/lib/praxisRecurrenceToast';
 import { dispatchPraxisLevelUpFromResponse } from '@/lib/praxisLevelUp';
-import { hapticLight } from '@/lib/haptics';
 import HabitForm from '@/components/habits-tasks/HabitForm';
 import CompoundHabitsWidget from '@/components/dashboard/CompoundHabitsWidget';
 import SinceHabitCard from '@/components/dashboard/SinceHabitCard';
@@ -70,12 +70,14 @@ import {
   setHabitTasksTabInSearchParams,
   taskScopeFromSearchParams,
   setTaskScopeInSearchParams,
-  taskLensFromSearchParams,
+  preferredTaskLens,
+  rememberTaskLens,
   setTaskLensInSearchParams,
   taskIdFromSearchParams,
   setTaskIdInSearchParams,
   taskDayFromSearchParams,
   setTaskDayInSearchParams,
+  itemHref,
 } from '@/lib/urlDeepLinks';
 import {
   boardColumnForTask,
@@ -114,6 +116,7 @@ function DestinationHeader({ title, icon: Icon, count, children }) {
  * 'habits' | 'tasks' = destino curto, a lista começa logo abaixo do topo.
  */
 export default function HabitsTasks({ destination = null }) {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [viewState, setView] = useState(() => habitTasksTabFromSearchParams(searchParams));
   const view = destination || viewState;
@@ -130,13 +133,14 @@ export default function HabitsTasks({ destination = null }) {
   const [taskSelectionMode, setTaskSelectionMode] = useState(false);
   const [selectedTaskIds, setSelectedTaskIds] = useState(() => new Set());
   const [taskScope, setTaskScope] = useState(() => taskScopeFromSearchParams(searchParams));
-  const [lensState, setLens] = useState(() => taskLensFromSearchParams(searchParams));
+  const [lensState, setLens] = useState(() => preferredTaskLens(searchParams));
   const lens = destination === 'habits' ? 'list' : lensState;
   const [skipSheetHabit, setSkipSheetHabit] = useState(null);
   const [quantSheetHabit, setQuantSheetHabit] = useState(null);
   const [taskPendingDelete, setTaskPendingDelete] = useState(null);
   const [habitPendingDelete, setHabitPendingDelete] = useState(null);
   const queryClient = useQueryClient();
+  const saveWithChoice = useDuplicateChoice();
   const habitRowRefs = useRef(new Map());
   const today = fortalezaDateKey();
   const isMobile = useIsMobile();
@@ -149,7 +153,7 @@ export default function HabitsTasks({ destination = null }) {
   useEffect(() => {
     setView(habitTasksTabFromSearchParams(searchParams));
     setTaskScope(taskScopeFromSearchParams(searchParams));
-    setLens(taskLensFromSearchParams(searchParams));
+    setLens(preferredTaskLens(searchParams));
     // ?day= (vindo da semana do Hoje) escolhe o dia uma vez e sai da URL.
     const linkedDay = taskDayFromSearchParams(searchParams);
     if (searchParams.has('day')) {
@@ -167,6 +171,7 @@ export default function HabitsTasks({ destination = null }) {
   };
 
   const handleLensChange = (nextLens) => {
+    rememberTaskLens(nextLens);
     setLens(nextLens);
     setSearchParams(setTaskLensInSearchParams(searchParams, nextLens), { replace: true });
   };
@@ -205,6 +210,7 @@ export default function HabitsTasks({ destination = null }) {
 
   const handleViewChange = (next) => {
     setView(next);
+    if (next === 'habits') setLens('list');
     setSearchParams(setHabitTasksTabInSearchParams(searchParams, next), { replace: true });
   };
 
@@ -218,6 +224,19 @@ export default function HabitsTasks({ destination = null }) {
     queryFn: () => praxisApi.habits.list({ status: 'active', date: today }),
   });
   const { data: habits = [] } = habitsQuery;
+  const linkedHabitId = searchParams.get('habit');
+  const linkedHabits = useQuery({
+    queryKey: ['allHabits', 'all', today],
+    queryFn: () => praxisApi.habits.list({ status: 'all', date: today }),
+    enabled: Boolean(linkedHabitId),
+  });
+  useEffect(() => {
+    if (!linkedHabitId || !linkedHabits.data) return;
+    const habit = linkedHabits.data.flatMap(h => [h, ...(h.children || [])]).find(h => h.id === linkedHabitId);
+    if (habit) setEditingHabit(habit);
+    else toast.error('Não encontrei esse hábito.');
+    setSearchParams(prev => { const next = new URLSearchParams(prev); next.delete('habit'); return next; }, { replace: true });
+  }, [linkedHabitId, linkedHabits.data, setSearchParams]);
   const habitLogsQuery = useQuery({ queryKey: ['habitLogs', today], queryFn: () => praxisApi.habitLogs.list({ date: today }) });
   const { data: habitLogs = [] } = habitLogsQuery;
   // Lista vazia só vale depois de ler: antes disso é "carregando" ou "não consegui ler", nunca "nenhum hábito".
@@ -229,8 +248,9 @@ export default function HabitsTasks({ destination = null }) {
   });
 
   const createTask = useMutation({
-    mutationFn: (data) => praxisApi.tasks.create(data),
-    onSuccess: () => {
+    mutationFn: (data) => saveWithChoice(praxisApi.tasks.create, data),
+    onSuccess: row => {
+      if (row.reused) navigate(itemHref({ type: 'task', id: row.id }));
       queryClient.invalidateQueries({ queryKey: ['allTasks'] });
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
       queryClient.invalidateQueries({ queryKey: ['dashboardTasks'] });
@@ -243,14 +263,15 @@ export default function HabitsTasks({ destination = null }) {
     createTask.mutate(
       { title, date: null, status: 'pending', source: 'manual' },
       {
-        onSuccess: () => {
+        onSuccess: row => {
+          if (row.reused) return;
           if (lens === 'list' && taskScope === 'today') {
             handleTaskScopeChange('inbox');
           }
           toast.success('Foi pra Caixa');
         },
         onError: (err) => {
-          reportTaskWriteFailure(err, { fallback: 'Não deu para criar a tarefa. Tente de novo.' });
+          if (!err.dismissed) reportTaskWriteFailure(err, { fallback: 'Não deu para criar a tarefa. Tente de novo.' });
         },
       }
     );
@@ -259,17 +280,24 @@ export default function HabitsTasks({ destination = null }) {
   // Edição de tarefa: TaskDetailPanel grava sozinho (otimista, com rollback).
 
   const createHabit = useMutation({
-    mutationFn: (data) => praxisApi.habits.create(data),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['allHabits'] }); queryClient.invalidateQueries({ queryKey: ['habits'] }); setShowHabitForm(false); },
+    mutationFn: (data) => saveWithChoice(praxisApi.habits.create, data),
+    onSuccess: row => {
+      queryClient.invalidateQueries({ queryKey: ['allHabits'] });
+      queryClient.invalidateQueries({ queryKey: ['habits'] });
+      setShowHabitForm(false);
+      if (row.reused) navigate(itemHref({ type: 'habit', id: row.id }));
+    },
+    onError: error => { if (!error.dismissed) toast.error(error.message); },
   });
 
   const updateHabit = useMutation({
-    mutationFn: ({ id, data }) => praxisApi.habits.update(id, data),
-    onSuccess: () => {
+    mutationFn: ({ id, data }) => saveWithChoice(body => praxisApi.habits.update(id, body), data),
+    onSuccess: row => {
       queryClient.invalidateQueries({ queryKey: ['allHabits'] });
       queryClient.invalidateQueries({ queryKey: ['habits'] });
       queryClient.invalidateQueries({ queryKey: ['goalHabits'] });
       setEditingHabit(null);
+      if (row?.reused) navigate(itemHref({ type: 'habit', id: row.id }));
     },
   });
 
@@ -389,8 +417,6 @@ export default function HabitsTasks({ destination = null }) {
       const prevAllTasks = queryClient.getQueriesData({ queryKey: ['allTasks'] });
       const prevDashboard = queryClient.getQueriesData({ queryKey: ['dashboardTasks'] });
 
-      if (patch?.status === 'completed') hapticLight();
-
       const move = { taskId: task.id, patch, orderedIds };
       const updateList = (old) => (Array.isArray(old) ? applyBoardMove(old, move, today) : old);
       queryClient.setQueriesData({ queryKey: ['tasks'] }, updateList);
@@ -404,11 +430,10 @@ export default function HabitsTasks({ destination = null }) {
       context?.prevAllTasks?.forEach(([key, val]) => queryClient.setQueryData(key, val));
       context?.prevDashboard?.forEach(([key, val]) => queryClient.setQueryData(key, val));
       // Só concluir/reabrir vira pergunta depois do login; mudança de coluna o usuário refaz.
-      const closes = patch?.status === 'completed' && !isTaskDone(task);
       const reopens = patch?.status === 'pending' && isTaskDone(task);
       reportTaskWriteFailure(err, {
         task,
-        nextStatus: closes || reopens ? patch.status : null,
+        nextStatus: reopens ? patch.status : null,
         fallback: 'Não deu pra mover a tarefa. Tente de novo.',
       });
     },
@@ -428,9 +453,17 @@ export default function HabitsTasks({ destination = null }) {
   });
 
   // Um item com gravação em andamento não aceita outro movimento até a resposta chegar.
-  const moveTaskOnBoard = (move) => {
+  const moveTaskOnBoard = async move => {
     if (!move?.task || getTaskBusy(move.task.id)) return;
-    moveBoardTask.mutate(move);
+    if (move.patch.status === 'completed' && !isTaskDone(move.task)) {
+      const result = await setTaskStatus(move.task, 'completed');
+      if (result.ok) {
+        try { await reorderTasks.mutateAsync(move.orderedIds); }
+        catch { toast.error('Tarefa concluída. Não consegui salvar a ordem da coluna.'); }
+      }
+      return;
+    }
+    await moveBoardTask.mutateAsync(move).catch(() => {}); // onError já restaurou a lista e avisou.
   };
 
   const BOARD_CREATE_FIELDS = {
@@ -479,7 +512,7 @@ export default function HabitsTasks({ destination = null }) {
   });
 
   // Marcar/reabrir: caminho único (sessão, rede, item ocupado) em src/lib/taskStatus.js.
-  const { toggle: toggleTaskStatus } = useTaskStatus();
+  const { toggle: toggleTaskStatus, setStatus: setTaskStatus } = useTaskStatus();
   const busyTasks = useBusyTasks();
 
   const { toggleHabit, quickIncrementHabit, skipHabit } = useHabitDay({

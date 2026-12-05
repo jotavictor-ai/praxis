@@ -121,6 +121,9 @@ export function firestoreInsightsRead(userDoc, transaction) {
       return [...days.values()].sort((a, b) => compareSqlite(a.day, b.day));
     },
     focusDays,
+    async focusDurations(from, to) {
+      return (await rows(range('focusSessions', 'date', from, to))).map(({ row }) => pick(row, ['date', 'duration_seconds']));
+    },
     async focusTotals(from, to) { return sumFocusDays(await focusDays(from, to)); },
     async wellnessBetween(from, to) {
       const found = await rows(range('wellnessChecks', 'date', from, to));

@@ -8,6 +8,17 @@
  */
 export const changelog = [
   {
+    id: '2026-12-praxis-ia-quadro',
+    date: '2026-12-05',
+    title: 'Pergunte à Praxis IA sobre a sua rotina',
+    items: [
+      'A Praxis IA responde sobre sua semana, hábitos, tarefas adiadas e foco com os registros da sua conta.',
+      'Tarefas lembra se você prefere lista, quadro ou linha do tempo.',
+      'Ao criar um hábito ou uma tarefa repetida, você pode usar o item que já existe.',
+      'Busque tarefas, hábitos, frentes e ideias com Ctrl+K ou pela lupa no celular.',
+    ],
+  },
+  {
     id: '2026-12-sistema-visual',
     date: '2026-12-05',
     title: 'Um padrão para as abas da Praxis',

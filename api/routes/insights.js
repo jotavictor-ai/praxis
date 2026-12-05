@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { buildRuleBasedPraxiaMirror } from '../lib/avoidanceInsights.js';
+import { PRAXIA_QUESTIONS } from '../lib/praxiaAnswers.js';
 import { mondayOf } from '../lib/week.js';
 import { asyncRoute } from '../lib/asyncRoute.js';
 
@@ -64,7 +65,40 @@ export function createInsightsRouter({ insights, getLocalDateString }) {
   return router;
 }
 
-export function registerPraxiaRoutes(app, { insights, getLocalDateString, openaiApiKey }) {
+export function registerPraxiaRoutes(app, { insights, getLocalDateString, openaiApiKey, requestModel = fetch }) {
+  app.post('/api/praxia/ask', asyncRoute(async (req, res) => {
+    const question = req.body?.question_id;
+    if (!PRAXIA_QUESTIONS.includes(question)) {
+      return res.status(400).json({ error: 'Escolha uma das perguntas da Praxis IA.' });
+    }
+    const { facts, phrasings } = await insights.ask(question, getLocalDateString());
+    const answer = { answer_lines: phrasings.map(([first]) => first), facts, generated_by: 'regra' };
+    if (!openaiApiKey || !phrasings.some(group => group.length > 1)) return res.json(answer);
+    try {
+      const response = await requestModel('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${openaiApiKey}` },
+        signal: AbortSignal.timeout(8000),
+        body: JSON.stringify({
+          model: process.env.FORJA_PRAXIA_MODEL || process.env.FORJA_PARSE_MODEL || 'gpt-4o-mini',
+          messages: [
+            { role: 'system', content: 'Você é a Praxis IA. Escolha a redação mais natural de cada grupo de frases equivalentes. Devolva JSON {"lines":[...]} com uma frase literal de cada grupo, na ordem recebida.' },
+            { role: 'user', content: JSON.stringify(phrasings) },
+          ],
+          response_format: { type: 'json_object' }, temperature: 0.3,
+        }),
+      });
+      if (response.ok) {
+        const data = await response.json();
+        const lines = JSON.parse(data.choices?.[0]?.message?.content || '{}').lines;
+        if (Array.isArray(lines) && lines.length === phrasings.length && lines.every((line, i) => phrasings[i].includes(line))) {
+          return res.json({ answer_lines: lines, facts, generated_by: 'modelo' });
+        }
+      }
+    } catch { /* A leitura já terminou. As frases por regra continuam disponíveis. */ }
+    return res.json(answer);
+  }));
+
   app.post('/api/praxia/confront', asyncRoute(async (req, res) => {
     try {
       const today = req.body?.date || getLocalDateString();

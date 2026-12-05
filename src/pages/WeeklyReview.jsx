@@ -1,3 +1,4 @@
+import { useDuplicateChoice } from '@/components/shared/DuplicateChoice';
 import { SectionRead } from '@/components/shared/SectionRead';
 import { buildSectionRead } from '@/lib/readState';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -74,6 +75,7 @@ function formatDateShort(ymd) {
 
 export default function WeeklyReview() {
   const queryClient = useQueryClient();
+  const saveWithChoice = useDuplicateChoice();
   const [weekDate, setWeekDate] = useState(() => mondayOf(new Date()));
   const weekStart = format(weekDate, 'yyyy-MM-dd');
   const weekEnd = format(addDays(weekDate, 6), 'yyyy-MM-dd');
@@ -164,7 +166,7 @@ export default function WeeklyReview() {
       const dates = taskDatesForNextWeek(weekStart);
       const created = [];
       for (let i = 0; i < titles.length; i++) {
-        const t = await praxisApi.tasks.create({
+        const t = await saveWithChoice(praxisApi.tasks.create, {
           title: titles[i],
           date: dates[i],
           status: 'pending',
@@ -177,11 +179,11 @@ export default function WeeklyReview() {
       return created;
     },
     onSuccess: (created) => {
-      toast.success(`${created.length} tarefa(s) criadas para a próxima semana`);
+      toast.success('Tarefas da próxima semana prontas.');
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
       queryClient.invalidateQueries({ queryKey: ['allTasks'] });
     },
-    onError: () => toast.error('Não foi possível criar as tarefas'),
+    onError: error => { if (!error.dismissed) toast.error('Não foi possível criar as tarefas'); },
   });
 
   const applyDrafts = () => {

@@ -14,6 +14,7 @@ import {
   Layers,
   Flame,
   Briefcase,
+  MessagesSquare,
 } from "lucide-react";
 
 export const JOTA_FIT_URL = "https://jota-fit.web.app";
@@ -36,6 +37,7 @@ export const mobileNavItems = [
 
 /** Ferramentas na aba lateral (sidebar / menu hambúrguer) — sem página hub */
 export const secondaryNavItems = [
+  { path: "/praxis-ia", label: "Praxis IA", icon: MessagesSquare },
   // Jota Fit virou app próprio (fase 7, 2026-10-15): a aba só abre o app novo.
   { path: "/jota-fit", label: "Jota Fit", icon: Dumbbell, external: JOTA_FIT_URL },
   { path: "/frentes", label: "Frentes", icon: Layers },

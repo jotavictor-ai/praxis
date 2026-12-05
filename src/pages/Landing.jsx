@@ -35,7 +35,7 @@ const flowSteps = [
   {
     number: '02',
     icon: BrainCircuit,
-    title: 'A PraxIA organiza',
+    title: 'A Praxis IA organiza',
     description: 'Seu dia vira tarefas, hábitos, blocos de foco e prioridades prontas para agir.',
     accent: 'text-primary',
     shell: 'border-primary/20 bg-primary/10',
@@ -60,9 +60,9 @@ const featureCards = [
   },
   {
     icon: AudioLines,
-    eyebrow: 'Voz + PraxIA',
+    eyebrow: 'Voz + Praxis IA',
     title: 'Pensamento bagunçado entra. Próximo passo claro sai.',
-    description: 'Fale naturalmente. A PraxIA interpreta, organiza e devolve estrutura sem te obrigar a alimentar o sistema manualmente.',
+    description: 'Fale naturalmente. A Praxis IA interpreta, organiza e devolve estrutura sem te obrigar a alimentar o sistema manualmente.',
     accent: 'domain-focus',
   },
   {
@@ -200,7 +200,7 @@ export default function Landing() {
     : { line1: 'Pare de planejar a vida.', line2: 'Comece a executá-la.' };
   const heroSubtitle = isAuthenticated
     ? 'Abra o Praxis e vá direto pro próximo passo. Sua rotina, hábitos, foco e revisão continuam exatamente onde você parou.'
-    : 'Fale o que precisa fazer. A PraxIA organiza seu dia em tarefas, hábitos, foco e revisão — sem formulários, planilhas ou dez minutos escolhendo categorias.';
+    : 'Fale o que precisa fazer. A Praxis IA organiza seu dia em tarefas, hábitos, foco e revisão, sem formulários, planilhas ou dez minutos escolhendo categorias.';
 
   return (
     <div className="landing-page min-h-screen overflow-x-hidden bg-background text-foreground selection:bg-domain-gold/30 selection:text-white">

@@ -1,0 +1,17 @@
+import { Router } from 'express';
+import { asyncRoute } from '../lib/asyncRoute.js';
+import { searchItems, validSearch } from '../lib/itemSearch.js';
+
+export function createSearchRouter(storage) {
+  const router = Router();
+  router.get('/', asyncRoute(async (req, res) => {
+    const { q } = req.query;
+    if (!validSearch(q)) return res.status(400).json({ error: 'Digite pelo menos 2 caracteres para buscar.' });
+    const results = await storage.transaction(async tx => {
+      const [tasks, habits, projects] = await Promise.all([tx.tasks.all(), tx.habits.list(), tx.insightsRead.projectNames()]);
+      return searchItems(q, { tasks, habits, projects });
+    });
+    res.json({ results });
+  }));
+  return router;
+}

@@ -1,10 +1,11 @@
 import React from 'react';
 import { useLocation } from 'react-router-dom';
-import { Menu } from 'lucide-react';
+import { Menu, Search } from 'lucide-react';
 import PraxisBrand from '@/components/brand/PraxisBrand';
 import DayStreakPill from './DayStreakPill';
 
 const ROUTE_TITLES = [
+  { prefix: '/praxis-ia', title: 'Praxis IA' },
   { prefix: '/habitos-tarefas', title: 'Hábitos e tarefas' },
   { prefix: '/habitos', title: 'Hábitos' },
   { prefix: '/tarefas', title: 'Tarefas' },
@@ -31,7 +32,7 @@ function titleForPath(pathname) {
   return match?.title ?? 'Praxis';
 }
 
-export default function MobileTopBar({ onOpenMenu, menuOpen, streakQuery }) {
+export default function MobileTopBar({ onOpenMenu, onSearch, menuOpen, streakQuery }) {
   const { pathname } = useLocation();
   const title = titleForPath(pathname);
 
@@ -49,7 +50,11 @@ export default function MobileTopBar({ onOpenMenu, menuOpen, streakQuery }) {
       </button>
       <PraxisBrand compact markClassName="h-8 w-8 rounded-lg" />
       <p className="praxis-title truncate text-lg font-semibold">{title}</p>
-      <DayStreakPill query={streakQuery} className="ml-auto" />
+      <button type="button" onClick={onSearch} aria-label="Buscar na Praxis"
+        className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+        <Search className="size-5" aria-hidden />
+      </button>
+      <DayStreakPill query={streakQuery} />
     </header>
   );
 }

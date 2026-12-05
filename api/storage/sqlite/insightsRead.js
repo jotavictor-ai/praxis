@@ -64,6 +64,9 @@ export function sqliteInsightsRead(db) {
       `).all(from, to);
     },
     focusDays,
+    async focusDurations(from, to) {
+      return db.prepare('SELECT date, duration_seconds FROM focus_sessions WHERE date BETWEEN ? AND ?').all(from, to);
+    },
     async focusTotals(from, to) { return sumFocusDays(focusDays(from, to)); },
     async wellnessBetween(from, to) {
       return db.prepare('SELECT date, sleep_hours, sleep_quality, mood, productivity, water_ml FROM wellness_checks WHERE date BETWEEN ? AND ? ORDER BY rowid').all(from, to);

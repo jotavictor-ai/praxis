@@ -275,12 +275,13 @@ export default function TaskBoard({
     isCollapsed(columnId) ? '3.25rem' : 'minmax(15.5rem, 1fr)'
   ).join(' ');
 
-  const commitMove = (task, targetColumn, targetIndex, changedColumn) => {
+  const commitMove = async (task, targetColumn, targetIndex, changedColumn) => {
     const orderedIds = reorderColumnIds(columns[targetColumn], task.id, targetIndex);
     const patch = changedColumn ? moveTaskToColumn(task, targetColumn, today) : {};
     const move = { taskId: task.id, patch, orderedIds };
     setPendingMove(move);
-    onMoveTask?.({ task, patch, orderedIds });
+    try { await onMoveTask?.({ task, patch, orderedIds }); }
+    finally { setPendingMove(current => current === move ? null : current); }
   };
 
   const handleDragEnd = (result) => {

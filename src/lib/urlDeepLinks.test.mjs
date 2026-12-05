@@ -42,3 +42,11 @@ test('links antigos continuam iguais', () => {
   assert.equal(taskScopeFromSearchParams(old), 'week');
   assert.equal(taskDayFromSearchParams(old), null);
 });
+
+test('lente salva no aparelho, com preferência do link explícito e dos atalhos para a lista', () => {
+  assert.equal(taskLensFromSearchParams(params(''), 'board'), 'board');
+  assert.equal(taskLensFromSearchParams(params('lens=week'), 'board'), 'week');
+  for (const query of ['scope=overdue', 'day=2026-12-05', 'tab=habits', 'lens=invalida']) {
+    assert.equal(taskLensFromSearchParams(params(query), 'board'), 'list');
+  }
+});

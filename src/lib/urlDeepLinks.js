@@ -34,9 +34,21 @@ export function setTaskScopeInSearchParams(searchParams, scope) {
 
 const TASK_LENSES = new Set(['list', 'board', 'week']);
 
-export function taskLensFromSearchParams(searchParams) {
+export function taskLensFromSearchParams(searchParams, savedLens = 'list') {
   const lens = searchParams.get('lens');
-  return TASK_LENSES.has(lens) ? lens : 'list';
+  if (lens) return TASK_LENSES.has(lens) ? lens : 'list';
+  if (['day', 'scope'].some(k => searchParams.has(k)) || searchParams.get('tab') === 'habits') return 'list';
+  return TASK_LENSES.has(savedLens) ? savedLens : 'list';
+}
+
+const LENS_KEY = 'praxis:task-lens';
+export function preferredTaskLens(params) {
+  try { return taskLensFromSearchParams(params, localStorage.getItem(LENS_KEY)); }
+  catch { return taskLensFromSearchParams(params); }
+}
+
+export function rememberTaskLens(lens) {
+  try { localStorage.setItem(LENS_KEY, lens); } catch { /* A seleção ainda fica na URL. */ }
 }
 
 export function setTaskLensInSearchParams(searchParams, lens) {
@@ -83,4 +95,15 @@ export function weekDayHref(day) {
   let params = setTaskScopeInSearchParams(new URLSearchParams(), 'week');
   params = setTaskDayInSearchParams(params, day);
   return `/tarefas?${params.toString()}`;
+}
+
+/** Cada resultado abre o próprio item, inclusive quando está fora do filtro atual da tela. */
+export function itemHref({ type, id }) {
+  const key = encodeURIComponent(id);
+  switch (type) {
+    case 'task': return '/tarefas?task=' + key;
+    case 'habit': return '/habitos?habit=' + key;
+    case 'project': return '/frentes?project=' + key;
+    case 'idea': return '/ideias?idea=' + key;
+  }
 }

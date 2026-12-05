@@ -18,7 +18,7 @@ import {
 const PHASES = [
   {
     key: 'listening',
-    label: 'PraxIA ouvindo',
+    label: 'Praxis IA ouvindo',
     status: 'Ouvindo seu dia…',
     transcript: 'Hoje eu preciso terminar a landing, ligar para os clientes e treinar às 19h.',
     progress: 42,

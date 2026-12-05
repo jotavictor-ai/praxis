@@ -44,7 +44,7 @@ export default function AvoidanceWidget() {
               O que estou evitando?
             </CardTitle>
             <p className="text-sm text-muted-foreground mt-1">
-              {isLoading ? 'Lendo seus padrões com PraxIA…' : data?.headline}
+              {isLoading ? 'Lendo seus padrões com Praxis IA…' : data?.headline}
             </p>
           </div>
           {data?.total_count > 0 && (
@@ -113,12 +113,12 @@ export default function AvoidanceWidget() {
             ) : (
               <Sparkles className="w-4 h-4 mr-2 text-primary/80" />
             )}
-            PraxIA — olhar o padrão
+            Ver o padrão com a Praxis IA
           </Button>
 
           {praxiaMutation.data?.lines?.length > 0 && (
             <div className="rounded-xl border border-border/70 bg-card/30 p-4 space-y-2">
-              <p className="text-xs font-medium text-muted-foreground">PraxIA</p>
+              <p className="text-xs font-medium text-muted-foreground">Praxis IA</p>
               {praxiaMutation.data.lines.map((line, i) => (
                 <p key={i} className="text-sm text-foreground/90 leading-relaxed">
                   {line}

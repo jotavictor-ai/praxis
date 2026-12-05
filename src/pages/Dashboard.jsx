@@ -1,5 +1,6 @@
+import { useDuplicateChoice } from '@/components/shared/DuplicateChoice';
 import React, { useEffect, useState } from "react";
-import { useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import { praxisApi } from "@/api/praxisClient";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import DayStrip from "@/components/dashboard/DayStrip";
@@ -52,6 +53,7 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
+  const saveWithChoice = useDuplicateChoice();
   const { today, streakQuery } = useOutletContext();
   const { greeting, clock } = useTimeOfDay();
   // Duas colunas a partir de 1280: tarefas à esquerda, hábitos e ferramentas à direita.
@@ -204,10 +206,11 @@ export default function Dashboard() {
   });
 
   const createTaskMutation = useMutation({
-    mutationFn: (data) => praxisApi.tasks.create({ ...data, date: data.date || today }),
-    onSuccess: () => {
+    mutationFn: (data) => saveWithChoice(praxisApi.tasks.create, { ...data, date: data.date || today }),
+    onSuccess: row => {
       invalidateTaskQueries();
       setShowNewTaskForm(false);
+      if (row.reused) navigate('/tarefas?task=' + encodeURIComponent(row.id));
     },
   });
 
@@ -223,7 +226,7 @@ export default function Dashboard() {
   });
 
   const updateHabitMutation = useMutation({
-    mutationFn: ({ id, data }) => praxisApi.habits.update(id, data),
+    mutationFn: ({ id, data }) => saveWithChoice(body => praxisApi.habits.update(id, body), data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["habits"] });
       queryClient.invalidateQueries({ queryKey: ["allHabits"] });
@@ -434,6 +437,7 @@ export default function Dashboard() {
           data-testid="day-tools"
         >
           <SectionHeader
+            action={<Button asChild variant="outline" className="min-h-11 rounded-full"><Link to="/praxis-ia">Praxis IA</Link></Button>}
             title={<span id="tools-title">Ferramentas</span>}
             icon={LayoutGrid}
             iconClassName="text-domain-gold"

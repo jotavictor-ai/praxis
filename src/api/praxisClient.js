@@ -402,7 +402,9 @@ export const praxisApi = {
     },
   },
 
+  search: (q, signal) => request('/api/search?' + new URLSearchParams({ q }), { signal, fresh: true }),
   praxia: {
+    ask: (question_id, signal) => request('/api/praxia/ask', { method: 'POST', body: JSON.stringify({ question_id }), signal }),
     confront: (body = {}) =>
       request('/api/praxia/confront', { method: 'POST', body: JSON.stringify(body) }),
   },

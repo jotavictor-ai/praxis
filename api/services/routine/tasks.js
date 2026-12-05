@@ -32,6 +32,7 @@ import { preserveDecisionDates } from '../../lib/dayStreak.js';
 import { enrichCategory as defaultEnrichCategory } from '../../lib/categories.js';
 import { bindRow, nextSort, shifted, sqlStamp, unsupported } from './affinity.js';
 import { planXp, applyXp } from './xp.js';
+import { duplicateConflict } from '../../lib/itemSearch.js';
 import { planSpawn } from './taskSeries.js';
 
 const TASK_INSERT = [
@@ -338,6 +339,14 @@ export function createTasksService({
     return { id: plan.spawn.id, date: plan.spawn.date, created: plan.spawn.created };
   }
 
+  async function creationConflict(tx, task, allowDuplicate) {
+    if (task.category === 'ideias' || allowDuplicate === true) return null;
+    const day = String(task.date || '').slice(0, 10);
+    const candidates = (await tx.tasks.all()).filter(row => row.category !== 'ideias'
+      && !isClosed(row.status) && String(row.date || '').slice(0, 10) === day);
+    return duplicateConflict(candidates, task.title, 'task');
+  }
+
   // ---- criar ----
   async function create(body) {
     const id = newId();
@@ -378,6 +387,8 @@ export function createTasksService({
           source_idea_id || null,
         ]);
         const task = taskRow(values, clockNow);
+        const conflict = await creationConflict(tx, task, body.allow_duplicate);
+        if (conflict) return { early: conflict };
 
         const queue = queueIntents();
         // Nascer concluída passa pela mesma transição de quem é concluída depois.
@@ -570,6 +581,8 @@ export function createTasksService({
         const clockNow = now();
         const values = bindRow(IDEA_INSERT, [newId(), idea.title, idea.description || '', taskDate, priority, category, nextSort(top), idea.id]);
         const created = taskRow({ ...values, time: null, status: 'pending', source: 'from_idea' }, clockNow);
+        const conflict = await creationConflict(tx, created, body?.allow_duplicate);
+        if (conflict) return { early: conflict };
         const updatedIdea = { ...idea, idea_status: 'virou_tarefa', updated_date: sqlStamp(clockNow) };
 
         const queue = queueIntents();

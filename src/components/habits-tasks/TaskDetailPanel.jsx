@@ -23,7 +23,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
@@ -601,24 +600,23 @@ function TaskDetailBody({ task, today, onClose, onDelete, onNotToday, onMoveToCo
           </Button>
         ) : null}
         {!isIdea ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button type="button" variant="outline" size="sm" className="h-9 gap-1.5 rounded-full">
-                <ArrowRightLeft className="h-4 w-4" aria-hidden /> Mover para…
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" side="top" className="w-44">
-              {BOARD_COLUMNS.map((columnId) => (
-                <DropdownMenuItem
-                  key={columnId}
-                  disabled={currentColumn === columnId}
-                  onClick={() => onMoveToColumn?.(task, columnId)}
-                >
-                  {BOARD_COLUMN_NAMES[columnId]}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <Button asChild variant="outline" size="sm" className="relative min-h-11 gap-1.5 rounded-full focus-within:ring-2 focus-within:ring-ring has-[:disabled]:opacity-50">
+            <label>
+              <ArrowRightLeft className="h-4 w-4" aria-hidden /> Mover para…
+              <select
+                aria-label="Mover tarefa para"
+                disabled={statusBusy}
+                value={currentColumn ?? ''}
+                onChange={event => onMoveToColumn?.(task, event.target.value)}
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+              >
+                {!currentColumn && <option value="" disabled>Escolha a coluna</option>}
+                {BOARD_COLUMNS.map(columnId => (
+                  <option key={columnId} value={columnId}>{BOARD_COLUMN_NAMES[columnId]}</option>
+                ))}
+              </select>
+            </label>
+          </Button>
         ) : null}
         <Button
           type="button"

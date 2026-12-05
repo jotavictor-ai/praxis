@@ -108,7 +108,7 @@ export function applyBoardMove(tasks, move, today) {
  */
 export function moveTaskToColumn(task, column, today) {
   if (column === 'inbox') {
-    return { date: null, time: null };
+    return { date: null, time: null, ...(isTaskDone(task) ? { status: 'pending' } : {}) };
   }
 
   if (column === 'todo') {

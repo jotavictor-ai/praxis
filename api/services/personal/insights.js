@@ -14,6 +14,9 @@ import { fortalezaDay, routineDays, summarizeStreak } from '../../lib/dayStreak.
 import { buildYearMap } from '../../lib/yearMap.js';
 import { cappedFocusRows } from '../../lib/focusLimits.js';
 
+import { buildPraxiaAnswer } from '../../lib/praxiaAnswers.js';
+import { mondayOf } from '../../lib/week.js';
+
 export function createInsightsService({ storage, now = () => new Date() }) {
   if (!storage?.insightsRead || typeof storage.transaction !== 'function') throw new TypeError('insights service requires storage');
   const snapshot = (callback) => storage.transaction((tx) => callback(tx.insightsRead));
@@ -156,6 +159,16 @@ export function createInsightsService({ storage, now = () => new Date() }) {
     ]);
     return summarizeStreak(routineDays({ tasks, habits, habitLogs, today }));
   });
+  const ask = (question, today) => storage.transaction(async tx => {
+    const week = question === 'semana';
+    const [tasks, habits, habitLogs, focusRows] = await Promise.all([
+      week || question === 'adiamentos' ? tx.tasks.all() : [],
+      week || question === 'habito' ? tx.habits.list() : [],
+      week ? tx.habitLogs.list({ to: today }) : question === 'habito' ? tx.insightsRead.habitLogs(today, today) : [],
+      week || question === 'foco' ? tx.insightsRead.focusDurations(mondayOf(today), today) : [],
+    ]);
+    return buildPraxiaAnswer(question, { today, tasks, habits, habitLogs, focusRows });
+  });
   const yearMap = () => storage.transaction(tx => buildYearMap(tx, fortalezaDay(now())));
-  return Object.freeze({ bestHours, correlation, weekly, avoidance, dayStreak, yearMap });
+  return Object.freeze({ bestHours, correlation, weekly, avoidance, dayStreak, yearMap, ask });
 }

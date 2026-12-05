@@ -25,6 +25,7 @@
  * (4) a ordem de `GET /api/habit-logs` (sem ORDER BY na antiga) segue o plano do SQLite: com `habit_id`
  *     pelo índice (habit_id, date), sem ele na ordem de inserção.
  */
+import { duplicateConflict } from '../../lib/itemSearch.js';
 import { randomUUID } from 'node:crypto';
 import { recordId, StorageError } from '../../storage/contract.js';
 import { maxSqlite } from '../../storage/sqliteOrder.js';
@@ -279,6 +280,19 @@ export function createHabitsService({
     }
     return { archive, steps, updated: normalized.length, ids: steps.map((step) => step.id) };
   }
+  async function creationConflict(tx, body, row, plan) {
+    if (body.allow_duplicate === true) return null;
+    const candidates = plan?.steps.filter(step => step.isNew).map(step => step.row) || [];
+    if (row) candidates.unshift(row);
+    if (!candidates.length) return null;
+    const active = (await tx.habits.list({ status: 'active' })).filter(h => !plan?.archive.includes(h.id));
+    for (const candidate of candidates) {
+      const conflict = duplicateConflict(active, candidate.title, 'habit');
+      if (conflict) return conflict;
+    }
+    return null;
+  }
+
   async function applyChildren(tx, plan, slot, { childStatus } = {}) {
     for (const id of plan.archive) await tx.habits.patch(id, { status: 'archived', parent_id: null, position_in_parent: null });
     let offset = 0;
@@ -370,6 +384,8 @@ export function createHabitsService({
           });
           if (plan.error) return { early: bad(plan.error) };
         }
+        const conflict = await creationConflict(tx, body, row, plan);
+        if (conflict) return { early: conflict };
         await tx.habits.createAt(row, slot);
         if (plan) await applyChildren(tx, plan, slot === null ? null : slot + 1);
         return { id };
@@ -398,6 +414,8 @@ export function createHabitsService({
           });
         }
         if (plan.error) return { error: plan.error };
+        const conflict = await creationConflict(tx, body, null, plan);
+        if (conflict) return { conflict };
         const slot = plan.steps.some((step) => step.isNew) ? await tx.habits.nextRow() : null;
         await applyChildren(tx, plan, slot);
         return { updated: plan.updated };
@@ -406,6 +424,7 @@ export function createHabitsService({
       if (isStorageError(error)) throw error;
       return bad(error.message);
     }
+    if (result.conflict) return result.conflict;
     if (result.error) return bad(result.error);
     const habit = (await tree({ status: 'all' })).find((item) => item.id === id);
     return { status: 200, body: { success: true, updated: result.updated, habit } };
@@ -488,6 +507,8 @@ export function createHabitsService({
             currentIds: async () => currentChildren,
           });
           if (plan.error) return { early: bad(plan.error) };
+          const conflict = await creationConflict(tx, body, null, plan);
+          if (conflict) return { early: conflict };
         }
         const slot = plan?.steps.some((step) => step.isNew) ? await tx.habits.nextRow() : null;
 

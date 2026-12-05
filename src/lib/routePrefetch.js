@@ -8,6 +8,7 @@ export const routeLoaders = {
   '/habitos-tarefas': () => import('@/pages/HabitsTasks'),
   '/habitos': () => import('@/pages/HabitsTasks'),
   '/tarefas': () => import('@/pages/HabitsTasks'),
+  '/praxis-ia': () => import('@/pages/PraxisIa'),
   '/ideias': () => import('@/pages/Ideas'),
   '/compras': () => import('@/pages/Compras'),
   '/financas': () => import('@/pages/Financas'),

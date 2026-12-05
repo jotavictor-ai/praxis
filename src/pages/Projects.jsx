@@ -1,10 +1,11 @@
+import { useDuplicateChoice } from '@/components/shared/DuplicateChoice';
 import { buildSectionRead } from '@/lib/readState';
 import { SectionRead } from '@/components/shared/SectionRead';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Layers } from 'lucide-react';
 import { toast } from 'sonner';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { praxisApi } from '@/api/praxisClient';
 import { Button } from '@/components/ui/button';
 import { PageHero, PraxisEmptyState, PraxisListSkeleton } from '@/components/layout/PraxisPage';
@@ -16,7 +17,9 @@ import { fortalezaDateKey } from '@/lib/dates';
 
 export default function Projects() {
   const queryClient = useQueryClient();
+  const saveWithChoice = useDuplicateChoice();
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
   const [openProject, setOpenProject] = useState(null);
 
   const projectsQuery = useQuery({
@@ -25,6 +28,14 @@ export default function Projects() {
   });
   const { data: projects = [] } = projectsQuery;
   const read = buildSectionRead([projectsQuery]);
+  const linkedId = params.get('project');
+  useEffect(() => {
+    if (!linkedId || !projectsQuery.data) return;
+    const project = projectsQuery.data.find(row => row.id === linkedId);
+    if (project) setOpenProject(project);
+    else toast.error('Não encontrei essa frente.');
+    setParams(prev => { const next = new URLSearchParams(prev); next.delete('project'); return next; }, { replace: true });
+  }, [linkedId, projectsQuery.data, setParams]);
 
   const {
     data: guidance = null,
@@ -140,7 +151,7 @@ export default function Projects() {
           'Criada por Frentes para uma sessão de foco.',
         ].filter(Boolean);
 
-        task = await praxisApi.tasks.create({
+        task = await saveWithChoice(praxisApi.tasks.create, {
           title,
           description: descriptionBits.join('\n'),
           date: fortalezaDateKey(),
@@ -160,7 +171,7 @@ export default function Projects() {
       navigate(`/foco?taskId=${encodeURIComponent(task.id)}&project=${encodeURIComponent(project.slug)}`);
     },
     onError: (err) => {
-      toast.error('Não deu pra abrir o Modo Foco', { description: err?.message || 'Tenta de novo.' });
+      if (!err.dismissed) toast.error('Não deu pra abrir o Modo Foco', { description: err?.message || 'Tenta de novo.' });
     },
   });
 

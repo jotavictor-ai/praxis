@@ -114,7 +114,8 @@ export const setup = (extra = {}) => ({
   clock,
 });
 
-const J = (path, body) => ['POST', path, body];
+// O roteiro do oráculo repete o título “x” para testar afinidade dos demais campos.
+const J = (path, body) => ['POST', path, path === '/tasks' && body?.title === 'x' ? { ...body, allow_duplicate: true } : body];
 const U = (path, body) => ['PUT', path, body];
 const PA = (path, body) => ['PATCH', path, body];
 const GETS = [

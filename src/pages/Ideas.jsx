@@ -1,9 +1,10 @@
+import { useDuplicateChoice } from '@/components/shared/DuplicateChoice';
 import { buildSectionRead } from '@/lib/readState';
 import { SectionRead } from '@/components/shared/SectionRead';
 // @ts-nocheck
 import React, { useMemo, useState, useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Lightbulb, Plus, Trash2, Sparkles, Archive, ArrowRightCircle, Star } from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
 import { Button } from '@/components/ui/button';
@@ -30,10 +31,12 @@ const statusFilterOptions = [
 ];
 
 export default function Ideas() {
+  const navigate = useNavigate();
   const [showIdeaForm, setShowIdeaForm] = useState(false);
   const [statusFilter, setStatusFilter] = useState('ativas');
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
+  const saveWithChoice = useDuplicateChoice();
 
   useEffect(() => {
     if (searchParams.get('from') === 'capture') {
@@ -51,15 +54,21 @@ export default function Ideas() {
     queryFn: () => praxisApi.ideas.list(),
   });
   const { data: ideas = [] } = ideasQuery;
-  const read = buildSectionRead([ideasQuery]);
+  const linkedId = searchParams.get('idea');
+  const linkedIdea = useQuery({
+    queryKey: ['task', linkedId], queryFn: () => praxisApi.tasks.get(linkedId),
+    enabled: Boolean(linkedId), retry: false,
+  });
+  const read = buildSectionRead([linkedId ? linkedIdea : ideasQuery]);
 
   const filteredIdeas = useMemo(() => {
+    if (linkedId) return linkedIdea.data?.category === 'ideias' ? [linkedIdea.data] : [];
     if (statusFilter === 'all') return ideas;
     if (statusFilter === 'ativas') {
       return ideas.filter((i) => i.idea_status !== 'arquivada' && i.idea_status !== 'virou_tarefa');
     }
     return ideas.filter((i) => (i.idea_status || 'capturada') === statusFilter);
-  }, [ideas, statusFilter]);
+  }, [ideas, statusFilter, linkedId, linkedIdea.data]);
 
   const sortedIdeas = useMemo(() => {
     return [...filteredIdeas].sort((a, b) => {
@@ -73,6 +82,7 @@ export default function Ideas() {
 
   const invalidateIdeas = () => {
     queryClient.invalidateQueries({ queryKey: ['ideas'] });
+    if (linkedId) queryClient.invalidateQueries({ queryKey: ['task', linkedId] });
     queryClient.invalidateQueries({ queryKey: ['allTasks'] });
     queryClient.invalidateQueries({ queryKey: ['tasks'] });
     queryClient.invalidateQueries({ queryKey: ['dashboardTasks'] });
@@ -97,13 +107,14 @@ export default function Ideas() {
   });
 
   const promoteIdea = useMutation({
-    mutationFn: (id) => praxisApi.ideas.promoteToTask(id, { date: fortalezaDateKey(), priority: 'medium' }),
+    mutationFn: id => saveWithChoice(body => praxisApi.ideas.promoteToTask(id, body), { date: fortalezaDateKey(), priority: 'medium' }),
     onSuccess: (res) => {
       invalidateIdeas();
+      if (res.reused) { navigate('/tarefas?task=' + encodeURIComponent(res.id)); return; }
       toast.success('Virou tarefa', { description: res?.task?.title ? `"${cleanIdeaTitle(res.task.title)}" está no radar de hoje.` : 'Tarefa criada.' });
     },
     onError: (err) => {
-      toast.error('Não deu', { description: err?.message || 'Tente de novo.' });
+      if (!err.dismissed) toast.error('Não deu', { description: err?.message || 'Tente de novo.' });
     },
   });
 
@@ -139,8 +150,10 @@ export default function Ideas() {
 
       <PraxisBand
         kicker="Fila"
-        title="Suas ideias"
-        trailing={(
+        title={linkedId ? 'Ideia selecionada' : 'Suas ideias'}
+        trailing={linkedId ? (
+          <Button variant="outline" className="min-h-11 rounded-full" onClick={() => setSearchParams(stripQueryParam(searchParams, 'idea'))}>Ver todas as ideias</Button>
+        ) : (
           <Select value={statusFilter} onValueChange={setStatusFilter}>
             <SelectTrigger className="h-10 w-full rounded-full border-white/10 bg-white/[0.03] sm:w-56">
               <SelectValue />

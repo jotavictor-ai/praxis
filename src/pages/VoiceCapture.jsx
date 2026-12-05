@@ -1,3 +1,5 @@
+import { toast } from 'sonner';
+import { useDuplicateChoice } from '@/components/shared/DuplicateChoice';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { praxisApi } from '@/api/praxisClient';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -54,6 +56,7 @@ export default function VoiceCapture() {
   const shadowTranscript = useRef('');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const saveWithChoice = useDuplicateChoice();
 
   const { data: pending } = useQuery({
     queryKey: ['captures', 'pending-count'],
@@ -399,14 +402,14 @@ export default function VoiceCapture() {
   const confirmItem = async (item) => {
     try {
       if (item.type === 'habit') {
-        await praxisApi.habits.create({
+        await saveWithChoice(praxisApi.habits.create, {
           title: item.title,
           frequency: item.frequency || 'daily',
           category: item.category || 'pessoal',
           source: 'voice',
         });
       } else {
-        await praxisApi.tasks.create({
+        await saveWithChoice(praxisApi.tasks.create, {
           title: item.title,
           date: item.date || null,
           time: item.time || null,
@@ -417,15 +420,17 @@ export default function VoiceCapture() {
       }
       setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, confirmed: true } : i)));
       queryClient.invalidateQueries();
+      return true;
     } catch (error) {
-      console.error('Confirm error:', error);
+      if (!error.dismissed) toast.error('Não consegui salvar esse item.');
+      return false;
     }
   };
 
   const confirmAll = async () => {
     const unconfirmed = items.filter((i) => !i.confirmed);
     for (const item of unconfirmed) {
-      await confirmItem(item);
+      if (!await confirmItem(item)) return;
     }
     if (activeCaptureId) {
       try {
@@ -450,10 +455,10 @@ export default function VoiceCapture() {
   return (
     <div className="praxis-page max-w-2xl">
       <PageHero
-        kicker="Voz & PraxIA"
+        kicker="Voz & Praxis IA"
         kickerIcon={Mic}
         title="Descarregar meu dia em áudio"
-        description="Fale sem se preocupar em organizar. A PraxIA separa tarefas e hábitos para você revisar antes de salvar."
+        description="Fale sem se preocupar em organizar. A Praxis IA separa tarefas e hábitos para você revisar antes de salvar."
         action={(
           <Button asChild variant="outline" size="sm" className="relative praxis-touch-target shrink-0 rounded-full">
             <Link to="/capturas">
