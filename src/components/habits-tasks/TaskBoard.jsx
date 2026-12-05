@@ -474,6 +474,7 @@ export default function TaskBoard({
                           icon={config.icon}
                           title={config.emptyTitle}
                           description={config.emptyText}
+                          actionLabel="Adicionar tarefa" onAction={() => setAddingIn(columnId)}
                           className="mb-2 border-white/[0.07] bg-transparent"
                         />
                       ) : null}
@@ -481,14 +482,14 @@ export default function TaskBoard({
                   )}
                 </Droppable>
 
-                <div className="pt-1">
+                {(columnTasks.length > 0 || addingIn === columnId) && <div className="pt-1">
                   <InlineAddTask
                     columnTitle={config.title}
                     open={addingIn === columnId}
                     onOpenChange={(open) => setAddingIn(open ? columnId : null)}
                     onCreate={(title) => onCreateInColumn?.(columnId, title)}
                   />
-                </div>
+                </div>}
               </section>
             );
           })}

@@ -1,5 +1,6 @@
 // @ts-check
 import { test, expect } from '@playwright/test';
+import { latestRelease } from '../src/data/changelog.js';
 
 function json(route, body, status = 200) {
   return route.fulfill({
@@ -27,6 +28,7 @@ async function mockGoalsApi(page) {
     seq: 0,
   };
 
+  await page.addInitScript(id => localStorage.setItem('praxis:last-seen-release', id), latestRelease.id);
   await page.route('**/api/**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -39,6 +41,9 @@ async function mockGoalsApi(page) {
       return json(route, { webAuthEnabled: false, loginAvailable: true });
     }
 
+    if (path === '/api/insights/day-streak') {
+      return json(route, { current: 0, best: 0, today_closed: false, today_left: 0, milestones: [] });
+    }
     if (path === '/api/gamification') {
       return json(route, {
         level: 1,

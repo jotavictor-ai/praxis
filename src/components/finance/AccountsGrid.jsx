@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { ChevronDown, Landmark } from "lucide-react";
-import { SectionHeader } from "@/components/layout/PraxisPage";
+import { PraxisEmptyState, SectionHeader } from "@/components/layout/PraxisPage";
 import {
   ACCOUNT_KIND_LABELS,
   accountBrand,
@@ -47,7 +47,7 @@ function AccountTile({ account, money }) {
 }
 
 /** Contas do dia em grade; o resto fica em "Outras contas", fechado por padrão. */
-export default function AccountsGrid({ accounts, money }) {
+export default function AccountsGrid({ accounts, money, onRefresh }) {
   const [othersOpen, setOthersOpen] = useState(false);
   const main = accounts.filter((a) => a.is_operational);
   const others = accounts.filter((a) => !a.is_operational);
@@ -62,7 +62,8 @@ export default function AccountsGrid({ accounts, money }) {
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted-foreground">Nenhuma conta marcada como do dia.</p>
+        <PraxisEmptyState compact title="Nenhuma conta marcada como do dia"
+          actionLabel={others.length ? "Ver outras contas" : "Atualizar contas"} onAction={others.length ? () => setOthersOpen(true) : onRefresh} />
       )}
       {others.length ? (
         <div className="space-y-2.5">

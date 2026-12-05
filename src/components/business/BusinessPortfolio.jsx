@@ -1,4 +1,5 @@
 import React from 'react';
+import { PraxisEmptyState } from '@/components/layout/PraxisPage';
 import { ChevronDown } from 'lucide-react';
 import { SectionLoadError, SectionLoading } from '@/components/shared/SectionRead';
 import { categoryLabel, clientStatusLabel, groupArchive } from '@/lib/business';
@@ -43,12 +44,12 @@ function Group({ title, header, deals, onOpenDeal, testId, showFrente }) {
   );
 }
 
-function Archive({ read, deals, clients, onOpenDeal, onOpenClient }) {
+function Archive({ read, deals, clients, onOpenDeal, onOpenClient, onClose }) {
   if (read.status === 'loading') return <SectionLoading className="h-24" label="Carregando o arquivo" />;
   if (read.status === 'error') return <SectionLoadError what="o arquivo" read={read} />;
   const archive = groupArchive(deals, clients);
   if (!archive.clients.length && !archive.own.length) {
-    return <p className="px-1 text-sm text-muted-foreground">Nenhum negócio encerrado ou perdido.</p>;
+    return <PraxisEmptyState compact title="Nenhum negócio encerrado ou perdido." actionLabel="Fechar arquivo" onAction={onClose} />;
   }
   return (
     <div className="space-y-5" data-testid="arquivo">
@@ -71,6 +72,7 @@ function Archive({ read, deals, clients, onOpenDeal, onOpenClient }) {
 export default function BusinessPortfolio({
   overview,
   otherClients,
+  onNew,
   archiveOpen,
   onToggleArchive,
   archiveRead,
@@ -107,7 +109,7 @@ export default function BusinessPortfolio({
           ) : null}
         </div>
       ) : (
-        <p className="px-1 text-sm text-muted-foreground">Nenhum negócio no portfólio ainda.</p>
+        <PraxisEmptyState compact title="Nenhum negócio no portfólio ainda." actionLabel="Adicionar ao portfólio" onAction={onNew} />
       )}
 
       {otherClients.length ? (
@@ -148,7 +150,7 @@ export default function BusinessPortfolio({
           />
         </button>
         {archiveOpen ? (
-          <Archive read={archiveRead} deals={archiveDeals} clients={clients} onOpenDeal={onOpenDeal} onOpenClient={onOpenClient} />
+          <Archive onClose={onToggleArchive} read={archiveRead} deals={archiveDeals} clients={clients} onOpenDeal={onOpenDeal} onOpenClient={onOpenClient} />
         ) : null}
       </section>
     </div>

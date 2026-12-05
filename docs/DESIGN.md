@@ -77,3 +77,12 @@ npm run test:e2e:mobile:prod
 ## Opcional (pós-fechamento)
 
 - Status vivo: `docs/ONDE-ESTAMOS.md`.
+
+## Sistema de módulo
+
+- Use `PageHero` para o título da aba, uma frase opcional e a ação à direita. As ações podem quebrar de linha.
+- Use `PillTabs` para alternar painéis ou visões. A fileira rola por dentro, revela a seleção e esmaece só o lado com conteúdo fora da vista.
+- Cards têm raio de 16 px, borda de 1 px em `border` e elevação 1. Blocos internos têm raio de 12 px e as pílulas têm raio pleno.
+- Reserve 12 px em blocos compactos, 16 px em cards e 24 px em seções amplas. Use 12 px entre cards irmãos e 24 px entre seções.
+- Métricas ficam à esquerda, com legenda de 12 px e valor de 24 px, peso 600 e algarismos tabulares. Use `StatTile` ou as classes `praxis-stat-label` e `praxis-stat-value` dentro de um card existente.
+- Depois da leitura, listas vazias usam `PraxisEmptyState` com uma ação contextual. Ações têm alvo de pelo menos 44 px e foco visível.

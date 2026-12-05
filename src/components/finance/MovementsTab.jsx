@@ -1,3 +1,5 @@
+import { SectionRead } from '@/components/shared/SectionRead';
+import { buildSectionRead } from '@/lib/readState';
 import React, { useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, Search } from "lucide-react";
@@ -8,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PraxisEmptyState, PraxisListSkeleton, SectionHeader } from "@/components/layout/PraxisPage";
+import PillTabs from "@/components/layout/PillTabs";
 import { ChoiceChip } from "@/components/finance/SpendSheet";
 import { addDaysYmd, formatDay } from "@/lib/finance";
 import { coverageView, emptyMovementsText } from "@/lib/financeCoverage";
@@ -125,7 +128,7 @@ function CategoryDialog({ tx, onClose }) {
 }
 
 /** Extrato por dia com busca e filtros; carrega de 60 em 60 dias. */
-export default function MovementsTab({ overview, money }) {
+export default function MovementsTab({ overview, money, onSpend }) {
   const today = overview.today;
   const [days, setDays] = useState(PAGE_DAYS);
   const [search, setSearch] = useState("");
@@ -136,17 +139,19 @@ export default function MovementsTab({ overview, money }) {
   const [shownGroups, setShownGroups] = useState(DAY_GROUPS);
 
   const from = addDaysYmd(today, -days);
-  const { data: transactions = [], isLoading, isFetching, isError, refetch } = useQuery({
+  const transactionsQuery = useQuery({
     queryKey: ["finance", "transactions", { from, to: today }],
     queryFn: () => praxisApi.finance.transactions.list({ from, to: today, limit: 1000 }),
     placeholderData: keepPreviousData,
   });
+  const { data: transactions = [], isLoading, isFetching } = transactionsQuery;
   const coverageQuery = useQuery({
     queryKey: ["finance", "coverage", { from, to: today }],
     queryFn: () => praxisApi.finance.coverage({ from, to: today }),
     placeholderData: keepPreviousData,
   });
   const coverage = coverageView(coverageQuery.data, { loading: coverageQuery.isLoading, failed: coverageQuery.isError });
+  const read = buildSectionRead(transactions.length ? [transactionsQuery] : [transactionsQuery, coverageQuery]);
   const emptyText = emptyMovementsText(coverage, { from, to: today });
 
   const accountNames = useMemo(
@@ -230,72 +235,64 @@ export default function MovementsTab({ overview, money }) {
           </div>
         </div>
         {presentCategories.length ? (
-          <div className="praxis-scroll-x -mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Categoria">
-            <ChoiceChip selected={!category} onClick={() => setCategory("")}>
-              Todas
-            </ChoiceChip>
-            {presentCategories.map((cat) => (
-              <ChoiceChip
-                key={cat}
-                icon={categoryIcon(cat)}
-                selected={category === cat}
-                onClick={() => setCategory((current) => (current === cat ? "" : cat))}
-              >
-                {cat}
-              </ChoiceChip>
-            ))}
-          </div>
+          <PillTabs
+            label="Categoria"
+            value={category}
+            items={[{ id: '', label: 'Todas' }, ...presentCategories.map(id => ({ id, label: id, icon: categoryIcon(id) }))]}
+            onChange={(id) => setCategory((current) => current === id ? '' : id)}
+          />
         ) : null}
       </div>
 
       <CoverageNote view={coverage} />
 
-      {isLoading ? (
-        <PraxisListSkeleton rows={5} />
-      ) : isError ? (
-        <PraxisEmptyState
-          icon={ArrowLeftRight}
-          title="Não deu para ler as movimentações"
-          description="Os lançamentos continuam salvos; a lista só não chegou agora."
-          action={
-            <Button type="button" variant="outline" className="h-10 rounded-full" onClick={() => refetch()}>
-              Tentar de novo
-            </Button>
-          }
-        />
-      ) : !groups.length ? (
-        <PraxisEmptyState
-          icon={ArrowLeftRight}
-          title={hasFilter ? "Nada com esse filtro" : emptyText.title}
-          description={hasFilter ? "Tira um filtro ou busca outro nome." : emptyText.description}
-        />
-      ) : (
-        <div className="space-y-5">
-          {groups.slice(0, shownGroups).map((group) => (
-            <section key={group.date} aria-label={dayHeading(group.date, today)} className="praxis-panel rounded-2xl p-2 sm:p-3">
-              <header className="flex items-baseline justify-between gap-3 px-2 pb-1 pt-1">
-                <h3 className="text-sm font-semibold">{dayHeading(group.date, today)}</h3>
-                <p className="text-xs tabular-nums text-muted-foreground">
-                  {group.spent > 0 ? `Saiu ${money(group.spent)}` : null}
-                  {group.spent > 0 && group.received > 0 ? " · " : null}
-                  {group.received > 0 ? `Entrou ${money(group.received)}` : null}
-                </p>
-              </header>
-              <ul>
-                {group.items.map((tx) => (
-                  <TxRow
-                    key={tx.id}
-                    tx={tx}
-                    accountName={accountNames.get(tx.account_id)}
-                    money={money}
-                    onOpen={setEditing}
-                  />
-                ))}
-              </ul>
-            </section>
-          ))}
-        </div>
-      )}
+      <SectionRead read={read} what="as movimentações" loading={<PraxisListSkeleton rows={5} />}>
+        {!groups.length ? (
+          <PraxisEmptyState
+            icon={ArrowLeftRight}
+            title={hasFilter ? "Nada com esse filtro" : emptyText.title}
+            actionLabel={hasFilter ? "Limpar filtros" : "Lançar gasto"}
+            onAction={() => {
+              if (!hasFilter) {
+                onSpend();
+                return;
+              }
+              setSearch("");
+              setCategory("");
+              setAccount("all");
+              setKind("all");
+            }}
+            description={hasFilter ? "Tira um filtro ou busca outro nome." : emptyText.description}
+          />
+        ) : (
+          <div className="space-y-5">
+            {groups.slice(0, shownGroups).map((group) => (
+              <section key={group.date} aria-label={dayHeading(group.date, today)} className="praxis-panel rounded-2xl p-2 sm:p-3">
+                <header className="flex items-baseline justify-between gap-3 px-2 pb-1 pt-1">
+                  <h3 className="text-sm font-semibold">{dayHeading(group.date, today)}</h3>
+                  <p className="text-xs tabular-nums text-muted-foreground">
+                    {group.spent > 0 ? `Saiu ${money(group.spent)}` : null}
+                    {group.spent > 0 && group.received > 0 ? " · " : null}
+                    {group.received > 0 ? `Entrou ${money(group.received)}` : null}
+                  </p>
+                </header>
+                <ul>
+                  {group.items.map((tx) => (
+                    <TxRow
+                      key={tx.id}
+                      tx={tx}
+                      accountName={accountNames.get(tx.account_id)}
+                      money={money}
+                      onOpen={setEditing}
+                    />
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        )}
+
+      </SectionRead>
 
       <div className="flex justify-center">
         {groups.length > shownGroups ? (

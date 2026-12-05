@@ -8,6 +8,16 @@
  */
 export const changelog = [
   {
+    id: '2026-12-sistema-visual',
+    date: '2026-12-05',
+    title: 'Um padrão para as abas da Praxis',
+    items: [
+      'Os títulos, botões e números seguem o mesmo padrão em cada aba.',
+      'No celular, deslize pelas opções para trocar de aba.',
+      'Listas vazias mostram o que você pode fazer a seguir.',
+    ],
+  },
+  {
     id: '2026-12-sequencia',
     date: '2026-12-05',
     title: 'Sequência do dia e mapa do ano',

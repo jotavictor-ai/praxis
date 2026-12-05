@@ -1,3 +1,5 @@
+import { buildSectionRead } from '@/lib/readState';
+import { SectionRead } from '@/components/shared/SectionRead';
 // @ts-nocheck
 import React, { useMemo, useState, useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -44,10 +46,12 @@ export default function Ideas() {
     }
   }, [searchParams, setSearchParams]);
 
-  const { data: ideas = [], isLoading } = useQuery({
+  const ideasQuery = useQuery({
     queryKey: ['ideas'],
     queryFn: () => praxisApi.ideas.list(),
   });
+  const { data: ideas = [] } = ideasQuery;
+  const read = buildSectionRead([ideasQuery]);
 
   const filteredIdeas = useMemo(() => {
     if (statusFilter === 'all') return ideas;
@@ -117,7 +121,6 @@ export default function Ideas() {
       <PageHero
         kicker="Banco de ideias"
         kickerIcon={Lightbulb}
-        kickerClassName="text-cyan-300/90"
         title="Ideias"
         description="Guarde sem prazo. Quando fizer sentido, vira tarefa."
         action={(
@@ -126,12 +129,12 @@ export default function Ideas() {
           </Button>
         )}
       >
-        <StatGrid>
+        {ideasQuery.data && <StatGrid>
           <StatTile label="Capturadas" value={counts.capturada} tone="cyan" />
           <StatTile label="Promissoras" value={counts.promissora} tone="amber" />
           <StatTile label="Viraram tarefa" value={counts.virou_tarefa} />
           <StatTile label="Arquivadas" value={counts.arquivada} />
-        </StatGrid>
+        </StatGrid>}
       </PageHero>
 
       <PraxisBand
@@ -150,142 +153,144 @@ export default function Ideas() {
           </Select>
         )}
       >
-        {isLoading ? (
-          <PraxisListSkeleton rows={5} />
-        ) : sortedIdeas.length === 0 ? (
-          <div className="mx-auto w-full max-w-xl">
-            <PraxisEmptyState
-              icon={Lightbulb}
-              title="Nenhuma ideia neste filtro"
-              description="Guarde um pensamento sem data — quando fizer sentido, vira tarefa."
-              action={(
+        <SectionRead read={read} what="as ideias" loading={<PraxisListSkeleton rows={5} />}>
+          {sortedIdeas.length === 0 ? (
+            <div className="mx-auto w-full max-w-xl">
+              <PraxisEmptyState
+                icon={Lightbulb}
+                title={ideas.length ? 'Nenhuma ideia neste filtro' : 'Nenhuma ideia ainda'}
+                description={ideas.length ? 'Consulte as ideias dos outros filtros.' : 'Anote uma ideia para retomar depois.'}
+                actionLabel="Ver todas as ideias"
+                onAction={() => setStatusFilter('all')}
+                action={!ideas.length && (
+                  <>
+                    <Button type="button" className="rounded-full praxis-touch-target" onClick={() => setShowIdeaForm(true)}>
+                      <Plus className="mr-1.5 h-4 w-4" /> Nova ideia
+                    </Button>
+                    <Button asChild variant="outline" className="rounded-full">
+                      <Link to="/revisao-semanal">Revisão semanal</Link>
+                    </Button>
+                  </>
+                )}
+              />
+            </div>
+          ) : (
+            <PraxisSplit
+              aside={(
                 <>
-                  <Button type="button" className="rounded-full praxis-touch-target" onClick={() => setShowIdeaForm(true)}>
-                    <Plus className="mr-1.5 h-4 w-4" /> Nova ideia
-                  </Button>
-                  <Button asChild variant="outline" className="rounded-full">
-                    <Link to="/revisao-semanal">Revisão semanal</Link>
-                  </Button>
+                  <Card className="border-cyan-400/15 bg-cyan-500/5">
+                    <CardContent className="space-y-3 p-5">
+                      <p className="praxis-kicker-row text-cyan-200/90">
+                        <Sparkles className="h-3.5 w-3.5" aria-hidden />
+                        <span>Revisão desta semana</span>
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        Ideias promissoras e capturas dos últimos sete dias.
+                      </p>
+                      {weeklyReview.length === 0 ? (
+                        <PraxisEmptyState compact title="Nenhuma ideia para revisar nesta semana" actionLabel="Nova ideia" onAction={() => setShowIdeaForm(true)} />
+                      ) : (
+                        <ul className="space-y-2">
+                          {weeklyReview.slice(0, 8).map((idea) => (
+                            <li key={idea.id} className="text-sm leading-snug">
+                              <span className="font-medium text-foreground">{cleanIdeaTitle(idea.title)}</span>
+                              <span className="text-muted-foreground"> · {IDEA_STATUS_LABELS[idea.idea_status || 'capturada']}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <Button asChild variant="outline" size="sm" className="w-full rounded-full">
+                        <Link to="/revisao-semanal">Abrir revisão semanal</Link>
+                      </Button>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardContent className="space-y-2 p-5 text-sm leading-relaxed text-muted-foreground">
+                      <p className="praxis-kicker-row">Dica</p>
+                      <p>Quando você transformar a ideia em tarefa, poderá escolher hora e prioridade.</p>
+                    </CardContent>
+                  </Card>
                 </>
               )}
-            />
-          </div>
-        ) : (
-          <PraxisSplit
-            aside={(
-              <>
-                <Card className="border-cyan-400/15 bg-cyan-500/5">
-                  <CardContent className="space-y-3 p-5">
-                    <p className="praxis-kicker-row text-cyan-200/90">
-                      <Sparkles className="h-3.5 w-3.5" aria-hidden />
-                      <span>Revisão desta semana</span>
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      Promissoras e capturas dos últimos 7 dias — o que merece virar execução?
-                    </p>
-                    {weeklyReview.length === 0 ? (
-                      <p className="text-sm text-muted-foreground/80">Nada na fila de revisão agora.</p>
-                    ) : (
-                      <ul className="space-y-2">
-                        {weeklyReview.slice(0, 8).map((idea) => (
-                          <li key={idea.id} className="text-sm leading-snug">
-                            <span className="font-medium text-foreground">{cleanIdeaTitle(idea.title)}</span>
-                            <span className="text-muted-foreground"> · {IDEA_STATUS_LABELS[idea.idea_status || 'capturada']}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    <Button asChild variant="outline" size="sm" className="w-full rounded-full">
-                      <Link to="/revisao-semanal">Abrir revisão semanal</Link>
-                    </Button>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardContent className="space-y-2 p-5 text-sm leading-relaxed text-muted-foreground">
-                    <p className="praxis-kicker-row">Dica</p>
-                    <p>Ideia não leva hora nem prioridade alta — isso fica na tarefa, quando você decidir.</p>
-                  </CardContent>
-                </Card>
-              </>
-            )}
-          >
-            <div className="space-y-3">
-              {sortedIdeas.map((idea) => {
-                const status = idea.idea_status || 'capturada';
-                const canPromote = status !== 'virou_tarefa' && status !== 'arquivada';
-                return (
-                  <Card key={idea.id} className="border-border/80 bg-card/90 shadow-sm">
-                    <CardContent className="space-y-3 p-4 sm:p-5">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0 flex-1 space-y-2">
-                          <p className="text-base font-medium leading-snug text-foreground">
-                            {cleanIdeaTitle(idea.title)}
-                          </p>
-                          {idea.description && (
-                            <p className="line-clamp-3 whitespace-pre-wrap text-sm text-muted-foreground">
-                              {idea.description}
+            >
+              <div className="space-y-3">
+                {sortedIdeas.map((idea) => {
+                  const status = idea.idea_status || 'capturada';
+                  const canPromote = status !== 'virou_tarefa' && status !== 'arquivada';
+                  return (
+                    <Card key={idea.id} className="border-border/80 bg-card/90 shadow-sm">
+                      <CardContent className="space-y-3 p-4 sm:p-5">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 flex-1 space-y-2">
+                            <p className="text-base font-medium leading-snug text-foreground">
+                              {cleanIdeaTitle(idea.title)}
                             </p>
-                          )}
-                          <Badge variant="outline" className="text-xs font-normal">
-                            {IDEA_STATUS_LABELS[status] || status}
-                          </Badge>
+                            {idea.description && (
+                              <p className="line-clamp-3 whitespace-pre-wrap text-sm text-muted-foreground">
+                                {idea.description}
+                              </p>
+                            )}
+                            <Badge variant="outline" className="text-xs font-normal">
+                              {IDEA_STATUS_LABELS[status] || status}
+                            </Badge>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (window.confirm('Excluir esta ideia?')) deleteIdea.mutate(idea.id);
+                            }}
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                            aria-label="Excluir"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (window.confirm('Excluir esta ideia?')) deleteIdea.mutate(idea.id);
-                          }}
-                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                          aria-label="Excluir"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
 
-                      {canPromote && (
-                        <div className="flex flex-wrap gap-2 pt-1">
-                          {status !== 'promissora' && (
+                        {canPromote && (
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            {status !== 'promissora' && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="rounded-full"
+                                onClick={() => updateIdea.mutate({ id: idea.id, data: { idea_status: 'promissora' } })}
+                              >
+                                <Star className="mr-1 h-3.5 w-3.5" /> Promissora
+                              </Button>
+                            )}
                             <Button
                               type="button"
                               size="sm"
-                              variant="outline"
                               className="rounded-full"
-                              onClick={() => updateIdea.mutate({ id: idea.id, data: { idea_status: 'promissora' } })}
+                              disabled={promoteIdea.isPending}
+                              onClick={() => promoteIdea.mutate(idea.id)}
                             >
-                              <Star className="mr-1 h-3.5 w-3.5" /> Promissora
+                              <ArrowRightCircle className="mr-1 h-3.5 w-3.5" /> Transformar em tarefa
                             </Button>
-                          )}
-                          <Button
-                            type="button"
-                            size="sm"
-                            className="rounded-full"
-                            disabled={promoteIdea.isPending}
-                            onClick={() => promoteIdea.mutate(idea.id)}
-                          >
-                            <ArrowRightCircle className="mr-1 h-3.5 w-3.5" /> Transformar em tarefa
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            className="rounded-full text-muted-foreground"
-                            onClick={() => updateIdea.mutate({ id: idea.id, data: { idea_status: 'arquivada' } })}
-                          >
-                            <Archive className="mr-1 h-3.5 w-3.5" /> Arquivar
-                          </Button>
-                        </div>
-                      )}
-                      {status === 'virou_tarefa' && (
-                        <p className="text-xs text-muted-foreground">Já virou tarefa — veja em Hábitos & Tarefas ou no Dashboard.</p>
-                      )}
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
-          </PraxisSplit>
-        )}
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="rounded-full text-muted-foreground"
+                              onClick={() => updateIdea.mutate({ id: idea.id, data: { idea_status: 'arquivada' } })}
+                            >
+                              <Archive className="mr-1 h-3.5 w-3.5" /> Arquivar
+                            </Button>
+                          </div>
+                        )}
+                        {status === 'virou_tarefa' && (
+                          <p className="text-xs text-muted-foreground">A tarefa está em Hábitos e tarefas.</p>
+                        )}
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+            </PraxisSplit>
+          )}
+        </SectionRead>
       </PraxisBand>
 
       <Dialog open={showIdeaForm} onOpenChange={setShowIdeaForm}>

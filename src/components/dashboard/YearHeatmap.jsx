@@ -1,3 +1,4 @@
+import PillTabs from '@/components/layout/PillTabs';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -85,10 +86,9 @@ function YearCalendar({ data, bestHabitStreak }) {
         <h2 className="praxis-title flex items-center gap-2 text-xl font-semibold"><CalendarDays aria-hidden className="size-5 text-muted-foreground" />Mapa do ano</h2>
         <span className="text-sm tabular-nums text-muted-foreground">{year}</span>
       </div>
-      <div role="group" aria-label="Modo do mapa" className="flex rounded-full bg-secondary/70 p-1">
-        {Object.entries(MODES).map(([key, [label]]) => <button type="button" key={key} aria-pressed={mode === key} onClick={() => { setMode(key); setHovered(null); }}
-          className={cn('min-h-11 min-w-11 rounded-full px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring', mode === key ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground')}>{label}</button>)}
-      </div>
+      <PillTabs label="Modo do mapa" value={mode}
+        items={Object.entries(MODES).map(([id, [label]]) => ({ id, label }))}
+        onChange={(id) => { setMode(id); setHovered(null); }} />
     </div>
     <div className="mx-4 mt-3 grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-t border-border sm:mx-6">
       {mode === 'habits' ? <p className="text-xs leading-relaxed text-muted-foreground">Média em 30 dias <b className="text-foreground">{data.habit_average_30}%</b>

@@ -47,7 +47,7 @@ export default function AppLayout() {
         <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} streakQuery={streakQuery} />
 
         <div className="lg:pl-72 relative z-10">
-          {!isLogin ? <MobileTopBar onOpenMenu={() => setSidebarOpen(true)} streakQuery={streakQuery} /> : null}
+          {!isLogin ? <MobileTopBar menuOpen={sidebarOpen} onOpenMenu={() => setSidebarOpen(true)} streakQuery={streakQuery} /> : null}
           <main
             className={
               isLogin

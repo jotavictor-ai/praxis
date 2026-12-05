@@ -1,3 +1,6 @@
+import { buildSectionRead, isReadable } from '@/lib/readState';
+import { SectionRead } from '@/components/shared/SectionRead';
+import PillTabs from '@/components/layout/PillTabs';
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { praxisApi } from '@/api/praxisClient';
@@ -10,7 +13,6 @@ import { Progress } from '@/components/ui/progress';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Slider } from '@/components/ui/slider';
 import { Plus, Target, Trash2, CheckCircle2, Pencil, Wand2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import GoalWizard from '@/components/goals/GoalWizard';
 import GoalQuickForm from '@/components/goals/GoalQuickForm';
@@ -20,7 +22,7 @@ import {
   GOAL_STARTER_TEMPLATES,
   goalPayloadFromStarter,
 } from '@/lib/goalStarterTemplates';
-import { PageHero, StatGrid, StatTile, PraxisEmptyState } from '@/components/layout/PraxisPage';
+import { PageHero, StatGrid, StatTile, PraxisListSkeleton, PraxisEmptyState } from '@/components/layout/PraxisPage';
 
 const timeframeLabels = { short: 'Curto prazo', medium: 'Médio prazo', long: 'Longo prazo' };
 const statusLabels = { active: 'Ativa', paused: 'Pausada', completed: 'Concluída', abandoned: 'Abandonada' };
@@ -35,13 +37,19 @@ export default function Goals() {
   const queryClient = useQueryClient();
   const today = fortalezaDateKey();
 
-  const { data: goals = [] } = useQuery({ queryKey: ['allGoals'], queryFn: () => praxisApi.goals.list() });
-  const { data: tasks = [] } = useQuery({ queryKey: ['goalTasks'], queryFn: () => praxisApi.tasks.list() });
-  const { data: habits = [] } = useQuery({ queryKey: ['goalHabits'], queryFn: () => praxisApi.habits.list() });
-  const { data: habitLogs = [] } = useQuery({
+  const goalsQuery = useQuery({ queryKey: ['allGoals'], queryFn: () => praxisApi.goals.list() });
+  const { data: goals = [] } = goalsQuery;
+  const tasksQuery = useQuery({ queryKey: ['goalTasks'], queryFn: () => praxisApi.tasks.list() });
+  const { data: tasks = [] } = tasksQuery;
+  const habitsQuery = useQuery({ queryKey: ['goalHabits'], queryFn: () => praxisApi.habits.list() });
+  const { data: habits = [] } = habitsQuery;
+  const habitLogsQuery = useQuery({
     queryKey: ['goalHabitLogs', today],
     queryFn: () => praxisApi.habitLogs.list({ from: addDays(today, -6), to: today }),
   });
+  const { data: habitLogs = [] } = habitLogsQuery;
+
+  const read = buildSectionRead(goals.length ? [goalsQuery, tasksQuery, habitsQuery, habitLogsQuery] : [goalsQuery]);
 
   const invalidateGoals = () => {
     queryClient.invalidateQueries({ queryKey: ['allGoals'] });
@@ -128,15 +136,15 @@ export default function Goals() {
   return (
     <div className="praxis-page">
       <PageHero
-        kicker="Metas"
+        kicker="Planejamento"
         kickerIcon={Target}
         title="Metas pessoais"
-        description="Escreva o que importa — curto, médio ou longo prazo. Prazo e primeiro passo quando quiser."
+        description="Escolha um prazo e acompanhe seus próximos passos."
         action={(
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+          <>
             <Button
               onClick={openQuick}
-              className="h-11 min-h-11 w-full rounded-full px-4 shadow-lg shadow-primary/20 sm:w-auto"
+              className="h-11 min-h-11 rounded-full px-4"
             >
               <Plus className="mr-1.5 h-4 w-4" /> Escrever meta
             </Button>
@@ -144,161 +152,151 @@ export default function Goals() {
               type="button"
               variant="outline"
               onClick={() => { setWizardPreset(null); setShowWizard(true); }}
-              className="h-11 min-h-11 w-full rounded-full px-4 sm:w-auto"
+              className="h-11 min-h-11 rounded-full px-4"
             >
               <Wand2 className="mr-1.5 h-4 w-4" /> Criar meta guiada
             </Button>
-          </div>
+          </>
         )}
       >
-        <StatGrid className="sm:grid-cols-3 lg:grid-cols-3">
+        {isReadable(read) && <StatGrid className="grid-cols-3 sm:grid-cols-3">
           <StatTile label="Ativas" value={String(activeGoals.length)} valueClassName="tabular-nums" />
           <StatTile label="Progresso médio" value={`${averageProgress}%`} tone="cyan" valueClassName="tabular-nums" />
           <StatTile label="Concluídas" value={String(completedGoals.length)} valueClassName="tabular-nums" />
-        </StatGrid>
+        </StatGrid>}
       </PageHero>
 
-      <section className="praxis-panel rounded-3xl p-3 sm:p-4">
-        <div className="flex flex-wrap gap-2">
-          {['all', 'short', 'medium', 'long'].map((f) => (
-            <Button
-              key={f}
-              variant={filter === f ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => setFilter(f)}
-              className={cn('min-h-10 rounded-full px-3', filter === f && 'bg-primary')}
-            >
-              {f === 'all' ? 'Todas' : timeframeLabels[f]}
-            </Button>
-          ))}
-        </div>
-      </section>
+      <PillTabs label="Prazo das metas" className="w-fit" value={filter} onChange={setFilter}
+        items={['all', 'short', 'medium', 'long'].map(id => ({ id, label: id === 'all' ? 'Todas' : timeframeLabels[id] }))} />
 
-      {filtered.length === 0 ? (
-        <div className="mx-auto w-full max-w-xl">
-          <PraxisEmptyState
-            icon={Target}
-            title={goals.length === 0 ? 'Nenhuma meta ainda' : 'Nada neste filtro'}
-            description={
-              goals.length === 0
-                ? 'Anote o que quer alcançar — só título e horizonte. Depois você liga tarefa ou hábito se quiser.'
-                : 'Troque o filtro ou escreva outra meta.'
-            }
-            action={(
-              <>
-                <Button onClick={openQuick} className="min-h-11 rounded-full">
-                  <Plus className="mr-1.5 h-4 w-4" /> Escrever meta
-                </Button>
-                {GOAL_STARTER_TEMPLATES.map((t) => (
-                  <Button
-                    key={t.id}
-                    variant="outline"
-                    className="min-h-11 rounded-full"
-                    onClick={() => {
-                      setWizardPreset(goalPayloadFromStarter(t.id));
-                      setShowWizard(true);
-                    }}
-                  >
-                    {t.emoji} {t.label}
+      <SectionRead read={read} what="as metas" loading={<PraxisListSkeleton rows={3} />}>
+        {filtered.length === 0 ? (
+          <div className="mx-auto w-full max-w-xl">
+            <PraxisEmptyState
+              icon={Target}
+              title={goals.length === 0 ? 'Nenhuma meta ainda' : 'Nenhuma meta neste prazo'}
+              description={
+                goals.length === 0
+                  ? 'Comece com um título e um prazo. Depois você pode ligar tarefas e hábitos.'
+                  : 'Você pode consultar as metas dos outros prazos.'
+              }
+              actionLabel="Ver todas as metas"
+              onAction={() => setFilter('all')}
+              action={!goals.length && (
+                <>
+                  <Button onClick={openQuick} className="min-h-11 rounded-full">
+                    <Plus className="mr-1.5 h-4 w-4" /> Escrever meta
                   </Button>
-                ))}
-                <Button
-                  variant="outline"
-                  onClick={() => { setWizardPreset(null); setShowWizard(true); }}
-                  className="min-h-11 rounded-full"
-                >
-                  <Wand2 className="mr-1.5 h-4 w-4" /> Meta guiada
-                </Button>
-              </>
-            )}
-          />
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {filtered.map((goal) => {
-            const detail = goalProgressDetail(goal, tasks, habits, habitLogs);
-            const progress = detail.percent;
-            return (
-              <Card key={goal.id} className="border-border bg-card">
-                <CardHeader className="pb-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <CardTitle className="text-base leading-snug">{goal.title}</CardTitle>
-                      {goal.description ? (
-                        <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{goal.description}</p>
-                      ) : null}
-                      <div className="mt-1 flex flex-wrap gap-2">
-                        <Badge variant="outline" className="text-[10px]">{timeframeLabels[goal.timeframe]}</Badge>
-                        <Badge variant="outline" className="text-[10px]">{statusLabels[goal.status]}</Badge>
+                  {GOAL_STARTER_TEMPLATES.map((t) => (
+                    <Button
+                      key={t.id}
+                      variant="outline"
+                      className="min-h-11 rounded-full"
+                      onClick={() => {
+                        setWizardPreset(goalPayloadFromStarter(t.id));
+                        setShowWizard(true);
+                      }}
+                    >
+                      {t.emoji} {t.label}
+                    </Button>
+                  ))}
+                  <Button
+                    variant="outline"
+                    onClick={() => { setWizardPreset(null); setShowWizard(true); }}
+                    className="min-h-11 rounded-full"
+                  >
+                    <Wand2 className="mr-1.5 h-4 w-4" /> Meta guiada
+                  </Button>
+                </>
+              )}
+            />
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {filtered.map((goal) => {
+              const detail = goalProgressDetail(goal, tasks, habits, habitLogs);
+              const progress = detail.percent;
+              return (
+                <Card key={goal.id} className="border-border bg-card">
+                  <CardHeader className="pb-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <CardTitle className="text-base leading-snug">{goal.title}</CardTitle>
+                        {goal.description ? (
+                          <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{goal.description}</p>
+                        ) : null}
+                        <div className="mt-1 flex flex-wrap gap-2">
+                          <Badge variant="outline" className="text-[10px]">{timeframeLabels[goal.timeframe]}</Badge>
+                          <Badge variant="outline" className="text-[10px]">{statusLabels[goal.status]}</Badge>
+                        </div>
                       </div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1">
-                      <button
-                        type="button"
-                        className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:bg-white/[0.05] hover:text-foreground"
-                        aria-label="Editar meta"
-                        onClick={() => openEdit(goal)}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </button>
-                      {goal.status === 'active' && (
+                      <div className="flex shrink-0 items-center gap-1">
                         <button
                           type="button"
-                          className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:bg-accent/10 hover:text-accent"
-                          aria-label="Concluir meta"
-                          onClick={() => updateGoal.mutate({ id: goal.id, data: { status: 'completed' } })}
+                          className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:bg-white/[0.05] hover:text-foreground"
+                          aria-label="Editar meta"
+                          onClick={() => openEdit(goal)}
                         >
-                          <CheckCircle2 className="h-4 w-4" />
+                          <Pencil className="h-4 w-4" />
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                        aria-label="Excluir meta"
-                        onClick={() => deleteGoal.mutate(goal.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                        {goal.status === 'active' && (
+                          <button
+                            type="button"
+                            className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:bg-accent/10 hover:text-accent"
+                            aria-label="Concluir meta"
+                            onClick={() => updateGoal.mutate({ id: goal.id, data: { status: 'completed' } })}
+                          >
+                            <CheckCircle2 className="h-4 w-4" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                          aria-label="Excluir meta"
+                          onClick={() => deleteGoal.mutate(goal.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  {goal.deadline && (
-                    <p className="text-xs text-muted-foreground">
-                      Prazo: {format(new Date(`${goal.deadline}T12:00:00`), 'dd/MM/yyyy')}
-                    </p>
-                  )}
-                  <div>
-                    <div className="mb-1.5 flex justify-between text-xs">
-                      <span className="text-muted-foreground">
-                        {detail.tasksLabel || detail.habitsLabel ? 'Progresso (vínculos)' : 'Progresso manual'}
-                      </span>
-                      <span className="font-medium text-primary">{progress}%</span>
-                    </div>
-                    <Progress value={progress} className="h-2" />
-                    {(detail.tasksLabel || detail.habitsLabel) && (
-                      <p className="mt-1 text-[11px] text-muted-foreground">
-                        {[detail.tasksLabel, detail.habitsLabel].filter(Boolean).join(' · ')}
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    {goal.deadline && (
+                      <p className="text-xs text-muted-foreground">
+                        Prazo: {format(new Date(`${goal.deadline}T12:00:00`), 'dd/MM/yyyy')}
                       </p>
                     )}
-                  </div>
-                  <div>
-                    <p className="mb-2 text-xs text-muted-foreground">Ajuste manual (opcional)</p>
-                    <Slider
-                      value={[goal.manual_progress || 0]}
-                      min={0}
-                      max={100}
-                      step={5}
-                      onValueChange={([v]) => updateGoal.mutate({ id: goal.id, data: { manual_progress: v } })}
-                    />
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      )}
-
+                    <div>
+                      <div className="mb-2 flex flex-col items-start gap-1">
+                        <span className="praxis-stat-label">
+                          {detail.tasksLabel || detail.habitsLabel ? 'Progresso (vínculos)' : 'Progresso manual'}
+                        </span>
+                        <span className="praxis-stat-value text-primary">{progress}%</span>
+                      </div>
+                      <Progress value={progress} className="h-2" />
+                      {(detail.tasksLabel || detail.habitsLabel) && (
+                        <p className="mt-1 text-[11px] text-muted-foreground">
+                          {[detail.tasksLabel, detail.habitsLabel].filter(Boolean).join(' · ')}
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <p className="mb-2 text-xs text-muted-foreground">Ajuste manual (opcional)</p>
+                      <Slider
+                        value={[goal.manual_progress || 0]}
+                        min={0}
+                        max={100}
+                        step={5}
+                        onValueChange={([v]) => updateGoal.mutate({ id: goal.id, data: { manual_progress: v } })}
+                      />
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </SectionRead>
       {/* Cadastro rápido */}
       <Dialog open={showQuick} onOpenChange={(v) => { setShowQuick(v); }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto border-border bg-card sm:max-w-lg">

@@ -1,4 +1,5 @@
 import React from 'react';
+import { PraxisEmptyState } from '@/components/layout/PraxisPage';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, ChevronRight } from 'lucide-react';
 import {
@@ -71,7 +72,7 @@ export function FrenteStep({ frente, className, showLink = true }) {
       {showLink ? (
         <Link
           to="/frentes"
-          className={cn('inline-flex min-h-9 items-center gap-1 text-xs font-medium text-domain-gold hover:underline', FOCUS_RING)}
+          className={cn('inline-flex min-h-11 items-center gap-1 text-xs font-medium text-domain-gold hover:underline', FOCUS_RING)}
         >
           Abrir frente
           <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
@@ -158,29 +159,17 @@ export function ClientGroupHeader({ name, meta, onOpen }) {
 }
 
 /** Sem leitura: diz de onde a leitura vai vir. Nunca R$ 0, nunca verde. */
-export function NoReadingBlock({ title, sentence, icon: Icon, testId }) {
+export function NoReadingBlock({ title, sentence, icon, testId, onOpen }) {
   return (
-    <div
-      className="flex min-w-0 items-start gap-3 rounded-2xl border border-dashed border-border/60 bg-card/30 p-4"
-      data-testid={testId}
-      data-reading="none"
-    >
-      {Icon ? <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden /> : null}
-      <div className="min-w-0 space-y-1">
-        <p className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold text-stone-100">
-          {title}
-          <span className="text-xs font-medium text-muted-foreground">Sem leitura</span>
-        </p>
-        <p className="text-sm leading-relaxed text-muted-foreground [text-wrap:pretty]">{sentence}</p>
-      </div>
-    </div>
+    <PraxisEmptyState compact icon={icon} title={`${title} · Sem leitura`} description={sentence}
+      actionLabel={`Abrir ${title}`} onAction={onOpen} data-testid={testId} data-reading="none" />
   );
 }
 
 /** Linha do tempo: data, autor, tipo e o que aconteceu. */
-export function BusinessTimeline({ events = [], today }) {
+export function BusinessTimeline({ events = [], today, actionLabel, onAction }) {
   if (!events.length) {
-    return <p className="text-xs text-muted-foreground/70">Nada registrado ainda.</p>;
+    return <PraxisEmptyState compact title="Nada registrado ainda." actionLabel={actionLabel} onAction={onAction} />;
   }
   return (
     <ol className="space-y-3" data-testid="linha-do-tempo">

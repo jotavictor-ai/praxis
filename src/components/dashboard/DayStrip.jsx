@@ -1,3 +1,4 @@
+import { PageHero } from '@/components/layout/PraxisPage';
 import React from 'react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -19,26 +20,14 @@ export default function DayStrip({ greeting, clock, userName, left = 0, total = 
   const empty = !unknown && total === 0;
 
   return (
-    <section
-      className="praxis-dashboard-summary flex min-h-[64px] items-center justify-between gap-3 rounded-2xl border border-white/[0.06] bg-card/60 px-4 py-2.5 sm:px-5"
+    <PageHero
       data-testid="day-strip"
-    >
-      <div className="min-w-0">
-        <p className="text-xs text-muted-foreground">
-          <span>{dateStr}</span>
-          <span aria-hidden> · </span>
-          <time className="tabular-nums" dateTime={clock}>{clock}</time>
-        </p>
-        <h1 className="praxis-title mt-0.5 truncate text-lg font-semibold leading-tight tracking-[-0.03em] sm:text-xl">
-          {greeting}
-          {firstName ? `, ${firstName}` : ''}
-        </h1>
-      </div>
-
-      <div
-        className="flex shrink-0 items-center gap-2.5"
-        role="img"
-        aria-label={unknown ? 'Contagem do dia indisponível' : empty ? 'Nada previsto para hoje' : dayClosed ? 'Dia fechado' : `${left === 1 ? 'Falta' : 'Faltam'} ${left} pra fechar o dia`}
+      title={firstName ? `${greeting}, ${firstName}` : greeting}
+      kicker={<>{dateStr} · <time className="tabular-nums" dateTime={clock}>{clock}</time></>}
+      action={(
+      <a href="#trilha-do-dia" title="Ver trilha do dia"
+        className="flex shrink-0 items-center gap-2.5 rounded-full px-1 hover:bg-secondary"
+        aria-label={'Ver trilha do dia. ' + (unknown ? 'Contagem do dia indisponível' : empty ? 'Nada previsto para hoje' : dayClosed ? 'Dia fechado' : `${left === 1 ? 'Falta' : 'Faltam'} ${left} pra fechar o dia`)}
       >
         <span className="text-right text-xs leading-tight text-muted-foreground" aria-hidden>
           {unknown ? '' : empty ? 'dia livre' : dayClosed ? 'dia fechado' : left === 1 ? 'falta' : 'faltam'}
@@ -62,7 +51,8 @@ export default function DayStrip({ greeting, clock, userName, left = 0, total = 
             {unknown ? '–' : dayClosed ? <Check className="h-4 w-4 text-domain-gold" /> : left}
           </span>
         </span>
-      </div>
-    </section>
+      </a>
+      )}
+    />
   );
 }

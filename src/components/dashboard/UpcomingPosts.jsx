@@ -1,9 +1,14 @@
+import { SectionRead } from '@/components/shared/SectionRead';
+import { buildSectionRead } from '@/lib/readState';
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { praxisApi } from '@/api/praxisClient';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Link } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
+import { PraxisEmptyState } from '@/components/layout/PraxisPage';
 import { Badge } from '@/components/ui/badge';
-import { Camera, Calendar, Loader2 } from 'lucide-react';
+import { Camera, Calendar } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { format, parseISO } from 'date-fns';
@@ -21,10 +26,12 @@ const priorityLabels = {
 };
 
 export default function UpcomingPosts() {
-  const { data: tasks = [], isLoading } = useQuery({
+  const postsQuery = useQuery({
     queryKey: ['upcomingPosts'],
     queryFn: () => praxisApi.tasks.list({ category: 'jotav_fit', status: 'pending' }),
   });
+  const { data: tasks = [] } = postsQuery;
+  const read = buildSectionRead([postsQuery]);
 
   const upcoming = tasks
     .filter(t => t.date)
@@ -40,15 +47,10 @@ export default function UpcomingPosts() {
         </div>
       </CardHeader>
       <CardContent className="space-y-2">
-        {isLoading ? (
-          <div className="flex items-center justify-center py-6">
-            <Loader2 className="w-5 h-5 text-pink-400 animate-spin" />
-          </div>
-        ) : upcoming.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-6 gap-2">
-            <Camera className="w-8 h-8 text-pink-500/30" />
-            <p className="text-sm text-muted-foreground">Nenhum post agendado</p>
-          </div>
+        <SectionRead read={read} what="os posts agendados">
+        {upcoming.length === 0 ? (
+          <PraxisEmptyState compact title="Nenhum post agendado"
+            action={<Button asChild variant="outline" className="rounded-full"><Link to="/tarefas">Planejar tarefa</Link></Button>} />
         ) : (
           <AnimatePresence>
             {upcoming.map((task, i) => (
@@ -81,6 +83,7 @@ export default function UpcomingPosts() {
             ))}
           </AnimatePresence>
         )}
+        </SectionRead>
       </CardContent>
     </Card>
   );

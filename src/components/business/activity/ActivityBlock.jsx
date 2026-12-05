@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import PillTabs from '@/components/layout/PillTabs';
+import { PraxisEmptyState } from '@/components/layout/PraxisPage';
 import { useInfiniteQuery, useQueries } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
@@ -59,30 +61,16 @@ function useActivityAuthors() {
 function ActorFilter({ options, selected, onSelect }) {
   if (!options.length) return null;
   return (
-    <div role="group" aria-label="Filtrar por autor" className="flex flex-wrap gap-x-1.5 gap-y-2" data-testid="atividade-filtro">
-      {options.map((option) => {
-        const active = (option.actor ?? null) === (selected ?? null);
-        return (
-          <button
-            key={option.actor ?? ALL}
-            type="button"
-            aria-pressed={active}
-            onClick={() => onSelect(option.actor)}
-            data-actor={option.actor ?? ALL}
-            className={cn(
-              'relative inline-flex h-9 items-center rounded-full border px-3 text-xs font-medium transition-colors duration-150',
-              // Área de toque de 44 px sem aumentar o chip.
-              'after:absolute after:inset-x-0 after:-inset-y-1 after:content-[""]',
-              active
-                ? 'border-white/20 bg-white/[0.08] text-stone-100'
-                : 'border-white/[0.08] text-muted-foreground hover:border-white/15 hover:text-foreground',
-              FOCUS_RING,
-            )}
-          >
-            {option.label}
-          </button>
-        );
-      })}
+    <div data-testid="atividade-filtro">
+      <PillTabs
+        label="Filtrar por autor"
+        className="w-fit"
+        value={selected ?? ALL}
+        items={options.map(({ actor, label }) => ({
+          id: actor ?? ALL, label, buttonProps: { 'data-actor': actor ?? ALL },
+        }))}
+        onChange={(actor) => onSelect(actor === ALL ? null : actor)}
+      />
     </div>
   );
 }
@@ -192,7 +180,7 @@ export default function ActivityBlock({ hidden, onOpenDeal, onOpenClient }) {
       ? <SectionLoadError what="a atividade" read={currentRead} testId="atividade-filtro-erro" className="bg-transparent" />
       : <RowsLoading />;
   } else if (!items.length) {
-    list = <p className="py-2 text-sm text-muted-foreground" data-testid="atividade-vazia">Nada de {actorLabel(actor, ACTIVITY_NO_ACTOR)} por aqui.</p>;
+    list = <PraxisEmptyState compact data-testid="atividade-vazia" title={`Nada de ${actorLabel(actor, ACTIVITY_NO_ACTOR)} por aqui.`} actionLabel="Ver todos os autores" onAction={() => select(null)} />;
   } else {
     list = (
       <ul className="divide-y divide-white/[0.06]" data-testid="atividade-lista" aria-busy={current.isFetching || undefined}>
@@ -232,7 +220,7 @@ export default function ActivityBlock({ hidden, onOpenDeal, onOpenClient }) {
           onClick={showMore}
           disabled={current.isFetchingNextPage}
           className={cn(
-            '-ml-3 inline-flex min-h-11 items-center rounded-full px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-white/[0.05] hover:text-foreground disabled:opacity-60 sm:min-h-9',
+            '-ml-3 inline-flex min-h-11 items-center rounded-full px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-white/[0.05] hover:text-foreground disabled:opacity-60 sm:min-h-11',
             FOCUS_RING,
           )}
           data-testid="atividade-ver-mais"

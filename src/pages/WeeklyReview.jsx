@@ -1,3 +1,5 @@
+import { SectionRead } from '@/components/shared/SectionRead';
+import { buildSectionRead } from '@/lib/readState';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { praxisApi } from '@/api/praxisClient';
@@ -9,7 +11,7 @@ import { format, addDays } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { pickWeeklyTaskTitles, taskDatesForNextWeek } from '@/lib/weeklyReviewTasks';
-import { PageHero } from '@/components/layout/PraxisPage';
+import { PageHero, PraxisEmptyState } from '@/components/layout/PraxisPage';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { tweenFast } from '@/lib/motion';
@@ -81,17 +83,21 @@ export default function WeeklyReview() {
     queryFn: () => praxisApi.weeklyReviews.current(weekStart),
   });
 
-  const { data: auto, isLoading: autoLoading } = useQuery({
+  const autoQuery = useQuery({
     queryKey: ['weeklyInsights', weekStart],
     queryFn: () => praxisApi.insights.weekly(weekStart),
   });
+  const { data: auto } = autoQuery;
+  const autoRead = buildSectionRead([autoQuery]);
 
   const { data: me } = useQuery({ queryKey: ['me'], queryFn: () => praxisApi.user.getSettings() });
 
-  const { data: history = [] } = useQuery({
+  const historyQuery = useQuery({
     queryKey: ['weeklyReviewHistory'],
     queryFn: () => praxisApi.weeklyReviews.list(8),
   });
+  const { data: history = [] } = historyQuery;
+  const historyRead = buildSectionRead([historyQuery]);
 
   const [form, setForm] = useState(empty);
   const [reflectionOpen, setReflectionOpen] = useState(false);
@@ -192,6 +198,11 @@ export default function WeeklyReview() {
     toast.success('Rascunho automático aplicado nos campos vazios');
   };
 
+  const openReflection = () => {
+    setReflectionOpen(true);
+    requestAnimationFrame(() => document.getElementById('review-next-focus')?.focus());
+  };
+
   const goPrev = () => setWeekDate((d) => mondayOf(addDays(d, -7)));
   const goNext = () => setWeekDate((d) => mondayOf(addDays(d, 7)));
   const isCurrentWeek = useMemo(
@@ -210,7 +221,7 @@ export default function WeeklyReview() {
         kicker="Semana"
         kickerIcon={Sparkles}
         title="Revisão semanal"
-        description="Resumo automático + seu texto — cerca de 10 minutos."
+        description="Confira o que aconteceu e escolha o foco da próxima semana."
         action={(
           <div className="flex items-center gap-1">
             <Button variant="outline" size="icon" onClick={goPrev} aria-label="Semana anterior"><ChevronLeft className="h-4 w-4" /></Button>
@@ -233,13 +244,14 @@ export default function WeeklyReview() {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4 text-sm">
-          {autoLoading ? (
+          <SectionRead read={autoRead} what="o resumo da semana" loading={(
             <div className="space-y-3">
               <Skeleton className="h-4 w-full max-w-md" />
               <Skeleton className="h-4 w-full max-w-lg" />
               <Skeleton className="h-20 w-full rounded-xl" />
             </div>
-          ) : auto ? (
+          )}>
+            {auto && (
             <>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl bg-black/15 px-4 py-3.5 sm:grid-cols-4">
                 <WeekNumber label="Tarefas feitas" value={v?.tasks_completed_count ?? 0} />
@@ -301,13 +313,12 @@ export default function WeeklyReview() {
                     ))}
                   </ol>
                 ) : (
-                  <p className="text-muted-foreground">Sem sugestão nesta semana. As tarefas saem do foco que você escrever.</p>
+                  <PraxisEmptyState compact title="Nenhuma prioridade sugerida nesta semana" actionLabel="Escrever foco da semana" onAction={openReflection} />
                 )}
               </div>
             </>
-          ) : (
-            <p className="text-muted-foreground">Sem dados para esta semana.</p>
-          )}
+            )}
+          </SectionRead>
         </CardContent>
       </Card>
 
@@ -521,13 +532,14 @@ export default function WeeklyReview() {
             )}
 
             {auto.life_history.completed_by_area.length === 0 && auto.life_history.timeline.length === 0 && (
-              <p className="text-muted-foreground">Sem movimento registrado nesta semana.</p>
+              <PraxisEmptyState compact title="Nenhum avanço registrado nesta semana" action={<Button asChild variant="outline" className="rounded-full"><a href="/frentes">Ver frentes</a></Button>} />
             )}
           </CardContent>
         </Card>
       )}
 
-      {history.length > 0 && (
+      <SectionRead read={historyRead} what="as revisões anteriores">
+      {history.length ? (
         <Card className="border-border bg-card">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold">Revisões anteriores</CardTitle>
@@ -552,7 +564,8 @@ export default function WeeklyReview() {
             })}
           </CardContent>
         </Card>
-      )}
+      ) : <PraxisEmptyState compact title="Nenhuma revisão salva" actionLabel="Escrever revisão" onAction={openReflection} />}
+      </SectionRead>
       </aside>
       </div>
     </div>
@@ -561,10 +574,10 @@ export default function WeeklyReview() {
 
 function WeekNumber({ label, value, detail }) {
   return (
-    <div className="min-w-0">
-      <dt className="truncate text-xs text-muted-foreground">{label}</dt>
+    <div className="flex min-w-0 flex-col justify-between">
+      <dt className="praxis-stat-label">{label}</dt>
       <dd className="mt-1 flex items-baseline gap-1.5">
-        <span className="font-display text-xl font-semibold leading-none tabular-nums text-foreground">{value}</span>
+        <span className="praxis-stat-value">{value}</span>
         {detail ? <span className="text-xs text-muted-foreground tabular-nums">{detail}</span> : null}
       </dd>
     </div>
@@ -596,4 +609,4 @@ function Section({ id, icon: Icon, label, placeholder, value, onChange }) {
       />
     </div>
   );
-}
+}

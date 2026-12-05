@@ -98,7 +98,7 @@ export function InfraCounts({ counts }) {
             </dt>
             <dd
               className={cn(
-                'mt-1.5 text-2xl font-semibold leading-none tabular-nums tracking-tight',
+                'praxis-stat-value mt-1.5',
                 item.highlight ? (item.state === 'sem_leitura' ? 'text-stone-100' : tone.text) : 'text-muted-foreground/50',
               )}
             >

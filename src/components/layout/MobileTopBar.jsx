@@ -13,6 +13,7 @@ const ROUTE_TITLES = [
   { prefix: '/ideias', title: 'Ideias' },
   { prefix: '/compras', title: 'Compras' },
   { prefix: '/financas', title: 'Finanças' },
+  { prefix: '/negocios', title: 'Negócios' },
   { prefix: '/frentes', title: 'Frentes' },
   { prefix: '/projetos', title: 'Frentes' },
   { prefix: '/foco', title: 'Modo Foco' },
@@ -30,7 +31,7 @@ function titleForPath(pathname) {
   return match?.title ?? 'Praxis';
 }
 
-export default function MobileTopBar({ onOpenMenu, streakQuery }) {
+export default function MobileTopBar({ onOpenMenu, menuOpen, streakQuery }) {
   const { pathname } = useLocation();
   const title = titleForPath(pathname);
 
@@ -41,11 +42,13 @@ export default function MobileTopBar({ onOpenMenu, streakQuery }) {
         onClick={onOpenMenu}
         className="praxis-touch-target -ml-2 flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
         aria-label="Menu"
+        aria-expanded={menuOpen}
+        aria-controls="praxis-menu"
       >
         <Menu className="h-5 w-5" />
       </button>
       <PraxisBrand compact markClassName="h-8 w-8 rounded-lg" />
-      <h1 className="praxis-title truncate text-lg font-semibold">{title}</h1>
+      <p className="praxis-title truncate text-lg font-semibold">{title}</p>
       <DayStreakPill query={streakQuery} className="ml-auto" />
     </header>
   );

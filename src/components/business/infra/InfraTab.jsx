@@ -1,4 +1,5 @@
 import React, { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { PraxisEmptyState } from '@/components/layout/PraxisPage';
 import { SectionLoadError, SectionLoading, StaleCopyNote } from '@/components/shared/SectionRead';
 import { buildSectionRead, isReadable } from '@/lib/readState';
 import { dependentsText, freshness, indexMonitors, kindLabel, parentName, sortGroupMonitors, whereText } from '@/lib/infra';
@@ -100,7 +101,7 @@ function WorstItem({ card, parent, now, onOpenMonitor, onOpenDeal }) {
         <ImpactLine impact={card.impact} onOpenDeal={onOpenDeal} />
         {dependents ? <p className="text-sm text-stone-300" data-testid="infra-dependentes">{dependents}</p> : null}
         {!dependents && !card.impact?.deals?.length ? (
-          <p className="text-sm text-muted-foreground">Nenhum negócio ligado a este monitor.</p>
+          <PraxisEmptyState compact title="Nenhum negócio ligado a este monitor." actionLabel="Abrir monitor" onAction={() => onOpenMonitor(card)} />
         ) : null}
       </div>
     </section>
@@ -159,7 +160,7 @@ export default function InfraTab({ empty, onOpenDeal }) {
 
   if (read.status === 'error') return <SectionLoadError what="a infra" read={read} testId="infra-erro" />;
   if (!isReadable(read) || !overview) return <TabSkeleton />;
-  if (!overview.available) return empty;
+  if (!overview.available) return empty(() => query.refetch());
 
   const worst = overview.worst ? byKey.get(overview.worst.key) || overview.worst : null;
   const open = openKey ? byKey.get(openKey) || null : null;

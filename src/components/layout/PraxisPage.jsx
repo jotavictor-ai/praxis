@@ -1,74 +1,48 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 
 /** Cabeçalho de página — kicker, título e descrição alinhados ao grid do conteúdo. */
-export function PageHero({ kicker, kickerIcon: Icon, kickerClassName, title, description, action, children }) {
+export function PageHero({ kicker, kickerIcon: Icon, kickerClassName, title, description, action, accessory, children, ...props }) {
   return (
-    <section className="praxis-page-hero">
-      <div className="flex flex-col gap-4 sm:gap-5 lg:flex-row lg:items-start lg:justify-between">
-        <div className="min-w-0 max-w-2xl space-y-2">
+    <header className="praxis-panel praxis-page-hero" {...props}>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="min-w-0 flex-auto space-y-1">
           {kicker ? (
             <p className={cn('praxis-kicker-row', kickerClassName)}>
               {Icon ? <Icon className="h-4 w-4 shrink-0 opacity-90" aria-hidden /> : null}
               <span>{kicker}</span>
             </p>
           ) : null}
-          <h1 className="praxis-title text-3xl font-bold leading-[1.15] sm:text-4xl">{title}</h1>
-          {description ? (
-            <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">{description}</p>
-          ) : null}
+          <h1 className="praxis-title break-words text-2xl font-bold leading-tight sm:text-3xl">{title}</h1>
         </div>
-        {action ? <div className="shrink-0 self-start lg:self-center">{action}</div> : null}
+        {accessory}
+        {action ? (
+          <div className={cn('ml-auto flex min-w-0 max-w-full flex-wrap items-center gap-2', accessory && 'order-2 w-full sm:order-1 sm:w-auto')}>
+            {action}
+          </div>
+        ) : null}
       </div>
+      {description && <p className="mt-2 max-w-prose text-sm leading-relaxed text-muted-foreground">{description}</p>}
       {children}
-    </section>
+    </header>
   );
 }
 
 export function StatGrid({ children, className }) {
-  return <div className={cn('mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4', className)}>{children}</div>;
+  return <div className={cn('mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4', className)}>{children}</div>;
 }
 
-const STAT_TONES = {
-  cyan: 'border-cyan-400/20 bg-cyan-500/10',
-  amber: 'border-amber-400/20 bg-amber-500/10',
-  neutral: 'border-white/5 bg-white/[0.03]',
-};
-
-/** KPI tile — align="start" (default, hero grids) ou "center" (blocos de métrica). */
-export function StatTile({ label, value, tone = 'neutral', valueClassName, align = 'start', icon: Icon }) {
-  const centered = align === 'center';
+export function StatTile({ label, value, valueClassName, icon: Icon, tone }) {
   return (
-    <div
-      className={cn(
-        'praxis-stat-tile h-full',
-        STAT_TONES[tone] || STAT_TONES.neutral,
-        centered && 'flex flex-col items-center justify-center text-center min-h-[7.25rem] px-3 py-4',
-      )}
-    >
-      {Icon ? (
-        <Icon
-          className={cn('h-5 w-5 shrink-0 text-muted-foreground', centered ? 'mb-1.5' : 'mb-1')}
-          aria-hidden
-        />
-      ) : null}
-      {centered ? (
-        <>
-          <p className={cn('text-2xl font-semibold tabular-nums leading-none tracking-tight sm:text-2xl', tone === 'cyan' && 'text-cyan-100', valueClassName)}>
-            {value}
-          </p>
-          <p className="mt-1.5 min-h-[2rem] max-w-[11rem] text-xs font-medium leading-snug text-muted-foreground">
-            {label}
-          </p>
-        </>
-      ) : (
-        <>
-          <p className="praxis-stat-label min-h-[1.1rem]">{label}</p>
-          <p className={cn('praxis-stat-value', tone === 'cyan' && 'text-cyan-100', valueClassName)}>{value}</p>
-        </>
-      )}
+    <div className="praxis-stat-tile">
+      <p className="praxis-stat-label flex items-center gap-1.5">
+        {Icon && <Icon className="size-4 shrink-0" aria-hidden />}
+        {label}
+      </p>
+      <p className={cn('praxis-stat-value', tone === 'amber' && 'text-primary', valueClassName)}>{value}</p>
     </div>
   );
 }
@@ -218,25 +192,26 @@ export function PraxisLoadingSplash({ message = 'Carregando o Praxis…' }) {
  *  Centro do bloco (ícone + texto + CTAs) no eixo da coluna/container.
  *  Use className="mx-auto max-w-lg" em empty de página/coluna larga.
  *  tone="gold" para vazio que convida a começar (medalhão e borda em ouro). */
-export function PraxisEmptyState({ icon: Icon, title, description, action, className, compact = false, tone = 'neutral' }) {
+export function PraxisEmptyState({ icon: Icon, title, description, action, actionLabel, onAction, className, compact = false, tone = 'neutral', ...props }) {
   const gold = tone === 'gold';
   return (
     <Card
       className={cn(
-        'border-dashed bg-card/40 shadow-none',
+        'min-w-0 border-dashed bg-card/40 shadow-none',
         gold ? 'border-primary/25' : 'border-border/60',
         className,
       )}
+      {...props}
     >
       <CardContent
         className={cn(
           'flex flex-col items-center px-6 text-center',
-          compact ? 'py-6 sm:py-7' : 'py-12 sm:py-14',
+          compact ? 'px-3 py-4' : 'py-8 sm:py-10',
         )}
       >
         {Icon ? (
           <div
-            className={cn('praxis-empty-medal', compact ? 'mb-4 h-12 w-12' : 'mb-5')}
+            className={cn('praxis-empty-medal', compact ? 'mb-2 h-9 w-9' : 'mb-4')}
             data-tone={gold ? 'gold' : 'neutral'}
           >
             <Icon className={cn(compact ? 'h-5 w-5' : 'h-6 w-6', gold ? 'text-primary' : 'text-primary/85')} aria-hidden />
@@ -257,9 +232,9 @@ export function PraxisEmptyState({ icon: Icon, title, description, action, class
             </p>
           ) : null}
         </div>
-        {action ? (
-          <div className="mt-5 flex w-full max-w-md flex-wrap items-center justify-center gap-2">
-            {action}
+        {action || onAction ? (
+          <div className={cn("praxis-empty-action flex w-full max-w-md flex-wrap justify-center gap-2", compact ? "mt-3" : "mt-4")}>
+            {action || <Button type="button" variant="outline" className="praxis-touch-target rounded-full" onClick={onAction}>{actionLabel}</Button>}
           </div>
         ) : null}
       </CardContent>

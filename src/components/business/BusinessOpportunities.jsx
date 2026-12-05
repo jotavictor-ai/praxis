@@ -1,4 +1,5 @@
 import React from 'react';
+import { PraxisEmptyState } from '@/components/layout/PraxisPage';
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { opportunityColumns } from '@/lib/business';
@@ -13,7 +14,7 @@ export default function BusinessOpportunities({ overview, today, hidden, onOpenD
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-end">
-        <Button type="button" variant="outline" className="h-10 rounded-full border-white/15 px-4" onClick={onNew}>
+        <Button type="button" variant="outline" className="h-10 rounded-full border-white/15 px-4" onClick={() => onNew()}>
           <Plus className="mr-1.5 h-4 w-4" aria-hidden />
           Nova oportunidade
         </Button>
@@ -37,9 +38,8 @@ export default function BusinessOpportunities({ overview, today, hidden, onOpenD
                 ))}
               </div>
             ) : (
-              <p className="rounded-xl border border-dashed border-white/[0.07] px-3 py-3 text-xs text-muted-foreground/70">
-                Nenhuma oportunidade em {column.label}.
-              </p>
+              <PraxisEmptyState compact title={`Nenhuma oportunidade em ${column.label}.`}
+                actionLabel="Adicionar neste estágio" onAction={() => onNew(column.stage)} />
             )}
           </section>
         ))}

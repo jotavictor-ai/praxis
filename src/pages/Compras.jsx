@@ -1,3 +1,5 @@
+import { buildSectionRead } from '@/lib/readState';
+import { SectionRead } from '@/components/shared/SectionRead';
 import React, { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { praxisApi } from '@/api/praxisClient';
@@ -28,10 +30,15 @@ const filterOptions = [
 export default function Compras() {
   const queryClient = useQueryClient();
   const [showForm, setShowForm] = useState(false);
+  const [formHorizon, setFormHorizon] = useState('medium');
+  const openForm = (horizon) => {
+    setFormHorizon(horizon === 'all' ? 'medium' : horizon);
+    setShowForm(true);
+  };
   const [statusFilter, setStatusFilter] = useState('ativas');
   const [horizonView, setHorizonView] = useState('all');
 
-  const { data: items = [], isLoading } = useQuery({
+  const itemsQuery = useQuery({
     queryKey: ['purchases', statusFilter],
     queryFn: () => {
       if (statusFilter === 'ativas') return praxisApi.purchases.list({ status: 'want' });
@@ -39,6 +46,14 @@ export default function Compras() {
       return praxisApi.purchases.list({ status: statusFilter });
     },
   });
+  const { data: items = [] } = itemsQuery;
+  const read = buildSectionRead([itemsQuery]);
+
+  const filteredView = ['bought', 'paused'].includes(statusFilter) || horizonView !== 'all';
+  const clearFilters = () => {
+    setStatusFilter('all');
+    setHorizonView('all');
+  };
 
   const createItem = useMutation({
     mutationFn: (data) => praxisApi.purchases.create(data),
@@ -83,18 +98,17 @@ export default function Compras() {
   return (
     <div className="praxis-page">
       <PageHero
-        kicker="Lista de compras"
+        kicker="Planejamento"
         kickerIcon={ShoppingBag}
-        kickerClassName="text-cyan-300/90"
-        title="O que quero comprar"
-        description="Curto, médio e longo prazo — sem misturar com tarefa do dia."
+        title="Compras"
+        description="Organize as compras pelo prazo que faz sentido para você."
         action={(
-          <Button onClick={() => setShowForm(true)} className="h-10 rounded-full px-4">
+          <Button onClick={() => openForm(horizonView)} className="h-10 rounded-full px-4">
             <Plus className="mr-1.5 h-4 w-4" /> Novo item
           </Button>
         )}
       >
-        <StatGrid>
+        {itemsQuery.data && <StatGrid>
           <StatTile label="Curto prazo" value={String(counts.short)} tone="cyan" valueClassName="tabular-nums" />
           <StatTile label="Médio prazo" value={String(counts.medium)} valueClassName="tabular-nums" />
           <StatTile label="Longo prazo" value={String(counts.long)} tone="amber" valueClassName="tabular-nums" />
@@ -103,7 +117,7 @@ export default function Compras() {
             value={String(counts.short + counts.medium + counts.long)}
             valueClassName="tabular-nums"
           />
-        </StatGrid>
+        </StatGrid>}
       </PageHero>
 
       <PraxisBand
@@ -135,122 +149,116 @@ export default function Compras() {
           </div>
         )}
       >
-        {isLoading ? (
-          <PraxisColumnsSkeleton columns={3} rowsPerColumn={2} />
-        ) : visible.length === 0 ? (
-          <PraxisEmptyState
-            icon={ShoppingBag}
-            title="Lista vazia neste filtro"
-            description="Anote o que quer comprar — curto, médio ou longo prazo. Sem data obrigatória."
-            action={(
-              <Button onClick={() => setShowForm(true)} className="rounded-full praxis-touch-target">
-                <Plus className="mr-1.5 h-4 w-4" /> Novo item
-              </Button>
-            )}
-          />
-        ) : (
-          <div className="grid gap-6 lg:grid-cols-3 items-stretch">
-            {HORIZON_ORDER.map((h) => {
-              const col = grouped[h];
-              if (horizonView !== 'all' && horizonView !== h) return null;
-              if (!col.length && horizonView === 'all') {
+        <SectionRead read={read} what="as compras" loading={<PraxisColumnsSkeleton columns={3} rowsPerColumn={2} />}>
+          {visible.length === 0 ? (
+            <PraxisEmptyState
+              icon={ShoppingBag}
+              title={filteredView ? 'Nenhuma compra neste filtro' : 'Sua lista de compras está vazia'}
+              description={filteredView ? 'Veja os itens dos outros prazos e situações.' : 'Anote o que quer comprar e escolha um prazo.'}
+              actionLabel={filteredView ? 'Ver todas as compras' : 'Novo item'}
+              onAction={filteredView ? clearFilters : () => openForm(horizonView)}
+            />
+          ) : (
+            <div className="grid gap-6 lg:grid-cols-3 items-stretch">
+              {HORIZON_ORDER.map((h) => {
+                const col = grouped[h];
+                if (horizonView !== 'all' && horizonView !== h) return null;
+                if (!col.length && horizonView === 'all') {
+                  return (
+                    <div key={h} className="flex flex-col space-y-3">
+                      <div className="min-h-[2.5rem]">
+                        <p className="praxis-kicker-row">{PURCHASE_HORIZON_LABELS[h]}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">{PURCHASE_HORIZON_HINTS[h]}</p>
+                      </div>
+                      <PraxisEmptyState compact title="Nenhuma compra neste prazo"
+                        actionLabel="Adicionar item" onAction={() => openForm(h)} />
+                    </div>
+                  );
+                }
+                if (!col.length) return null;
                 return (
                   <div key={h} className="flex flex-col space-y-3">
                     <div className="min-h-[2.5rem]">
                       <p className="praxis-kicker-row">{PURCHASE_HORIZON_LABELS[h]}</p>
                       <p className="text-xs text-muted-foreground mt-0.5">{PURCHASE_HORIZON_HINTS[h]}</p>
                     </div>
-                    <Card className="border-dashed border-white/5 bg-card/30 flex-1">
-                      <CardContent className="px-4 py-5 text-left text-xs leading-relaxed text-muted-foreground">
-                        Nenhum item aqui ainda.
-                      </CardContent>
-                    </Card>
-                  </div>
-                );
-              }
-              if (!col.length) return null;
-              return (
-                <div key={h} className="flex flex-col space-y-3">
-                  <div className="min-h-[2.5rem]">
-                    <p className="praxis-kicker-row">{PURCHASE_HORIZON_LABELS[h]}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">{PURCHASE_HORIZON_HINTS[h]}</p>
-                  </div>
-                  <ul className="space-y-2 flex-1">
-                    {col.map((item) => (
-                      <li key={item.id}>
-                        <Card className={cn('border-white/8 flex flex-col min-h-[9.5rem]', item.status === 'bought' && 'opacity-70')}>
-                          <CardContent className="flex flex-1 flex-col justify-between gap-3 p-5 sm:p-5">
-                            <div className="space-y-1.5">
-                              <div className="flex items-center justify-between gap-2">
-                                <p className="font-medium leading-snug">{item.title}</p>
-                                <Badge variant="outline" className="shrink-0 text-[10px]">
-                                  {PURCHASE_STATUS_LABELS[item.status] || item.status}
-                                </Badge>
+                    <ul className="space-y-2 flex-1">
+                      {col.map((item) => (
+                        <li key={item.id}>
+                          <Card className={cn('border-white/8 flex flex-col min-h-[9.5rem]', item.status === 'bought' && 'opacity-70')}>
+                            <CardContent className="flex flex-1 flex-col justify-between gap-3 p-5 sm:p-5">
+                              <div className="space-y-1.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <p className="font-medium leading-snug">{item.title}</p>
+                                  <Badge variant="outline" className="shrink-0 text-[10px]">
+                                    {PURCHASE_STATUS_LABELS[item.status] || item.status}
+                                  </Badge>
+                                </div>
+                                {item.price_estimate ? (
+                                  <p className="text-xs text-muted-foreground tabular-nums">{item.price_estimate}</p>
+                                ) : null}
+                                {item.notes ? (
+                                  <p className="text-xs text-muted-foreground line-clamp-2">{item.notes}</p>
+                                ) : null}
                               </div>
-                              {item.price_estimate ? (
-                                <p className="text-xs text-muted-foreground tabular-nums">{item.price_estimate}</p>
-                              ) : null}
-                              {item.notes ? (
-                                <p className="text-xs text-muted-foreground line-clamp-2">{item.notes}</p>
-                              ) : null}
-                            </div>
-                            <div className="flex items-center flex-wrap gap-1.5 pt-1">
-                              {item.url ? (
-                                <Button asChild size="sm" variant="ghost" className="h-9 w-9 p-0">
-                                  <a href={item.url} target="_blank" rel="noreferrer">
-                                    <ExternalLink className="h-3.5 w-3.5" />
-                                  </a>
-                                </Button>
-                              ) : null}
-                              {item.status === 'want' ? (
-                                <>
-                                  <Button
-                                    size="sm"
-                                    variant="secondary"
-                                    className="h-9 rounded-full px-3 text-xs"
-                                    onClick={() => updateItem.mutate({ id: item.id, data: { status: 'bought' } })}
-                                  >
-                                    <Check className="h-3.5 w-3.5 mr-1" /> Comprei
+                              <div className="flex items-center flex-wrap gap-1.5 pt-1">
+                                {item.url ? (
+                                  <Button asChild size="sm" variant="ghost" className="h-9 w-9 p-0">
+                                    <a href={item.url} target="_blank" rel="noreferrer">
+                                      <ExternalLink className="h-3.5 w-3.5" />
+                                    </a>
                                   </Button>
+                                ) : null}
+                                {item.status === 'want' ? (
+                                  <>
+                                    <Button
+                                      size="sm"
+                                      variant="secondary"
+                                      className="h-9 rounded-full px-3 text-xs"
+                                      onClick={() => updateItem.mutate({ id: item.id, data: { status: 'bought' } })}
+                                    >
+                                      <Check className="h-3.5 w-3.5 mr-1" /> Comprei
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      className="h-9 rounded-full px-3 text-xs"
+                                      onClick={() => updateItem.mutate({ id: item.id, data: { status: 'paused' } })}
+                                    >
+                                      <Pause className="h-3.5 w-3.5 mr-1" /> Pausar
+                                    </Button>
+                                  </>
+                                ) : null}
+                                {item.status === 'paused' ? (
                                   <Button
                                     size="sm"
                                     variant="outline"
                                     className="h-9 rounded-full px-3 text-xs"
-                                    onClick={() => updateItem.mutate({ id: item.id, data: { status: 'paused' } })}
+                                    onClick={() => updateItem.mutate({ id: item.id, data: { status: 'want' } })}
                                   >
-                                    <Pause className="h-3.5 w-3.5 mr-1" /> Pausar
+                                    Voltar à lista
                                   </Button>
-                                </>
-                              ) : null}
-                              {item.status === 'paused' ? (
+                                ) : null}
                                 <Button
                                   size="sm"
-                                  variant="outline"
-                                  className="h-9 rounded-full px-3 text-xs"
-                                  onClick={() => updateItem.mutate({ id: item.id, data: { status: 'want' } })}
+                                  variant="ghost"
+                                  className="h-9 w-9 p-0 text-destructive/80"
+                                  onClick={() => deleteItem.mutate(item.id)}
                                 >
-                                  Voltar à lista
+                                  <Trash2 className="h-3.5 w-3.5" />
                                 </Button>
-                              ) : null}
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="h-9 w-9 p-0 text-destructive/80"
-                                onClick={() => deleteItem.mutate(item.id)}
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </Button>
-                            </div>
-                          </CardContent>
-                        </Card>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                              </div>
+                            </CardContent>
+                          </Card>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </SectionRead>
       </PraxisBand>
 
       <Dialog open={showForm} onOpenChange={setShowForm}>
@@ -258,7 +266,7 @@ export default function Compras() {
           <DialogHeader>
             <DialogTitle>Novo item</DialogTitle>
           </DialogHeader>
-          <PurchaseForm onSubmit={(data) => createItem.mutate(data)} onCancel={() => setShowForm(false)} />
+          <PurchaseForm initial={{ horizon: formHorizon }} onSubmit={(data) => createItem.mutate(data)} onCancel={() => setShowForm(false)} />
         </DialogContent>
       </Dialog>
     </div>

@@ -1,3 +1,5 @@
+import { SectionRead } from '@/components/shared/SectionRead';
+import { buildSectionRead } from '@/lib/readState';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { praxisApi } from '@/api/praxisClient';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -26,7 +28,7 @@ import {
   Zap,
   Hourglass,
 } from 'lucide-react';
-import { PageHero, StatGrid, StatTile, SectionHeading } from '@/components/layout/PraxisPage';
+import { PageHero, StatGrid, StatTile, SectionHeading, PraxisEmptyState } from '@/components/layout/PraxisPage';
 import FocusWeeklyGoal from '@/components/focus/FocusWeeklyGoal';
 import { weekRange } from '@/lib/taskLenses';
 import { cn } from '@/lib/utils';
@@ -156,22 +158,27 @@ export default function Focus() {
     breakDurationRef.current = breakDuration;
   }, [breakDuration]);
 
-  const { data: tasks = [] } = useQuery({
+  const tasksQuery = useQuery({
     queryKey: ['pendingTasks'],
     queryFn: () => praxisApi.tasks.list({ status: 'pending' }),
   });
+  const { data: tasks = [] } = tasksQuery;
 
-  const { data: focusDays = [] } = useQuery({
+  const focusDaysQuery = useQuery({
     queryKey: ['focusDaily', today],
     queryFn: () => praxisApi.focus.daily(today),
   });
+  const { data: focusDays = [] } = focusDaysQuery;
 
-  const { data: focusStats = [] } = useQuery({
+  const focusStatsQuery = useQuery({
     queryKey: ['focusStats', 30],
     queryFn: () => praxisApi.focus.stats(30),
     staleTime: 60_000,
   });
+  const { data: focusStats = [] } = focusStatsQuery;
 
+  const statsRead = buildSectionRead([focusStatsQuery]);
+  const tasksRead = buildSectionRead([tasksQuery]);
   // Meta semanal opcional: sem meta, nem a semana é buscada.
   const { data: me } = useQuery({ queryKey: ['me'], queryFn: () => praxisApi.user.getSettings() });
   const focusGoalMinutes = me?.focus_weekly_goal_minutes ?? null;
@@ -352,7 +359,7 @@ export default function Focus() {
         onError: error => toast.error('A sessão não foi salva', { description: error.message }),
       });
     } else if (sessionStart && totalSeconds === 0) {
-      toast('Sessão descartada', { description: 'Menos de 1 segundo de foco — nada foi salvo.' });
+      toast('Sessão descartada', { description: 'O foco durou menos de um segundo.' });
     }
     setSessionStart(null);
     setTimeLeft(focusDuration * 60);
@@ -515,18 +522,19 @@ export default function Focus() {
   return (
     <div className="praxis-page max-w-2xl">
       <PageHero
-        kicker="Foco"
+        kicker="Sessão"
         kickerIcon={Timer}
         title="Modo Foco"
-        description="Pomodoro com tarefa opcional. O tempo fica no histórico."
+        action={<Button asChild variant="outline" className="rounded-full"><a href={inSession ? "#cronometro" : "#nova-sessao"}>{inSession ? "Ver cronômetro" : "Preparar sessão"}</a></Button>}
+        description="Escolha a duração da sessão. Se quiser, vincule uma tarefa."
       >
         {!inSession && (
-          <StatGrid className="sm:grid-cols-3">
-            <StatTile label="Minutos hoje" value={`${todayFocusMinutes} min`} tone="amber" valueClassName="tabular-nums" />
-            <StatTile label="Sessões hoje" value={String(todaySessionCount)} valueClassName="tabular-nums" />
+          <StatGrid className="grid-cols-3">
+            <StatTile label="Minutos hoje" value={focusDaysQuery.data ? `${todayFocusMinutes} min` : '…'} tone="amber" valueClassName="tabular-nums" />
+            <StatTile label="Sessões hoje" value={focusDaysQuery.data ? String(todaySessionCount) : '…'} valueClassName="tabular-nums" />
             <StatTile
               label="Tarefas (30 dias)"
-              value={String(focusStats.filter((s) => s.task_id).length)}
+              value={focusStatsQuery.data ? String(focusStats.filter((s) => s.task_id).length) : '…'}
               valueClassName="tabular-nums"
             />
           </StatGrid>
@@ -603,7 +611,7 @@ export default function Focus() {
 
       {!inSession ? (
         <div className="space-y-6">
-          <section className="space-y-3">
+          <section id="nova-sessao" className="scroll-mt-20 space-y-3">
             <SectionHeading title="Nova sessão" />
             <Card>
               <CardContent className="space-y-5 p-4 sm:p-5">
@@ -656,6 +664,7 @@ export default function Focus() {
                   <Label htmlFor="focus-task" className="text-xs font-medium text-muted-foreground">
                     Tarefa (opcional)
                   </Label>
+                  <SectionRead read={tasksRead} what="as tarefas">
                   <Select value={selectedTaskId || 'none'} onValueChange={setSelectedTaskId}>
                     <SelectTrigger id="focus-task" className="h-11 w-full">
                       <SelectValue placeholder="Selecione uma tarefa" />
@@ -669,6 +678,7 @@ export default function Focus() {
                       ))}
                     </SelectContent>
                   </Select>
+                  </SectionRead>
                 </div>
 
                 <div className="space-y-2 border-t border-white/[0.06] pt-4">
@@ -685,7 +695,8 @@ export default function Focus() {
             </Card>
           </section>
 
-          {topFocusStats.length > 0 && (
+          <SectionRead read={statsRead} what="o foco por tarefa">
+          {topFocusStats.length ? (
             <Card>
               <CardContent className="space-y-3 p-4 sm:p-5">
                 <div className="flex items-center justify-between gap-2">
@@ -718,7 +729,11 @@ export default function Focus() {
                 </div>
               </CardContent>
             </Card>
+          ) : (
+            <PraxisEmptyState compact icon={Timer} title="Nenhuma sessão com tarefa nos últimos 30 dias"
+              action={<Button asChild variant="outline" className="rounded-full"><a href="#nova-sessao">Preparar sessão</a></Button>} />
           )}
+          </SectionRead>
         </div>
       ) : (
         <div className="space-y-6">
@@ -754,7 +769,7 @@ export default function Focus() {
                 </AnimatePresence>
               </div>
 
-              <div className="relative mx-auto aspect-square w-56 shrink-0 sm:w-64">
+              <div id="cronometro" className="relative mx-auto scroll-mt-20 aspect-square w-56 shrink-0 sm:w-64">
                 <svg
                   viewBox="0 0 192 192"
                   className="absolute inset-0 h-full w-full -rotate-90"
@@ -834,7 +849,7 @@ export default function Focus() {
               tone="amber"
               valueClassName="tabular-nums"
             />
-            <StatTile label="Sessões hoje" value={String(todaySessionCount)} valueClassName="tabular-nums" />
+            <StatTile label="Sessões hoje" value={focusDaysQuery.data ? String(todaySessionCount) : '…'} valueClassName="tabular-nums" />
           </StatGrid>
         </div>
       )}

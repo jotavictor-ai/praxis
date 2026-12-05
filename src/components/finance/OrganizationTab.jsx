@@ -1,3 +1,5 @@
+import { buildSectionRead } from '@/lib/readState';
+import { SectionLoadError, StaleCopyNote } from '@/components/shared/SectionRead';
 import React, { useEffect, useRef, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, ChartPie, ChevronLeft, ChevronRight, Circle, CircleCheck, Plus, Target, Trash2 } from "lucide-react";
@@ -187,12 +189,14 @@ function MonthSection({ currentMonth, month: monthProp, onMonthChange, money }) 
     else setLocalMonth(next);
   };
   const [editing, setEditing] = useState(null);
-  const { data, isLoading, isError } = useQuery({
+  const monthQuery = useQuery({
     queryKey: ["finance", "month", month],
     queryFn: () => praxisApi.finance.month({ month }),
     placeholderData: keepPreviousData,
   });
 
+  const { data, isLoading, isError } = monthQuery;
+  const read = buildSectionRead([monthQuery]);
   const rows = data?.categories || [];
   const extra = editing && !rows.some((r) => r.category === editing)
     ? [{ category: editing, spent: 0, limit: null, pct: null, tx_count: 0 }]
@@ -242,7 +246,8 @@ function MonthSection({ currentMonth, month: monthProp, onMonthChange, money }) 
         }
       />
       <div className="praxis-panel rounded-2xl p-4 sm:p-5">
-        {isLoading && !data ? (
+        <StaleCopyNote read={read} />
+        {read.status === "error" ? <SectionLoadError what="o gasto por categoria" read={read} /> : !fresh ? (
           <PraxisListSkeleton rows={4} />
         ) : (
           <>
@@ -279,7 +284,7 @@ function MonthSection({ currentMonth, month: monthProp, onMonthChange, money }) 
                 ))}
               </ul>
             ) : (
-              <p className="py-6 text-center text-sm text-muted-foreground">Sem gasto neste mês ainda.</p>
+              <PraxisEmptyState compact title="Sem gasto neste mês ainda." actionLabel="Consultar mês anterior" onAction={() => setMonth((m) => shiftMonthYm(m, -1))} />
             )}
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
               <p className="text-xs text-muted-foreground">
@@ -471,10 +476,12 @@ function FixedSection({ money }) {
   const invalidate = useInvalidateFinance();
   const queryClient = useQueryClient();
   const [dialog, setDialog] = useState({ open: false, fixed: null });
-  const { data: fixed = [], isLoading } = useQuery({
+  const fixedQuery = useQuery({
     queryKey: ["finance", "fixed"],
     queryFn: () => praxisApi.finance.fixed.list(),
   });
+  const { data: fixed = [] } = fixedQuery;
+  const read = buildSectionRead([fixedQuery]);
 
   const toggle = useMutation({
     mutationFn: (item) => (item.paid_this_month ? praxisApi.finance.fixed.unmarkPaid(item.id) : praxisApi.finance.fixed.markPaid(item.id)),
@@ -515,7 +522,8 @@ function FixedSection({ money }) {
           </Button>
         }
       />
-      {isLoading ? (
+      <StaleCopyNote read={read} />
+      {read.status === "error" ? <SectionLoadError what="as despesas fixas" read={read} /> : read.status === "loading" ? (
         <PraxisListSkeleton rows={3} />
       ) : !fixed.length ? (
         <PraxisEmptyState
@@ -584,17 +592,20 @@ function FixedSection({ money }) {
 }
 
 function GoalsSection({ money }) {
-  const { data: goals = [], isLoading } = useQuery({
+  const goalsQuery = useQuery({
     queryKey: ["finance", "goals"],
     queryFn: () => praxisApi.finance.goals.list(),
   });
+  const { data: goals = [] } = goalsQuery;
+  const read = buildSectionRead([goalsQuery]);
   return (
     <section className="space-y-4">
       <SectionHeader title="Metas de economia" icon={Target} count={goals.length} />
-      {isLoading ? (
+      <StaleCopyNote read={read} />
+      {read.status === "error" ? <SectionLoadError what="as metas de economia" read={read} /> : read.status === "loading" ? (
         <PraxisListSkeleton rows={2} />
       ) : !goals.length ? (
-        <PraxisEmptyState compact icon={Target} title="Sem meta ainda" description="Quando o Midas criar uma meta, o progresso aparece aqui." />
+        <PraxisEmptyState compact icon={Target} title="Sem meta ainda" description="As metas registradas pelo Midas aparecem aqui." actionLabel="Atualizar metas" onAction={() => goalsQuery.refetch()} />
       ) : (
         // grid-cols-1 = minmax(0, 1fr): a coluna nunca cresce além do container por causa do conteúdo
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">

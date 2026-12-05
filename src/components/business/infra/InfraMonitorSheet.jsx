@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { PraxisEmptyState } from '@/components/layout/PraxisPage';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -39,7 +40,7 @@ function History({ monitorKey, now }) {
   let body;
   if (read.status === 'error') body = <SectionLoadError what="o histórico" read={read} testId="infra-historico-erro" />;
   else if (!Array.isArray(query.data)) body = <SectionLoading className="h-40" label="Carregando o histórico" />;
-  else if (!query.data.length) body = <p className="text-sm text-muted-foreground">Nenhuma leitura ainda.</p>;
+  else if (!query.data.length) body = <PraxisEmptyState compact title="Nenhuma leitura ainda." actionLabel="Atualizar histórico" onAction={() => query.refetch()} />;
   else {
     body = (
       <ol className="space-y-3" data-testid="infra-historico">
@@ -118,7 +119,7 @@ function LinkedDeals({ card, onOpenDeal }) {
       title="Negócios ligados"
       testId="infra-secao-negocios"
       trailing={
-        editing ? null : (
+        editing || !current.length ? null : (
           <Button type="button" variant="outline" className={OUTLINE_PILL} onClick={start}>
             <Link2 className="mr-1.5 h-3.5 w-3.5" aria-hidden />
             Ligar a negócios
@@ -134,7 +135,7 @@ function LinkedDeals({ card, onOpenDeal }) {
             ))}
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">Nenhum negócio ligado.</p>
+          <PraxisEmptyState compact title="Nenhum negócio ligado." actionLabel="Ligar a negócios" onAction={start} />
         )
       ) : read.status === 'error' ? (
         <SectionLoadError what="os negócios" read={read} />
@@ -169,7 +170,7 @@ function LinkedDeals({ card, onOpenDeal }) {
                 })}
               </ul>
             ) : (
-              <p className="text-sm text-muted-foreground">Nenhum negócio cadastrado ainda.</p>
+              <PraxisEmptyState compact title="Nenhum negócio cadastrado ainda." actionLabel="Voltar ao monitor" onAction={() => setEditing(false)} />
             )}
           </fieldset>
           {message ? (

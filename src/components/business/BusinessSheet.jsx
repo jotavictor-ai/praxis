@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { PraxisEmptyState } from '@/components/layout/PraxisPage';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, Pencil, Plus } from 'lucide-react';
 import { toast } from 'sonner';
@@ -266,7 +267,7 @@ function LinksBlock({ deal }) {
   );
 }
 
-function NoteInput({ onSubmit, busy }) {
+function NoteInput({ onSubmit, busy, inputRef }) {
   const [value, setValue] = useState('');
   const send = async () => {
     const summary = value.trim();
@@ -279,6 +280,7 @@ function NoteInput({ onSubmit, busy }) {
       <Input
         value={value}
         onChange={(event) => setValue(event.target.value)}
+        ref={inputRef}
         placeholder="Registrar nota"
         aria-label="Registrar nota"
         className="border-white/10 bg-black/20 text-base sm:text-sm"
@@ -298,6 +300,7 @@ function NoteInput({ onSubmit, busy }) {
 }
 
 function DealPanel({ id, fallbackTitle, today, hidden, onOpenClient }) {
+  const noteRef = useRef(null);
   const invalidate = useInvalidateBusiness();
   const query = useQuery({ queryKey: ['business', 'deal', id], queryFn: () => praxisApi.business.deals.get(id) });
   const read = buildSectionRead([query]);
@@ -459,8 +462,8 @@ function DealPanel({ id, fallbackTitle, today, hidden, onOpenClient }) {
         <DealHealth dealId={deal.id} />
         <section className="space-y-3 pt-2">
           <h3 className="text-sm font-semibold text-stone-100">Linha do tempo</h3>
-          <BusinessTimeline events={data.events || []} today={today} />
-          <NoteInput onSubmit={addNote} busy={note.isPending} />
+          <BusinessTimeline events={data.events || []} today={today} actionLabel="Escrever nota" onAction={() => noteRef.current?.focus()} />
+          <NoteInput inputRef={noteRef} onSubmit={addNote} busy={note.isPending} />
         </section>
       </div>
     </>
@@ -602,13 +605,13 @@ function ClientPanel({ id, fallbackTitle, today, onOpenDeal, onNewDeal }) {
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-muted-foreground">Nenhum negócio com este cliente ainda.</p>
+            <PraxisEmptyState compact title="Nenhum negócio com este cliente ainda." actionLabel="Vincular novo negócio" onAction={() => onNewDeal(client)} />
           )}
         </DetailSection>
 
         <section className="space-y-3 pt-2">
           <h3 className="text-sm font-semibold text-stone-100">Linha do tempo</h3>
-          <BusinessTimeline events={query.data.events || []} today={today} />
+          <BusinessTimeline events={query.data.events || []} today={today} actionLabel="Editar cadastro" onAction={() => setEditing(true)} />
         </section>
       </div>
     </>

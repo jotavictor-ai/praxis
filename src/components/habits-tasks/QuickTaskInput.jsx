@@ -20,7 +20,8 @@ export default function QuickTaskInput({ onAdd, isPending }) {
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         placeholder="Adicionar tarefa rápida..."
-        className="flex-1 text-sm h-9"
+        aria-label="Adicionar tarefa rápida"
+        className="h-11 min-w-0 flex-1 text-sm"
         disabled={isPending}
       />
       <Button type="submit" size="sm" className="h-9 px-3" disabled={isPending || !title.trim()}>

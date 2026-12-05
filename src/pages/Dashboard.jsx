@@ -219,7 +219,7 @@ export default function Dashboard() {
     today,
     habitLogs,
     onSettled: invalidateWeek,
-    onSkipSuccess: () => toast("Não rolou — registrado."),
+    onSkipSuccess: () => toast("Registrado como “não rolou”."),
   });
 
   const updateHabitMutation = useMutation({
@@ -273,7 +273,7 @@ export default function Dashboard() {
       toast.error("Erro ao adiar tarefa");
     },
     onSuccess: () => {
-      toast("Beleza — fica pra amanhã.");
+      toast("Ficou para amanhã.");
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
@@ -376,20 +376,20 @@ export default function Dashboard() {
       {/* OfflineBanner vive no AppLayout — vale para todas as abas, não só o Hoje. */}
       <PwaInstallBanner />
 
+      <div className="praxis-dashboard-reveal" style={{ "--praxis-reveal-delay": "0ms" }}>
+        <DayStrip
+          greeting={greeting}
+          clock={clock}
+          userName={settings?.full_name}
+          left={streakQuery.data?.today_left}
+          total={streakQuery.data?.today_total}
+          dayClosed={streakQuery.data?.today_closed}
+          unknown={!dayCountKnown}
+        />
+      </div>
+
       <div className="grid grid-cols-1 items-start gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(380px,0.6fr)] xl:gap-6">
         <div className="min-w-0 space-y-4 sm:space-y-5">
-          <div className="praxis-dashboard-reveal" style={{ "--praxis-reveal-delay": "0ms" }}>
-            <DayStrip
-              greeting={greeting}
-              clock={clock}
-              userName={settings?.full_name}
-              left={streakQuery.data?.today_left}
-              total={streakQuery.data?.today_total}
-              dayClosed={streakQuery.data?.today_closed}
-              unknown={!dayCountKnown}
-            />
-          </div>
-
           <div className="praxis-dashboard-reveal" style={{ "--praxis-reveal-delay": "30ms" }}>
             <NowBlock
               task={nowPlan.now}
@@ -407,7 +407,7 @@ export default function Dashboard() {
           {/* Celular: o primeiro hábito fica marcável sem rolar, logo abaixo do Agora. */}
           {twoColumns ? null : habitsGlance}
 
-          <div className="praxis-dashboard-reveal" style={{ "--praxis-reveal-delay": "90ms" }}>
+          <div id="trilha-do-dia" className="praxis-dashboard-reveal scroll-mt-20" style={{ "--praxis-reveal-delay": "90ms" }}>
             <DayTrack
               tasks={tasks}
               today={today}

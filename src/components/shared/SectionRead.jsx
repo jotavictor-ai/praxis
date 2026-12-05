@@ -64,3 +64,10 @@ export function SectionLoading({ className, label = 'Carregando' }) {
     <div role="status" aria-busy="true" aria-label={label} className={cn('praxis-skel rounded-2xl', className)} />
   );
 }
+
+/** Só exibe o conteúdo depois de ler a seção. */
+export function SectionRead({ read, what, loading, children }) {
+  if (read.status === 'error') return <SectionLoadError what={what} read={read} />;
+  if (read.status === 'loading') return loading || <SectionLoading label={`Carregando ${what}`} className="h-24" />;
+  return <><StaleCopyNote read={read} />{children}</>;
+}

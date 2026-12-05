@@ -73,7 +73,7 @@ function ToolCard({
     'absolute inset-0 rounded-[inherit] transition-colors duration-150 hover:bg-white/[0.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
   return (
     <div
-      className={cn('praxis-panel relative flex h-[144px] min-w-0 flex-col rounded-2xl p-3', className)}
+      className={cn('praxis-panel relative flex min-h-[144px] min-w-0 flex-col rounded-2xl p-3', className)}
       data-testid={testId}
     >
       {to ? (
@@ -87,9 +87,9 @@ function ToolCard({
       ) : onOpen ? (
         <button type="button" className={overlayClass} onClick={onOpen} tabIndex={-1} aria-hidden />
       ) : null}
-      <div className="pointer-events-none relative flex min-w-0 items-start gap-1.5 text-xs leading-tight text-muted-foreground">
+      <div className="pointer-events-none praxis-stat-label relative flex min-h-8 min-w-0 items-start gap-1.5">
         <Icon className={cn('mt-px h-3.5 w-3.5 shrink-0', iconClassName)} aria-hidden />
-        <span className={cn('min-w-0 flex-1 truncate', labelClassName)}>{label}</span>
+        <span className={cn('min-w-0 flex-1 break-words', labelClassName)}>{label}</span>
         {read?.stale ? (
           <span
             className="shrink-0 rounded-full bg-amber-500/10 px-1.5 py-px text-[10px] font-medium leading-tight text-amber-200/90"
@@ -105,7 +105,7 @@ function ToolCard({
         ) : (
           <p
             className={cn(
-              'truncate text-lg font-semibold leading-tight tracking-[-0.02em] tabular-nums text-foreground sm:text-xl',
+              'praxis-stat-value text-foreground',
               valueClassName,
             )}
           >

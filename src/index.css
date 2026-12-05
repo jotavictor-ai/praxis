@@ -187,7 +187,7 @@
     --praxis-elev: var(--elev-1);
     background-color: hsl(var(--card) / 0.94);
     background-image: var(--surface-sheen);
-    border: 1px solid hsl(0 0% 100% / 0.06);
+    border: 1px solid hsl(var(--border));
     box-shadow: var(--praxis-elev);
   }
 
@@ -369,19 +369,20 @@
   }
 
   .praxis-page-hero {
-    @apply rounded-2xl border border-border/80 bg-card/40 p-5 sm:p-6;
+    @apply min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-6;
   }
 
   .praxis-stat-label {
-    @apply text-xs font-medium text-muted-foreground leading-tight normal-case tracking-normal;
+    @apply min-h-4 text-xs font-medium leading-4 text-muted-foreground;
   }
 
   .praxis-stat-tile {
-    @apply rounded-xl border border-border/60 bg-card/30 px-4 py-3 text-left;
+    @apply flex min-w-0 flex-col justify-between gap-1.5 rounded-xl border border-border bg-background/40 p-3 text-left;
   }
 
   .praxis-stat-value {
-    @apply mt-1.5 text-xl font-semibold tabular-nums leading-none tracking-tight sm:text-2xl;
+    @apply font-display text-2xl font-semibold leading-tight tracking-tight tabular-nums;
+    overflow-wrap: anywhere;
   }
 
   .praxis-title {
@@ -828,4 +829,28 @@ a:focus-visible .praxis-brand-mark {
   .landing-lift:hover {
     transform: none;
   }
+}
+
+.praxis-app :where(button, a[href], [role="combobox"]):focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
+}
+
+:where(.praxis-app, [role="dialog"]) :is(button:not([role="switch"], [role="checkbox"]), [role="combobox"], .praxis-touch-target, input:not([type="checkbox"], [type="radio"], [type="file"], [type="hidden"])),
+.praxis-page-hero a, .praxis-empty-action a {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* A área de toque alcança 44 px sem esticar a caixa desenhada no item. */
+:where(.praxis-app, [role="dialog"]) :is([role="switch"], button[role="checkbox"], [role="slider"]) {
+  position: relative;
+}
+:where(.praxis-app, [role="dialog"]) :is([role="switch"], button[role="checkbox"], [role="slider"])::before {
+  content: '';
+  position: absolute;
+  min-width: 44px;
+  min-height: 44px;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
 }

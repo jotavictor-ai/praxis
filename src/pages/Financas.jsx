@@ -1,3 +1,5 @@
+import { buildSectionRead } from '@/lib/readState';
+import { SectionLoadError, SectionRead, StaleCopyNote } from '@/components/shared/SectionRead';
 import React, { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -11,7 +13,9 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   SectionHeading,
+  PageHero,
   PraxisEmptyState,
+  PraxisListSkeleton,
   PraxisColumnsSkeleton,
 } from "@/components/layout/PraxisPage";
 import {
@@ -44,6 +48,7 @@ import SourceChip from "@/components/finance/SourceChip";
 import WalletCards from "@/components/finance/WalletCards";
 import AccountsGrid from "@/components/finance/AccountsGrid";
 import { HideMoneyButton, WalletActions, WalletHero } from "@/components/finance/WalletHero";
+import PillTabs from '@/components/layout/PillTabs';
 import FinanceTabs, { FINANCE_PANEL_ID, financeTabId } from "@/components/finance/FinanceTabs";
 import BankShown from "@/components/finance/BankShown";
 import { CoverageNote, CoveredMoney, ManualSubtotal } from "@/components/finance/CoverageNote";
@@ -61,19 +66,10 @@ const sectionDomId = (id) => `financas-${id}`;
 const INSTALLMENTS_SHORT = 5;
 
 /** Atalhos para as partes de Organização: contas, dívidas, parcelas, assinaturas e orçamento. */
-function SectionShortcuts({ onGo }) {
+function SectionShortcuts({ section, onGo }) {
   return (
-    <nav aria-label="Partes de Organização" className="flex flex-wrap gap-2">
-      {FINANCE_SECTIONS.map((section) => (
-        <button
-          key={section.id}
-          type="button"
-          onClick={() => onGo(section.id)}
-          className="praxis-touch-target flex h-10 items-center rounded-full border border-white/10 bg-white/[0.03] px-3.5 text-sm text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
-        >
-          {section.label}
-        </button>
-      ))}
+    <nav aria-label="Partes de Organização">
+      <PillTabs label="Seções de Organização" items={FINANCE_SECTIONS} value={section || 'contas'} onChange={onGo} />
     </nav>
   );
 }
@@ -108,26 +104,33 @@ export default function Financas() {
   const hide = useHideMoney();
   const { money, text } = hide;
 
-  const { data: overview, isLoading, isError } = useQuery({
+  const overviewQuery = useQuery({
     queryKey: ["finance", "overview"],
     queryFn: () => praxisApi.finance.overview(),
   });
+  const { data: overview } = overviewQuery;
+  const read = buildSectionRead([overviewQuery]);
 
-  const { data: subscriptions = [] } = useQuery({
+  const subscriptionsQuery = useQuery({
     queryKey: ["finance", "subscriptions"],
     queryFn: () => praxisApi.finance.subscriptions.list(),
   });
+  const { data: subscriptions = [] } = subscriptionsQuery;
 
-  const { data: installments = [] } = useQuery({
+  const installmentsQuery = useQuery({
     queryKey: ["finance", "installments"],
     queryFn: () => praxisApi.finance.installments.list({ status: "open" }),
   });
+  const { data: installments = [] } = installmentsQuery;
 
-  const { data: insights, isLoading: insightsLoading, isError: insightsFailed } = useQuery({
+  const insightsQuery = useQuery({
     queryKey: ["finance", "insights"],
     queryFn: () => praxisApi.finance.insights(),
   });
+  const { data: insights, isLoading: insightsLoading, isError: insightsFailed } = insightsQuery;
 
+  const installmentsRead = buildSectionRead([installmentsQuery]);
+  const subscriptionsRead = buildSectionRead([subscriptionsQuery]);
   const currentMonth = overview?.month?.month || overview?.today?.slice(0, 7) || "";
   const month = currentMonth ? resolveFinanceMonth(searchParams.get("mes"), currentMonth) : "";
 
@@ -286,7 +289,7 @@ export default function Financas() {
     payMutation.mutate({ id: payDebt.id, data: { ...data, intent_key: intentKeyFor(`pay:${payDebt.id}`, data) } });
   }
 
-  if (isLoading) {
+  if (read.status === 'loading') {
     return (
       <div className="praxis-page">
         <PraxisColumnsSkeleton />
@@ -294,28 +297,18 @@ export default function Financas() {
     );
   }
 
-  if (isError || !overview) {
+  if (read.status === 'error' || !overview) {
     return (
       <div className="praxis-page">
-        <PraxisEmptyState
-          title="Finanças não carregou"
-          description="A API não respondeu. Tenta de novo em instantes."
-        />
+        <PageHero title="Finanças" kicker="Dinheiro" kickerIcon={Wallet} />
+        <SectionLoadError what="as finanças" read={read} />
       </div>
     );
   }
 
   return (
     <div className="praxis-page space-y-8">
-      <section className="praxis-page-hero !p-4 sm:!p-6">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0 space-y-1">
-            <p className="praxis-kicker-row">
-              <Wallet className="h-4 w-4 shrink-0 opacity-90" aria-hidden />
-              <span>Dinheiro</span>
-            </p>
-            <h1 className="praxis-title text-2xl font-bold leading-[1.15] sm:text-4xl">Finanças</h1>
-          </div>
+      <PageHero title="Finanças" kicker="Dinheiro" kickerIcon={Wallet} action={(
           <div className="flex shrink-0 items-center gap-1.5">
             <Button
               type="button"
@@ -328,9 +321,9 @@ export default function Financas() {
             </Button>
             <HideMoneyButton hide={hide} />
           </div>
-        </div>
-      </section>
+      )} />
 
+      <StaleCopyNote read={read} />
       <FinanceTabs tab={tab} onChange={(id) => goTo({ aba: id })} />
 
       <div
@@ -338,7 +331,7 @@ export default function Financas() {
         role="tabpanel"
         aria-labelledby={financeTabId(tab)}
         tabIndex={0}
-        className="space-y-8 focus-visible:outline-none"
+        className="space-y-8 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
       >
       {tab === "resumo" ? (
       <>
@@ -367,7 +360,7 @@ export default function Financas() {
       </Card>
 
         <section aria-label="Carteira" className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-6">
-          <WalletHero overview={overview} hide={hide} />
+          <WalletHero onOrganize={() => goTo({ aba: "orcamento" })} overview={overview} hide={hide} />
           <div className="flex min-w-0 flex-col justify-between gap-4">
             {walletCards.length ? (
               <WalletCards cards={walletCards} money={money} />
@@ -376,7 +369,8 @@ export default function Financas() {
                 compact
                 icon={Wallet}
                 title="Nenhum cartão para mostrar"
-                description="Marque uma conta como do dia ou sincronize os bancos."
+                description="Consulte as contas e os saldos disponíveis."
+                actionLabel="Ver contas" onAction={() => goSection("contas")}
               />
             )}
             <WalletActions midasSync={overview.last_midas_sync} onUpdateBalance={openCaixaDialog} onDues={showDues} />
@@ -402,13 +396,13 @@ export default function Financas() {
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <p className="text-xs text-muted-foreground">Entradas (30d)</p>
-                      <p className="text-lg font-semibold tabular-nums text-foreground">
+                      <p className="praxis-stat-value">
                         <CoveredMoney view={coverage} value={insights?.inflow ?? 0} money={money} />
                       </p>
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground">Saídas (30d)</p>
-                      <p className="text-lg font-semibold tabular-nums text-foreground">
+                      <p className="praxis-stat-value">
                         <CoveredMoney view={coverage} value={insights?.outflow ?? 0} money={money} />
                       </p>
                     </div>
@@ -433,15 +427,11 @@ export default function Financas() {
                 </div>
 
                 {!topCategories.length ? (
-                  <div className="flex min-h-[140px] flex-1 items-center justify-center p-4 text-center">
-                    <p className="text-sm text-muted-foreground">
-                      {coverage.zeroIsReal
-                        ? "Nenhuma saída nos últimos 30 dias, com o extrato completo."
-                        : coverage.status === "loading"
-                          ? "Lendo o extrato."
-                          : "Sem extrato para montar as categorias deste recorte."}
-                    </p>
-                  </div>
+                  <SectionRead read={buildSectionRead([insightsQuery])} what="as categorias">
+                    <PraxisEmptyState compact
+                      title={coverage.zeroIsReal ? "Nenhuma saída nos últimos 30 dias" : "Sem extrato para este período"}
+                      actionLabel="Ver movimentações" onAction={() => goTo({ aba: "movimentacoes" })} />
+                  </SectionRead>
                 ) : (
                   <div className="space-y-2.5 pt-1">
                     {topCategories.map((cat) => (
@@ -463,30 +453,30 @@ export default function Financas() {
             <div className="grid gap-3 sm:grid-cols-2">
               <Card className="border-white/10 bg-white/[0.03]">
                 <CardContent className="space-y-1 p-4">
-                  <p className="text-xs text-muted-foreground">Carro</p>
-                  <p className="text-xl font-semibold tabular-nums">{money(overview.reserved_car)}</p>
+                  <p className="praxis-stat-label">Carro</p>
+                  <p className="praxis-stat-value">{money(overview.reserved_car)}</p>
                 </CardContent>
               </Card>
               <Card className="border-white/10 bg-white/[0.03]">
                 <CardContent className="space-y-1 p-4">
-                  <p className="text-xs text-muted-foreground">Viver</p>
-                  <p className="text-xl font-semibold tabular-nums">{money(overview.reserved_live)}</p>
+                  <p className="praxis-stat-label">Viver</p>
+                  <p className="praxis-stat-value">{money(overview.reserved_live)}</p>
                 </CardContent>
               </Card>
             </div>
           </section>
 
-          <BankShown entries={overview.bank_shown} money={money} />
+          <BankShown onRefresh={() => overviewQuery.refetch()} entries={overview.bank_shown} money={money} />
         </div>
       </>
       ) : null}
 
       {tab === "organizacao" ? (
         <>
-        <SectionShortcuts onGo={goSection} />
+        <SectionShortcuts section={section} onGo={goSection} />
 
         <div id={sectionDomId("contas")} className="scroll-mt-20">
-          <AccountsGrid accounts={overview.accounts} money={money} />
+          <AccountsGrid onRefresh={() => overviewQuery.refetch()} accounts={overview.accounts} money={money} />
         </div>
 
         <div id={sectionDomId("dividas")} className="scroll-mt-20 space-y-4">
@@ -527,7 +517,7 @@ export default function Financas() {
             </Card>
           ))}
           {!openDebts.length ? (
-            <PraxisEmptyState compact title="Nenhuma dívida em aberto" description="Quando entrar uma, ela aparece aqui com vencimento e botão de baixa." />
+            <PraxisEmptyState compact title="Nenhuma dívida em aberto" actionLabel="Atualizar dívidas" onAction={() => overviewQuery.refetch()} />
           ) : null}
           {cleanDebts.length ? (
             <p className="text-xs text-muted-foreground">
@@ -550,28 +540,28 @@ export default function Financas() {
             <Card className="border-white/10 bg-white/[0.03]">
               <CardContent className="space-y-1 p-4">
                 <p className="text-xs text-muted-foreground">Ainda resta</p>
-                <p className="text-xl font-semibold tabular-nums">{money(overview.installments_remaining)}</p>
+                <p className="praxis-stat-value">{money(overview.installments_remaining)}</p>
               </CardContent>
             </Card>
             <Card className="border-white/10 bg-white/[0.03]">
               <CardContent className="space-y-1 p-4">
                 <p className="text-xs text-muted-foreground">Pesa / mês</p>
-                <p className="text-xl font-semibold tabular-nums">{money(overview.installments_month)}</p>
+                <p className="praxis-stat-value">{money(overview.installments_month)}</p>
               </CardContent>
             </Card>
             <Card className="border-white/10 bg-white/[0.03]">
               <CardContent className="space-y-1 p-4">
                 <p className="text-xs text-muted-foreground">Última parcela</p>
-                <p className="text-xl font-semibold tabular-nums">
-                  {overview.installments_last ? formatDay(overview.installments_last) : "—"}
+                <p className="praxis-stat-value">
+                  {overview.installments_last ? formatDay(overview.installments_last) : "Sem data"}
                 </p>
               </CardContent>
             </Card>
           </div>
-          {!installments.length ? (
+          {installmentsRead.status === "error" ? <SectionLoadError what="as parcelas" read={installmentsRead} /> : installmentsRead.status === "loading" ? <PraxisListSkeleton rows={2} /> : !installments.length ? (
             <PraxisEmptyState
               title="Sem parcela em andamento"
-              description="Quando o Pierre ou um print entrar, a lista aparece aqui."
+              actionLabel="Atualizar parcelas" onAction={() => installmentsQuery.refetch()}
             />
           ) : (
             <div className="space-y-2">
@@ -615,6 +605,7 @@ export default function Financas() {
 
         <div id={sectionDomId("assinaturas")} className="scroll-mt-20 space-y-4">
         <SectionHeading title="Assinaturas" kicker={`${liveSubs.length} ativas`} />
+        {subscriptionsRead.status === "error" ? <SectionLoadError what="as assinaturas" read={subscriptionsRead} /> : subscriptionsRead.status === "loading" ? <PraxisListSkeleton rows={2} /> : (
         <div className="grid gap-6 lg:grid-cols-2">
           {[
             { title: "Trabalho", items: workSubs, total: overview.work_month },
@@ -622,6 +613,7 @@ export default function Financas() {
           ].map((block) => (
             <section key={block.title} className="space-y-3">
               <SectionHeading title={block.title} kicker={money(block.total)} />
+              {!block.items.length && <PraxisEmptyState compact title="Nenhuma assinatura nesta área" actionLabel="Atualizar assinaturas" onAction={() => subscriptionsQuery.refetch()} />}
               {block.items.map((sub) => (
                 <div
                   key={sub.id}
@@ -650,7 +642,7 @@ export default function Financas() {
               ))}
             </section>
           ))}
-        </div>
+        </div>)}
         </div>
 
         <div id={sectionDomId("orcamento")} className="scroll-mt-20">
@@ -664,7 +656,7 @@ export default function Financas() {
         </>
       ) : null}
 
-      {tab === "movimentacoes" ? <MovementsTab overview={overview} money={money} /> : null}
+      {tab === "movimentacoes" ? <MovementsTab overview={overview} money={money} onSpend={() => setSpendOpen(true)} /> : null}
       </div>
 
       <SpendSheet

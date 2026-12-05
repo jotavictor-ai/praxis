@@ -225,12 +225,12 @@ function BankCard({ card, money, active, onSelect, onUpdate, busy, className, pe
       </div>
       <div className="pointer-events-none relative">
         <div className="flex min-h-[18px] items-center gap-1.5">
-          <p className="text-[11px] font-medium" style={muted}>
+          <p className="praxis-stat-label" style={muted}>
             {card.amountLabel}
           </p>
           <SituationSeal situation={situation} />
         </div>
-        <p className="truncate font-display text-[1.65rem] font-semibold leading-tight tracking-[-0.02em] tabular-nums">
+        <p className="praxis-stat-value truncate">
           {money(card.amount)}
         </p>
         {billLine || limitLine ? (

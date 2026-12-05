@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { LogOut, X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -121,6 +121,38 @@ function NavLinkRow({ item, isActive, onClose, density = 'primary' }) {
 export default function Sidebar({ open, onClose, streakQuery }) {
   const location = useLocation();
   const { logout } = useAuth();
+  const closeRef = useRef(null);
+
+  useEffect(() => {
+    if (!open || !closeRef.current?.getClientRects().length) return undefined;
+    const trigger = document.activeElement;
+    const frame = requestAnimationFrame(() => closeRef.current?.focus({ preventScroll: true }));
+    return () => {
+      cancelAnimationFrame(frame);
+      trigger?.focus({ preventScroll: true });
+    };
+  }, [open]);
+
+  const handleMenuKey = (event) => {
+    if (!open || !closeRef.current?.getClientRects().length) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      onClose();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const controls = [...event.currentTarget.querySelectorAll('a[href], button:not(:disabled)')]
+      .filter((node) => node.getClientRects().length);
+    const first = controls[0];
+    const last = controls[controls.length - 1];
+    if (event.shiftKey && event.target === first) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && event.target === last) {
+      event.preventDefault();
+      first?.focus();
+    }
+  };
 
   const handleLogout = async () => {
     onClose?.();
@@ -147,14 +179,17 @@ export default function Sidebar({ open, onClose, streakQuery }) {
           type="button"
           className="fixed inset-0 z-40 bg-black/65 backdrop-blur-sm lg:hidden"
           onClick={onClose}
-          aria-label="Fechar menu"
+          aria-hidden="true"
+          tabIndex={-1}
         />
       ) : null}
 
       <aside
+        id="praxis-menu"
+        onKeyDown={handleMenuKey}
         className={cn(
           'fixed left-0 top-0 z-50 flex h-full w-72 flex-col border-r border-sidebar-border/80 bg-sidebar transition-transform duration-300 lg:translate-x-0',
-          open ? 'translate-x-0' : '-translate-x-full',
+          open ? 'translate-x-0' : 'hidden -translate-x-full lg:flex',
         )}
       >
         <div className="flex h-24 shrink-0 items-center justify-between border-b border-sidebar-border/70 px-5">
@@ -169,6 +204,7 @@ export default function Sidebar({ open, onClose, streakQuery }) {
             type="button"
             onClick={onClose}
             className="praxis-touch-target flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-white/[0.05] hover:text-foreground lg:hidden"
+            ref={closeRef}
             aria-label="Fechar menu"
           >
             <X className="h-5 w-5" />

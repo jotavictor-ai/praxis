@@ -1,7 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Check, ChevronDown, Timer, Pencil, AlertCircle, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { SectionRead } from '@/components/shared/SectionRead';
+import { PraxisEmptyState } from '@/components/layout/PraxisPage';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
@@ -60,9 +62,9 @@ const UPDATE_SOURCE_LABELS = {
   manual: 'manual',
 };
 
-function Timeline({ updates = [] }) {
+function Timeline({ updates = [], onNew }) {
   if (!updates.length) {
-    return <p className="text-xs text-muted-foreground/60">Ainda não há avanços registrados.</p>;
+    return <PraxisEmptyState compact title="Ainda não há avanços registrados." actionLabel="Escrever avanço" onAction={onNew} />;
   }
 
   return (
@@ -93,7 +95,7 @@ export default function ProjectDetailDialog({
   onSave,
   saving = false,
   updates = [],
-  updatesLoading = false,
+  updatesRead,
   onAddUpdate,
   addingUpdate = false,
   onCompleteNextStep,
@@ -115,6 +117,7 @@ export default function ProjectDetailDialog({
     shipped_note: '',
     notes: '',
   });
+  const updateInput = useRef(null);
   const [newUpdate, setNewUpdate] = useState('');
   const [showMore, setShowMore] = useState(false);
   const [showAllUpdates, setShowAllUpdates] = useState(false);
@@ -416,11 +419,9 @@ export default function ProjectDetailDialog({
           <section className="mt-6 space-y-4">
             <h3 className="text-sm font-semibold text-stone-100">Linha do tempo</h3>
 
-            {updatesLoading ? (
-              <p className="text-xs text-muted-foreground/60">Carregando histórico…</p>
-            ) : (
+            <SectionRead read={updatesRead} what="os avanços">
               <div>
-                <Timeline updates={showAllUpdates ? updates : updates.slice(0, RECENT_UPDATES)} />
+                <Timeline updates={showAllUpdates ? updates : updates.slice(0, RECENT_UPDATES)} onNew={() => updateInput.current?.focus()} />
                 {updates.length > RECENT_UPDATES ? (
                   <Button
                     type="button"
@@ -433,10 +434,11 @@ export default function ProjectDetailDialog({
                   </Button>
                 ) : null}
               </div>
-            )}
+            </SectionRead>
 
             <div className="flex gap-2">
               <Input
+                ref={updateInput}
                 value={newUpdate}
                 onChange={(event) => setNewUpdate(event.target.value)}
                 placeholder="Registrar um avanço curto…"

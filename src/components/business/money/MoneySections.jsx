@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { SectionHeader } from '@/components/layout/PraxisPage';
+import { PraxisEmptyState, SectionHeader } from '@/components/layout/PraxisPage';
 import { Button } from '@/components/ui/button';
 import { FOCUS_RING, PRESS, ROW_SURFACE } from '@/components/business/BusinessBits';
 import { categoryLabel } from '@/lib/business';
@@ -55,7 +55,7 @@ function ReceivableRow({ item, today, hidden, tone, onOpenDeal }) {
   );
 }
 
-function ReceivableGroup({ id, title, items, total, tone, empty, today, hidden, onOpenDeal, testId }) {
+function ReceivableGroup({ id, title, items, total, tone, empty, today, hidden, onOpenDeal, testId, onPreviousMonth }) {
   const [all, setAll] = useState(false);
   const shown = all ? items : items.slice(0, SHORT_LIST);
   return (
@@ -75,7 +75,7 @@ function ReceivableGroup({ id, title, items, total, tone, empty, today, hidden, 
           ))}
         </ul>
       ) : (
-        <p className="px-1 text-sm text-muted-foreground">{empty}</p>
+        <PraxisEmptyState compact title={empty} actionLabel="Ver mês anterior" onAction={onPreviousMonth} />
       )}
       {items.length > SHORT_LIST ? (
         <button type="button" className={cn('inline-flex min-h-10 items-center rounded-full px-2 text-xs font-medium text-muted-foreground hover:text-foreground', FOCUS_RING)} aria-expanded={all} onClick={() => setAll((v) => !v)}>
@@ -89,7 +89,7 @@ function ReceivableGroup({ id, title, items, total, tone, empty, today, hidden, 
 const sum = (list) => list.reduce((acc, item) => acc + (item.amount_cents || 0), 0);
 
 /** Atrasadas e a receber só aparecem quando existem; recebidas no mês sempre (é a resposta do mês). */
-export function ReceivablesSection({ groups, monthName, today, hidden, onOpenDeal }) {
+export function ReceivablesSection({ groups, monthName, today, hidden, onOpenDeal, onPreviousMonth }) {
   const blocks = [];
   if (groups.overdue.length) {
     blocks.push({ key: 'atrasadas', title: 'Atrasadas', items: groups.overdue, tone: 'overdue' });
@@ -111,6 +111,7 @@ export function ReceivablesSection({ groups, monthName, today, hidden, onOpenDea
             total={sum(block.items)}
             tone={block.tone}
             empty={block.empty}
+            onPreviousMonth={onPreviousMonth}
             today={today}
             hidden={hidden}
             onOpenDeal={onOpenDeal}
@@ -201,7 +202,7 @@ function CostCard({ cost, hidden, onAllocate }) {
   );
 }
 
-export function CostsSection({ costs, registered, hidden, onAllocate }) {
+export function CostsSection({ costs, registered, hidden, onAllocate, onPreviousMonth }) {
   return (
     <section id="dinheiro-custos" className="scroll-mt-20 space-y-3" aria-labelledby="dinheiro-custos-titulo">
       <SectionHeader title={<span id="dinheiro-custos-titulo">Custos do mês</span>} count={costs.length || undefined} />
@@ -212,7 +213,7 @@ export function CostsSection({ costs, registered, hidden, onAllocate }) {
           ))}
         </ul>
       ) : (
-        <p className="px-1 text-sm text-muted-foreground">{registered ? 'Nenhum custo pesa neste mês.' : 'Nenhum custo cadastrado.'}</p>
+        <PraxisEmptyState compact title={registered ? 'Nenhum custo pesa neste mês.' : 'Nenhum custo cadastrado.'} actionLabel="Consultar mês anterior" onAction={onPreviousMonth} />
       )}
     </section>
   );

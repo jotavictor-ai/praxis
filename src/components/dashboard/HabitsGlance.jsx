@@ -2,7 +2,7 @@ import React, { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, ChevronDown, ChevronRight, Clock, Flame, Minus, Pencil } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { SectionHeader } from '@/components/layout/PraxisPage';
+import { PraxisEmptyState, SectionHeader } from '@/components/layout/PraxisPage';
 import QuantLogSheet from '@/components/habits-tasks/QuantLogSheet';
 import SkipHabitSheet from '@/components/habits-tasks/SkipHabitSheet';
 import SinceHabitCard from '@/components/dashboard/SinceHabitCard';
@@ -363,12 +363,11 @@ export default function HabitsGlance({
         <SectionLoadError what="os hábitos" read={read} testId="habits-error" />
       ) : read?.status === 'loading' ? (
         <SectionLoading className="h-[150px]" label="Carregando os hábitos" />
+      ) : routines.length === 0 && !hasOthers ? (
+        <PraxisEmptyState compact title="Nenhum hábito para hoje."
+          action={<Button asChild variant="outline" className="rounded-full"><Link to="/habitos">Escolher hábitos</Link></Button>} />
       ) : (
       <div className="praxis-panel rounded-2xl py-0.5">
-        {routines.length === 0 && !hasOthers ? (
-          <p className="px-4 py-3 text-sm text-muted-foreground">Nenhum hábito para hoje.</p>
-        ) : null}
-
         {routines.map((routine) => {
           const startsOpen = routineStartsExpanded(routine.compound, clock);
           return (

@@ -21,7 +21,7 @@ function ageText(entry) {
  * "O banco mostrou": uma linha por conta e tipo de saldo, com quem mandou e de quando é.
  * A API já escolhe a leitura mais recente entre as origens; aqui nada é somado nem filtrado.
  */
-export default function BankShown({ entries, money }) {
+export default function BankShown({ entries, money, onRefresh }) {
   const list = Array.isArray(entries) ? entries : [];
   const stale = list.filter((entry) => entry.stale).length;
   return (
@@ -39,6 +39,7 @@ export default function BankShown({ entries, money }) {
       {!list.length ? (
         <PraxisEmptyState
           compact
+          actionLabel="Atualizar saldos" onAction={onRefresh}
           icon={Landmark}
           title="Nenhum banco mandou saldo ainda"
           description="Os saldos acima são os que foram informados à mão. Quando o banco responder, a leitura aparece aqui com a data."

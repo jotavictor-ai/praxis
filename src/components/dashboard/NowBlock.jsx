@@ -1,3 +1,4 @@
+import { PraxisEmptyState } from '@/components/layout/PraxisPage';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
@@ -40,50 +41,22 @@ export default function NowBlock({
   ) : null;
 
   if (!task) {
-      return (
-        <Card className="praxis-now-card praxis-tactile-card relative overflow-hidden border-amber-500/25 bg-[linear-gradient(135deg,rgba(245,158,11,0.10),hsl(var(--card)/0.92)_52%,rgba(245,158,11,0.03))]">
-                {/* Empty state: soft edge wash only — no big mid-card orb */}
-                <div
-                  className="pointer-events-none absolute -right-8 -top-10 h-36 w-36 bg-[radial-gradient(circle,rgba(245,158,11,0.08),transparent_70%)] opacity-70"
-                  aria-hidden
-                />
-                <CardContent className="relative p-5 sm:p-6">
-                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-amber-400">
-                    <span className="h-2 w-2 rounded-full bg-amber-400 shadow-[0_0_16px_rgba(245,158,11,0.7)]" aria-hidden />
-                    Agora
-                  </div>
-                <h2 className="praxis-title mt-4 max-w-3xl text-2xl font-semibold leading-tight tracking-[-0.045em] text-foreground sm:text-3xl">
-                  Nada urgente na fila.
-                </h2>
-                <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-                  Bom momento para capturar o que está na cabeça ou criar o próximo passo de forma consciente.
-                </p>
-
-                {staleBadge ? <div className="mt-3">{staleBadge}</div> : null}
-
-                <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                  <Button
-                    type="button"
-                    className="praxis-touch-target praxis-glow-ember w-full gap-2 rounded-full bg-amber-500 text-slate-950 hover:bg-amber-400 sm:w-auto"
-                    onClick={onAddTask}
-                  >
-                    <Plus className="h-4 w-4" /> Nova tarefa
-                  </Button>
-                </div>
-
-                <p className="mt-4 text-xs text-muted-foreground">
-                  Também dá para abrir o{' '}
-                  <Link to="/foco" className="font-medium text-amber-200/90 underline-offset-4 hover:text-amber-100 hover:underline">
-                    Modo foco
-                  </Link>{' '}
-                  ou registrar uma{' '}
-                  <Link to="/ideias?new=1" className="font-medium text-amber-200/90 underline-offset-4 hover:text-amber-100 hover:underline">
-                    ideia
-                  </Link>
-                  .
-                </p>
-              </CardContent>
-            </Card>
+    return (
+      <div className="space-y-2">
+        {staleBadge}
+        <PraxisEmptyState
+          compact
+          tone="gold"
+          title="Nada urgente na fila."
+          description={(
+            <>
+              Você pode <Link className="praxis-touch-target inline-flex items-center font-medium text-primary underline underline-offset-4" to="/foco">abrir o foco</Link>
+              {' ou '}<Link className="praxis-touch-target inline-flex items-center font-medium text-primary underline underline-offset-4" to="/ideias?new=1">anotar uma ideia</Link>.
+            </>
+          )}
+          action={<Button className="rounded-full" onClick={onAddTask}><Plus aria-hidden /> Nova tarefa</Button>}
+        />
+      </div>
     );
   }
 

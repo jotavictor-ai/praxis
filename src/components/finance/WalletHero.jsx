@@ -1,5 +1,6 @@
 import React from "react";
 import { CalendarClock, ChevronRight, Clock3, Eye, EyeOff, PencilLine, Plus } from "lucide-react";
+import { PraxisEmptyState } from "@/components/layout/PraxisPage";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -44,7 +45,7 @@ export function MidasChip({ sync, className }) {
 }
 
 /** Lista do que sai até o salário (popover a partir da linha "Compromissos até o salário"). */
-function CommitmentsList({ overview, money }) {
+function CommitmentsList({ overview, money, onOrganize }) {
   const items = overview.commitments_until_salary || [];
   const unknown = overview.commitments_unknown_day || [];
   return (
@@ -71,7 +72,7 @@ function CommitmentsList({ overview, money }) {
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted-foreground">Nada sai do caixa até o salário.</p>
+        <PraxisEmptyState compact title="Nada sai do caixa até o salário." actionLabel="Ver orçamento" onAction={onOrganize} />
       )}
       {unknown.length ? (
         <p className="rounded-xl bg-white/[0.04] px-3 py-2 text-xs leading-relaxed text-muted-foreground">
@@ -83,7 +84,7 @@ function CommitmentsList({ overview, money }) {
 }
 
 /** Topo da carteira: pode gastar até o salário em destaque; embaixo, compromissos, livre, caixa, reservado e faturas. */
-export function WalletHero({ overview, hide }) {
+export function WalletHero({ overview, hide, onOrganize }) {
   const { money } = hide;
   const bankStamp = fortalezaStamp(overview.bank_data_as_of);
   const hasSalary = Boolean(overview.next_salary_date);
@@ -100,7 +101,7 @@ export function WalletHero({ overview, hide }) {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-medium text-muted-foreground">
+              <h2 className="praxis-stat-label">
                 {hasSalary ? `Pode gastar até ${formatShortDay(overview.next_salary_date)}` : "Pode gastar"}
               </h2>
               {bankStamp ? (
@@ -112,7 +113,7 @@ export function WalletHero({ overview, hide }) {
                 </span>
               ) : null}
             </div>
-            <p className="font-display text-4xl font-semibold leading-none tracking-[-0.03em] tabular-nums sm:text-5xl">
+            <p className="praxis-stat-value">
               {money(safe)}
             </p>
             {hasSalary ? (
@@ -128,7 +129,7 @@ export function WalletHero({ overview, hide }) {
                   </button>
                 </PopoverTrigger>
                 <PopoverContent align="start" className="w-[min(22rem,calc(100vw-2rem))] rounded-xl p-4">
-                  <CommitmentsList overview={overview} money={money} />
+                  <CommitmentsList onOrganize={onOrganize} overview={overview} money={money} />
                 </PopoverContent>
               </Popover>
             ) : null}

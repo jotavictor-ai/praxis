@@ -65,7 +65,7 @@ export function NumberStrip({ items, hidden, compact = false, testId }) {
           >
             <dt
               className={cn(
-                'flex items-start gap-1 text-xs font-medium leading-4 text-muted-foreground',
+                'praxis-stat-label flex items-start gap-1',
                 compact ? 'min-h-8 xl:min-h-0' : 'min-h-8 lg:min-h-0',
               )}
             >
@@ -97,10 +97,7 @@ function NumberValue({ item, hidden, compact, missing }) {
   return (
     <>
       <span
-        className={cn(
-          'block font-semibold leading-tight tracking-tight text-stone-100',
-          compact ? 'text-lg' : 'text-xl sm:text-2xl',
-        )}
+        className="praxis-stat-value block text-stone-100"
       >
         {missing ? <NoData className={compact ? 'text-sm' : 'text-base'} /> : <Money cents={item.cents} hidden={hidden} />}
       </span>

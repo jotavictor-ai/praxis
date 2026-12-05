@@ -1,9 +1,12 @@
+import { buildSectionRead } from '@/lib/readState';
+import { SectionRead } from '@/components/shared/SectionRead';
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Layers } from 'lucide-react';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import { praxisApi } from '@/api/praxisClient';
+import { Button } from '@/components/ui/button';
 import { PageHero, PraxisEmptyState, PraxisListSkeleton } from '@/components/layout/PraxisPage';
 import ContinuityPriorityPanel from '@/components/projects/ContinuityPriorityPanel';
 import FrontsList from '@/components/projects/FrontsList';
@@ -16,10 +19,12 @@ export default function Projects() {
   const navigate = useNavigate();
   const [openProject, setOpenProject] = useState(null);
 
-  const { data: projects = [], isLoading: projectsLoading } = useQuery({
+  const projectsQuery = useQuery({
     queryKey: ['projects'],
     queryFn: () => praxisApi.projects.list(),
   });
+  const { data: projects = [] } = projectsQuery;
+  const read = buildSectionRead([projectsQuery]);
 
   const {
     data: guidance = null,
@@ -32,10 +37,7 @@ export default function Projects() {
     retry: 1,
   });
 
-  const {
-    data: updates = [],
-    isLoading: updatesLoading,
-  } = useQuery({
+  const updatesQuery = useQuery({
     queryKey: ['project-updates', openProject?.id],
     queryFn: () => praxisApi.projects.listUpdates(openProject.id),
     enabled: Boolean(openProject?.id),
@@ -218,6 +220,7 @@ export default function Projects() {
         kicker="Visão do momento"
         kickerIcon={Layers}
         title="Frentes"
+        action={<Button asChild variant="outline" className="rounded-full"><a href="#lista-frentes">Ver frentes</a></Button>}
         description="Veja o que vem primeiro e onde cada área ficou."
       />
 
@@ -229,21 +232,24 @@ export default function Projects() {
           onOpenProject={handleOpenFromGuidance}
         />
 
-        {projectsLoading ? (
-          <PraxisListSkeleton count={6} />
-        ) : projects.length === 0 ? (
-          <PraxisEmptyState
-            icon={Layers}
-            title="Nenhuma frente ainda"
-            description="Trabalho, faculdade e projetos aparecem aqui quando precisam de continuidade."
-          />
-        ) : (
-          <FrontsList
-            projects={projects}
-            guidance={guidance}
-            onOpenProject={setOpenProject}
-          />
-        )}
+        <div id="lista-frentes" className="scroll-mt-20 space-y-3">
+          <SectionRead read={read} what="as frentes" loading={<PraxisListSkeleton rows={6} />}>
+            {projects.length === 0 ? (
+              <PraxisEmptyState
+                icon={Layers}
+                title="Nenhuma frente ainda"
+                description="Suas frentes aparecem aqui quando forem cadastradas."
+                actionLabel="Atualizar frentes" onAction={() => projectsQuery.refetch()}
+              />
+            ) : (
+              <FrontsList
+                projects={projects}
+                guidance={guidance}
+                onOpenProject={setOpenProject}
+              />
+            )}
+          </SectionRead>
+        </div>
       </div>
 
       <ProjectDetailDialog
@@ -255,8 +261,8 @@ export default function Projects() {
         }}
         onSave={handleSaveDetail}
         saving={updateProject.isPending}
-        updates={updates}
-        updatesLoading={updatesLoading}
+        updates={updatesQuery.data || []}
+        updatesRead={buildSectionRead([updatesQuery])}
         onAddUpdate={handleAddUpdate}
         addingUpdate={addUpdate.isPending}
         onCompleteNextStep={handleCompleteNextStep}

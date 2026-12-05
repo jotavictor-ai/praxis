@@ -2,7 +2,7 @@ import React, { useRef, useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { praxisApi } from '@/api/praxisClient';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import PillTabs from '@/components/layout/PillTabs';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
@@ -19,7 +19,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { Plus, CheckCircle2, Circle, Flame, Eraser, Archive, ListTodo, GripVertical, SlidersHorizontal, BarChart3 } from 'lucide-react';
 import { PageHero, StatGrid, StatTile, PraxisEmptyState, SectionHeader } from '@/components/layout/PraxisPage';
 import { SectionLoadError, SectionLoading } from '@/components/shared/SectionRead';
-import { buildSectionRead } from '@/lib/readState';
+import { buildSectionRead, isReadable } from '@/lib/readState';
 import { cn } from '@/lib/utils';
 import TaskForm from '@/components/habits-tasks/TaskForm';
 import QuickTaskInput from '@/components/habits-tasks/QuickTaskInput';
@@ -102,22 +102,10 @@ import {
 } from '@/components/habits-tasks/TaskCardParts';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 
-/** Título de um destino curto: uma linha só, com as ações secundárias à direita. */
 function DestinationHeader({ title, icon: Icon, count, children }) {
   return (
-    <div className="flex min-h-11 items-center justify-between gap-2">
-      <div className="flex min-w-0 items-center gap-2.5">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-white/[0.04] shadow-[inset_0_0_0_1px_hsl(0_0%_100%/0.07)]">
-          <Icon className="h-4 w-4 text-primary" aria-hidden />
-        </span>
-        {/* No celular o nome já está no topo da tela; aqui ele só existe para leitor de tela. */}
-        <h2 className="praxis-title min-w-0 truncate text-xl font-semibold leading-tight max-lg:sr-only">{title}</h2>
-        <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-white/[0.06] px-2 font-mono text-xs font-medium tabular-nums text-secondary-foreground shadow-[inset_0_0_0_1px_hsl(0_0%_100%/0.06)]">
-          {count}
-        </span>
-      </div>
-      <div className="flex shrink-0 items-center gap-2">{children}</div>
-    </div>
+    <PageHero title={<><span>{title}</span> <span className="align-middle font-sans text-sm font-medium tabular-nums tracking-normal text-muted-foreground">{count}</span></>}
+      kicker="Rotina" kickerIcon={Icon} action={children} />
   );
 }
 
@@ -751,33 +739,10 @@ export default function HabitsTasks({ destination = null }) {
   );
 
   const areaChips = (
-    <div className="praxis-scroll-x flex w-full max-w-full items-center gap-2 py-1">
-      <button
-        onClick={() => setCategoryFilter('all')}
-        className={cn(
-          'shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors',
-          categoryFilter === 'all'
-            ? 'bg-primary text-primary-foreground shadow-lg shadow-primary/20'
-            : 'bg-secondary/55 text-muted-foreground hover:bg-secondary hover:text-foreground'
-        )}
-      >
-        Todos
-      </button>
-      {Object.entries(CATEGORIES).map(([key, cat]) => (
-        <button
-          key={key}
-          onClick={() => setCategoryFilter(key)}
-          className={cn(
-            'shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors',
-            categoryFilter === key
-              ? `${cat.color} ring-1 ring-current`
-              : 'bg-secondary/55 text-muted-foreground hover:bg-secondary hover:text-foreground'
-          )}
-        >
-          {cat.emoji} {cat.label}
-        </button>
-      ))}
-    </div>
+    <PillTabs label="Filtrar por área" value={categoryFilter} onChange={setCategoryFilter}
+      items={[{ id: 'all', label: 'Todos' }, ...Object.entries(CATEGORIES).map(([id, area]) => ({
+        id, label: `${area.emoji} ${area.label}`,
+      }))]} />
   );
 
   const taskListActions = (
@@ -828,21 +793,21 @@ export default function HabitsTasks({ destination = null }) {
   );
 
   return (
-    <div className={cn('praxis-page overflow-x-hidden', destination && 'praxis-page--tight')}>
+    <div className={cn('praxis-page', destination && 'praxis-page--tight')}>
       {!destination && lens !== 'board' && lens !== 'week' && (
         <PageHero
-        kicker="Hábitos e tarefas"
+        kicker="Rotina"
         kickerIcon={ListTodo}
-        title="Hábitos & Tarefas"
-        description="Hoje, semana ou atrasadas — arquive em lote o que não vale mais."
+        title="Hábitos e tarefas"
+        description="Veja o que está previsto e escolha por onde começar."
         action={(
-          <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap lg:justify-end">
-            <Button onClick={() => handleOpenCreateTask(null)} className="praxis-touch-target h-11 w-full rounded-full px-4 sm:w-auto">
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => handleOpenCreateTask(null)} className="praxis-touch-target h-11 rounded-full px-4">
               <Plus className="mr-1.5 h-4 w-4" /> Tarefa
             </Button>
             <Button
               onClick={() => { setEditingHabit(null); setShowHabitForm(true); }}
-              className="praxis-touch-target h-11 w-full rounded-full px-4 sm:w-auto"
+              className="praxis-touch-target h-11 rounded-full px-4"
               variant="outline"
             >
               <Plus className="mr-1.5 h-4 w-4" /> Hábito
@@ -850,27 +815,27 @@ export default function HabitsTasks({ destination = null }) {
           </div>
         )}
       >
-        <StatGrid className="sm:grid-cols-3 lg:grid-cols-3">
+        {isReadable(tasksRead) && isReadable(habitsRead) && <StatGrid className="grid-cols-3 sm:grid-cols-3">
           <StatTile label="Hoje" value={todayRadarCount} tone="cyan" />
           <StatTile label="Hábitos hoje" value={`${completedHabits}/${activeHabitsDueToday.length}`} />
           <StatTile
             label="Área"
-            value={categoryFilter === 'all' ? 'Todas' : (CATEGORIES[categoryFilter]?.label || '—')}
+            value={categoryFilter === 'all' ? 'Todas' : (CATEGORIES[categoryFilter]?.label || 'Outra')}
           />
-        </StatGrid>
+        </StatGrid>}
       </PageHero>
       )}
 
       {!destination && lens !== 'board' && lens !== 'week' && (
-        <section className="praxis-panel rounded-3xl p-3 sm:p-4 space-y-3">
+        <section className="praxis-panel rounded-2xl p-3 sm:p-4 space-y-3">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <Tabs value={view} onValueChange={handleViewChange}>
-              <TabsList className="praxis-scroll-x h-11 w-full max-w-full justify-start rounded-2xl bg-white/[0.03] p-1 flex-nowrap">
-                <TabsTrigger className="rounded-xl px-3 sm:px-4 shrink-0" value="all">Todos</TabsTrigger>
-                <TabsTrigger className="rounded-xl px-3 sm:px-4 shrink-0" value="tasks">Tarefas ({filteredTasks.length})</TabsTrigger>
-                <TabsTrigger className="rounded-xl px-3 sm:px-4 shrink-0" value="habits">Hábitos ({habits.length})</TabsTrigger>
-              </TabsList>
-            </Tabs>
+            <PillTabs label="Tipo de item" value={view} onChange={handleViewChange}
+              items={[
+                { id: 'all', label: 'Todos' },
+                { id: 'tasks', label: isReadable(tasksRead) ? `Tarefas (${filteredTasks.length})` : 'Tarefas' },
+                { id: 'habits', label: isReadable(habitsRead) ? `Hábitos (${habits.length})` : 'Hábitos' },
+              ]}
+            />
 
           </div>
 
@@ -880,34 +845,19 @@ export default function HabitsTasks({ destination = null }) {
 
       {lens === 'board' ? (
         <section className="min-w-0 space-y-3 pt-1">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3">
-              <h2 className="praxis-title text-2xl font-semibold tracking-tight text-foreground">
-                Tarefas
-              </h2>
-              <span className="text-sm font-normal text-muted-foreground tabular-nums">
-                ({boardTasksCount})
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <TaskLensSwitch value={lens} onChange={handleLensChange} />
-
-              <Button
-                onClick={() => handleOpenCreateTask(null)}
-                className="praxis-touch-target h-9 rounded-full px-3.5 text-xs font-medium"
-              >
-                <Plus className="mr-1 h-3.5 w-3.5" /> Tarefa
-              </Button>
-            </div>
-          </div>
+          <DestinationHeader title="Tarefas" count={isReadable(tasksRead) ? boardTasksCount : null} icon={ListTodo}>
+            <Button onClick={() => handleOpenCreateTask(null)} className="rounded-full">
+              <Plus className="size-4" aria-hidden /> Tarefa
+            </Button>
+          </DestinationHeader>
+          <TaskLensSwitch value={lens} onChange={handleLensChange} className="w-fit" />
 
           <QuickTaskInput
             onAdd={handleQuickAddTask}
             isPending={createTask.isPending}
           />
 
-          <TaskBoard
+          {tasksRead.status === 'error' ? <SectionLoadError what="as tarefas" read={tasksRead} /> : !isReadable(tasksRead) ? <SectionLoading className="h-48" label="Carregando as tarefas" /> : <TaskBoard
             tasks={tasks}
             today={today}
             onMoveTask={moveTaskOnBoard}
@@ -923,7 +873,7 @@ export default function HabitsTasks({ destination = null }) {
               else if (columnId === 'done') handleOpenCreateTask({ date: today, status: 'completed' });
               else handleOpenCreateTask(null);
             }}
-          />
+          />}
         </section>
       ) : (
         <div className="space-y-6">
@@ -931,13 +881,13 @@ export default function HabitsTasks({ destination = null }) {
         <div className={cn('grid gap-6', view === 'all' && lens === 'list' && 'xl:grid-cols-2 xl:items-start xl:gap-8')}>
         {(view === 'all' || view === 'tasks') && (
           <section className="min-w-0 space-y-3">
-            {destination ? (
+            {destination || lens === 'week' ? (
               <DestinationHeader
                 title="Tarefas"
                 icon={ListTodo}
-                count={lens === 'week' ? weekTasksCount : filteredTasks.length}
+                count={isReadable(tasksRead) ? (lens === 'week' ? weekTasksCount : filteredTasks.length) : null}
               >
-                {optionsToggle('Planejar', taskOptionsVisible)}
+                {destination ? optionsToggle('Planejar', taskOptionsVisible) : <Button className="rounded-full" onClick={() => handleOpenCreateTask(null)}><Plus aria-hidden /> Tarefa</Button>}
               </DestinationHeader>
             ) : (
               <SectionHeader
@@ -989,30 +939,11 @@ export default function HabitsTasks({ destination = null }) {
             {destination || weekStripOnTop ? null : weekStrip}
 
             {lens === 'list' && (
-              <div className="praxis-scroll-x flex gap-2 pb-1">
-                {TASK_SCOPE_CHIPS.map((chip) => (
-                  <button
-                    key={chip.id}
-                    type="button"
-                    aria-pressed={!listDay && taskScope === chip.id}
-                    onClick={() => handleTaskScopeChange(chip.id)}
-                    className={cn(
-                      'rounded-full px-3 py-1.5 text-xs font-medium transition-colors shrink-0',
-                      !listDay && taskScope === chip.id
-                        ? 'bg-primary/90 text-primary-foreground'
-                        : 'bg-secondary/55 text-muted-foreground hover:bg-secondary hover:text-foreground',
-                    )}
-                  >
-                    {chip.label}
-                    {chip.id === 'overdue' && countOpenOverdue(tasks, today) > 0
-                      ? ` (${countOpenOverdue(tasks, today)})`
-                      : ''}
-                    {chip.id === 'inbox' && countOpenInbox(tasks) > 0
-                      ? ` (${countOpenInbox(tasks)})`
-                      : ''}
-                  </button>
-                ))}
-              </div>
+              <PillTabs label="Período das tarefas" value={listDay ? null : taskScope} onChange={handleTaskScopeChange}
+                items={TASK_SCOPE_CHIPS.map(({ id, label }) => {
+                  const count = id === 'overdue' ? countOpenOverdue(tasks, today) : id === 'inbox' ? countOpenInbox(tasks) : 0;
+                  return { id, label: count ? `${label} (${count})` : label };
+                })} />
             )}
 
             {lens === 'list' && !listDay && overdueInScope > 0 && taskScope !== 'overdue' && (
@@ -1021,7 +952,11 @@ export default function HabitsTasks({ destination = null }) {
               </p>
             )}
 
-            {lens === 'week' ? (
+            {tasksRead.status === 'error' ? (
+              <SectionLoadError what="as tarefas" read={tasksRead} testId="tasks-page-error" />
+            ) : tasksRead.status === 'loading' ? (
+              <SectionLoading className="h-[180px]" label="Carregando as tarefas" />
+            ) : lens === 'week' ? (
               <TaskWeek
                 tasks={categoryTasks}
                 today={today}
@@ -1031,10 +966,6 @@ export default function HabitsTasks({ destination = null }) {
                 onEditTask={openTask}
                 onCreateTaskAt={(initialData) => handleOpenCreateTask(initialData)}
               />
-            ) : tasksRead.status === 'error' ? (
-              <SectionLoadError what="as tarefas" read={tasksRead} testId="tasks-page-error" />
-            ) : tasksRead.status === 'loading' ? (
-              <SectionLoading className="h-[180px]" label="Carregando as tarefas" />
             ) : filteredTasks.length === 0 && listDay ? (
               <PraxisEmptyState
                 icon={ListTodo}
@@ -1056,11 +987,15 @@ export default function HabitsTasks({ destination = null }) {
                     : taskScope === 'today' && overdueOpenTotal > 0
                     ? `Nada para hoje no calendário. Você tem ${overdueOpenTotal} atrasada${
                         overdueOpenTotal === 1 ? '' : 's'
-                      } — vale abrir esse filtro.`
+                      }.`
                     : 'Crie uma tarefa ou mude o filtro acima.'
                 }
                 action={
-                  taskScope === 'inbox' ? null : (
+                  taskScope === 'inbox' ? (
+                    <Button onClick={() => handleOpenCreateTask({ date: null, status: 'pending' })} className="rounded-full">
+                      <Plus className="mr-1.5 size-4" aria-hidden /> Adicionar à caixa
+                    </Button>
+                  ) : (
                     <>
                       {taskScope === 'today' && overdueOpenTotal > 0 && (
                         <Button
@@ -1286,9 +1221,11 @@ export default function HabitsTasks({ destination = null }) {
             ) : filteredHabits.length === 0 ? (
               <PraxisEmptyState
                 icon={Flame}
-                title="Nenhum hábito ainda"
-                description="Cadastre hábitos essenciais — simples ou organizados em rotinas."
-                action={(
+                title={habits.length ? 'Nenhum hábito nesta área' : 'Nenhum hábito ainda'}
+                description={habits.length ? 'Consulte os hábitos das outras áreas.' : 'Crie um hábito ou organize seus hábitos em uma rotina.'}
+                actionLabel="Ver todas as áreas"
+                onAction={() => setCategoryFilter('all')}
+                action={!habits.length && (
                   <Button
                     onClick={() => { setEditingHabit(null); setShowHabitForm(true); }}
                     className="rounded-full praxis-touch-target"

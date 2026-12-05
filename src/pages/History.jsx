@@ -1,9 +1,13 @@
 import React, { useState } from 'react';
+import { useReducedMotion } from 'framer-motion';
 import { useOutletContext } from 'react-router-dom';
 import { praxisApi } from '@/api/praxisClient';
 import { useQuery } from '@tanstack/react-query';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { SectionRead } from '@/components/shared/SectionRead';
+import { buildSectionRead } from '@/lib/readState';
+import PillTabs from '@/components/layout/PillTabs';
 import { format, subDays } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
@@ -17,12 +21,20 @@ import WeeklyProgress from '@/components/dashboard/WeeklyProgress';
 export default function History() {
   const [range, setRange] = useState('30');
   const { today } = useOutletContext();
+  const reduceMotion = useReducedMotion();
 
-  const { data: wellnessChecks = [] } = useQuery({ queryKey: ['wellnessAll'], queryFn: () => praxisApi.wellness.list() });
+  const wellnessChecksQuery = useQuery({ queryKey: ['wellnessAll'], queryFn: () => praxisApi.wellness.list() });
+  const { data: wellnessChecks = [] } = wellnessChecksQuery;
   const habitsQuery = useQuery({ queryKey: ['habitsAll'], queryFn: () => praxisApi.habits.list({ status: 'active' }) });
   const habits = habitsQuery.data || [];
-  const { data: habitLogs = [] } = useQuery({ queryKey: ['habitLogsAll'], queryFn: () => praxisApi.habitLogs.list() });
-  const { data: focusDays = [] } = useQuery({ queryKey: ['focusDaily', 'all'], queryFn: () => praxisApi.focus.daily() });
+  const habitLogsQuery = useQuery({ queryKey: ['habitLogsAll'], queryFn: () => praxisApi.habitLogs.list() });
+  const { data: habitLogs = [] } = habitLogsQuery;
+  const focusDaysQuery = useQuery({ queryKey: ['focusDaily', 'all'], queryFn: () => praxisApi.focus.daily() });
+  const { data: focusDays = [] } = focusDaysQuery;
+
+  const habitsRead = buildSectionRead([habitsQuery, habitLogsQuery]);
+  const focusRead = buildSectionRead([focusDaysQuery]);
+  const wellnessRead = buildSectionRead([wellnessChecksQuery]);
 
   const days = Number(range);
   const dateRange = Array.from({ length: days }, (_, i) => {
@@ -55,65 +67,64 @@ export default function History() {
   const totalSessions = focusDays.reduce((sum, day) => sum + day.sessions, 0);
   const bestHabitStreak = habitsQuery.data?.reduce((best, habit) => Math.max(best, habit.current_streak || 0), 0);
 
-  const chartTooltipStyle = { contentStyle: { background: 'hsl(240 5% 10%)', border: '1px solid hsl(240 4% 18%)', borderRadius: '8px', color: 'hsl(0 0% 95%)' } };
+  const chartTooltipStyle = { contentStyle: { background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '8px', color: 'hsl(var(--foreground))' } };
 
   return (
     <div className="praxis-page">
       <PageHero
         title="Histórico"
+        action={<Button asChild variant="outline" className="rounded-full"><a href="#graficos">Ver gráficos</a></Button>}
         description="Seus hábitos, foco e bem-estar ao longo do tempo."
       />
 
       <YearHeatmap today={today} bestHabitStreak={bestHabitStreak} />
 
-      <StatGrid className="mt-0 sm:grid-cols-3 lg:grid-cols-3">
+      <StatGrid className="mt-0 grid-cols-3 sm:grid-cols-3">
         <StatTile
-          align="center"
           icon={Timer}
           label="Tempo de foco total"
-          value={`${Math.round(totalFocusMinutes)}min`}
+          value={focusDaysQuery.data ? `${Math.round(totalFocusMinutes)} min` : '…'}
           valueClassName="tabular-nums"
         />
         <StatTile
-          align="center"
           icon={Zap}
           label="Sessões de foco"
-          value={String(totalSessions)}
+          value={focusDaysQuery.data ? String(totalSessions) : '…'}
           valueClassName="tabular-nums"
         />
         <StatTile
-          align="center"
           icon={Flame}
           label="Hábitos concluídos"
-          value={String(habitLogs.filter((l) => l.completed).length)}
+          value={habitLogsQuery.data ? String(habitLogs.filter((l) => l.completed).length) : '…'}
           valueClassName="tabular-nums"
         />
       </StatGrid>
 
-      <Tabs value={range} onValueChange={setRange}>
-        <TabsList aria-label="Período dos gráficos" className="h-auto rounded-full bg-secondary">
-          {['7', '30', '90'].map(n => <TabsTrigger key={n} value={n} className="min-h-11 rounded-full">{n} dias</TabsTrigger>)}
-        </TabsList>
-      </Tabs>
+      <div id="graficos" className="scroll-mt-20">
+        <PillTabs label="Período dos gráficos" value={range} onChange={setRange}
+        className="w-fit" items={['7', '30', '90'].map(id => ({ id, label: `${id} dias` }))} />
+      </div>
 
       <Card className="bg-card border-border">
         <CardHeader className="pb-2">
           <CardTitle className="text-base flex items-center gap-2"><Smile className="w-4 h-4 text-chart-4" />Bem-estar</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="h-64">
-            <ResponsiveContainer>
-              <LineChart data={wellnessData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(240 4% 18%)" />
-                <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'hsl(240 5% 55%)' }} interval="preserveStartEnd" />
-                <YAxis domain={[1, 5]} tick={{ fontSize: 11, fill: 'hsl(240 5% 55%)' }} />
-                <Tooltip {...chartTooltipStyle} />
-                <Line type="monotone" dataKey="mood" stroke="hsl(40 90% 60%)" name="Humor" strokeWidth={2} dot={false} connectNulls />
-                <Line type="monotone" dataKey="sleep" stroke="hsl(200 80% 60%)" name="Sono" strokeWidth={2} dot={false} connectNulls />
-                <Line type="monotone" dataKey="productivity" stroke="hsl(265 85% 65%)" name="Produtividade" strokeWidth={2} dot={false} connectNulls />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
+          <SectionRead read={wellnessRead} what="o bem-estar">
+            <div className="h-64">
+              <ResponsiveContainer>
+                <LineChart data={wellnessData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} interval="preserveStartEnd" />
+                  <YAxis domain={[1, 5]} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} />
+                  <Tooltip {...chartTooltipStyle} />
+                  <Line isAnimationActive={!reduceMotion} type="monotone" dataKey="mood" stroke="hsl(var(--primary))" name="Humor" strokeWidth={2} dot={false} connectNulls />
+                  <Line isAnimationActive={!reduceMotion} type="monotone" dataKey="sleep" stroke="hsl(var(--domain-sky))" name="Sono" strokeWidth={2} dot={false} connectNulls />
+                  <Line isAnimationActive={!reduceMotion} type="monotone" dataKey="productivity" stroke="hsl(var(--domain-wellness))" name="Produtividade" strokeWidth={2} dot={false} connectNulls />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </SectionRead>
         </CardContent>
       </Card>
 
@@ -122,17 +133,19 @@ export default function History() {
           <CardTitle className="text-base flex items-center gap-2"><Flame className="w-4 h-4 text-accent" />Taxa de Hábitos</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="h-48">
-            <ResponsiveContainer>
-              <BarChart data={habitData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(240 4% 18%)" />
-                <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'hsl(240 5% 55%)' }} interval="preserveStartEnd" />
-                <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: 'hsl(240 5% 55%)' }} />
-                <Tooltip {...chartTooltipStyle} />
-                <Bar dataKey="rate" fill="hsl(160 80% 50%)" name="Conclusão (%)" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <SectionRead read={habitsRead} what="os hábitos">
+            <div className="h-48">
+              <ResponsiveContainer>
+                <BarChart data={habitData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} interval="preserveStartEnd" />
+                  <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} />
+                  <Tooltip {...chartTooltipStyle} />
+                  <Bar isAnimationActive={!reduceMotion} dataKey="rate" fill="hsl(var(--domain-wellness))" name="Conclusão (%)" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </SectionRead>
         </CardContent>
       </Card>
 
@@ -141,24 +154,26 @@ export default function History() {
           <CardTitle className="text-base flex items-center gap-2"><Timer className="w-4 h-4 text-primary" />Sessões de Foco</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="h-48">
-            <ResponsiveContainer>
-              <BarChart data={focusData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(240 4% 18%)" />
-                <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'hsl(240 5% 55%)' }} interval="preserveStartEnd" />
-                <YAxis tick={{ fontSize: 11, fill: 'hsl(240 5% 55%)' }} />
-                <Tooltip {...chartTooltipStyle} />
-                <Bar dataKey="minutes" fill="hsl(265 85% 65%)" name="Minutos" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <SectionRead read={focusRead} what="as sessões de foco">
+            <div className="h-48">
+              <ResponsiveContainer>
+                <BarChart data={focusData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} interval="preserveStartEnd" />
+                  <YAxis tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} />
+                  <Tooltip {...chartTooltipStyle} />
+                  <Bar isAnimationActive={!reduceMotion} dataKey="minutes" fill="hsl(var(--domain-focus))" name="Minutos" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </SectionRead>
         </CardContent>
       </Card>
 
       <div className="space-y-6 pt-4 border-t border-border">
         <p className="text-sm font-medium text-muted-foreground">Extras (antes no Hoje)</p>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <WeeklyProgress habits={habits} habitLogs={habitLogs} />
+          <SectionRead read={habitsRead} what="o progresso da semana"><WeeklyProgress habits={habits} habitLogs={habitLogs} /></SectionRead>
           <CorrelationWidget />
         </div>
         <UpcomingPosts />

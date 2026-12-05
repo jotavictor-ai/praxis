@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Briefcase, Plus, Server, UserPlus, Wallet } from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
 import { Button } from '@/components/ui/button';
-import { PraxisEmptyState } from '@/components/layout/PraxisPage';
+import { PageHero, PraxisEmptyState } from '@/components/layout/PraxisPage';
 import { SectionLoadError, SectionLoading } from '@/components/shared/SectionRead';
 import { HideMoneyButton } from '@/components/finance/WalletHero';
 import BusinessTabs, { BUSINESS_PANEL_ID, businessTabId } from '@/components/business/BusinessTabs';
@@ -69,15 +69,15 @@ export default function Negocios() {
   const openClient = (client) => setPanel({ view: 'client', id: client.id, title: client.name });
   const newClient = () => setPanel({ view: 'newClient' });
   const newDeal = (preset = { stage: 'implantacao' }) => setPanel({ view: 'newDeal', preset });
-  const newOpportunity = () => newDeal({ stage: 'potencial' });
+  const newOpportunity = (stage = 'potencial') => newDeal({ stage });
 
   const readDependent = tab === 'visao' || tab === 'portfolio' || tab === 'oportunidades';
 
   let content = null;
   if (tab === 'dinheiro') {
-    content = <BusinessMoneyTab hidden={hide.hidden} onOpenDeal={openDeal} noReading={<PraxisEmptyState compact icon={Wallet} title="Sem leitura" description={MONEY_NO_READING} />} />;
+    content = <BusinessMoneyTab hidden={hide.hidden} onOpenDeal={openDeal} noReading={<PraxisEmptyState compact icon={Wallet} title="Sem leitura" description={MONEY_NO_READING} actionLabel="Cadastrar negócio" onAction={() => newDeal()} />} />;
   } else if (tab === 'infra') {
-    content = <InfraTab onOpenDeal={openDeal} empty={<PraxisEmptyState compact icon={Server} title="Sem leitura" description={INFRA_NO_READING} />} />;
+    content = <InfraTab onOpenDeal={openDeal} empty={(refresh) => <PraxisEmptyState compact icon={Server} title="Sem leitura" description={INFRA_NO_READING} actionLabel="Atualizar monitores" onAction={refresh} />} />;
   } else if (read.status === 'error') {
     content = <SectionLoadError what="os negócios" read={read} testId="negocios-erro" />;
   } else if (!readable) {
@@ -110,6 +110,7 @@ export default function Negocios() {
         onOpenDeal={openDeal}
         onOpenClient={openClient}
         onGoTab={goTab}
+        onNewDeal={newDeal}
       />
     );
   } else if (tab === 'portfolio') {
@@ -117,6 +118,7 @@ export default function Negocios() {
       <BusinessPortfolio
         overview={overview}
         otherClients={otherClients}
+        onNew={() => newDeal()}
         archiveOpen={archiveOpen}
         onToggleArchive={() => setArchiveOpen((value) => !value)}
         archiveRead={archiveRead}
@@ -134,20 +136,10 @@ export default function Negocios() {
 
   return (
     <div className="praxis-page space-y-6">
-      <section className="praxis-page-hero !p-4 sm:!p-6" data-testid="negocios-cabecalho">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-4">
-          <div className="min-w-0 flex-1 space-y-1">
-            <p className="praxis-kicker-row">
-              <Briefcase className="h-4 w-4 shrink-0 opacity-90" aria-hidden />
-              <span>Clientes e projetos</span>
-            </p>
-            <h1 className="praxis-title text-2xl font-bold leading-[1.15] sm:text-4xl">Negócios</h1>
-          </div>
-          {/* No celular: ocultar valores ao lado do título e as duas ações embaixo, lado a lado.
-              Se não couberem (tela estreita, barra de rolagem fixa, fonte de reserva mais larga),
-              a segunda desce e cada uma ocupa a linha: nunca passam da borda do cartão. */}
-          <HideMoneyButton hide={hide} className="order-2 sm:order-3" />
-          <div className="order-3 flex w-full flex-wrap items-center gap-2 sm:order-2 sm:w-auto sm:flex-nowrap">
+      <PageHero data-testid="negocios-cabecalho" title="Negócios" kicker="Clientes e projetos" kickerIcon={Briefcase}
+        accessory={<HideMoneyButton hide={hide} className="order-1 ml-auto sm:order-2" />}
+        action={(
+          <>
             <Button type="button" className="h-10 flex-auto gap-1.5 rounded-full px-3 font-semibold sm:flex-none sm:px-4" onClick={() => newDeal()}>
               <Plus className="h-4 w-4" aria-hidden />
               Novo negócio
@@ -156,9 +148,9 @@ export default function Negocios() {
               <UserPlus className="h-4 w-4" aria-hidden />
               Novo cliente
             </Button>
-          </div>
-        </div>
-      </section>
+          </>
+        )}
+      />
 
       <BusinessTabs tab={tab} onChange={goTab} />
 
@@ -168,7 +160,7 @@ export default function Negocios() {
         aria-labelledby={businessTabId(tab)}
         aria-busy={readDependent && !readable && read.status !== 'error' ? true : undefined}
         tabIndex={0}
-        className="focus-visible:outline-none"
+        className="rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
       >
         {content}
       </div>

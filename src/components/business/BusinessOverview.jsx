@@ -1,6 +1,6 @@
 import React from 'react';
 import { Server, Wallet } from 'lucide-react';
-import { SectionHeader } from '@/components/layout/PraxisPage';
+import { PraxisEmptyState, SectionHeader } from '@/components/layout/PraxisPage';
 import { opportunityColumns } from '@/lib/business';
 import { cn } from '@/lib/utils';
 import { ClientGroupHeader, DealCard, NoReadingBlock, OpportunityCard } from './BusinessBits';
@@ -40,12 +40,12 @@ function CountsStrip({ counts }) {
           data-testid={`numero-${item.key}`}
           data-highlight={item.highlight ? 'true' : 'false'}
         >
-          <dt className={cn('text-xs font-medium leading-tight', item.highlight ? 'text-domain-gold' : 'text-muted-foreground')}>
+          <dt className={cn('praxis-stat-label', item.highlight ? 'text-domain-gold' : 'text-muted-foreground')}>
             {item.label}
           </dt>
           <dd
             className={cn(
-              'mt-1.5 text-2xl font-semibold leading-none tabular-nums tracking-tight',
+              'praxis-stat-value mt-1.5',
               item.highlight ? 'text-domain-gold' : 'text-stone-100',
             )}
           >
@@ -57,11 +57,11 @@ function CountsStrip({ counts }) {
   );
 }
 
-function PortfolioPreview({ overview, onOpenDeal, onOpenClient }) {
+function PortfolioPreview({ overview, onOpenDeal, onOpenClient, onNewDeal }) {
   const groups = overview?.portfolio?.clients || [];
   const own = overview?.portfolio?.own || [];
   if (!groups.length && !own.length) {
-    return <p className="text-sm text-muted-foreground">Nenhum negócio no portfólio ainda.</p>;
+    return <PraxisEmptyState compact title="Nenhum negócio no portfólio ainda." actionLabel="Adicionar ao portfólio" onAction={() => onNewDeal()} />;
   }
   // Clientes numa grade própria (cada cliente com seus cartões) e Produtos próprios numa seção
   // abaixo, em grade: um grupo grande não estica a fileira dos clientes nem abre buraco embaixo deles.
@@ -96,7 +96,7 @@ function PortfolioPreview({ overview, onOpenDeal, onOpenClient }) {
   );
 }
 
-function OpportunitiesPreview({ overview, today, hidden, onOpenDeal }) {
+function OpportunitiesPreview({ overview, today, hidden, onOpenDeal, onNewDeal }) {
   const columns = opportunityColumns(overview);
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -113,7 +113,7 @@ function OpportunitiesPreview({ overview, today, hidden, onOpenDeal }) {
               ))}
             </div>
           ) : (
-            <p className="px-1 text-xs text-muted-foreground/60">Nada neste estágio.</p>
+            <PraxisEmptyState compact title="Nada neste estágio." actionLabel="Adicionar oportunidade" onAction={() => onNewDeal({ stage: column.stage })} />
           )}
         </div>
       ))}
@@ -121,7 +121,7 @@ function OpportunitiesPreview({ overview, today, hidden, onOpenDeal }) {
   );
 }
 
-export default function BusinessOverview({ overview, today, hidden, onOpenDeal, onOpenClient, onGoTab }) {
+export default function BusinessOverview({ overview, today, hidden, onOpenDeal, onOpenClient, onGoTab, onNewDeal }) {
   const counts = overview?.counts;
   return (
     <div className="space-y-8">
@@ -136,7 +136,7 @@ export default function BusinessOverview({ overview, today, hidden, onOpenDeal, 
             </button>
           }
         />
-        <PortfolioPreview overview={overview} onOpenDeal={onOpenDeal} onOpenClient={onOpenClient} />
+        <PortfolioPreview overview={overview} onOpenDeal={onOpenDeal} onOpenClient={onOpenClient} onNewDeal={onNewDeal} />
       </section>
 
       <section className="space-y-3" aria-labelledby="visao-oportunidades">
@@ -148,12 +148,12 @@ export default function BusinessOverview({ overview, today, hidden, onOpenDeal, 
             </button>
           }
         />
-        <OpportunitiesPreview overview={overview} today={today} hidden={hidden} onOpenDeal={onOpenDeal} />
+        <OpportunitiesPreview overview={overview} today={today} hidden={hidden} onOpenDeal={onOpenDeal} onNewDeal={onNewDeal} />
       </section>
 
       <section className="grid grid-cols-1 items-start gap-3 md:grid-cols-2" aria-label="Dinheiro e Infra">
-        <BusinessMoneyBlock hidden={hidden} onGoTab={onGoTab} noReading={<NoReadingBlock title="Dinheiro" sentence={MONEY_NO_READING} icon={Wallet} testId="visao-dinheiro" />} />
-        <InfraOverviewBlock onGoTab={onGoTab} onOpenDeal={onOpenDeal} empty={<NoReadingBlock title="Infra" sentence={INFRA_NO_READING} icon={Server} testId="visao-infra" />} />
+        <BusinessMoneyBlock hidden={hidden} onGoTab={onGoTab} noReading={<NoReadingBlock title="Dinheiro" sentence={MONEY_NO_READING} icon={Wallet} testId="visao-dinheiro" onOpen={() => onGoTab('dinheiro')} />} />
+        <InfraOverviewBlock onGoTab={onGoTab} onOpenDeal={onOpenDeal} empty={<NoReadingBlock title="Infra" sentence={INFRA_NO_READING} icon={Server} testId="visao-infra" onOpen={() => onGoTab('infra')} />} />
       </section>
 
       <ActivityBlock hidden={hidden} onOpenDeal={onOpenDeal} onOpenClient={onOpenClient} />

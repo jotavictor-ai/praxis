@@ -78,7 +78,7 @@ function SecondaryStrip({ summary, month, today, hidden }) {
           ) : null}
         </p>
         <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <Money cents={receivable.cents} hidden={hidden} className="text-lg font-semibold text-stone-100" />
+          <Money cents={receivable.cents} hidden={hidden} className="praxis-stat-value text-stone-100" />
           <span className="text-xs text-muted-foreground">{parcelas}</span>
         </p>
         {receivable.overdueCents > 0 ? (
@@ -95,7 +95,7 @@ function SecondaryStrip({ summary, month, today, hidden }) {
       <div className="min-w-0 rounded-2xl border border-white/[0.06] px-4 py-3" data-testid="dinheiro-pipeline">
         <p className="text-xs font-medium text-muted-foreground">Em negociação, estimado e não fechado</p>
         <p className="mt-1">
-          {pipeline.cents === null ? <NoData className="text-base" /> : <Money cents={pipeline.cents} hidden={hidden} className="text-lg font-semibold text-stone-100" />}
+          {pipeline.cents === null ? <NoData className="text-base" /> : <Money cents={pipeline.cents} hidden={hidden} className="praxis-stat-value text-stone-100" />}
         </p>
         {pipeline.note ? <p className="mt-0.5 text-xs text-stone-300/80">{pipeline.note}</p> : null}
       </div>
@@ -134,6 +134,7 @@ export default function BusinessMoneyTab({ hidden, onOpenDeal, noReading }) {
     setSearchParams(params);
   };
 
+  const previousMonth = () => pickMonth(shiftMonth(month, -1));
   const day = money.summary?.today || today;
   const groups = useMemo(() => groupReceivables(money.receivables, month, day), [money.receivables, month, day]);
   const costs = useMemo(() => monthCosts(money.costs), [money.costs]);
@@ -161,8 +162,8 @@ export default function BusinessMoneyTab({ hidden, onOpenDeal, noReading }) {
       </div>
 
       <div className={cn('space-y-8 transition-opacity duration-200', money.switching && 'opacity-60')}>
-        <ReceivablesSection groups={groups} monthName={monthName(month)} today={day} hidden={hidden} onOpenDeal={onOpenDeal} />
-        <CostsSection costs={costs} registered={money.costs.length} hidden={hidden} onAllocate={setAllocating} />
+        <ReceivablesSection onPreviousMonth={previousMonth} groups={groups} monthName={monthName(month)} today={day} hidden={hidden} onOpenDeal={onOpenDeal} />
+        <CostsSection onPreviousMonth={previousMonth} costs={costs} registered={money.costs.length} hidden={hidden} onAllocate={setAllocating} />
         <MarginsSection margins={money.summary.margins || []} allocated={allocated} own={own} hidden={hidden} onOpenDeal={onOpenDeal} />
         <ConcentrationSection entries={money.summary.concentration || []} hidden={hidden} />
       </div>
