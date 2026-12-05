@@ -207,7 +207,8 @@ export function initializeDatabase(db) {
     mood INTEGER DEFAULT 3,
     productivity INTEGER DEFAULT 3,
     note TEXT DEFAULT '',
-    created_date TEXT DEFAULT (datetime('now'))
+    created_date TEXT DEFAULT (datetime('now')),
+    water_ml INTEGER
   );
 
   CREATE TABLE IF NOT EXISTS focus_sessions (
@@ -321,6 +322,9 @@ for (const a of defaultAchievements) {
 }
 
   // Migrate + backfill
+  if (!db.pragma('table_info(wellness_checks)').some(column => column.name === 'water_ml')) {
+    db.exec('ALTER TABLE wellness_checks ADD COLUMN water_ml INTEGER');
+  }
   // Migrate: add category column to habits if missing
 const habitsCols = db.prepare("PRAGMA table_info(habits)").all().map(c => c.name);
 if (!habitsCols.includes('category')) {
@@ -523,6 +527,9 @@ if (!tasksCols2.includes('day_outcome_date')) {
 }
 if (!tasksCols2.includes('day_outcome_reason')) {
   db.exec('ALTER TABLE tasks ADD COLUMN day_outcome_reason TEXT');
+}
+if (!tasksCols2.includes('previous_decision_dates')) {
+  db.exec('ALTER TABLE tasks ADD COLUMN previous_decision_dates TEXT');
 }
 db.exec(`
   CREATE TABLE IF NOT EXISTS task_checklist_items (

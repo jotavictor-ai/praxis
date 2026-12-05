@@ -1,4 +1,5 @@
 import { FOCUS_FIELDS } from '../domains/phase3.js';
+import { focusStats } from '../focusStats.js';
 
 /** Tabela `focus_sessions` existente; mesmas consultas da rota antiga (oráculo focus.bcbadad.js). */
 export function sqliteFocusSessions(db) {
@@ -12,14 +13,9 @@ export function sqliteFocusSessions(db) {
       return db.prepare(`${sql} ORDER BY created_date DESC LIMIT ?`).all(...params, limit);
     },
     async stats({ since, limit }) {
-      return db.prepare(`
-        SELECT task_id, COALESCE(MAX(task_title), '(sem tarefa)') AS task_title,
-               SUM(duration_seconds) AS total_seconds, COUNT(*) AS sessions
-        FROM focus_sessions
-        WHERE created_date >= ?
-        GROUP BY task_id, task_title
-        ORDER BY total_seconds DESC
-        LIMIT ?`).all(since, limit);
+      const rows = db.prepare(`SELECT id, date, created_date, task_id, task_title, duration_seconds + 0 AS duration_seconds
+        FROM focus_sessions WHERE created_date >= ?`).all(since);
+      return focusStats(rows, limit);
     },
     async create(row) {
       db.prepare(`INSERT INTO focus_sessions (${columns()}) VALUES (${FOCUS_FIELDS.map(() => '?').join(', ')})`).run(...FOCUS_FIELDS.map((field) => row[field]));

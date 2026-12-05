@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { asyncRoute } from '../lib/asyncRoute.js';
+import { isDateKey } from '../lib/dayStreak.js';
 
 /**
  * Focus sessions — mounted at /api/focus (includes /stats).
@@ -15,7 +16,20 @@ export function createFocusRouter({ focus }) {
   }));
 
   router.post('/', asyncRoute(async (req, res) => {
-    res.status(201).json(await focus.create(req.body));
+    try {
+      res.status(201).json(await focus.create(req.body));
+    } catch (error) {
+      if (error.status !== 400) throw error;
+      res.status(400).json({ error: error.message });
+    }
+  }));
+
+  router.get('/daily', asyncRoute(async (req, res) => {
+    const { date } = req.query;
+    if (date !== undefined && !isDateKey(date)) {
+      return res.status(400).json({ error: 'Informe a data no formato AAAA-MM-DD.' });
+    }
+    res.json(await focus.daily(date));
   }));
 
   // GET /api/focus/stats?days=30

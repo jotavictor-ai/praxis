@@ -1,5 +1,8 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { praxisApi } from '@/api/praxisClient';
+import { useFortalezaToday } from '@/hooks/useFortalezaToday';
 import { MotionConfig } from 'framer-motion';
 import Sidebar from './Sidebar';
 import MobileBottomNav from './MobileBottomNav';
@@ -21,6 +24,8 @@ export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const location = useLocation();
   const isLogin = location.pathname === '/login';
+  const today = useFortalezaToday();
+  const streakQuery = useQuery({ queryKey: ['dayStreak', today], queryFn: praxisApi.insights.dayStreak, staleTime: 60_000 });
 
   useEffect(() => {
     document.title = 'Praxis';
@@ -39,10 +44,10 @@ export default function AppLayout() {
       <div className="praxis-app min-h-screen bg-background relative">
         <PraxisLevelUpListener />
         <ParticleBackground />
-        <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+        <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} streakQuery={streakQuery} />
 
         <div className="lg:pl-72 relative z-10">
-          {!isLogin ? <MobileTopBar onOpenMenu={() => setSidebarOpen(true)} /> : null}
+          {!isLogin ? <MobileTopBar onOpenMenu={() => setSidebarOpen(true)} streakQuery={streakQuery} /> : null}
           <main
             className={
               isLogin
@@ -54,7 +59,7 @@ export default function AppLayout() {
             {/* Troca de aba: só o conteúdo entra em fade de opacidade; menu e topo ficam parados. */}
             <div key={location.pathname} className="praxis-route-fade">
               <Suspense fallback={<RouteSkeleton pathname={location.pathname} />}>
-                <Outlet />
+                <Outlet context={{ streakQuery, today }} />
               </Suspense>
             </div>
           </main>

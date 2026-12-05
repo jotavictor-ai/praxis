@@ -6,6 +6,7 @@ import { businessApiModule } from './businessApi';
 import { infraApiModule } from './infraApi';
 import { businessMoneyApiModule } from './businessMoneyApi';
 import { kindFromStatus } from '@/lib/apiFailure';
+import { queryClientInstance } from '@/lib/query-client';
 import { isSessionLost, markSessionLost } from '@/lib/sessionGate';
 import { activeAccount, isForeignResponse, readOfflineEntry, reportAccountChanged, writeOfflineEntry } from '@/lib/accountScope';
 
@@ -176,6 +177,14 @@ async function request(path, options = {}) {
       const body = await res.json().catch(() => ({}));
       throw failedResponse(res, body, path, requestId);
     }
+    if (!isGet) {
+      const routineChanged = /^\/api\/(tasks|habits|habit-logs|rituals|goals|ideas|projects)(\/|$)/.test(path);
+      if (routineChanged) queryClientInstance.invalidateQueries({ queryKey: ['dayStreak'] });
+      if (routineChanged || /^\/api\/(focus|wellness)(\/|$)/.test(path)) {
+        queryClientInstance.invalidateQueries({ queryKey: ['yearMap'] });
+      }
+      if (path === '/api/focus') queryClientInstance.invalidateQueries({ queryKey: ['focusDaily'] });
+    }
     if (res.status === 204) return null;
     const data = await res.json();
     if (isGet && isCacheable(path)) {
@@ -283,6 +292,7 @@ export const praxisApi = {
 
   // Focus Sessions
   focus: {
+    daily: (date) => request(`/api/focus/daily${date ? '?date=' + encodeURIComponent(date) : ''}`),
     list: (params = {}) => {
       const query = new URLSearchParams(params).toString();
       return request(`/api/focus${query ? '?' + query : ''}`);
@@ -380,6 +390,8 @@ export const praxisApi = {
 
   // Insights
   insights: {
+    dayStreak: () => request('/api/insights/day-streak'),
+    yearMap: () => request('/api/insights/year-map'),
     bestHours: () => request('/api/insights/best-hours'),
     correlation: (days = 60) => request(`/api/insights/correlation?days=${days}`),
     weekly: (weekStart) =>

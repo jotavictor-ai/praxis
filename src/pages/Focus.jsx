@@ -161,9 +161,9 @@ export default function Focus() {
     queryFn: () => praxisApi.tasks.list({ status: 'pending' }),
   });
 
-  const { data: todaySessions = [] } = useQuery({
-    queryKey: ['todayFocus', today],
-    queryFn: () => praxisApi.focus.list({ date: today }),
+  const { data: focusDays = [] } = useQuery({
+    queryKey: ['focusDaily', today],
+    queryFn: () => praxisApi.focus.daily(today),
   });
 
   const { data: focusStats = [] } = useQuery({
@@ -230,7 +230,6 @@ export default function Focus() {
   const saveSessionMutation = useMutation({
     mutationFn: (data) => praxisApi.focus.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['todayFocus'] });
       queryClient.invalidateQueries({ queryKey: ['focusStats'] });
       queryClient.invalidateQueries({ queryKey: ['weeklyInsights'] });
     },
@@ -345,14 +344,13 @@ export default function Focus() {
         task_title: taskToFinish?.title || 'Sessão livre',
         date: fortalezaDateKey(),
         duration_seconds: totalSeconds,
+      }, {
+        onSuccess: () => {
+          setPostSession({ task: taskToFinish, focusSeconds: totalSeconds, cycles });
+          setPostSessionOpen(true);
+        },
+        onError: error => toast.error('A sessão não foi salva', { description: error.message }),
       });
-
-      setPostSession({
-        task: taskToFinish,
-        focusSeconds: totalSeconds,
-        cycles,
-      });
-      setPostSessionOpen(true);
     } else if (sessionStart && totalSeconds === 0) {
       toast('Sessão descartada', { description: 'Menos de 1 segundo de foco — nada foi salvo.' });
     }
@@ -506,10 +504,8 @@ export default function Focus() {
   const topFocusStats = focusStats.filter((s) => s.task_id).slice(0, 5);
   const phaseKey = isBreak ? 'break' : isPaused ? 'paused' : 'focus';
 
-  const todayFocusMinutes = useMemo(
-    () => Math.round(todaySessions.reduce((sum, s) => sum + (s.duration_seconds || 0), 0) / 60),
-    [todaySessions],
-  );
+  const todayFocusMinutes = Math.round((focusDays[0]?.total_seconds || 0) / 60);
+  const todaySessionCount = focusDays[0]?.sessions || 0;
 
   const dismissPostSession = () => {
     setPostSessionOpen(false);
@@ -527,7 +523,7 @@ export default function Focus() {
         {!inSession && (
           <StatGrid className="sm:grid-cols-3">
             <StatTile label="Minutos hoje" value={`${todayFocusMinutes} min`} tone="amber" valueClassName="tabular-nums" />
-            <StatTile label="Sessões hoje" value={String(todaySessions.length)} valueClassName="tabular-nums" />
+            <StatTile label="Sessões hoje" value={String(todaySessionCount)} valueClassName="tabular-nums" />
             <StatTile
               label="Tarefas (30 dias)"
               value={String(focusStats.filter((s) => s.task_id).length)}
@@ -838,7 +834,7 @@ export default function Focus() {
               tone="amber"
               valueClassName="tabular-nums"
             />
-            <StatTile label="Sessões hoje" value={String(todaySessions.length)} valueClassName="tabular-nums" />
+            <StatTile label="Sessões hoje" value={String(todaySessionCount)} valueClassName="tabular-nums" />
           </StatGrid>
         </div>
       )}

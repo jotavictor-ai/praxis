@@ -5631,6 +5631,14 @@
           "defaultSql": null,
           "pkPosition": 0,
           "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "previous_decision_dates",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
         }
       ],
       "indexes": [
@@ -6002,6 +6010,14 @@
           "sqlType": "TEXT",
           "nullable": true,
           "defaultSql": "datetime('now')",
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "water_ml",
+          "sqlType": "INTEGER",
+          "nullable": true,
+          "defaultSql": null,
           "pkPosition": 0,
           "targetEncoding": "preserve_value_and_null_semantics"
         }

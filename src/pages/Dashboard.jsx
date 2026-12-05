@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import { praxisApi } from "@/api/praxisClient";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import DayStrip from "@/components/dashboard/DayStrip";
@@ -31,9 +31,8 @@ import { markDashboardRevealed, shouldRevealDashboard } from "@/lib/dashboardRev
 import TaskForm from "@/components/habits-tasks/TaskForm";
 import HabitForm from "@/components/habits-tasks/HabitForm";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { fortalezaDateKey, buildSnooze15Update, buildSnoozeTomorrowUpdate } from "@/lib/dates";
+import { buildSnooze15Update, buildSnoozeTomorrowUpdate } from "@/lib/dates";
 import { planNowTasks } from "@/lib/nowTask";
-import { computeDayLeft } from "@/lib/dayLeft";
 import { useTimeOfDay } from "@/hooks/useTimeOfDay";
 import { useMinWidth } from "@/hooks/useMinWidth";
 import { buildSectionRead, isReadable } from "@/lib/readState";
@@ -53,7 +52,7 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
-  const today = fortalezaDateKey();
+  const { today, streakQuery } = useOutletContext();
   const { greeting, clock } = useTimeOfDay();
   // Duas colunas a partir de 1280: tarefas à esquerda, hábitos e ferramentas à direita.
   const twoColumns = useMinWidth(1280);
@@ -315,23 +314,11 @@ export default function Dashboard() {
     [standaloneHabits, today],
   );
 
-  const essentialHabits = React.useMemo(
-    () => [
-      ...standaloneHabitsDueToday,
-      ...compoundHabits.flatMap((compound) =>
-        (compound.children || []).filter((habit) => isHabitDueOnDate(habit, today))
-      ),
-    ],
-    [compoundHabits, standaloneHabitsDueToday, today],
-  );
-
-  const dayLeft = computeDayLeft({ tasks, habits: essentialHabits, habitLogs, today });
-
   // Lista vazia só quer dizer "nada para hoje" quando a leitura deu certo.
   const tasksRead = buildSectionRead([tasksQuery]);
   // Sem os registros do dia não dá para dizer o que está feito: a seção inteira espera.
   const habitsRead = buildSectionRead([habitsQuery, habitLogsQuery]);
-  const dayCountKnown = isReadable(tasksRead) && isReadable(habitsRead);
+  const dayCountKnown = streakQuery.data?.date === today && isReadable(tasksRead) && isReadable(habitsRead);
 
   const handleSnooze15 = (task) => {
     const data = buildSnooze15Update(task, today);
@@ -396,8 +383,9 @@ export default function Dashboard() {
               greeting={greeting}
               clock={clock}
               userName={settings?.full_name}
-              left={dayLeft.left}
-              total={dayLeft.total}
+              left={streakQuery.data?.today_left}
+              total={streakQuery.data?.today_total}
+              dayClosed={streakQuery.data?.today_closed}
               unknown={!dayCountKnown}
             />
           </div>

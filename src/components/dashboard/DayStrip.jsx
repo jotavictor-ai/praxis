@@ -12,11 +12,11 @@ const RING_C = 2 * Math.PI * RING_R;
  * Fechado = feito, não rolou ou não hoje.
  */
 /** `unknown`: tarefas ou hábitos não foram lidos; zero ali seria mentira. */
-export default function DayStrip({ greeting, clock, userName, left = 0, total = 0, unknown = false }) {
+export default function DayStrip({ greeting, clock, userName, left = 0, total = 0, dayClosed, unknown = false }) {
   const dateStr = format(fortalezaDisplayDate(), 'EEE d MMM', { locale: ptBR });
   const firstName = userName ? String(userName).split(' ')[0] : '';
   const closedRatio = !unknown && total > 0 ? (total - left) / total : 0;
-  const dayClosed = !unknown && total > 0 && left === 0;
+  const empty = !unknown && total === 0;
 
   return (
     <section
@@ -38,10 +38,10 @@ export default function DayStrip({ greeting, clock, userName, left = 0, total = 
       <div
         className="flex shrink-0 items-center gap-2.5"
         role="img"
-        aria-label={unknown ? 'Contagem do dia indisponível' : dayClosed ? 'Dia fechado' : `Faltam ${left} pra fechar o dia`}
+        aria-label={unknown ? 'Contagem do dia indisponível' : empty ? 'Nada previsto para hoje' : dayClosed ? 'Dia fechado' : `${left === 1 ? 'Falta' : 'Faltam'} ${left} pra fechar o dia`}
       >
         <span className="text-right text-xs leading-tight text-muted-foreground" aria-hidden>
-          {unknown ? '' : dayClosed ? 'dia fechado' : 'faltam'}
+          {unknown ? '' : empty ? 'dia livre' : dayClosed ? 'dia fechado' : left === 1 ? 'falta' : 'faltam'}
         </span>
         <span className="relative flex h-12 w-12 items-center justify-center" aria-hidden>
           <svg className="h-12 w-12 -rotate-90" viewBox="0 0 48 48">

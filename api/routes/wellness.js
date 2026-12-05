@@ -16,6 +16,10 @@ export function createWellnessRouter({ wellness }) {
 
   router.post('/', asyncRoute(async (req, res) => {
     if (!req.body.date) return res.status(400).json({ error: 'date required' });
+    const water = req.body.water_ml;
+    if (water != null && (!Number.isSafeInteger(water) || water < 0)) {
+      return res.status(400).json({ error: 'Informe a água em mililitros inteiros, a partir de zero.' });
+    }
     const { created, row } = await wellness.upsert(req.body);
     res.status(created ? 201 : 200).json(row);
   }));

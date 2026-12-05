@@ -33,7 +33,7 @@ async function fixture(kind) {
 }
 
 const focus = (id, extra = {}) => ({ id, task_id: null, task_title: null, date: '2026-11-10', duration_seconds: 60, created_date: '2026-11-10 10:00:00', ...extra });
-const check = (id, extra = {}) => ({ id, date: '2026-11-10', sleep_hours: 7, sleep_quality: 3, mood: 3, productivity: 3, note: '', created_date: '2026-11-10 10:00:00', ...extra });
+const check = (id, extra = {}) => ({ id, date: '2026-11-10', sleep_hours: 7, sleep_quality: 3, mood: 3, productivity: 3, note: '', created_date: '2026-11-10 10:00:00', water_ml: null, ...extra });
 
 async function legacyFocus(s) {
   // Empates de carimbo, NULL e linhas de várias tarefas, como um banco antigo pode ter.

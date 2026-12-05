@@ -64,16 +64,19 @@ const tick = (clock, seconds, step) => () => { clock.advance(seconds); return st
 const FOCUS_SCRIPT = [
   ['GET', ''], ['GET', `?date=${daysAgo(3).toISOString().slice(0, 10)}`], ['GET', '?date='], ['GET', '?date=nope'],
   ['GET', '?date=a&date=b'], ['GET', '?date[x]=1'], ['GET', `?date[]=${daysAgo(0).toISOString().slice(0, 10)}`],
-  ['POST', '', {}],
+  // Paridade das escritas válidas sob o contrato atual. Os limites divergentes têm prova HTTP própria.
+  ['POST', '', { duration_seconds: 1, date: '2026-11-10' }],
   ['POST', '', { task_id: 't1', task_title: 'Tarefa 1', date: '2026-11-10', duration_seconds: 1500 }],
-  tick(focusClock, 1, ['POST', '', { task_id: 't1', task_title: 'Tarefa 1', duration_seconds: '120' }]),
-  ['POST', '', { task_id: 5, task_title: '', duration_seconds: 0 }],
-  ['POST', '', { task_id: '', date: 20261110, duration_seconds: [60] }],
-  tick(focusClock, 2, ['POST', '', { task_id: ['t9'], task_title: 'Ação 😀', duration_seconds: ' 42 ' }]),
-  ['POST', '', []],
-  ['POST', '', { task_title: true }], ['POST', '', { duration_seconds: [1, 2] }], ['POST', '', { task_id: {} }],
-  ['POST', '', { task_id: [] }], ['POST', '', { date: { a: 1 }, task_id: { b: 2 } }], ['POST', '', '"x"', true],
-  tick(focusClock, 1, ['POST', '', { task_id: 't22', duration_seconds: 86400 }]),
+  tick(focusClock, 1, ['POST', '', { task_id: 't1', task_title: 'Tarefa 1', date: '2026-11-10', duration_seconds: 120 }]),
+  ['POST', '', { task_id: 5, task_title: '', date: '2026-11-10', duration_seconds: 1 }],
+  ['POST', '', { task_id: '', date: '2026-11-10', duration_seconds: 60 }],
+  tick(focusClock, 2, ['POST', '', { task_id: ['t9'], task_title: 'Ação 😀', date: '2026-11-10', duration_seconds: 42 }]),
+  ['POST', '', { task_title: true, duration_seconds: 1 }], ['POST', '', { task_title: [1, 2], duration_seconds: 1 }],
+  ['POST', '', { task_id: {}, duration_seconds: 1 }], ['POST', '', { task_id: [], duration_seconds: 1 }],
+  ['POST', '', { task_id: { b: 2 }, duration_seconds: 1 }], ['POST', '', '"x"', true],
+  // Isola a soma de 24 h dos 40 dias móveis do banco antigo.
+  tick(focusClock, 1, ['POST', '', { task_id: 't22', date: '2000-01-01', duration_seconds: 43200 }]),
+  ['POST', '', { task_id: 't22', date: '2000-01-01', duration_seconds: 43200 }],
   ['GET', ''], ['GET', '?date=2026-11-10'],
   ['GET', '/stats'], ['GET', '/stats?days=7'], ['GET', '/stats?days=0'], ['GET', '/stats?days=-1'], ['GET', '/stats?days=-0.5'],
   ['GET', '/stats?days=1.5'], ['GET', '/stats?days=abc'], ['GET', '/stats?days=1e3'], ['GET', '/stats?days=a&days=b'],
@@ -135,9 +138,31 @@ test('foco e bem-estar: diferenças intencionais viram erro explícito, sem grav
     const f = await makeParityApp(kind, plain(focusSetup)); t.after(f.dispose);
     const w = await makeParityApp(kind, plain(wellnessSetup)); t.after(w.dispose);
     const now = [...await runParityScript(f, focusSteps), ...await runParityScript(w, wellnessSteps)];
-    for (const i of [0, 1, 2, 4, 5]) { assert.equal(now[i].status, 500, `${kind} passo ${i}`); assert.match(now[i].body, /sqlite_coercion_unsupported/, `${kind} passo ${i}`); }
+    for (const i of [0, 1, 2]) { assert.equal(now[i].status, 400, `${kind} passo ${i}`); assert.match(now[i].body, /número inteiro/, `${kind} passo ${i}`); }
+    for (const i of [4, 5]) { assert.equal(now[i].status, 500, `${kind} passo ${i}`); assert.match(now[i].body, /sqlite_coercion_unsupported/, `${kind} passo ${i}`); }
     assert.equal(now[3].body, '[]', `${kind}: nenhuma sessão gravada`);
     assert.equal(now[6].body, '[]', `${kind}: nenhum registro de bem-estar gravado`);
+  }
+});
+
+test('foco: as entradas antigas que mudaram de contrato retornam 400 sem criar sessão', async t => {
+  t.mock.method(console, 'error', () => {});
+  const bodies = [
+    {}, { task_id: 't1', task_title: 'Tarefa 1', duration_seconds: '120' },
+    { task_id: 5, task_title: '', duration_seconds: 0 }, { task_id: '', date: 20261110, duration_seconds: [60] },
+    { task_id: ['t9'], task_title: 'Ação 😀', duration_seconds: ' 42 ' }, [],
+    { task_title: true }, { duration_seconds: [1, 2] }, { task_id: {} }, { task_id: [] },
+    { date: { a: 1 }, task_id: { b: 2 } }, { task_id: 't22', duration_seconds: 86400 },
+  ];
+  for (const kind of parityEngines()) {
+    const app = await makeParityApp(kind, { ...focusSetup, seed: [] });
+    t.after(app.dispose);
+    const results = await runParityScript(app, [...bodies.map(body => ['POST', '', body]), ['GET', '']]);
+    for (const result of results.slice(0, -1)) {
+      assert.equal(result.status, 400, kind);
+      assert.match(result.body, /número inteiro/, kind);
+    }
+    assert.equal(results.at(-1).body, '[]', kind);
   }
 });
 

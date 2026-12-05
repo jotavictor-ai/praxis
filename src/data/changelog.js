@@ -8,6 +8,16 @@
  */
 export const changelog = [
   {
+    id: '2026-12-sequencia',
+    date: '2026-12-05',
+    title: 'Sequência do dia e mapa do ano',
+    items: [
+      'A sequência aparece no topo. Toque nela para ver seus marcos.',
+      'O Histórico ganhou um mapa do ano para hábitos, foco e bem-estar.',
+      'O foco tem limite de 24 horas por dia.',
+    ],
+  },
+  {
     id: '2026-12-02-negocios-receita',
     date: '2026-12-02',
     title: 'Negócios: receita recorrente e atividade',

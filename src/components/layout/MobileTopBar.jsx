@@ -2,6 +2,7 @@ import React from 'react';
 import { useLocation } from 'react-router-dom';
 import { Menu } from 'lucide-react';
 import PraxisBrand from '@/components/brand/PraxisBrand';
+import DayStreakPill from './DayStreakPill';
 
 const ROUTE_TITLES = [
   { prefix: '/habitos-tarefas', title: 'Hábitos e tarefas' },
@@ -29,12 +30,12 @@ function titleForPath(pathname) {
   return match?.title ?? 'Praxis';
 }
 
-export default function MobileTopBar({ onOpenMenu }) {
+export default function MobileTopBar({ onOpenMenu, streakQuery }) {
   const { pathname } = useLocation();
   const title = titleForPath(pathname);
 
   return (
-    <header className="relative flex h-14 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur-xl pt-[env(safe-area-inset-top)] lg:hidden">
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur-xl pt-[env(safe-area-inset-top)] lg:hidden">
       <button
         type="button"
         onClick={onOpenMenu}
@@ -45,6 +46,7 @@ export default function MobileTopBar({ onOpenMenu }) {
       </button>
       <PraxisBrand compact markClassName="h-8 w-8 rounded-lg" />
       <h1 className="praxis-title truncate text-lg font-semibold">{title}</h1>
+      <DayStreakPill query={streakQuery} className="ml-auto" />
     </header>
   );
 }

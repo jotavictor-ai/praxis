@@ -1,6 +1,7 @@
 import { StorageError } from '../contract.js';
 import { originalId } from '../schema.mjs';
 import { compareSqlite } from '../sqliteOrder.js';
+import { MAX_DAY_SECONDS, sumFocusDays } from '../../lib/focusLimits.js';
 
 /**
  * Leitura dos insights no Firestore, só leitura, nas coleções `users/{uid}/<camelCase(tabela)>` com o
@@ -62,11 +63,24 @@ export function firestoreInsightsRead(userDoc, transaction) {
   const inWeek = (row, from, to) => (!isNull(row.date) && between(row.date, from, to)) || (!isNull(row.completed_date) && between(row.completed_date, from, to));
   const openTask = (row) => notIn(row.status, CLOSED) && ne(row.category, 'ideias');
 
+  async function focusDays(from, to) {
+    const days = new Map();
+    for (const { row } of await rows(range('focusSessions', 'date', from, to))) {
+      const value = row.duration_seconds ?? 0;
+      if (typeof value !== 'number' || !Number.isFinite(value)) throw new StorageError('sqlite_coercion_unsupported');
+      const day = days.get(row.date) || { date: row.date, sessions: 0, total_seconds: 0 };
+      day.sessions++;
+      day.total_seconds = Math.min(MAX_DAY_SECONDS, day.total_seconds + Math.max(0, value));
+      days.set(row.date, day);
+    }
+    return [...days.values()].sort((a, b) => compareSqlite(a.date, b.date));
+  }
+
   return {
     // --- best-hours / correlação ---
     async focusSessionsSince(cutoff) {
       const found = await rows(col('focusSessions').where('created_date', '>=', cutoff));
-      return order(found, [[(r) => r.created_date, desc]]).map(({ row }) => pick(row, ['created_date', 'duration_seconds']));
+      return order(found, [[(r) => r.created_date, desc]]).map(({ row }) => pick(row, ['date', 'created_date', 'duration_seconds']));
     },
     async wellnessSince(from) {
       const found = await rows(col('wellnessChecks').where('date', '>=', from));
@@ -106,21 +120,11 @@ export function firestoreInsightsRead(userDoc, transaction) {
       }
       return [...days.values()].sort((a, b) => compareSqlite(a.day, b.day));
     },
-    async focusTotals(from, to) {
-      const found = await rows(range('focusSessions', 'date', from, to));
-      let total = 0;
-      for (const { row } of found) {
-        const value = row.duration_seconds;
-        if (isNull(value)) continue;
-        // SUM do SQLite trata texto como número parcial e vira REAL: fora do subconjunto provado.
-        if (typeof value !== 'number' || !Number.isFinite(value)) throw new StorageError('sqlite_coercion_unsupported');
-        total += value;
-      }
-      return { sessions: found.length, total_seconds: total };
-    },
+    focusDays,
+    async focusTotals(from, to) { return sumFocusDays(await focusDays(from, to)); },
     async wellnessBetween(from, to) {
       const found = await rows(range('wellnessChecks', 'date', from, to));
-      return order(found, []).map(({ row }) => pick(row, ['date', 'sleep_hours', 'sleep_quality', 'mood', 'productivity']));
+      return order(found, []).map(({ row }) => pick(row, ['date', 'sleep_hours', 'sleep_quality', 'mood', 'productivity', 'water_ml']));
     },
     async ideaCounts(from, to) {
       const ideas = (await rows(col('tasks').where('category', '==', 'ideias'))).map(({ row }) => row);

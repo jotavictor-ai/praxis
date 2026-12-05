@@ -13,6 +13,14 @@ export function createInsightsRouter({ insights, getLocalDateString }) {
   if (!insights) throw new TypeError('createInsightsRouter: informe o serviço insights');
   const router = Router();
 
+  router.get('/day-streak', asyncRoute(async (req, res) => {
+    res.json(await insights.dayStreak());
+  }));
+
+  router.get('/year-map', asyncRoute(async (req, res) => {
+    res.json(await insights.yearMap());
+  }));
+
   router.get('/best-hours', asyncRoute(async (req, res) => {
     try {
       res.json(await insights.bestHours());

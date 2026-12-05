@@ -183,11 +183,11 @@ function FinanceCard() {
 function FocusCard({ today, focusGoalMinutes }) {
   const weekStart = weekRange(today).start;
   const query = useQuery({
-    queryKey: ['todayFocus', today],
-    queryFn: () => praxisApi.focus.list({ date: today }),
+    queryKey: ['focusDaily', today],
+    queryFn: () => praxisApi.focus.daily(today),
     ...LIGHT,
   });
-  const { data: sessions, isLoading } = query;
+  const { data: days, isLoading } = query;
   const read = toolRead(query);
   const goalOn = Number(focusGoalMinutes) > 0;
   const { data: week } = useQuery({
@@ -197,13 +197,12 @@ function FocusCard({ today, focusGoalMinutes }) {
     staleTime: 2 * 60 * 1000,
     retry: 1,
   });
-  const minutes = Math.round(
-    (Array.isArray(sessions) ? sessions : []).reduce((acc, s) => acc + (Number(s.duration_seconds) || 0), 0) / 60,
-  );
+  const minutes = Math.round((days?.[0]?.total_seconds || 0) / 60);
   const goal = goalOn && week
     ? focusWeeklyGoalView({
         goalMinutes: focusGoalMinutes,
         doneMinutes: week.victories?.focus_minutes,
+        todayMinutes: minutes,
         weekStart,
         today,
       })

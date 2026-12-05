@@ -38,3 +38,42 @@ test('authentication, legacy and receipts are not silently omitted',()=>{
 test('manifest stores schema metadata, never table rows',()=>{
  for(const t of manifest().tables){assert.equal(Object.hasOwn(t,'rows'),false);assert.equal(Object.hasOwn(t,'data'),false);assert.equal(Object.hasOwn(t,'values'),false);}
 });
+
+test('a água opcional do check-in tem a mesma coluna nos dois motores e no manifesto', async () => {
+  const { WELLNESS_FIELDS } = await import('../storage/domains/phase3.js');
+  const { createTestDb } = await import('../test-support/helpers.mjs');
+  const { initializeDatabase } = await import('../lib/dbInit.js');
+  const row = manifest().tables.find(table => table.table === 'wellness_checks');
+  const db = createTestDb();
+  try {
+    assert.deepEqual(row.columns.map(column => column.name), WELLNESS_FIELDS);
+    assert.deepEqual(db.pragma('table_info(wellness_checks)').map(column => column.name), WELLNESS_FIELDS);
+    const water = row.columns.find(column => column.name === 'water_ml');
+    assert.equal(water.sqlType, 'INTEGER');
+    assert.equal(water.nullable, true);
+    db.exec("INSERT INTO wellness_checks (id, date, sleep_hours) VALUES ('anterior', '2026-01-01', 6.5)");
+    db.exec('ALTER TABLE wellness_checks DROP COLUMN water_ml');
+    initializeDatabase(db);
+    initializeDatabase(db);
+    assert.deepEqual(db.prepare("SELECT water_ml, sleep_hours FROM wellness_checks WHERE id = 'anterior'").get(), { water_ml: null, sleep_hours: 6.5 });
+  } finally { db.close(); }
+});
+
+test('o histórico de decisões entra na tarefa existente e sobrevive a uma segunda inicialização', async () => {
+  const { createTestDb } = await import('../test-support/helpers.mjs');
+  const { initializeDatabase } = await import('../lib/dbInit.js');
+  const { TASK_ROW_FIELDS } = await import('../storage/contract.js');
+  const columns = manifest().tables.find(table => table.table === 'tasks').columns;
+  assert.deepEqual(columns.map(column => column.name).sort(), [...TASK_ROW_FIELDS].sort());
+  const db = createTestDb();
+  try {
+    db.exec("INSERT INTO tasks (id, title, day_outcome_date) VALUES ('anterior', 'Leitura', '2026-12-01')");
+    db.exec('ALTER TABLE tasks DROP COLUMN previous_decision_dates');
+    initializeDatabase(db);
+    assert.equal(db.prepare('SELECT previous_decision_dates FROM tasks').pluck().get(), null);
+    db.exec("UPDATE tasks SET previous_decision_dates = '2026-12-01'");
+    initializeDatabase(db);
+    assert.deepEqual(db.prepare('SELECT previous_decision_dates, day_outcome_date FROM tasks').get(),
+      { previous_decision_dates: '2026-12-01', day_outcome_date: '2026-12-01' });
+  } finally { db.close(); }
+});

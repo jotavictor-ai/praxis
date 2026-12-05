@@ -8,7 +8,7 @@ export const TASK_DEFAULTS = Object.freeze({
   calendar_event_id: null, recurrence: 'none', recurrence_days: '[]', recurrence_parent_id: null,
   goal_id: null, source: 'manual', duration_minutes: null, completed_date: null, completed_at: null,
   sort_order: null, idea_status: null, source_idea_id: null, day_outcome: null,
-  day_outcome_date: null, day_outcome_reason: null,
+  day_outcome_date: null, day_outcome_reason: null, previous_decision_dates: null,
 });
 const NUMERIC = new Set(['duration_minutes', 'sort_order']);
 export const TASK_FIELDS = Object.freeze(['id', 'title', ...Object.keys(TASK_DEFAULTS), 'created_date', 'updated_date']);
@@ -69,7 +69,7 @@ export function taskQuery(input = {}) {
  */
 export const TASK_ROW_FIELDS = Object.freeze(['id', 'title', 'description', 'date', 'time', 'status', 'priority', 'category', 'goal_id', 'source',
   'duration_minutes', 'calendar_event_id', 'sort_order', 'completed_date', 'completed_at', 'created_date', 'updated_date', 'recurrence',
-  'recurrence_days', 'recurrence_parent_id', 'idea_status', 'source_idea_id', 'day_outcome', 'day_outcome_date', 'day_outcome_reason']);
+  'recurrence_days', 'recurrence_parent_id', 'idea_status', 'source_idea_id', 'day_outcome', 'day_outcome_date', 'day_outcome_reason', 'previous_decision_dates']);
 /** DEFAULT de cada coluna da tabela (lib/dbInit.js); `created_date`/`updated_date` = `datetime('now')`. */
 export const TASK_TABLE_DEFAULTS = Object.freeze({ description: '', status: 'pending', priority: 'medium', category: 'pessoal', source: 'manual', recurrence: 'none', recurrence_days: '[]' });
 /** Linha completa de tarefa como o INSERT com colunas omitidas gravaria. */
@@ -86,6 +86,7 @@ export function rowToken(value) {
 /** Linha completa já com a afinidade aplicada pelo serviço (todas as colunas, na ordem da tabela). */
 export function fullTask(input) {
   const clean = values(input);
+  clean.previous_decision_dates ??= null;
   for (const field of TASK_ROW_FIELDS) if (!Object.hasOwn(clean, field)) throw new StorageError('incomplete_task');
   return Object.fromEntries(TASK_ROW_FIELDS.map((field) => [field, clean[field]]));
 }

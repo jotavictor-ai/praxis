@@ -10,6 +10,9 @@
  */
 import { buildWeeklyInsights } from '../../lib/weeklyInsights.js';
 import { buildAvoidanceInsights } from '../../lib/avoidanceInsights.js';
+import { fortalezaDay, routineDays, summarizeStreak } from '../../lib/dayStreak.js';
+import { buildYearMap } from '../../lib/yearMap.js';
+import { cappedFocusRows } from '../../lib/focusLimits.js';
 
 export function createInsightsService({ storage, now = () => new Date() }) {
   if (!storage?.insightsRead || typeof storage.transaction !== 'function') throw new TypeError('insights service requires storage');
@@ -18,7 +21,7 @@ export function createInsightsService({ storage, now = () => new Date() }) {
   async function bestHours() {
     const thirtyDaysAgo = new Date(now());
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-    const sessions = await storage.insightsRead.focusSessionsSince(thirtyDaysAgo.toISOString());
+    const sessions = cappedFocusRows(await storage.insightsRead.focusSessionsSince(thirtyDaysAgo.toISOString()));
 
     if (sessions.length < 3) {
       return {
@@ -35,9 +38,9 @@ export function createInsightsService({ storage, now = () => new Date() }) {
       if (isNaN(d.getTime())) continue;
       const hour = d.getHours();
       if (!hourMap[hour]) {
-        hourMap[hour] = { hour, total_minutes: 0, sessions: 0 };
+        hourMap[hour] = { hour, total_seconds: 0, sessions: 0 };
       }
-      hourMap[hour].total_minutes += Math.round((session.duration_seconds || 0) / 60);
+      hourMap[hour].total_seconds += session.duration_seconds || 0;
       hourMap[hour].sessions += 1;
     }
 
@@ -45,7 +48,7 @@ export function createInsightsService({ storage, now = () => new Date() }) {
       .map((h) => ({
         hour: h.hour,
         label: String(h.hour).padStart(2, '0') + ':00',
-        total_minutes: h.total_minutes,
+        total_minutes: Math.round(h.total_seconds / 60),
         sessions: h.sessions,
       }))
       .sort((a, b) => b.total_minutes - a.total_minutes);
@@ -146,5 +149,13 @@ export function createInsightsService({ storage, now = () => new Date() }) {
   const weekly = (weekStart, today) => snapshot((read) => buildWeeklyInsights(read, weekStart, { today }));
   const avoidance = (today) => snapshot((read) => buildAvoidanceInsights(read, today));
 
-  return Object.freeze({ bestHours, correlation, weekly, avoidance });
+  const dayStreak = () => storage.transaction(async tx => {
+    const today = fortalezaDay(now());
+    const [tasks, habits, habitLogs] = await Promise.all([
+      tx.tasks.all(), tx.habits.list(), tx.habitLogs.list({ to: today }),
+    ]);
+    return summarizeStreak(routineDays({ tasks, habits, habitLogs, today }));
+  });
+  const yearMap = () => storage.transaction(tx => buildYearMap(tx, fortalezaDay(now())));
+  return Object.freeze({ bestHours, correlation, weekly, avoidance, dayStreak, yearMap });
 }

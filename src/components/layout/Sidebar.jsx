@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/AuthContext';
 import { primaryNavItems, secondaryNavItems, filterSecondaryNav } from '@/lib/praxisNav';
 import PraxisBrand from '@/components/brand/PraxisBrand';
+import DayStreakPill from './DayStreakPill';
 import { prefetchHandlers } from '@/lib/routePrefetch';
 
 function AvatarRing({ progress, level }) {
@@ -117,7 +118,7 @@ function NavLinkRow({ item, isActive, onClose, density = 'primary' }) {
   );
 }
 
-export default function Sidebar({ open, onClose }) {
+export default function Sidebar({ open, onClose, streakQuery }) {
   const location = useLocation();
   const { logout } = useAuth();
 
@@ -159,9 +160,11 @@ export default function Sidebar({ open, onClose }) {
         <div className="flex h-24 shrink-0 items-center justify-between border-b border-sidebar-border/70 px-5">
           <PraxisBrand
             tagline="Menos plano. Mais prática."
-            taglineClassName="text-sidebar-foreground/35 tracking-[0.13em]"
+            taglineClassName="whitespace-normal text-balance leading-snug text-sidebar-foreground/55 tracking-[0.06em]"
             nameClassName="text-sidebar-foreground"
+            className="min-w-0"
           />
+          <DayStreakPill query={streakQuery} className="ml-2 hidden lg:inline-flex" />
           <button
             type="button"
             onClick={onClose}

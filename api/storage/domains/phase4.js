@@ -185,7 +185,7 @@ export const INSIGHTS_READ_METHODS = Object.freeze({
   // /api/insights/best-hours e /correlation
   focusSessionsSince: 1, wellnessSince: 1,
   // /api/insights/weekly
-  completedTasksOfWeek: 2, stalePendingTasks: 1, activeHabits: 0, habitLogs: 2, taskDayCounts: 2, focusTotals: 2,
+  completedTasksOfWeek: 2, stalePendingTasks: 1, activeHabits: 0, habitLogs: 2, taskDayCounts: 2, focusTotals: 2, focusDays: 2,
   wellnessBetween: 2, ideaCounts: 2, promissoras: 0, projectNames: 0, projectUpdatesBetween: 2, completedTasksForHistory: 2,
   // /api/insights/avoidance
   overdueTasks: 1, floatingTasks: 1, staleIdeas: 1, closedHabitIds: 1, skippedHabitIds: 1, skippedHabitCounts: 2,

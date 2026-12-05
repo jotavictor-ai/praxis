@@ -28,6 +28,7 @@ import { CHECKLIST_FIELDS } from '../../storage/domains/phase3.js';
 import { maxSqlite } from '../../storage/sqliteOrder.js';
 import { bindPositional, sqliteLimit } from '../../storage/sqliteSemantics.js';
 import { GOAL_NOT_FOUND } from '../../lib/goalLinks.js';
+import { preserveDecisionDates } from '../../lib/dayStreak.js';
 import { enrichCategory as defaultEnrichCategory } from '../../lib/categories.js';
 import { bindRow, nextSort, shifted, sqlStamp, unsupported } from './affinity.js';
 import { planXp, applyXp } from './xp.js';
@@ -535,7 +536,8 @@ export function createTasksService({
         // Keep open status (pending / in_progress); only move date forward
         const keep = existing.status === 'in_progress' ? 'in_progress' : 'pending';
         const values = bindRow([['date', 'TEXT'], ['status', 'TEXT'], ['day_outcome_date', 'TEXT'], ['day_outcome_reason', 'TEXT'], ['id', 'TEXT']], [tomorrow, keep, today, reason, id]);
-        const fields = { date: values.date, status: values.status, day_outcome: 'not_today', day_outcome_date: values.day_outcome_date, day_outcome_reason: values.day_outcome_reason, updated_date: sqlStamp(now()) };
+        const fields = { date: values.date, status: values.status, day_outcome: 'not_today', day_outcome_date: values.day_outcome_date,
+          day_outcome_reason: values.day_outcome_reason, previous_decision_dates: preserveDecisionDates(existing, today), updated_date: sqlStamp(now()) };
         const task = { ...existing, ...fields };
 
         const queue = queueIntents();

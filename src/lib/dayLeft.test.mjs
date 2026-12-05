@@ -27,7 +27,7 @@ test('faltam N = tarefas abertas de hoje + hábitos folha abertos', () => {
   assert.equal(result.openTasks, 2);
   assert.equal(result.openHabits, 2);
   assert.equal(result.left, 4);
-  assert.equal(result.total, 7);
+  assert.equal(result.total, 9); // As duas decisões de não fazer também entram no total.
   // Bate com os contadores dos cards Tarefas (abertas de hoje) e Hábitos (abertos).
   assert.equal(
     result.left,

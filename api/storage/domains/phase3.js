@@ -93,7 +93,7 @@ function statsQuery(input) {
 }
 
 // ---- Bem-estar: tabela `wellness_checks`, coleção users/{uid}/wellnessChecks ----
-export const WELLNESS_COLUMNS = Object.freeze([['id', 'TEXT', true], ['date', 'TEXT', true], ['sleep_hours', 'REAL'], ['sleep_quality', 'INTEGER'], ['mood', 'INTEGER'], ['productivity', 'INTEGER'], ['note', 'TEXT'], ['created_date', 'TEXT']]);
+export const WELLNESS_COLUMNS = Object.freeze([['id', 'TEXT', true], ['date', 'TEXT', true], ['sleep_hours', 'REAL'], ['sleep_quality', 'INTEGER'], ['mood', 'INTEGER'], ['productivity', 'INTEGER'], ['note', 'TEXT'], ['created_date', 'TEXT'], ['water_ml', 'INTEGER']]);
 const wellnessRows = rowContract(WELLNESS_COLUMNS, new Set(['id', 'date', 'created_date']));
 export const WELLNESS_FIELDS = wellnessRows.fields;
 
@@ -258,7 +258,7 @@ export const DOMAINS = [
       get: ['read', (id) => [recordId(id)]],
       list: ['read', (query) => [listQuery(30)(query)]],
       findByDate: ['read', (date) => [textKey(date)]],
-      create: ['readwrite', (row) => [wellnessRows.row(row)]],
+      create: ['readwrite', (row) => [wellnessRows.row({ water_ml: null, ...row })]],
       patch: ['write', (id, fields) => [recordId(id), wellnessRows.patch(fields)]],
     }),
     sqlite: sqliteWellnessChecks,

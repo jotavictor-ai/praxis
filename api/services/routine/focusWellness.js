@@ -3,8 +3,8 @@
  * test-support/oracles/focus.bcbadad.js e wellness.bcbadad.js):
  *
  * - foco, lista: `date` = igualdade, ordem `created_date DESC`, 50 linhas;
- * - foco, criar: UUID, `task_id`/`task_title` vazios viram NULL, data padrão = hoje em UTC,
- *   duração padrão 0, afinidade das colunas; `created_date` = agora (formato `datetime('now')`);
+ * - foco, criar: segundos inteiros, até 12 h por sessão e 24 h por dia civil de Fortaleza;
+ *   saldo e inserção ficam na mesma transação da conta;
  * - foco, estatística: corte `now - days` (dias locais) comparado como TEXTO com `created_date`
  *   (ISO com `T` contra carimbo com espaço, igual à antiga), agrupado por tarefa e título, 20 linhas;
  * - bem-estar, lista: `date` = igualdade, ordem `date DESC`, 30 linhas;
@@ -13,13 +13,15 @@
  *   transação: dois envios do mesmo dia não criam dois registros.
  *
  * Diferenças intencionais (nenhum consumidor manda; tela e Alfred mandam número inteiro/real):
- * (1) duração que não vira inteiro (fração, texto) é recusada: o Firestore não reproduz o SUM do
- *     SQLite sobre fração/texto; (2) texto em `sleep_hours` (REAL) é recusado; (3) lista/objeto que
- *     desloca parâmetros sem mudar a contagem é recusado. Todas com `sqlite_coercion_unsupported`.
+ * Duração inválida retorna 400. Bem-estar preserva a afinidade legada dos campos.
  */
 import { randomUUID } from 'node:crypto';
 import { bindPositional, applyAffinity } from '../../storage/sqliteSemantics.js';
 import { bindRow, unsupported, sqliteError, sqlStamp } from './affinity.js';
+import { fortalezaDay, isDateKey } from '../../lib/dayStreak.js';
+import { MAX_DAY_SECONDS, MAX_SESSION_SECONDS } from '../../lib/focusLimits.js';
+
+function invalidFocus(message) { return Object.assign(new Error(message), { status: 400 }); }
 
 const FOCUS_INSERT = [['id', 'TEXT'], ['task_id', 'TEXT'], ['task_title', 'TEXT'], ['date', 'TEXT'], ['duration_seconds', 'INTEGER']];
 const WELLNESS_VALUES = [['sleep_hours', 'REAL'], ['sleep_quality', 'INTEGER'], ['mood', 'INTEGER'], ['productivity', 'INTEGER'], ['note', 'TEXT']];
@@ -37,11 +39,27 @@ export function createFocusService({ storage, now = () => new Date(), newId = ra
   if (!storage?.focusSessions) throw new TypeError('focus service requires storage');
   return Object.freeze({
     list: ({ date } = {}) => storage.focusSessions.list({ date: dateFilter(date), limit: 50 }),
+    daily: (date) => date == null
+      ? storage.insightsRead.focusDays('0001-01-01', '9999-12-31')
+      : storage.insightsRead.focusDays(date, date),
     async create(body) {
       const { task_id, task_title, date, duration_seconds } = body;
-      const row = bindRow(FOCUS_INSERT, [newId(), task_id || null, task_title || null, date || now().toISOString().split('T')[0], duration_seconds || 0]);
-      if (row.duration_seconds !== null && !Number.isInteger(row.duration_seconds)) throw unsupported(`duration_seconds ${JSON.stringify(row.duration_seconds)} não é inteiro`);
-      return storage.focusSessions.create({ ...row, created_date: sqlStamp(now()) });
+      if (!Number.isInteger(duration_seconds) || duration_seconds < 1 || duration_seconds > MAX_SESSION_SECONDS) {
+        throw invalidFocus('A duração precisa ser um número inteiro entre 1 e 43.200 segundos (12 h).');
+      }
+      const instant = now();
+      const day = date ?? fortalezaDay(instant);
+      if (!isDateKey(day)) throw invalidFocus('Informe a data da sessão no formato AAAA-MM-DD.');
+      const row = bindRow(FOCUS_INSERT, [newId(), task_id || null, task_title || null, day, duration_seconds]);
+      return storage.transaction(async tx => {
+        const total = await tx.insightsRead.focusTotals(day, day);
+        const available = Math.floor(MAX_DAY_SECONDS - total.total_seconds);
+        if (duration_seconds > available) {
+          const balance = available === 1 ? '1 segundo disponível' : `${available.toLocaleString('pt-BR')} segundos disponíveis`;
+          throw invalidFocus(`O limite é de 24 h de foco por dia. Você tem ${balance} nessa data.`);
+        }
+        return tx.focusSessions.create({ ...row, created_date: sqlStamp(instant) });
+      });
     },
     async stats(daysParam) {
       const days = Number(daysParam) || 30;
@@ -75,12 +93,13 @@ export function createWellnessService({ storage, now = () => new Date(), newId =
         if (existing) {
           const fields = bindRow([...WELLNESS_VALUES, ['id', 'TEXT']], [sleep_hours, sleep_quality, mood, productivity, note, existing.id]);
           delete fields.id;
+          if (body.water_ml !== undefined) fields.water_ml = body.water_ml;
           await tx.wellnessChecks.patch(existing.id, fields);
           return { created: false, row: { ...existing, ...fields } };
         }
         const row = bindRow(WELLNESS_INSERT, [id, date, sleep_hours, sleep_quality, mood, productivity, note]);
         if (row.date === null) throw sqliteError('SQLITE_CONSTRAINT_NOTNULL', 'NOT NULL constraint failed: wellness_checks.date');
-        return { created: true, row: await tx.wellnessChecks.create({ ...row, created_date: sqlStamp(now()) }) };
+        return { created: true, row: await tx.wellnessChecks.create({ ...row, created_date: sqlStamp(now()), water_ml: body.water_ml ?? null }) };
       });
     },
   });

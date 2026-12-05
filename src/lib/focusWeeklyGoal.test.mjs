@@ -32,3 +32,24 @@ test('semana passada não tem projeção', () => {
   assert.equal(view.isCurrentWeek, false);
   assert.equal(view.projection, null);
 });
+
+test('domingo desconta o foco de hoje das 12 horas disponíveis e evita pedir uma meta impossível', () => {
+  const input = { goalMinutes: 921, doneMinutes: 800, todayMinutes: 600, weekStart: MONDAY, today: '2026-10-18' };
+  const view = focusWeeklyGoalView(input);
+  assert.equal(view.canReach, false);
+  assert.equal(view.remainingMinutes, null);
+  assert.equal(view.projection, null);
+  assert.equal(focusWeeklyGoalView({ ...input, goalMinutes: 920 }).remainingMinutes, 120);
+});
+
+test('a projeção limita cada dia restante a 12 h mesmo com dias antigos muito longos', () => {
+  const view = focusWeeklyGoalView({ goalMinutes: 5000, doneMinutes: 5760, todayMinutes: 1440, weekStart: MONDAY, today: '2026-10-15' });
+  assert.equal(view.remainingMinutes, 0);
+  assert.equal(view.projection, 5760 + 3 * 720);
+});
+
+test('no domingo à noite só cabe o tempo até a meia-noite de Fortaleza', () => {
+  const args = { doneMinutes: 20, todayMinutes: 20, weekStart: MONDAY, today: '2026-10-18', now: Date.parse('2026-10-19T02:50:00Z') };
+  assert.equal(focusWeeklyGoalView({ ...args, goalMinutes: 31 }).canReach, false);
+  assert.equal(focusWeeklyGoalView({ ...args, goalMinutes: 30 }).remainingMinutes, 10);
+});

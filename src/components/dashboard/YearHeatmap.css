@@ -1,0 +1,9 @@
+.year-map { container-type: inline-size; }
+.year-map-scroll { scrollbar-width: thin; scrollbar-color: hsl(var(--border)) transparent; }
+.year-map-month { flex: 0 0 max(308px, 100%); }
+@container (min-width: 710px) {
+  .year-map-month { flex-basis: calc((100% - 1.5rem) / 2); }
+}
+@container (min-width: 1020px) {
+  .year-map-month { flex-basis: calc((100% - 3rem) / 3); }
+}

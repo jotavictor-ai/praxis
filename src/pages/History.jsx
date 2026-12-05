@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import { praxisApi } from '@/api/praxisClient';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -6,24 +7,26 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { format, subDays } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
-import { Timer, Flame, Smile, Zap, BarChart3 } from 'lucide-react';
+import { Timer, Flame, Smile, Zap } from 'lucide-react';
 import { PageHero, StatGrid, StatTile } from '@/components/layout/PraxisPage';
-import HabitsHeatmap from '@/components/dashboard/HabitsHeatmap';
+import YearHeatmap from '@/components/dashboard/YearHeatmap';
 import CorrelationWidget from '@/components/dashboard/CorrelationWidget';
 import UpcomingPosts from '@/components/dashboard/UpcomingPosts';
 import WeeklyProgress from '@/components/dashboard/WeeklyProgress';
 
 export default function History() {
   const [range, setRange] = useState('30');
+  const { today } = useOutletContext();
 
   const { data: wellnessChecks = [] } = useQuery({ queryKey: ['wellnessAll'], queryFn: () => praxisApi.wellness.list() });
-  const { data: habits = [] } = useQuery({ queryKey: ['habitsAll'], queryFn: () => praxisApi.habits.list({ status: 'active' }) });
+  const habitsQuery = useQuery({ queryKey: ['habitsAll'], queryFn: () => praxisApi.habits.list({ status: 'active' }) });
+  const habits = habitsQuery.data || [];
   const { data: habitLogs = [] } = useQuery({ queryKey: ['habitLogsAll'], queryFn: () => praxisApi.habitLogs.list() });
-  const { data: focusSessions = [] } = useQuery({ queryKey: ['focusAll'], queryFn: () => praxisApi.focus.list() });
+  const { data: focusDays = [] } = useQuery({ queryKey: ['focusDaily', 'all'], queryFn: () => praxisApi.focus.daily() });
 
   const days = Number(range);
   const dateRange = Array.from({ length: days }, (_, i) => {
-    const d = subDays(new Date(), days - 1 - i);
+    const d = subDays(new Date(today + 'T12:00:00'), days - 1 - i);
     return format(d, 'yyyy-MM-dd');
   });
 
@@ -44,34 +47,24 @@ export default function History() {
   });
 
   const focusData = dateRange.map(date => {
-    const sessions = focusSessions.filter(s => s.date === date);
-    const totalMinutes = Math.round(sessions.reduce((sum, s) => sum + (s.duration_seconds || 0), 0) / 60);
-    const totalCycles = sessions.reduce((sum, s) => sum + (s.cycles_completed || 0), 0);
-    return { date: format(new Date(date + 'T12:00:00'), 'dd/MM', { locale: ptBR }), minutes: totalMinutes, cycles: totalCycles };
+    const seconds = focusDays.find(day => day.date === date)?.total_seconds || 0;
+    return { date: format(new Date(date + 'T12:00:00'), 'dd/MM', { locale: ptBR }), minutes: Math.round(seconds / 60) };
   });
 
-  const totalFocusMinutes = focusSessions.reduce((sum, s) => sum + (s.duration_seconds || 0), 0) / 60;
-  const totalCycles = focusSessions.reduce((sum, s) => sum + (s.cycles_completed || 0), 0);
+  const totalFocusMinutes = focusDays.reduce((sum, day) => sum + day.total_seconds, 0) / 60;
+  const totalSessions = focusDays.reduce((sum, day) => sum + day.sessions, 0);
+  const bestHabitStreak = habitsQuery.data?.reduce((best, habit) => Math.max(best, habit.current_streak || 0), 0);
 
   const chartTooltipStyle = { contentStyle: { background: 'hsl(240 5% 10%)', border: '1px solid hsl(240 4% 18%)', borderRadius: '8px', color: 'hsl(0 0% 95%)' } };
 
   return (
     <div className="praxis-page">
       <PageHero
-        kicker="Histórico"
-        kickerIcon={BarChart3}
         title="Histórico"
-        description="Foco, hábitos e bem-estar nos últimos dias."
-        action={(
-          <Tabs value={range} onValueChange={setRange}>
-            <TabsList className="bg-secondary">
-              <TabsTrigger value="7">7 dias</TabsTrigger>
-              <TabsTrigger value="30">30 dias</TabsTrigger>
-              <TabsTrigger value="90">90 dias</TabsTrigger>
-            </TabsList>
-          </Tabs>
-        )}
+        description="Seus hábitos, foco e bem-estar ao longo do tempo."
       />
+
+      <YearHeatmap today={today} bestHabitStreak={bestHabitStreak} />
 
       <StatGrid className="mt-0 sm:grid-cols-3 lg:grid-cols-3">
         <StatTile
@@ -84,8 +77,8 @@ export default function History() {
         <StatTile
           align="center"
           icon={Zap}
-          label="Ciclos Pomodoro"
-          value={String(totalCycles)}
+          label="Sessões de foco"
+          value={String(totalSessions)}
           valueClassName="tabular-nums"
         />
         <StatTile
@@ -96,6 +89,12 @@ export default function History() {
           valueClassName="tabular-nums"
         />
       </StatGrid>
+
+      <Tabs value={range} onValueChange={setRange}>
+        <TabsList aria-label="Período dos gráficos" className="h-auto rounded-full bg-secondary">
+          {['7', '30', '90'].map(n => <TabsTrigger key={n} value={n} className="min-h-11 rounded-full">{n} dias</TabsTrigger>)}
+        </TabsList>
+      </Tabs>
 
       <Card className="bg-card border-border">
         <CardHeader className="pb-2">
@@ -158,7 +157,6 @@ export default function History() {
 
       <div className="space-y-6 pt-4 border-t border-border">
         <p className="text-sm font-medium text-muted-foreground">Extras (antes no Hoje)</p>
-        <HabitsHeatmap />
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <WeeklyProgress habits={habits} habitLogs={habitLogs} />
           <CorrelationWidget />

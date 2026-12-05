@@ -14,6 +14,7 @@
  * vencidas, séries com ocorrência aberta, ocorrência já existente, posição) e depois as gravações.
  */
 import { randomUUID } from 'node:crypto';
+import { preserveDecisionDates } from '../../lib/dayStreak.js';
 import { maxSqlite } from '../../storage/sqliteOrder.js';
 import { nextRecurrenceDate } from '../../taskRecurrence.js';
 import { sqlStamp } from './affinity.js';
@@ -62,7 +63,10 @@ export function createDayRollover({ storage, getLocalDateString, now = () => new
     // Gravações.
     if (firstRunOfDay) await tx.dayRolloverRuns.create({ day: today, closed: stale.length, first_run_at: stamp, last_change_at: stamp });
     else await tx.dayRolloverRuns.patch(today, { closed: dayRow.closed + stale.length, last_change_at: stamp });
-    for (const task of stale) await tx.tasks.patch(task.id, { status: 'cancelled', day_outcome: 'missed', day_outcome_date: task.date, updated_date: stamp });
+    for (const task of stale) {
+      await tx.tasks.patch(task.id, { status: 'cancelled', day_outcome: 'missed', day_outcome_date: task.date,
+        previous_decision_dates: preserveDecisionDates(task, task.date), updated_date: stamp });
+    }
     for (const row of spawned) { await tx.tasks.createAt(row, slot); if (slot !== null) slot += 1; }
     return { closed: stale.length, firstRunOfDay };
   });

@@ -165,13 +165,22 @@ test('revisões semanais pela camada nova: duas contas, agente, disco e desligam
     assert.deepEqual((await call(proc, 'GET', '/api/wellness?date=2026-11-15', { key: API_KEY })).json, [set.json]);
     assert.deepEqual((await call(proc, 'GET', '/api/wellness?date=2026-11-15', { cookie: B })).json.map((r) => r.mood), [2]);
     // focus.create do Alfred e releitura por ?date=; a outra conta não vê.
-    const fa = await call(proc, 'POST', '/api/focus', { key: API_KEY, body: { date: '2026-11-15', duration_seconds: 1500, task_title: 'Pelo Alfred' } });
-    const fb = await call(proc, 'POST', '/api/focus', { cookie: B, body: { date: '2026-11-15', duration_seconds: 600 } });
+    const today = (await call(proc, 'GET', '/api/insights/day-streak', { cookie: A })).json.date;
+    const fa = await call(proc, 'POST', '/api/focus', { key: API_KEY, body: { date: today, duration_seconds: 1500, task_title: 'Pelo Alfred' } });
+    const fb = await call(proc, 'POST', '/api/focus', { cookie: B, body: { date: today, duration_seconds: 600 } });
     assert.equal(fa.status, 201, fa.text); assert.equal(fb.status, 201, fb.text);
-    assert.deepEqual((await call(proc, 'GET', '/api/focus?date=2026-11-15', { cookie: A })).json, [fa.json]);
+    assert.deepEqual((await call(proc, 'GET', `/api/focus?date=${today}`, { cookie: A })).json, [fa.json]);
     assert.deepEqual((await call(proc, 'GET', '/api/focus/stats?days=7', { cookie: B })).json.map((r) => r.total_seconds), [600]);
     const bad = await fetch(`${proc.base}/api/focus`, { method: 'POST', headers: { cookie: A, 'content-type': 'application/json' }, body: JSON.stringify({ duration_seconds: 1.5 }), signal: AbortSignal.timeout(3000) });
-    assert.equal(bad.status, 500); assert.match(await bad.text(), /sqlite_coercion_unsupported/);
+    assert.equal(bad.status, 400); assert.match(await bad.text(), /número inteiro/);
+    for (const route of ['/api/insights/day-streak', '/api/insights/year-map']) {
+      assert.equal((await call(proc, 'GET', route)).status, 401);
+      assert.equal((await call(proc, 'GET', route, { cookie: A })).status, 200);
+    }
+    const yearA = (await call(proc, 'GET', '/api/insights/year-map', { cookie: A })).json;
+    const yearB = (await call(proc, 'GET', '/api/insights/year-map', { cookie: B })).json;
+    assert.equal(yearA.days.find(day => day.date === today).focus_seconds, 1500);
+    assert.equal(yearB.days.find(day => day.date === today).focus_seconds, 600);
   });
 
   await t.test('metas pela camada nova: contas separadas, vínculo inicial, exclusão solta a tarefa e goals.list do Alfred', async () => {
