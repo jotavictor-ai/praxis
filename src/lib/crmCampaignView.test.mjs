@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { when, estimateLabel, waitLabel } from './crmCampaignView.js';
+import { campaignStates, itemStates, when, estimateLabel, waitLabel } from './crmCampaignView.js';
+
+test('campanha e item incertos pedem conferência antes de novo envio', () => {
+  assert.equal(campaignStates.incerta, 'Resultado incerto');
+  assert.equal(itemStates.incerto, 'Resultado incerto');
+  assert.match(waitLabel({status:'incerta'}), /Confira no canal/);
+});
 import { messageError,renderMessage } from './apiShared/crmMessage.js';
 
 test('horários e previsão usam o dia de Fortaleza, inclusive na madrugada UTC', () => {

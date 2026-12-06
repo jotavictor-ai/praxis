@@ -71,7 +71,7 @@ export default function CrmSheet({id,close,edit}) {
             : <p className="text-sm text-muted-foreground">Nenhum contato cadastrado.</p>}</Section>
         <Section title="Disparos e respostas">
           {dispatches.length + responses.length > 0 ? <ol className="divide-y divide-border">
-            {[...dispatches.map(i => ({id:i.id,at:i.sent_at,label:i.status === 'simulado' ? 'Disparo simulado' : 'Disparo enviado',text:i.rendered_text})),
+            {[...dispatches.map(i => ({id:i.id,at:i.sent_at,label:i.status === 'incerto' ? 'Resultado incerto' : i.status === 'simulado' ? 'Disparo simulado' : 'Disparo enviado',text:i.rendered_text})),
               ...responses.map(i => ({id:i.id,at:i.received_at,label:i.outcome === 'parar' ? 'Pedido para parar' : 'Resposta recebida',text:i.text}))]
               .sort((x,y) => y.at.localeCompare(x.at)).map(i => <li key={i.id} className="space-y-1 py-2">
                 <div className="flex flex-wrap items-baseline justify-between gap-2"><strong className="text-sm">{i.label}</strong>

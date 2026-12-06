@@ -64,6 +64,12 @@ export function createCrmRouter({storage,now = () => new Date(),channel,onQueueC
   router.post('/campaigns',send(req => campaigns.create(req.body,req.crmActor),201));
   router.patch('/campaigns/:id',send(req => campaigns.edit(req.params.id,req.body)));
   router.post('/campaigns/preview',send(req => campaigns.preview(req.body)));
+  router.post('/campaigns/:id/items/:itemId/reconcile',send(async req => {
+    if (req.praxisAuth.type !== 'session') throw new BusinessError(403,'real_needs_session','Só o João, com a sessão aberta, reconcilia um envio incerto.');
+    const result = await campaigns.reconcile(req.params.id,req.params.itemId,req.body,req.crmActor);
+    onQueueChange();
+    return result;
+  }));
   for (const action of ['enqueue','pause','resume','cancel']) {
     router.post('/campaigns/:id/'+action,send(async req => {
       // Aprovação por campanha: envio real só começa ou volta com a sessão do João aberta, nunca por chave de agente.

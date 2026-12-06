@@ -9,6 +9,7 @@ export function crmApiModule(request) {
     createCampaign:data => write('POST','/campaigns',data), editCampaign:(id,data) => write('PATCH',campaign(id),data),
     previewCampaign:data => write('POST','/campaigns/preview',data),
     campaignAction:(id,action,data) => write('POST',campaign(id)+'/'+action,data),
+    reconcileCampaignItem:(id,itemId,data) => write('POST',campaign(id)+'/items/'+enc(itemId)+'/reconcile',data),
     accounts(filters = {}) {
       const query = new URLSearchParams(Object.entries(filters).filter(([,v]) => v !== '' && v != null));
       return request(base+'/accounts'+(query.size ? '?'+query : ''));

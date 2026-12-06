@@ -1,7 +1,7 @@
 import { fortalezaDateKey } from './dates.js';
 
-export const campaignStates = {rascunho:'Rascunho',na_fila:'Na fila',rodando:'Rodando',pausada:'Pausada',concluida:'Concluída',cancelada:'Cancelada'};
-export const itemStates = {pendente:'Pendente',enviando:'Em andamento',enviado:'Enviado',simulado:'Simulado',falhou:'Falhou',pulado:'Pulado'};
+export const campaignStates = {rascunho:'Rascunho',na_fila:'Na fila',rodando:'Rodando',pausada:'Pausada',incerta:'Resultado incerto',concluida:'Concluída',cancelada:'Cancelada'};
+export const itemStates = {pendente:'Pendente',enviando:'Em andamento',enviado:'Enviado',simulado:'Simulado',incerto:'Resultado incerto',falhou:'Falhou',pulado:'Pulado'};
 export const excludedReasons = {sem_contato:'Sem contato',bloqueado:'Contato bloqueado',telefone_invalido:'Telefone inválido',ja_na_fila:'Já na fila aberta'};
 const zone = 'America/Fortaleza';
 const time = new Intl.DateTimeFormat('pt-BR',{timeZone:zone,hour:'2-digit',minute:'2-digit'});
@@ -22,6 +22,7 @@ export function estimateLabel(preview) {
   return 'Termina '+when(e.finish_at,preview.now)+'.';
 }
 export function waitLabel(c) {
+  if (c.status === 'incerta') return 'Confira no canal o resultado antes de confirmar ou reenfileirar.';
   if (c.status === 'pausada') return 'A fila espera você retomar.';
   if (c.wait_reason === 'outra_campanha') return 'Aguarda a campanha anterior.';
   if (c.wait_reason === 'janela_fechada') return 'Fora da janela: volta '+when(c.next_send_at,c.now)+'.';

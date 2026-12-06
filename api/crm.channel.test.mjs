@@ -40,7 +40,7 @@ test('adaptador real só no servidor falso local: contrato, recibos, 4xx, 5xx e 
   const channel = createChannel({env});
   for (const [status,data,expected,external] of [
     [201,{id:'a'},'enviado','a'],[200,{messageid:'b'},'enviado','b'],[204,null,'enviado',null],
-    [400,{},'falhou'],[429,{},'falhou'],[503,{},'repetir'],[302,{},'falhou'],
+    [400,{},'falhou'],[429,{},'falhou'],[503,{},'incerto'],[302,{},'falhou'],
   ]) {
     code = status; body = data;
     const result = await channel.send('real',item);
@@ -49,11 +49,11 @@ test('adaptador real só no servidor falso local: contrato, recibos, 4xx, 5xx e 
   }
   hang = true;
   const start = Date.now();
-  assert.equal((await channel.send('real',item)).status,'repetir');
+  assert.equal((await channel.send('real',item)).status,'incerto');
   assert.ok(Date.now()-start >= 9850);
   assert.equal(valid,8);
 
-  // A mesma instância HTTP recebe uma campanha completa. O relógio avança sem espera de rede entre tentativas.
+  // A mesma instância HTTP recebe uma campanha completa, sem repetir o 503.
   hang = false;
   const f = crmFixture('sqlite'); t.after(f.close);
   let time = Date.parse('2026-12-07T11:00:00Z');
@@ -68,12 +68,12 @@ test('adaptador real só no servidor falso local: contrato, recibos, 4xx, 5xx e 
     code = 503; body = {};
     await Promise.all([run(),run()]);
     let detail = await campaigns.get(c.id);
-    assert.equal(detail.items[0].attempts,1); assert.equal(detail.items[0].status,'pendente'); assert.equal(detail.sent_today,0);
+    assert.equal(detail.items[0].attempts,1); assert.equal(detail.items[0].status,'incerto'); assert.equal(detail.sent_today,0);
     time += 30000; code = 200; body = {messageid:'recibo-falso'};
     await run(); await run();
     detail = await campaigns.get(c.id);
-    assert.equal(detail.items[0].external_id,'recibo-falso'); assert.equal(detail.items[0].attempts,2);
-    assert.equal(detail.status,'concluida'); assert.equal(detail.counts.enviado,1); assert.equal(detail.sent_today,1);
-    assert.equal(valid,10);
+    assert.equal(detail.items[0].external_id,null); assert.equal(detail.items[0].attempts,1);
+    assert.equal(detail.status,'incerta'); assert.equal(detail.counts.incerto,1); assert.equal(detail.sent_today,0);
+    assert.equal(valid,9);
   });
 });

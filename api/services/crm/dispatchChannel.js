@@ -16,13 +16,13 @@ async function sendText({url,token,item,signal}) {
     const code = 'http_'+res.status;
     if (!res.ok) {
       await res.body?.cancel();
-      return {status:res.status >= 500 ? 'repetir' : 'falhou',code};
+      return {status:res.status >= 500 ? 'incerto' : 'falhou',code};
     }
     const data = await res.json().catch(() => null);
     const id = data?.id ?? data?.messageid;
     return {status:'enviado',code,external_id:id == null ? null : String(id)};
   } catch {
-    return {status:'repetir',code:'canal_sem_resposta'};
+    return {status:'incerto',code:'canal_sem_resposta'};
   }
 }
 

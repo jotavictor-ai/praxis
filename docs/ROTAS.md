@@ -144,6 +144,7 @@ Nas integrações financeiras, `POST /api/finance/ingest/pluggy` aceita a sessã
 | PATCH | `/api/crm/campaigns/:id` | Sessão ou chave de agente (ana, alfred) | [api/routes/crm.js](../api/routes/crm.js) |
 | POST | `/api/crm/campaigns/:id/cancel` | Sessão ou chave de agente (ana, alfred) | [api/routes/crm.js](../api/routes/crm.js) |
 | POST | `/api/crm/campaigns/:id/enqueue` | Sessão ou chave de agente (ana, alfred) | [api/routes/crm.js](../api/routes/crm.js) |
+| POST | `/api/crm/campaigns/:id/items/:itemId/reconcile` | Sessão obrigatória | [api/routes/crm.js](../api/routes/crm.js) |
 | POST | `/api/crm/campaigns/:id/pause` | Sessão ou chave de agente (ana, alfred) | [api/routes/crm.js](../api/routes/crm.js) |
 | POST | `/api/crm/campaigns/:id/resume` | Sessão ou chave de agente (ana, alfred) | [api/routes/crm.js](../api/routes/crm.js) |
 | POST | `/api/crm/campaigns/preview` | Sessão ou chave de agente (ana, alfred) | [api/routes/crm.js](../api/routes/crm.js) |

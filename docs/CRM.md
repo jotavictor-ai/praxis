@@ -77,7 +77,7 @@ Em **CRM › Disparos**, dê um nome à campanha, combine os filtros e escreva a
 
 ### Fila e histórico
 
-A campanha percorre `rascunho → na_fila → rodando → concluida`. Pode ficar `pausada` e retomar. Cancelar marca `cancelada`, pula os itens pendentes e preserva o histórico. Uma tentativa já reservada pode terminar. Os itens passam de `pendente` para `enviando`, depois para `simulado`, `enviado`, `falhou` ou `pulado`. A tela informa contagens, próximo envio, motivo da espera e consumo do dia.
+A campanha percorre `rascunho → na_fila → rodando → concluida`. Pode ficar `pausada` e retomar; o envio real pode ficar `incerta` até reconciliação. Cancelar marca `cancelada`, pula os itens pendentes e preserva o histórico. Uma tentativa já reservada pode terminar. Os itens passam de `pendente` para `enviando`, depois para `simulado`, `enviado`, `incerto`, `falhou` ou `pulado`. A tela informa contagens, próximo envio, motivo da espera e consumo do dia.
 
 Há uma campanha rodando por dono. O canal de trabalho configurado no servidor pertence à conta do João. As outras contas usam a própria simulação. O relógio usa o fuso de Fortaleza, de segunda a sábado, das 08h até antes das 18h. Sorteia uma espera de 1 a 2 segundos e guarda o próximo horário. O limite é de 200 sucessos por data local somando as campanhas da carteira, inclusive os simulados. A fila volta na próxima abertura. Depois das 18h de sábado, volta segunda às 08h. A previsão usa 1,5 segundo por item e considera as campanhas à frente, a janela e o limite.
 
@@ -88,7 +88,7 @@ Há uma campanha rodando por dono. O canal de trabalho configurado no servidor p
 | `crm_send_days` | Contador e próximo instante permitido, por dia local da carteira. |
 | `crm_inbound` | Recibo único por identificador externo, resposta, conta e item associado. |
 
-A reserva do item é confirmada antes de chamar o adaptador. A simulação usa apenas o banco. Uma reserva simulada vencida volta à fila com a tentativa contada, respeitando o máximo de três. No protocolo do canal real, 2xx guarda o recibo quando disponível, 4xx encerra o item e 5xx ou timeout de 10 segundos agenda nova tentativa, até três no total. O intervalo de retentativa cresce de 30 para 60 segundos. O contrato do canal não garante idempotência após um timeout. Se o processo cair durante uma tentativa real sem recibo, ela fica com falha para conferência, sem reenvio automático.
+A reserva do item é confirmada antes de chamar o adaptador. A simulação usa apenas o banco. Uma reserva simulada vencida volta à fila com a tentativa contada, respeitando o máximo de três. No canal real, 2xx guarda o recibo quando disponível; 4xx encerra o item. O tratamento de resultado incerto está descrito abaixo.
 
 ### Rotas de disparos
 
@@ -101,6 +101,7 @@ Os caminhos abaixo usam o prefixo `/api/crm`. A sessão ou chave autoriza leitur
 | POST `/campaigns/preview` | `audience, template?` para consultar o público, ou `id, revision` para conferir um rascunho | `included, excluded, count, excluded_count, estimate, now, revision, preview_token`. A consulta não grava. Só a prévia do rascunho emite o recibo. |
 | POST `/campaigns/:id/enqueue` | `revision, preview_token` | Campanha na fila ou rodando. Revisão, seleção ou texto divergente exige nova prévia (409). |
 | POST `/campaigns/:id/pause`, `/resume`, `/cancel` | Corpo vazio | Campanha no novo estado. Transição indisponível retorna 409. |
+| POST `/campaigns/:id/items/:itemId/reconcile` | `revision, resolution: sent\|not_sent, note` | Só a sessão do João confirma o resultado após conferir no canal. `not_sent` reenfileira; revisão ou estado divergente retorna 409. |
 | GET `/campaigns`, GET `/campaigns/:id` | Sem corpo | Lista em `campaigns` ou campanha com `items`. Inclui modo do canal e da campanha, contagens por estado, próximo horário, motivo da espera, consumo do dia e janela. |
 | POST `/inbound` | Bearer da API, `X-Praxis-Actor: whatsapp-control` e `external_id, phone, text, received_at` (ISO com fuso) | `id, outcome, account_id, campaign_item_id`. Repetição devolve `duplicado` e preserva o recibo original. |
 | GET `/accounts/:id` | Identificador | A ficha inclui até 20 disparos com resultado e 20 respostas, dos mais recentes para os mais antigos. |
@@ -108,6 +109,10 @@ Os caminhos abaixo usam o prefixo `/api/crm`. A sessão ou chave autoriza leitur
 O retorno normal cria uma tarefa **Responder** para hoje, ligada à conta pela descrição e pelo evento. Uma próxima ação existente é preservada. Pedidos com as palavras inteiras *parar*, *sair*, *pare*, *não quero* ou *descadastrar* bloqueiam o telefone nas contas correspondentes, sem criar tarefa. A comparação ignora caixa e acentos. Sem conta correspondente, o recibo fica como `sem_conta`. Para um telefone compartilhado, a resposta fica com a conta do último disparo anterior à resposta ou, na ausência dele, com o contato principal disponível na ordenação. A Praxis expõe o receptor. O encaminhamento de mensagens depende da configuração externa do WhatsApp Control.
 
 ### Estado do envio real (ativado em 06/12/2026)
+
+- Timeout, 5xx ou reserva real interrompida marcam o item e a campanha como resultado incerto, sem retentativa automática; o resumo e o histórico mostram a incerteza.
+- João confere o resultado no canal e registra a evidência pela sessão: confirma enviado ou confirma não enviado e reenfileira. A decisão fica no histórico da conta.
+- Nenhum item dessa campanha volta ao canal antes da reconciliação; falhas definitivas como 4xx e telefone inválido continuam encerradas.
 
 - **O envio real está ligado em produção** (`server_mode: real`), por ordem do João, pelo WhatsApp de trabalho (instância `trabalho_rca` da Uazapi). As três variáveis `PRAXIS_CRM_*` estão no ambiente da `praxis-api` (`forja-api.env`, permissão 600).
 - **Nenhuma campanha para clientes sai sem a aprovação do João da campanha específica.** Só a sessão dele (a tela, com a prévia na tela) coloca um envio real na fila ou o retoma: chave de agente recebe 403 `real_needs_session`. Rascunho e prévia continuam liberados para os agentes.

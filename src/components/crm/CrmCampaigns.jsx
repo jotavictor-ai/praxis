@@ -21,12 +21,15 @@ function StateTag({status}) {
 
 function CampaignDetail({id,back,edit,openAccount}) {
   const [action,setAction] = useState(null), [limit,setLimit] = useState(20);
+  const [reconcile,setReconcile] = useState(null), [reconcileNote,setReconcileNote] = useState('');
   const qc = useQueryClient();
   const detail = useQuery({queryKey:['crm','campaign',id],queryFn:() => crm.campaign(id),
     refetchInterval:q => q.state.data && active(q.state.data) ? 1300 : false});
   const mutation = useMutation({mutationFn:type => crm.campaignAction(id,type,{}),onSuccess:() => qc.invalidateQueries({queryKey:['crm']})});
+  const reconciliation = useMutation({mutationFn:({itemId,resolution,revision,note}) => crm.reconcileCampaignItem(id,itemId,{revision,resolution,note}),
+    onSuccess:() => { setReconcile(null); setReconcileNote(''); qc.invalidateQueries({queryKey:['crm']}); }});
   const c = detail.data;
-  const done = c ? c.total-c.counts.pendente-c.counts.enviando : 0;
+  const done = c ? c.total-c.counts.pendente-c.counts.enviando-c.counts.incerto : 0;
   const message = c && waitLabel(c);
   return <section className="min-w-0 space-y-3">
     <SmallButton onClick={back}><ArrowLeft aria-hidden/>Campanhas</SmallButton>
@@ -42,7 +45,7 @@ function CampaignDetail({id,back,edit,openAccount}) {
           <StatTile label="Pendentes" value={c.counts.pendente}/>
           <StatTile label="Simulados" value={c.counts.simulado}/>
         </div>
-        <p className="text-xs tabular-nums text-muted-foreground">Em andamento {c.counts.enviando} · Enviados {c.counts.enviado} · Falhas {c.counts.falhou} · Pulados {c.counts.pulado}</p>
+        <p className="text-xs tabular-nums text-muted-foreground">Em andamento {c.counts.enviando} · Enviados {c.counts.enviado} · Incertos {c.counts.incerto} · Falhas {c.counts.falhou} · Pulados {c.counts.pulado}</p>
         <div className="flex flex-wrap gap-2">
           {c.status === 'rascunho' && <SmallButton onClick={() => edit(c)}>Editar rascunho</SmallButton>}
           {Object.keys(actionLabels).filter(type => type === 'resume' ? c.status === 'pausada' : type === 'pause' ? active(c) : !['cancelada','concluida'].includes(c.status)).map(type =>
@@ -55,6 +58,10 @@ function CampaignDetail({id,back,edit,openAccount}) {
             <span className="shrink-0 text-xs text-muted-foreground">{itemStates[i.status]}</span></div>
           <p className="whitespace-pre-wrap pb-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">{i.rendered_text}</p>
           {i.sent_at && <time dateTime={i.sent_at} className="text-xs tabular-nums text-muted-foreground">{stamp(i.sent_at)}</time>}
+          {i.status === 'incerto' && <div className="flex flex-wrap gap-2 pt-2">
+            <SmallButton onClick={() => setReconcile({itemId:i.id,resolution:'sent'})}>Confirmar enviado</SmallButton>
+            <SmallButton onClick={() => setReconcile({itemId:i.id,resolution:'not_sent'})}>Confirmar não enviado e reenfileirar</SmallButton>
+          </div>}
           {i.result_code === 'bloqueado' && <span className="text-xs">Contato bloqueado</span>}
         </li>)}</ul>
         {limit < c.total && <SmallButton onClick={() => setLimit(limit+30)}>Mostrar mais itens</SmallButton>}
@@ -64,6 +71,21 @@ function CampaignDetail({id,back,edit,openAccount}) {
           <AlertDialogHeader><AlertDialogTitle>{actionLabels[action]} a campanha?</AlertDialogTitle><AlertDialogDescription>{actionHelp[action]}</AlertDialogDescription></AlertDialogHeader>
           <AlertDialogFooter><AlertDialogCancel className="min-h-11 rounded-full">Voltar</AlertDialogCancel>
             <AlertDialogAction className="min-h-11 rounded-full" onClick={() => mutation.mutate(action)}>{actionLabels[action]} campanha</AlertDialogAction></AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={Boolean(reconcile)} onOpenChange={open => { if (!open) setReconcile(null); }}>
+        <AlertDialogContent className="w-[calc(100%-2rem)] rounded-2xl border-border sm:rounded-2xl">
+          <AlertDialogHeader><AlertDialogTitle>Conferir resultado no canal</AlertDialogTitle>
+            <AlertDialogDescription>Verifique o envio no canal antes de {reconcile?.resolution === 'sent' ? 'confirmar que saiu' : 'reenfileirar uma nova tentativa'}.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <label className="space-y-1 text-sm">Como você conferiu?
+            <textarea value={reconcileNote} onChange={event => setReconcileNote(event.target.value)} maxLength={500} className="mt-1 min-h-20 w-full rounded-lg border border-border bg-card p-2" />
+          </label>
+          {reconciliation.error && <p role="alert" className="text-sm text-amber-200">{apiError(reconciliation.error)}</p>}
+          <AlertDialogFooter><AlertDialogCancel className="min-h-11 rounded-full">Voltar</AlertDialogCancel>
+            <AlertDialogAction disabled={!reconcileNote.trim() || reconciliation.isPending} className="min-h-11 rounded-full"
+              onClick={event => { event.preventDefault(); reconciliation.mutate({...reconcile,note:reconcileNote,revision:c.revision}); }}>Confirmar decisão</AlertDialogAction>
+          </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </>}</Read>

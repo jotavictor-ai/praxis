@@ -3,14 +3,14 @@ import { DAILY_LIMIT, estimateDispatch, isWindowOpen, normalizeAudience, planNex
 import { localDay } from '../../lib/crmFreshness.js';
 import { messageError, renderMessage } from '../../lib/crmMessage.js';
 import { BusinessError, invalid, plainBody, rejectUnknown, requiredText } from '../business/rules.js';
-import { stampId } from './fields.js';
+import { eventRow, stampId } from './fields.js';
 import { createChannel } from './dispatchChannel.js';
 
 const conflict = (code,message) => new BusinessError(409,code,message);
 const previewAgain = () => conflict('preview_required','O público ou a campanha mudou. Confira a prévia novamente.');
 export const waitingOrder = (a,b) => a.updated_date.localeCompare(b.updated_date) || a.id.localeCompare(b.id);
 const publicDraft = ({audience_json,run_slot:_slot,preview_nonce:_nonce,...row}) => ({...row,audience:JSON.parse(audience_json)});
-const pending = i => i.status === 'pendente' || i.status === 'enviando';
+const pending = i => ['pendente','enviando','incerto'].includes(i.status);
 
 function draftFields(body) {
   rejectUnknown(plainBody(body),['name','template','audience','mode']);
@@ -53,7 +53,7 @@ async function audiencePreview(tx,now,filters,template,stored) {
 }
 
 export function countsFor(items) {
-  const counts = {pendente:0,enviando:0,simulado:0,enviado:0,falhou:0,pulado:0};
+  const counts = {pendente:0,enviando:0,simulado:0,enviado:0,incerto:0,falhou:0,pulado:0};
   for (const item of items) counts[item.status]++;
   return counts;
 }
@@ -144,6 +144,38 @@ export function createCampaignService({storage,now = () => new Date(),channel = 
         updated_date:stamp,revision:c.revision+1}));
     });
   }
+  async function reconcile(id,itemId,body,actor) {
+    rejectUnknown(plainBody(body),['revision','resolution','note']);
+    if (!['sent','not_sent'].includes(body.resolution)) throw invalid('invalid_resolution','Confirme se o envio aconteceu ou não.');
+    const note = requiredText(body.note,'reconciliation_required','Registre como conferiu o resultado no canal.');
+    if (note.length > 500) throw invalid('reconciliation_too_long','A conferência deve ter até 500 caracteres.');
+    await storage.transaction(async tx => {
+      const c = await campaign(tx,id);
+      const item = await tx.crmCampaignItems.get(itemId);
+      if (c.revision !== body.revision || c.status !== 'incerta' || item?.campaign_id !== id || item.status !== 'incerto') {
+        throw conflict('reconciliation_changed','Abra a campanha e confira o estado atual antes de reconciliar.');
+      }
+      const items = await tx.crmCampaignItems.list({campaign_id:id});
+      const hasPending = items.some(row => row.id !== item.id && pending(row));
+      if (body.resolution === 'not_sent') channel.check(c.mode);
+      const at = now().toISOString();
+      if (body.resolution === 'sent') {
+        const dayId = localDay(new Date(c.updated_date));
+        const day = await tx.crmSendDays.get(dayId);
+        if (day) await tx.crmSendDays.patch(day.id,{sent_count:day.sent_count+1});
+        else await tx.crmSendDays.create({id:dayId,local_date:dayId,sent_count:1,next_send_at:null});
+      }
+      await tx.crmCampaignItems.patch(item.id,body.resolution === 'sent'
+        ? {status:'enviado',sent_at:at,result_code:'confirmado_enviado',open_account_id:null,next_attempt_at:null}
+        : {status:'pendente',result_code:'confirmado_nao_enviado',open_account_id:item.account_id,next_attempt_at:at});
+      const status = body.resolution === 'not_sent' ? 'na_fila' : hasPending ? 'pausada' : 'concluida';
+      await tx.crmCampaigns.patch(id,{status,run_slot:null,finished_at:status === 'concluida' ? at : null,updated_date:at,revision:c.revision+1});
+      await tx.crmEvents.create(eventRow(item.account_id,'disparo_reconciliado',
+        `${body.resolution === 'sent' ? 'Envio incerto confirmado como enviado' : 'Envio incerto confirmado como não enviado'}. Conferência: ${note}`,
+        actor,at,{campaign_id:id,item_id:item.id,resolution:body.resolution}));
+    });
+    return read(id);
+  }
   async function read(id) {
     return storage.transaction(async tx => {
       const at = now();
@@ -157,7 +189,7 @@ export function createCampaignService({storage,now = () => new Date(),channel = 
       return {...describe(c,items,day,at,campaigns,channel),items:items.map(({send_slot:_send,open_account_id:_open,...item}) => item)};
     });
   }
-  return {create,edit,preview,enqueue,control,list:() => read(),get:read};
+  return {create,edit,preview,enqueue,control,reconcile,list:() => read(),get:read};
 }
 function publicDraftInput(c) {
   return {name:c.name,audience:JSON.parse(c.audience_json),template:c.template,mode:c.mode};

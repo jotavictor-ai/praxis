@@ -20,10 +20,12 @@ async function recover(tx,item,at) {
   const cancelled = c.status === 'cancelada';
   // O canal não oferece consulta de recibo. Uma tentativa real interrompida precisa de conferência.
   const retry = !cancelled && c.mode === 'simulado' && item.attempts < MAX_ATTEMPTS;
-  await tx.crmCampaignItems.patch(item.id,{status:retry ? 'pendente' : cancelled ? 'pulado' : 'falhou',
+  const uncertain = c.mode === 'real';
+  await tx.crmCampaignItems.patch(item.id,{status:uncertain ? 'incerto' : retry ? 'pendente' : cancelled ? 'pulado' : 'falhou',
     next_attempt_at:retry ? at : null,send_slot:null,open_account_id:retry ? item.account_id : null,
-    result_code:cancelled ? 'cancelada' : c.mode === 'real' ? 'resultado_incerto' : 'reserva_expirada'});
-  if (!retry) await finishCampaign(tx,c,items,item.id,at);
+    result_code:uncertain ? 'resultado_incerto' : cancelled ? 'cancelada' : 'reserva_expirada'});
+  if (uncertain) await tx.crmCampaigns.patch(c.id,{status:'incerta',run_slot:null,updated_date:at,revision:c.revision+1});
+  else if (!retry) await finishCampaign(tx,c,items,item.id,at);
 }
 
 export function createDispatchRunner({storage,now = () => new Date(),random = Math.random,channel}) {
@@ -91,15 +93,17 @@ export function createDispatchRunner({storage,now = () => new Date(),random = Ma
       const i = items.find(row => row.id === claim.item.id);
       if (i.status !== 'enviando' || i.attempts !== claim.item.attempts) return;
       const at = now(), stamp = at.toISOString(), delivered = ['enviado','simulado'].includes(answer.status);
-      const retry = answer.status === 'repetir' && i.attempts < MAX_ATTEMPTS && c.status !== 'cancelada';
-      const status = retry ? 'pendente' : answer.status === 'repetir' ? 'falhou' : answer.status;
+      const uncertain = c.mode === 'real' && ['repetir','incerto'].includes(answer.status);
+      const retry = c.mode === 'simulado' && answer.status === 'repetir' && i.attempts < MAX_ATTEMPTS && c.status !== 'cancelada';
+      const status = uncertain ? 'incerto' : retry ? 'pendente' : answer.status === 'repetir' ? 'falhou' : answer.status;
       const fields = {sent_count:(day?.sent_count ?? 0)+Number(delivered),next_send_at:timestamp(+at+paceMs(random))};
       if (day) await tx.crmSendDays.patch(day.id,fields);
       else await tx.crmSendDays.create({id:claim.day,local_date:claim.day,...fields});
       await tx.crmCampaignItems.patch(i.id,{status,send_slot:null,open_account_id:retry ? i.account_id : null,
-        sent_at:delivered ? stamp : null,result_code:answer.code,external_id:answer.external_id ?? null,
+        sent_at:delivered ? stamp : null,result_code:uncertain ? 'resultado_incerto' : answer.code,external_id:answer.external_id ?? null,
         next_attempt_at:retry ? timestamp(+at+30000*i.attempts) : null});
-      if (!retry) await finishCampaign(tx,c,items,i.id,stamp);
+      if (uncertain) await tx.crmCampaigns.patch(c.id,{status:'incerta',run_slot:null,updated_date:stamp,revision:c.revision+1});
+      else if (!retry) await finishCampaign(tx,c,items,i.id,stamp);
     });
   }
 

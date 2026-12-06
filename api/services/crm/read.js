@@ -48,14 +48,16 @@ export function crmReads(storage, now) {
       const {rows,byAccount,purchases,today} = await snapshot(tx);
       const account = rows.find(row => row.id === id);
       if (!account) return null;
-      const [contacts,timeline,biz,items,responses] = await Promise.all([
+      const [contacts,timeline,biz,items,responses,campaigns] = await Promise.all([
         tx.crmContacts.list({account_id:id}),tx.crmEvents.list({account_id:id}),
         account.biz_client_id ? tx.bizClients.get(account.biz_client_id) : null,
-        tx.crmCampaignItems.list({account_id:id}),tx.crmInbound.list({account_id:id}),
+        tx.crmCampaignItems.list({account_id:id}),tx.crmInbound.list({account_id:id}),tx.crmCampaigns.list(),
       ]);
       const {freshness,history} = byAccount.get(id);
       return {...account,today,freshness,history,
-        dispatches:items.filter(i => i.sent_at).sort((a,b) => b.sent_at.localeCompare(a.sent_at)).slice(0,20)
+        dispatches:items.filter(i => i.sent_at || i.status === 'incerto')
+          .map(i => ({...i,sent_at:i.sent_at || campaigns.find(c => c.id === i.campaign_id)?.updated_date}))
+          .sort((a,b) => b.sent_at.localeCompare(a.sent_at)).slice(0,20)
           .map(({id,campaign_id,status,sent_at,rendered_text}) => ({id,campaign_id,status,sent_at,rendered_text})),
         responses:responses.sort((a,b) => b.received_at.localeCompare(a.received_at)).slice(0,20)
           .map(({id,received_at,text,outcome,campaign_item_id}) => ({id,received_at,text,outcome,campaign_item_id})),
