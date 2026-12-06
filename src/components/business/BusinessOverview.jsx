@@ -1,12 +1,17 @@
 import React from 'react';
-import { Server, Wallet } from 'lucide-react';
+import { ArrowUpRight, Layers3, Server, Wallet } from 'lucide-react';
 import { PraxisEmptyState, SectionHeading } from '@/components/layout/PraxisPage';
+import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { opportunityColumns } from '@/lib/business';
+import { currentInfra } from '@/lib/businessInfraSeries';
+import { freshness } from '@/lib/infra';
 import { cn } from '@/lib/utils';
 import { ClientGroupHeader, DealCard, NoReadingBlock, OpportunityCard, StageLabel } from './BusinessBits';
 import { ActivityChart, Funnel } from './OverviewCharts';
 import ActivityBlock from './activity/ActivityBlock';
 import InfraOverviewBlock from './infra/InfraOverviewBlock';
+import { StateBadge, useInfraOverview, useNow } from './infra/InfraBits';
 import BusinessMoneyBlock from './money/BusinessMoneyBlock';
 
 export const MONEY_NO_READING = 'Os números entram quando o Midas começar a enviar.';
@@ -26,17 +31,15 @@ function CountsStrip({ counts }) {
   ];
   return (
     <dl
-      className="grid grid-cols-2 overflow-hidden rounded-2xl border border-white/[0.07] bg-card/30 lg:grid-cols-4"
+      className="grid grid-cols-2 gap-2.5 lg:grid-cols-4"
       data-testid="numeros-negocios"
     >
-      {items.map((item, index) => (
+      {items.map((item) => (
         <div
           key={item.key}
           className={cn(
-            'min-w-0 px-4 py-3.5',
-            index % 2 === 1 && 'border-l border-white/[0.06]',
-            index >= 2 && 'border-t border-white/[0.06] lg:border-t-0',
-            index === 2 && 'lg:border-l',
+            'min-w-0 rounded-xl border border-white/[0.07] bg-card/40 px-3.5 py-3',
+            item.highlight && 'border-primary/25 bg-primary/[0.05]',
           )}
           data-testid={`numero-${item.key}`}
           data-highlight={item.highlight ? 'true' : 'false'}
@@ -55,6 +58,45 @@ function CountsStrip({ counts }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+function AgentFronts({ overview, onOpenDeal, onNewDeal }) {
+  const infraQuery = useInfraOverview();
+  const now = useNow();
+  const monitors = currentInfra(infraQuery.data, now)?.groups.flatMap((group) => group.monitors) || [];
+  const deals = [...(overview?.portfolio?.clients || []).flatMap((group) => group.deals || []), ...(overview?.portfolio?.own || [])]
+    .filter((deal) => deal.category === 'agente_ia' || deal.frente)
+    .slice(0, 3);
+  return (
+    <Card className="min-w-0 space-y-4 p-4 sm:p-5" data-testid="mc-agent-fronts">
+      <SectionHeading title="Agentes e frentes" size="sm" icon={Layers3} />
+      {deals.length ? <div className="space-y-2.5">
+        {deals.map((deal) => {
+          const linked = monitors.filter((monitor) => monitor.deals?.some((item) => item.id === deal.id));
+          const monitor = ['falha', 'atencao', 'sem_leitura', 'ok']
+            .map((state) => linked.find((item) => item.state === state)).find(Boolean);
+          return <button key={deal.id} type="button" onClick={() => onOpenDeal(deal)}
+            className="group flex min-h-20 w-full min-w-0 items-center gap-3 rounded-xl border border-white/[0.08] bg-background/50 p-3 text-left transition-[background-color,border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:bg-background/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transform-none motion-reduce:transition-none">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary"><Layers3 className="size-5" aria-hidden /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold text-stone-100">{deal.title}</span>
+              <span className="mt-0.5 block truncate text-xs text-muted-foreground">{deal.frente?.name ? `Frente ${deal.frente.name}` : deal.client?.name || 'Produto próprio'}</span>
+              <span className="mt-1 block text-xs font-medium"><StageLabel stage={deal.stage} /></span>
+              <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                {monitor ? <><StateBadge state={monitor.state} /><span>{freshness(monitor, now).text}</span></>
+                  : <span>{infraQuery.isError ? 'Leitura indisponível' : infraQuery.data ? 'Sem monitor ligado' : 'Lendo monitores'}</span>}
+              </span>
+            </span>
+            <ArrowUpRight className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
+          </button>;
+        })}
+      </div> : <div className="flex min-h-44 flex-col items-center justify-center rounded-xl border border-dashed border-white/[0.1] bg-background/30 p-4 text-center">
+        <Layers3 className="mb-3 size-9 text-primary/70" aria-hidden />
+        <p className="text-sm font-medium text-stone-100">Nenhum agente ou frente no portfólio</p>
+        <Button type="button" variant="outline" className="mt-3 min-h-11 rounded-full" onClick={() => onNewDeal()}>Adicionar negócio</Button>
+      </div>}
+    </Card>
   );
 }
 
@@ -134,14 +176,13 @@ export function OverviewReadings({ hidden, onGoTab, onOpenDeal }) {
 export default function BusinessOverview({ overview, today, hidden, onOpenDeal, onOpenClient, onGoTab, onNewDeal }) {
   const counts = overview?.counts;
   return (
-    <div className="space-y-8">
-      <CountsStrip counts={counts} />
-      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[1.12fr_1fr]">
-        <Funnel hidden={hidden} />
+    <div className="space-y-6">
+      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.8fr)]">
         <ActivityChart today={today} onNewDeal={onNewDeal} />
+        <AgentFronts overview={overview} onOpenDeal={onOpenDeal} onNewDeal={onNewDeal} />
       </div>
-
-      <OverviewReadings hidden={hidden} onGoTab={onGoTab} onOpenDeal={onOpenDeal} />
+      <CountsStrip counts={counts} />
+      <ActivityBlock hidden={hidden} onOpenDeal={onOpenDeal} onOpenClient={onOpenClient} />
 
       <section className="space-y-3" aria-labelledby="visao-portfolio">
         <SectionHeading
@@ -167,7 +208,8 @@ export default function BusinessOverview({ overview, today, hidden, onOpenDeal, 
         <OpportunitiesPreview overview={overview} today={today} hidden={hidden} onOpenDeal={onOpenDeal} onNewDeal={onNewDeal} />
       </section>
 
-      <ActivityBlock hidden={hidden} onOpenDeal={onOpenDeal} onOpenClient={onOpenClient} />
+      <OverviewReadings hidden={hidden} onGoTab={onGoTab} onOpenDeal={onOpenDeal} />
+      <Funnel hidden={hidden} />
     </div>
   );
 }
