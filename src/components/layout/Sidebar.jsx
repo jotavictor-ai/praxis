@@ -35,7 +35,7 @@ function AvatarRing({ progress, level }) {
         />
       </svg>
       <div className="absolute inset-[7px] flex items-center justify-center rounded-full border border-domain-gold/15 bg-domain-gold/10">
-        <span className="font-display text-sm font-bold text-foreground">{level}</span>
+        <span className="text-sm font-bold tabular-nums text-foreground">{level}</span>
       </div>
     </div>
   );

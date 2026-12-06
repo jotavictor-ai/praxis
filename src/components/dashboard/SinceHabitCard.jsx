@@ -78,7 +78,7 @@ export default function SinceHabitCard({
             <span className="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-xs leading-none">
               <TaskAreaChip category={habit.category} />
               <span className="font-medium text-domain-gold">Limpo</span>
-              <span className="inline-flex shrink-0 items-center rounded-full bg-white/[0.05] px-2 py-[3px] font-mono text-[11px] font-medium tabular-nums text-domain-gold shadow-[inset_0_0_0_1px_hsl(0_0%_100%/0.06)]">
+              <span className="inline-flex shrink-0 items-center rounded-full bg-white/[0.05] px-2 py-[3px] text-[11px] font-medium tabular-nums text-domain-gold shadow-[inset_0_0_0_1px_hsl(0_0%_100%/0.06)]">
                 {sinceDays} {sinceDays === 1 ? "dia" : "dias"}
               </span>
             </span>
@@ -122,7 +122,7 @@ export default function SinceHabitCard({
                 key={key}
                 className="rounded-xl border border-white/[0.07] bg-white/[0.025] px-1.5 py-3 text-center sm:px-3 sm:py-4"
               >
-                <span className="block text-2xl font-bold tabular-nums tracking-[-0.05em] text-foreground sm:text-4xl">
+                <span className="praxis-stat-value block text-foreground sm:text-4xl">
                   {key === "days" ? elapsed[key] : String(elapsed[key]).padStart(2, "0")}
                 </span>
                 <span className="mt-1 block text-[10px] font-semibold text-muted-foreground sm:text-xs">

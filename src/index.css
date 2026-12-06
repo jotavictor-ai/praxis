@@ -1,33 +1,39 @@
-/*
- * Fontes: o <link> fica no index.html (não bloqueia a pintura). Enquanto elas chegam, o texto usa
- * Arial com métricas ajustadas às da Inter / Space Grotesk (medidas nos arquivos do Google Fonts),
- * então a troca não empurra o layout.
- */
+/* Medidas das fontes latinas na N1. size-adjust aproxima a largura da amostra em português.
+   As três métricas verticais usam as unidades por em da fonte de destino e essa mesma escala. */
 @font-face {
-  font-family: 'Inter Fallback';
+  font-family: 'Praxis Sans Local';
   src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('Helvetica');
-  font-weight: 100 500;
-  size-adjust: 105.9%;
-  ascent-override: 91.48%;
-  descent-override: 22.78%;
+  font-weight: 400 500;
+  size-adjust: 101.158%;
+  ascent-override: 99.349%;
+  descent-override: 29.162%;
   line-gap-override: 0%;
 }
 @font-face {
-  font-family: 'Inter Fallback';
+  font-family: 'Praxis Sans Local';
   src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Helvetica Bold');
-  font-weight: 600 900;
-  size-adjust: 105.9%;
-  ascent-override: 91.48%;
-  descent-override: 22.78%;
+  font-weight: 600 700;
+  size-adjust: 99.742%;
+  ascent-override: 100.76%;
+  descent-override: 29.576%;
   line-gap-override: 0%;
 }
 @font-face {
-  font-family: 'Space Grotesk Fallback';
+  font-family: 'Praxis Display Local';
   src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Helvetica Bold');
-  font-weight: 100 900;
-  size-adjust: 101.54%;
-  ascent-override: 96.91%;
-  descent-override: 28.76%;
+  font-weight: 600 800;
+  size-adjust: 99.253%;
+  ascent-override: 93.7%;
+  descent-override: 27.203%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Praxis Mono Local';
+  src: local('Courier New'), local('CourierNewPSMT'), local('Liberation Mono');
+  font-weight: 500 600;
+  size-adjust: 99.984%;
+  ascent-override: 100.516%;
+  descent-override: 29.505%;
   line-gap-override: 0%;
 }
 
@@ -37,9 +43,9 @@
 
 @layer base {
   :root {
-    --font-sans: 'Inter', 'Inter Fallback', sans-serif;
-    --font-display: 'Space Grotesk', 'Space Grotesk Fallback', 'Inter', sans-serif;
-    --font-mono: 'JetBrains Mono', monospace;
+    --font-sans: 'Geist', 'Praxis Sans Local', sans-serif;
+    --font-display: 'Bricolage Grotesque', 'Praxis Display Local', var(--font-sans);
+    --font-mono: 'Geist Mono', 'Praxis Mono Local', monospace;
 
     --background: 240 6% 7%;
     --foreground: 0 0% 95%;
@@ -152,8 +158,19 @@
   * {
     @apply border-border outline-ring/50;
   }
+  :where(.praxis-page h2, .praxis-page h3):where(:not(.text-xs, .font-medium, .praxis-stat-label)) {
+    @apply font-display tracking-[-0.015em];
+  }
+
+  /* Uma legenda em peso de leitura pode estar dentro do título ou do valor. */
+  :where(h1, h2, h3, .praxis-title, .praxis-stat-value) :where([class~="font-normal"], [class~="font-medium"]) {
+    font-family: var(--font-sans);
+    letter-spacing: normal;
+  }
+
   body {
       @apply text-foreground font-sans;
+      font-optical-sizing: auto;
       font-size: 16px;
       text-rendering: geometricPrecision;
       background-color: hsl(var(--background));
@@ -381,12 +398,17 @@
   }
 
   .praxis-stat-value {
-    @apply font-display text-2xl font-semibold leading-tight tracking-tight tabular-nums;
+    @apply font-display text-2xl font-semibold leading-[1.15] tracking-[-0.025em] tabular-nums;
     overflow-wrap: anywhere;
   }
 
-  .praxis-title {
-    @apply font-display tracking-[-0.045em];
+  .praxis-title,
+  .forja-title {
+    @apply font-display tracking-[-0.03em];
+  }
+
+  .praxis-card-title {
+    @apply font-display font-semibold tracking-[-0.015em];
   }
 
   /* Domain card — borda sutil (Lote 7 quiet) */

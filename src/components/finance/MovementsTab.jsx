@@ -63,7 +63,7 @@ function TxRow({ tx, accountName, money, onOpen }) {
         </span>
         <span
           className={cn(
-            "shrink-0 text-sm font-semibold tabular-nums",
+            "shrink-0 font-mono text-sm font-semibold tabular-nums",
             out ? "text-foreground" : "text-emerald-300",
             offBudget && "font-medium text-muted-foreground",
           )}

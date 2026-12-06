@@ -61,7 +61,7 @@ export default function ProgressRings({ habits = 0, tasks = 0, focus = 0, overal
         })}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-        <span className="font-mono text-5xl font-bold tracking-tighter text-foreground">
+        <span className="praxis-stat-value text-5xl leading-none text-foreground">
           {Math.round(centerPct)}
           <span className="text-muted-foreground text-xl">%</span>
         </span>
@@ -83,7 +83,7 @@ export function RingLegend({ habits = 0, tasks = 0, focus = 0 }) {
         <div key={r.label} className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm">
           <span className="block w-2.5 h-2.5 rounded-full" style={{ background: r.color, boxShadow: `0 0 8px ${r.color}` }} />
           <span className="text-muted-foreground">{r.label}</span>
-          <span className="ml-auto font-mono font-semibold text-foreground">{Math.round(r.value)}%</span>
+          <span className="ml-auto tabular-nums font-semibold text-foreground">{Math.round(r.value)}%</span>
         </div>
       ))}
     </div>

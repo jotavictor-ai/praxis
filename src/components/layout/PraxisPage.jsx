@@ -16,7 +16,7 @@ export function PageHero({ kicker, kickerIcon: Icon, kickerClassName, title, des
               <span>{kicker}</span>
             </p>
           ) : null}
-          <h1 className="praxis-title break-words text-2xl font-bold leading-tight sm:text-3xl">{title}</h1>
+          <h1 className="praxis-title break-words text-2xl font-bold leading-[1.12] sm:text-3xl sm:leading-[1.12]">{title}</h1>
         </div>
         {accessory}
         {action ? (
@@ -48,7 +48,7 @@ export function StatTile({ label, value, valueClassName, icon: Icon, tone }) {
 }
 
 /**
- * Cabeçalho de seção. Opcionais: `icon` ao lado do título, `count` (pílula mono)
+ * Cabeçalho de seção. Opcionais: `icon` ao lado do título, `count` (pílula de contagem)
  * e `action` (botão/menu compacto, fica à direita do título até no celular).
  * `trailing` continua como antes: bloco que empilha abaixo no mobile.
  * `size="sm"` é o cabeçalho compacto (colunas do quadro); `iconClassName` troca o acento do ícone
@@ -88,15 +88,15 @@ export function SectionHeader({
             {title ? (
               <TitleTag
                 className={cn(
-                  'praxis-title min-w-0 font-semibold leading-tight [text-wrap:balance]',
-                  small ? 'truncate text-sm tracking-[-0.01em]' : 'text-xl sm:text-2xl',
+                  'praxis-title min-w-0 font-semibold [text-wrap:balance]',
+                  small ? 'truncate text-sm leading-tight tracking-[-0.01em]' : 'text-xl leading-[1.2] tracking-[-0.02em] sm:text-2xl sm:leading-[1.2]',
                 )}
               >
                 {title}
               </TitleTag>
             ) : null}
             {hasCount ? (
-              <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-white/[0.06] px-2 font-mono text-xs font-medium tabular-nums text-secondary-foreground shadow-[inset_0_0_0_1px_hsl(0_0%_100%/0.06)]">
+              <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-white/[0.06] px-2 text-xs font-medium tabular-nums text-secondary-foreground shadow-[inset_0_0_0_1px_hsl(0_0%_100%/0.06)]">
                 {count}
               </span>
             ) : null}
@@ -220,7 +220,7 @@ export function PraxisEmptyState({ icon: Icon, title, description, action, actio
         <div className="w-full max-w-sm space-y-1.5">
           <p
             className={cn(
-              'font-display font-semibold leading-snug tracking-[-0.01em] text-foreground [text-wrap:balance]',
+              'praxis-card-title leading-snug text-foreground [text-wrap:balance]',
               compact ? 'text-base' : 'text-lg',
             )}
           >
@@ -276,7 +276,7 @@ export function PraxisInlinePromo({
           />
         ) : null}
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold leading-snug">{title}</p>
+          <p className="praxis-card-title text-sm leading-snug">{title}</p>
           {subtitle ? (
             <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{subtitle}</p>
           ) : null}

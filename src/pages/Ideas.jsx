@@ -236,7 +236,7 @@ export default function Ideas() {
                       <CardContent className="space-y-3 p-4 sm:p-5">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0 flex-1 space-y-2">
-                            <p className="text-base font-medium leading-snug text-foreground">
+                            <p className="praxis-card-title text-base leading-snug text-foreground">
                               {cleanIdeaTitle(idea.title)}
                             </p>
                             {idea.description && (

@@ -248,7 +248,7 @@ function FrontCard() {
       label="Frentes"
       loading={isLoading}
       value={front ? front.name : 'Nenhuma frente em foco'}
-      valueClassName={front ? 'text-base sm:text-base' : 'whitespace-normal text-sm font-medium tracking-normal sm:text-sm'}
+      valueClassName={front ? 'text-base sm:text-base' : 'whitespace-normal font-sans text-sm font-medium tracking-normal sm:text-sm'}
       detail={front ? front.next_step : null}
       detailClassName="line-clamp-2 whitespace-normal [text-wrap:pretty]"
       action={(
@@ -295,7 +295,7 @@ function GoalCard({ today }) {
       label="Metas"
       loading={isLoading}
       value={goal ? goal.title : 'Sem meta ativa'}
-      valueClassName={goal ? 'text-base sm:text-base' : 'whitespace-normal text-sm font-medium tracking-normal sm:text-sm'}
+      valueClassName={goal ? 'text-base sm:text-base' : 'whitespace-normal font-sans text-sm font-medium tracking-normal sm:text-sm'}
       detailClassName="overflow-hidden"
       detail={goal ? (
         <span className="mt-1 flex items-center gap-2">

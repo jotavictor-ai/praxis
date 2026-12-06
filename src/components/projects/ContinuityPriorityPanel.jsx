@@ -112,7 +112,7 @@ export default function ContinuityPriorityPanel({
                 {p1.project?.name || p1.project_slug}
               </span>
             ) : null}
-            <p className="mt-0.5 text-base sm:text-lg font-semibold leading-snug text-stone-100">
+            <p className="praxis-card-title mt-0.5 text-base leading-snug text-stone-100 sm:text-lg">
               {p1.action}
             </p>
             {formatGuidanceReason(p1) ? (

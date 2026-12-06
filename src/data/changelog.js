@@ -8,6 +8,14 @@
  */
 export const changelog = [
   {
+    id: '2026-12-praxis-tipografia',
+    date: '2026-12-06',
+    title: 'Letra nova na Praxis',
+    items: [
+      'Os títulos e números ganharam destaque. No cronômetro do Foco, os dígitos ficam alinhados enquanto os segundos passam.',
+    ],
+  },
+  {
     id: '2026-12-praxis-ia-quadro',
     date: '2026-12-05',
     title: 'Pergunte à Praxis IA sobre a sua rotina',

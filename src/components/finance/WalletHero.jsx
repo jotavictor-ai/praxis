@@ -67,7 +67,7 @@ function CommitmentsList({ overview, money, onOrganize }) {
                 <span className="block truncate text-sm font-medium">{item.name}</span>
                 <span className="block text-[11px] text-muted-foreground">{COMMITMENT_KIND_LABELS[item.kind]}</span>
               </span>
-              <span className="shrink-0 text-sm font-semibold tabular-nums">{money(item.amount)}</span>
+              <span className="shrink-0 font-mono text-sm font-semibold tabular-nums">{money(item.amount)}</span>
             </li>
           ))}
         </ul>

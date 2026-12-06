@@ -75,7 +75,7 @@ export default function AccountsGrid({ accounts, money, onRefresh }) {
             className="praxis-touch-target -mx-2 flex w-[calc(100%+1rem)] items-center gap-2 rounded-xl px-2 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-white/[0.03] hover:text-foreground"
           >
             Outras contas
-            <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-white/[0.06] px-2 font-mono text-xs tabular-nums">
+            <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-white/[0.06] px-2 text-xs tabular-nums">
               {others.length}
             </span>
             <ChevronDown

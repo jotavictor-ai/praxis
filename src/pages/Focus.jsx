@@ -651,7 +651,7 @@ export default function Focus() {
                           </span>
                           <span className="relative mt-3 block font-display text-2xl font-semibold leading-none tabular-nums text-foreground">
                             {preset.focus}
-                            <span className="ml-1 text-xs font-medium text-muted-foreground">min</span>
+                            <span className="ml-1 font-sans text-xs font-medium text-muted-foreground">min</span>
                           </span>
                           <span className="relative mt-1.5 block text-xs tabular-nums">pausa de {preset.brk} min</span>
                         </button>
@@ -716,7 +716,7 @@ export default function Focus() {
                       <div key={s.task_id} className="space-y-1">
                         <div className="flex items-center justify-between text-xs">
                           <span className="truncate pr-2">{s.task_title || '(sem tarefa)'}</span>
-                          <span className="shrink-0 text-muted-foreground tabular-nums">
+                          <span className="shrink-0 font-mono font-medium text-muted-foreground tabular-nums">
                             {hrs > 0 ? `${hrs}h${mins ? ` ${mins}m` : ''}` : `${mins}m`} · {s.sessions}x
                           </span>
                         </div>
@@ -803,7 +803,7 @@ export default function Focus() {
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2">
                   <span
                     className={cn(
-                      'font-display text-6xl font-semibold leading-none tracking-[-0.02em] tabular-nums sm:text-7xl',
+                      'font-mono text-6xl font-semibold leading-none tabular-nums sm:text-7xl',
                       isPaused && 'text-muted-foreground',
                     )}
                     role="timer"

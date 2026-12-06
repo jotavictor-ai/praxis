@@ -207,7 +207,7 @@ function CollapsedColumn({ columnId, count, onExpand }) {
       <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/[0.04] shadow-[inset_0_0_0_1px_hsl(0_0%_100%/0.07)]">
         <Icon className={cn('h-3.5 w-3.5', config.iconClass)} aria-hidden />
       </span>
-      <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-white/[0.06] px-1.5 font-mono text-xs font-medium tabular-nums text-secondary-foreground">
+      <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-white/[0.06] px-1.5 text-xs font-medium tabular-nums text-secondary-foreground">
         {count}
       </span>
       <span className="praxis-title rotate-180 text-sm font-semibold tracking-[-0.01em] text-foreground [writing-mode:vertical-rl]">
@@ -348,7 +348,7 @@ export default function TaskBoard({
             >
               <Icon className={cn('h-3.5 w-3.5', active ? config.iconClass : 'opacity-80')} aria-hidden />
               {config.title}
-              <span className="font-mono tabular-nums opacity-80">{columns[columnId].length}</span>
+              <span className="tabular-nums opacity-80">{columns[columnId].length}</span>
             </button>
           );
         })}

@@ -131,7 +131,7 @@ function CategoryRow({ row, maxSpent, money, editing, onEdit, onDone }) {
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-baseline justify-between gap-3">
             <p className="min-w-0 truncate text-sm font-medium">{row.category}</p>
-            <p className="shrink-0 text-sm font-semibold tabular-nums">
+            <p className="shrink-0 font-mono text-sm font-semibold tabular-nums">
               {money(row.spent)}
               {hasLimit ? <span className="font-normal text-muted-foreground"> de {money(row.limit)}</span> : null}
             </p>
@@ -258,7 +258,7 @@ function MonthSection({ currentMonth, month: monthProp, onMonthChange, money }) 
                   view={coverage}
                   value={data?.total_out ?? 0}
                   money={money}
-                  className="text-lg font-semibold tabular-nums text-foreground"
+                  className="praxis-stat-value text-lg text-foreground"
                 />
               </p>
               {data?.budget_total > 0 ? (
@@ -562,7 +562,7 @@ function FixedSection({ money }) {
                       {!item.active ? " · pausada" : item.paid_this_month ? " · pago este mês" : ""}
                     </span>
                   </span>
-                  <span className="shrink-0 text-sm font-semibold tabular-nums">{money(item.amount)}</span>
+                  <span className="shrink-0 font-mono text-sm font-semibold tabular-nums">{money(item.amount)}</span>
                 </button>
                 {item.active ? (
                   <button
@@ -623,7 +623,7 @@ function GoalsSection({ money }) {
                   </div>
                   <span
                     className={cn(
-                      "shrink-0 rounded-full px-2 py-0.5 font-mono text-xs font-medium tabular-nums",
+                      "shrink-0 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums",
                       done ? "bg-emerald-400/15 text-emerald-200" : "bg-white/[0.06] text-secondary-foreground",
                     )}
                   >

@@ -214,7 +214,7 @@ function BankCard({ card, money, active, onSelect, onUpdate, busy, className, pe
               {card.bankLabel}
             </p>
           ) : null}
-          <p className="truncate text-[15px] font-semibold leading-tight tracking-[-0.01em]">{card.name}</p>
+          <p className="praxis-card-title truncate text-[15px] leading-tight">{card.name}</p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <span className="text-[11px] font-medium" style={muted}>
@@ -313,7 +313,7 @@ function StackNav({ total, activeIndex, onStep, className }) {
       <button type="button" className={buttonClass} onClick={() => onStep(-1)} aria-label="Cartão anterior">
         <ChevronLeft className="h-4 w-4" aria-hidden />
       </button>
-      <span className="min-w-[3.25rem] text-center font-mono text-xs tabular-nums text-muted-foreground">
+      <span className="min-w-[3.25rem] text-center text-xs tabular-nums text-muted-foreground">
         <span className="sr-only">Cartão </span>
         {activeIndex + 1}/{total}
       </span>

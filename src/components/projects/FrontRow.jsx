@@ -62,7 +62,7 @@ export default function FrontRow({
             )}
           />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium text-stone-100 group-hover:text-white">
+            <span className="block truncate praxis-card-title text-sm text-stone-100 group-hover:text-white">
               {project.name}
             </span>
             <span className="block truncate text-[11px] text-muted-foreground/70">
@@ -104,7 +104,7 @@ export default function FrontRow({
         isSubfront && 'ml-4 w-[calc(100%-1rem)] border-l-2 border-l-white/15 bg-[#12151c]/60 sm:ml-6 sm:w-[calc(100%-1.5rem)]',
       )}
     >
-      <span className="min-w-0 flex-1 truncate text-sm font-medium text-stone-100 group-hover:text-white">
+      <span className="min-w-0 flex-1 truncate praxis-card-title text-sm text-stone-100 group-hover:text-white">
         {project.name}
       </span>
 

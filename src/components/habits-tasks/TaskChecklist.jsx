@@ -199,7 +199,7 @@ export default function TaskChecklist({ taskId }) {
           Checklist
         </h3>
         {items.length > 0 ? (
-          <span className="font-mono text-xs tabular-nums text-muted-foreground" aria-label={doneCount + ' de ' + items.length + ' feitos'}>
+          <span className="text-xs tabular-nums text-muted-foreground" aria-label={doneCount + ' de ' + items.length + ' feitos'}>
             {doneCount}/{items.length}
           </span>
         ) : null}

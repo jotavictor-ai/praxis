@@ -44,7 +44,7 @@ function TimeCell({ children, className }) {
   return (
     <span
       className={cn(
-        'w-11 shrink-0 pt-3 text-right text-xs font-medium tabular-nums leading-none text-muted-foreground',
+        'w-11 shrink-0 pt-3 text-right font-mono text-xs font-medium tabular-nums leading-none text-muted-foreground',
         className
       )}
     >
@@ -206,7 +206,7 @@ function EventRow({ item }) {
 function NowMarker({ clock }) {
   return (
     <li className="flex items-center gap-1 py-0.5" aria-label={`Agora, ${clock}`}>
-      <span className="w-11 shrink-0 text-right text-[11px] font-semibold tabular-nums leading-none text-domain-gold">
+      <span className="w-11 shrink-0 text-right font-mono text-[11px] font-semibold tabular-nums leading-none text-domain-gold">
         {clock}
       </span>
       <span className="ml-[19px] h-1.5 w-1.5 shrink-0 rounded-full bg-domain-gold" aria-hidden />

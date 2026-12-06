@@ -14,11 +14,24 @@ Quando o pedido for **ajuste geral de design**, aplicar o mesmo padrão em **tod
 
 ## Tipografia
 
-| Papel | Classe / fonte |
-|--------|----------------|
-| Título de página | `.forja-title` + Space Grotesk |
-| Rótulo de seção | `.forja-kicker` ou `.praxis-kicker-row` (Inter, tracking moderado) |
-| Corpo | Inter 16px, `leading-relaxed` em descrições |
+A Bricolage Grotesque dá peso aos títulos e destaca o número que resume cada tela. O eixo óptico `opsz` acompanha o tamanho do texto no navegador. A Geist tem desenho mais discreto para ler frases, reconhecer rótulos e usar os controles no celular. A Geist Mono reserva a mesma largura para cada caractere do relógio, das colunas numéricas e dos identificadores.
+
+| Papel | Família e peso | Tamanho | Altura de linha | Tracking |
+| --- | --- | --- | --- | --- |
+| Título de página (`PageHero`, `.praxis-title`, alias `.forja-title`) | Bricolage 700 | 24 px, 30 px a partir de 640 px | 1,12 | −0,03 em |
+| Tarefa em destaque no Hoje | Bricolage 600 | 24 / 36 px | 1,12 / 1,05 | −0,03 / −0,04 em |
+| Título de seção (`SectionHeading`) | Bricolage 600 | 20 / 24 px, compacto 14 px | 1,20, compacto 1,25 | −0,02 / −0,01 em |
+| Título de card, diálogo ou folha (`.praxis-card-title`) | Bricolage 600 | 18 px, 14 a 16 px em cards densos | 1,25 a 1,375 | −0,015 em |
+| Valor principal (`StatTile`, `.praxis-stat-value`) | Bricolage 600, tabular | 24 px, 16 px no anel do Hoje | 1,15, anel 1 | −0,025 em |
+| Título da Landing | Bricolage 800 | 50,4 a 105,6 px | 1 | −0,04 em |
+| Corpo e descrição | Geist 400 | 16 px, descrição compacta 14 px | 1,5 a 1,625 | normal |
+| Ações, chips e rótulos | Geist 400 a 700 | 12 a 16 px, rótulo de métrica 12 px | 16 px no rótulo, 20 px na ação de 14 px | normal, +0,025 em em `.praxis-kicker` |
+| Cronômetro do Foco | Geist Mono 600 | 60 / 72 px | 1 | normal |
+| Horário ou valor em coluna, ID | Geist Mono 500 ou 600 | 11 a 14 px | 1 a 1,5 conforme a linha | normal, com espaço entre os dígitos no final do cartão |
+
+Use `tabular-nums` para manter a posição dos dígitos em contadores, percentuais e valores que precisam de comparação. Na Bricolage 600, os dez dígitos têm a mesma largura com esse recurso (14,64 px a 24 px). Um total isolado e o contador de dias do hábito podem assim usar a display. O cronômetro de Foco usa mono também nos dois-pontos. Chips de sequência, contagens do quadro e números de etapas usam a fonte do corpo.
+
+**Como trocar a fonte.** Atualize as três pilhas `--font-sans`, `--font-display` e `--font-mono` em `src/index.css` e a única URL do Google Fonts em `index.html`. O Tailwind já aponta para essas variáveis. Para calibrar o fallback do novo desenho, meça a largura de uma amostra a pesos iguais e as tabelas da fonte. Em cada face local, `size-adjust` é a razão entre a largura alvo e a local. As métricas de ascendente, descendente e entrelinha usam o valor absoluto em unidades por em, dividido por essa razão. Confira o hero e a primeira lista do Hoje a 390 px com as fontes bloqueadas.
 
 ## Layout de página
 
@@ -57,7 +70,7 @@ Manter tokens em `index.css` (`--domain-*`). Ideias = ciano suave; metas = prima
 
 - **Carteira (Finanças › Agora):** `WalletHero` (caixa livre + caixa, reservado, faturas) e `WalletCards` (leque no desktop, carrossel com snap no celular). Cor do cartão em `src/lib/financeBrand.js`: paleta de 10 com texto sólido AA testado em `api/finance.wallet.test.mjs`; roxo só no Nubank.
 - **Ocultar valores:** `useHideMoney()` + `formatMoney`/`maskMoneyText` (`R$ •••••`), salvo em `finance_settings.hide_values`. Todo valor de Finanças e do card do Hoje passa por aí.
-- **Hábitos:** linha = `praxis-board-card` + `AreaRuler` (tique lateral de 3px na cor da área) + `TaskAreaChip`, horário, sequência em chip mono; feito = verde igual à tarefa.
+- **Hábitos:** linha = `praxis-board-card` + `AreaRuler` (tique lateral de 3px na cor da área) + `TaskAreaChip`, horário, sequência em chip de corpo com algarismos tabulares; feito = verde igual à tarefa.
 
 ## Visual premium — Fase 4 (2026-10-14)
 
@@ -84,5 +97,5 @@ npm run test:e2e:mobile:prod
 - Use `PillTabs` para alternar painéis ou visões. A fileira rola por dentro, revela a seleção e esmaece só o lado com conteúdo fora da vista.
 - Cards têm raio de 16 px, borda de 1 px em `border` e elevação 1. Blocos internos têm raio de 12 px e as pílulas têm raio pleno.
 - Reserve 12 px em blocos compactos, 16 px em cards e 24 px em seções amplas. Use 12 px entre cards irmãos e 24 px entre seções.
-- Métricas ficam à esquerda, com legenda de 12 px e valor de 24 px, peso 600 e algarismos tabulares. Use `StatTile` ou as classes `praxis-stat-label` e `praxis-stat-value` dentro de um card existente.
+- Métricas ficam à esquerda, com legenda de 12 px em Geist e valor de 24 px em Bricolage 600 com algarismos tabulares. Use `StatTile` ou as classes `praxis-stat-label` e `praxis-stat-value` dentro de um card existente.
 - Depois da leitura, listas vazias usam `PraxisEmptyState` com uma ação contextual. Ações têm alvo de pelo menos 44 px e foco visível.

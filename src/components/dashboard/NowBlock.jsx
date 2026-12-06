@@ -102,7 +102,7 @@ export default function NowBlock({
 
               {/* Título longo corta em duas linhas no celular; inteiro, ele está na trilha logo abaixo. */}
               <h2
-                className="praxis-title mt-3 line-clamp-2 text-2xl font-semibold leading-[1.12] tracking-[-0.045em] sm:mt-4 sm:line-clamp-3 sm:text-4xl sm:leading-[1.05] sm:tracking-[-0.055em]"
+                className="praxis-title mt-3 line-clamp-2 text-2xl font-semibold leading-[1.12] sm:mt-4 sm:line-clamp-3 sm:text-4xl sm:leading-[1.05] sm:tracking-[-0.04em]"
                 title={title}
               >
                 {task.title}

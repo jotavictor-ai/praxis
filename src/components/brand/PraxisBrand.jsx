@@ -35,7 +35,7 @@ export default function PraxisBrand({
 
       {!compact ? (
         <div className="min-w-0">
-          <p className={cn('praxis-title text-lg font-bold leading-none tracking-[-0.055em]', nameClassName)}>
+          <p className={cn('praxis-title text-lg font-bold leading-none', nameClassName)}>
             Praxis
           </p>
           {tagline ? (

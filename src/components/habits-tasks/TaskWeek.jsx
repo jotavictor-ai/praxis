@@ -279,14 +279,14 @@ export default function TaskWeek({
               <div
                 key={hour}
                 style={{ height: `${HOUR_HEIGHT}px` }}
-                className="flex items-start justify-end pr-2 text-[11px] tabular-nums text-muted-foreground"
+                className="flex items-start justify-end pr-2 font-mono text-[11px] font-medium tabular-nums text-muted-foreground"
               >
                 <span className="translate-y-1">{String(hour).padStart(2, '0')}:00</span>
               </div>
             ))}
             {nowTop !== null ? (
               <span
-                className="absolute right-1 -translate-y-1/2 rounded-full bg-primary px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums text-primary-foreground"
+                className="absolute right-1 -translate-y-1/2 rounded-full bg-primary px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-none tabular-nums text-primary-foreground"
                 style={{ top: `${nowTop}px` }}
               >
                 <span className="sr-only">Agora: </span>

@@ -90,7 +90,7 @@ function WorstItem({ card, parent, now, onOpenMonitor, onOpenDeal }) {
       <button
         type="button"
         onClick={() => onOpenMonitor(card)}
-        className={cn('block max-w-full rounded-md text-left text-lg font-semibold leading-snug text-stone-50 [overflow-wrap:anywhere] hover:text-white', FOCUS_RING)}
+        className={cn('praxis-card-title block max-w-full rounded-md text-left text-lg leading-snug text-stone-50 [overflow-wrap:anywhere] hover:text-white', FOCUS_RING)}
       >
         {card.name}
       </button>

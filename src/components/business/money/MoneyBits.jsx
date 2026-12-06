@@ -31,7 +31,7 @@ export function Money({ cents, hidden, className, unitClassName }) {
 
 /** Sem dado: nunca R$ 0. O motivo vem logo abaixo, curto. */
 export function NoData({ className }) {
-  return <span className={cn('font-medium text-muted-foreground', className)}>sem dado</span>;
+  return <span className={cn('font-sans font-medium tracking-normal text-muted-foreground', className)}>sem dado</span>;
 }
 
 /**

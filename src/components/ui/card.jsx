@@ -22,7 +22,7 @@ CardHeader.displayName = "CardHeader"
 const CardTitle = React.forwardRef(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("font-display text-lg font-semibold leading-none tracking-tight", className)}
+    className={cn("praxis-card-title text-lg leading-tight", className)}
     {...props} />
 ))
 CardTitle.displayName = "CardTitle"

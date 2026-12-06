@@ -35,7 +35,7 @@ export default function HabitGridRow({ habit, isDone, onToggleDone, onSkipClick 
             {habit.title}
           </p>
           {(habit.streak > 0 || habit.current_streak > 0) && (
-            <p className="text-xs text-amber-500 font-mono flex items-center gap-1 mt-0.5 font-medium">
+            <p className="text-xs text-amber-500 tabular-nums flex items-center gap-1 mt-0.5 font-medium">
               <Flame className="w-3.5 h-3.5 fill-amber-500/20" />
               {habit.streak || habit.current_streak}d de sequência
             </p>

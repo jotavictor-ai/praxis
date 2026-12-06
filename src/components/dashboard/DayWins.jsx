@@ -43,7 +43,7 @@ export default function DayWins({ tasks = [], today, onToggleComplete, onEditTas
             </p>
           </div>
           <div className="text-right shrink-0">
-            <p className="text-2xl font-semibold tabular-nums text-domain-gold">{pct}%</p>
+            <p className="praxis-stat-value text-domain-gold">{pct}%</p>
             <p className="text-[10px] text-muted-foreground">
               do dia
             </p>

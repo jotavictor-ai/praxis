@@ -92,7 +92,7 @@ export function DealCard({ deal, onOpen }) {
       data-testid="negocio-cartao"
     >
       <span className="flex w-full min-w-0 items-start justify-between gap-2">
-        <span className="min-w-0 text-sm font-medium leading-snug text-stone-100 [overflow-wrap:anywhere] group-hover:text-white">
+        <span className="praxis-card-title min-w-0 text-sm leading-snug text-stone-100 [overflow-wrap:anywhere] group-hover:text-white">
           {deal.title}
         </span>
         <StageTag stage={deal.stage} />
@@ -120,7 +120,7 @@ export function OpportunityCard({ deal, today, hidden, onOpen, compact = false }
       )}
       data-testid="oportunidade-cartao"
     >
-      <span className="text-sm font-medium leading-snug text-stone-100 [overflow-wrap:anywhere] group-hover:text-white">
+      <span className="praxis-card-title text-sm leading-snug text-stone-100 [overflow-wrap:anywhere] group-hover:text-white">
         {deal.title}
       </span>
       <span className="truncate text-xs text-muted-foreground">{deal.client?.name || 'Sem cliente'}</span>
@@ -150,7 +150,7 @@ export function ClientGroupHeader({ name, meta, onOpen }) {
       aria-label={`Abrir cliente ${name}`}
     >
       <span className="min-w-0">
-        <span className="block truncate text-sm font-semibold text-stone-100 group-hover:text-white">{name}</span>
+        <span className="praxis-card-title block truncate text-sm text-stone-100 group-hover:text-white">{name}</span>
         {meta ? <span className="block truncate text-xs text-muted-foreground">{meta}</span> : null}
       </span>
       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />

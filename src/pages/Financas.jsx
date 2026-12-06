@@ -343,7 +343,7 @@ export default function Financas() {
         <CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
             <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-primary/80">Próximo passo</p>
-            <p className="text-lg font-semibold leading-snug tracking-[-0.03em]">{text(overview.next_step?.label)}</p>
+            <p className="praxis-card-title text-lg leading-snug">{text(overview.next_step?.label)}</p>
           </div>
           {overview.next_step?.kind === "cover" && overview.next_step.ref?.kind === "fixed" ? (
             <Button

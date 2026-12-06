@@ -45,7 +45,7 @@ function ReceivableRow({ item, today, hidden, tone, onOpenDeal }) {
           </span>
         </span>
         <span className="flex flex-col items-end gap-0.5 text-right">
-          <Money cents={item.amount_cents} hidden={hidden} className="text-sm font-semibold text-stone-100" />
+          <Money cents={item.amount_cents} hidden={hidden} className="font-mono text-sm font-semibold text-stone-100" />
           <span className={cn('whitespace-nowrap text-xs tabular-nums', tone === 'overdue' ? 'font-medium text-domain-gold' : 'text-muted-foreground')}>
             {receivableDateText(item, today)}
           </span>
@@ -133,12 +133,12 @@ function AllocationLine({ label, bps, cents, hidden, muted = false, testId }) {
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-3 text-sm" data-testid={testId}>
       <span className={cn('min-w-0 [overflow-wrap:anywhere]', muted ? 'text-muted-foreground' : 'text-stone-200')}>{label}</span>
-      <span className="text-xs tabular-nums text-muted-foreground">{shareLabel(bps)}</span>
+      <span className="font-mono text-xs tabular-nums text-muted-foreground">{shareLabel(bps)}</span>
       <span className="min-w-[5.5rem] text-right">
         {cents === null || cents === undefined ? (
           <span className="text-xs text-muted-foreground">sem valor</span>
         ) : (
-          <Money cents={cents} hidden={hidden} className="text-sm text-stone-200" />
+          <Money cents={cents} hidden={hidden} className="font-mono text-sm text-stone-200" />
         )}
       </span>
     </li>
@@ -157,7 +157,7 @@ function CostCard({ cost, hidden, onAllocate }) {
     >
       <div className="min-w-0 space-y-1">
         <div className="flex items-start justify-between gap-3 md:block">
-          <p className="min-w-0 text-sm font-semibold text-stone-100 [overflow-wrap:anywhere]">{cost.name}</p>
+          <p className="praxis-card-title min-w-0 text-sm text-stone-100 [overflow-wrap:anywhere]">{cost.name}</p>
           <p className="shrink-0 text-right md:mt-1 md:text-left">
             {missing ? (
               <span className="text-sm font-medium text-domain-gold">sem valor</span>
@@ -232,12 +232,12 @@ function MarginCell({ cents, hidden, reason }) {
       </span>
     );
   }
-  return <Money cents={cents} hidden={hidden} className="text-sm font-semibold text-stone-100" />;
+  return <Money cents={cents} hidden={hidden} className="font-mono text-sm font-semibold text-stone-100" />;
 }
 
 /** Mensalidade ausente na coluna: "sem dado" quando falta (cliente); "sem contrato" no produto próprio. */
 function FeeCell({ margin, own, hidden }) {
-  if (margin.monthly_cents !== null) return <Money cents={margin.monthly_cents} hidden={hidden} />;
+  if (margin.monthly_cents !== null) return <Money cents={margin.monthly_cents} hidden={hidden} className="font-mono" />;
   const text = noFeeText(margin, own);
   return text === 'sem contrato' ? <span className="text-sm text-muted-foreground">{text}</span> : <NoData className="text-sm" />;
 }
@@ -285,7 +285,7 @@ export function MarginsSection({ margins, allocated, own, hidden, onOpenDeal }) 
                     <FeeCell margin={margin} own={own} hidden={hidden} />
                   </span>
                   <span className="hidden text-right text-sm text-stone-200 sm:block">
-                    {margin.allocated_cost_cents === null ? <NoData className="text-sm" /> : <Money cents={margin.allocated_cost_cents} hidden={hidden} />}
+                    {margin.allocated_cost_cents === null ? <NoData className="text-sm" /> : <Money cents={margin.allocated_cost_cents} hidden={hidden} className="font-mono" />}
                   </span>
                   <span className="text-right" data-testid="margem-valor">
                     <MarginCell cents={margin.margin_cents} hidden={hidden} reason={reason} />
@@ -320,7 +320,7 @@ export function ConcentrationSection({ entries, hidden }) {
               <span className="min-w-0 truncate text-stone-100">{payerName(entry)}</span>
               <span className="flex shrink-0 items-baseline gap-3">
                 <span className="text-xs tabular-nums text-muted-foreground">{bpsToPercent(entry.share_bps)}%</span>
-                <Money cents={entry.received_cents} hidden={hidden} className="min-w-[5.5rem] text-right text-sm text-stone-200" />
+                <Money cents={entry.received_cents} hidden={hidden} className="min-w-[5.5rem] text-right font-mono text-sm text-stone-200" />
               </span>
             </div>
             <div className="h-1 overflow-hidden rounded-full bg-white/[0.06]" aria-hidden>

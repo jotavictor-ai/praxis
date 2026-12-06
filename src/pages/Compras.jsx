@@ -189,7 +189,7 @@ export default function Compras() {
                             <CardContent className="flex flex-1 flex-col justify-between gap-3 p-5 sm:p-5">
                               <div className="space-y-1.5">
                                 <div className="flex items-center justify-between gap-2">
-                                  <p className="font-medium leading-snug">{item.title}</p>
+                                  <p className="praxis-card-title leading-snug">{item.title}</p>
                                   <Badge variant="outline" className="shrink-0 text-[10px]">
                                     {PURCHASE_STATUS_LABELS[item.status] || item.status}
                                   </Badge>

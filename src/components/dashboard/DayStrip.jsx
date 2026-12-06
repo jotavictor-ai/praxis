@@ -47,7 +47,7 @@ export default function DayStrip({ greeting, clock, userName, left = 0, total = 
               strokeDashoffset={RING_C * (1 - closedRatio)}
             />
           </svg>
-          <span className="absolute text-base font-semibold tabular-nums text-foreground" data-testid="day-left">
+          <span className="praxis-stat-value absolute text-base leading-none text-foreground" data-testid="day-left">
             {unknown ? '–' : dayClosed ? <Check className="h-4 w-4 text-domain-gold" /> : left}
           </span>
         </span>

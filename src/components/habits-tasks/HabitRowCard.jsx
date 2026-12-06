@@ -177,7 +177,7 @@ export default function HabitRowCard({
           ) : null}
           <span className="shrink-0">{formatFrequencyLabel(habit)}</span>
           {habit.current_streak > 0 ? (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/[0.05] px-2 py-[3px] font-mono text-[11px] font-medium tabular-nums text-orange-300 shadow-[inset_0_0_0_1px_hsl(0_0%_100%/0.06)]">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/[0.05] px-2 py-[3px] text-[11px] font-medium tabular-nums text-orange-300 shadow-[inset_0_0_0_1px_hsl(0_0%_100%/0.06)]">
               <Flame className="h-3 w-3" aria-hidden />
               <span className="sr-only">Sequência: </span>
               {habit.current_streak}

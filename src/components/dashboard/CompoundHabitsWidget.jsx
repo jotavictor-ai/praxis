@@ -41,7 +41,7 @@ function CompoundCount({ completed, total, skipped, done }) {
     <span className="flex shrink-0 items-center gap-1.5">
       <span
         className={cn(
-          'inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-white/[0.06] px-2 font-mono text-xs font-medium tabular-nums shadow-[inset_0_0_0_1px_hsl(0_0%_100%/0.06)]',
+          'inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-white/[0.06] px-2 text-xs font-medium tabular-nums shadow-[inset_0_0_0_1px_hsl(0_0%_100%/0.06)]',
           done ? 'text-domain-wellness' : 'text-secondary-foreground',
         )}
       >
