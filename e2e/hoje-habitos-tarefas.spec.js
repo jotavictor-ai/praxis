@@ -104,6 +104,25 @@ async function expectNoSidewaysScroll(page) {
 }
 
 const habitAction = (scope) => scope.getByRole('button', { name: /^(Concluir|Adicionar) / }).first();
+
+test('Hoje compartilha consultas de tarefas e hábitos com Tarefas', async ({ browser }) => {
+  const { context, page } = await openSession(browser, PHONE, { before: page =>
+    page.route('**/api/calendar/today', route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })) });
+  await seedOnce(page);
+  await page.goto('/');
+  await expect(page.getByTestId('now-complete')).toBeVisible();
+  await expect(habitAction(page.getByTestId('habits-glance'))).toBeVisible();
+  const calls = [];
+  page.on('request', req => {
+    const url = new URL(req.url());
+    if (req.method() === 'GET' && ['/api/tasks', '/api/habits'].includes(url.pathname)) calls.push(url.pathname + url.search);
+  });
+  await page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Tarefas' }).click();
+  await expect(page).toHaveURL(/\/tarefas$/);
+  await expect(page.getByRole('main').getByRole('button', { name: /^Concluir / }).first()).toBeVisible();
+  expect(calls.filter(path => path.startsWith('/api/tasks?') || path.includes('status=active')).length).toBe(0);
+  await context.close();
+});
 const failWith500 = (route) =>
   route.request().method() === 'GET'
     ? route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"e2e"}' })
