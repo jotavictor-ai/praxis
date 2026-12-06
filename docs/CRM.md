@@ -114,6 +114,15 @@ Os horários de `messages` são estimativas por destinatário com intervalo méd
 
 Em `/dispatch/health`, a idade mede o tempo desde a entrada do item pendente na fila. Para itens antigos sem esse registro, usa o próximo horário de tentativa como referência. A taxa considera tentativas registradas nas últimas 24 horas; `falhou`, `incerto` e `repetir` contam como falha. Sem tentativas, a taxa é zero. `last_clock_run_at` é o último ciclo do relógio neste processo e fica nulo antes do primeiro ciclo. Cada tentativa gera um evento persistido e uma linha JSON com campanha, item, modo, tentativa, resultado, código permitido e telefone mascarado, sem nome, mensagem ou telefone completo.
 
+### Política final de reenvio (PG-04, definitiva desde 06/12/2026)
+
+Decisão do João (delegada à Íris em 06/12/2026): a trava que nasceu como política interina passa a ser a regra definitiva do envio real.
+
+- **Nunca reenviar no escuro.** Timeout, 5xx ou queda no meio da reserva real não geram nova tentativa automática, porque a mensagem pode ter saído.
+- **Status incerto primeiro, reconciliação depois.** O item e a campanha ficam `incerto` até alguém conferir o canal e registrar a evidência pela sessão do João (enviado, ou não enviado e reenfileirar).
+- **Nenhum reenvio antes da reconciliação.** Nenhum item da campanha volta ao canal enquanto houver incerteza; falhas definitivas (4xx, telefone inválido) seguem encerradas sem retentativa.
+- Mudar esta política exige nova decisão do João e teste que prove o comportamento novo.
+
 ### Estado do envio real (ativado em 06/12/2026)
 
 - Timeout, 5xx ou reserva real interrompida marcam o item e a campanha como resultado incerto, sem retentativa automática; o resumo e o histórico mostram a incerteza.
