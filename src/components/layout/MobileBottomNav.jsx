@@ -1,5 +1,5 @@
 import React from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { mobileNavItems } from "@/lib/praxisNav";
 import { prefetchHandlers } from "@/lib/routePrefetch";
@@ -33,17 +33,18 @@ export default function MobileBottomNav() {
       <div className="praxis-nav-island pointer-events-auto mx-auto flex h-16 max-w-md items-stretch gap-1 rounded-[22px] p-1.5">
         {mobileNavItems.map((item) => {
           const Icon = item.icon;
+          const isActive = location.pathname === item.path || (!item.end && location.pathname.startsWith(`${item.path}/`)) || legacy === item.path;
           return (
-            <NavLink
+            <Link
               key={item.path}
               to={item.path}
-              end={item.end}
+              aria-current={isActive ? 'page' : undefined}
               {...prefetchHandlers(item.path)}
-              className={({ isActive }) => linkClass({ isActive: isActive || legacy === item.path })}
+              className={linkClass({ isActive })}
             >
               <Icon className="h-5 w-5 shrink-0" aria-hidden />
               <span>{item.label}</span>
-            </NavLink>
+            </Link>
           );
         })}
       </div>

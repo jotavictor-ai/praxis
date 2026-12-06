@@ -1,5 +1,6 @@
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import { Search } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { praxisApi } from '@/api/praxisClient';
 import { useFortalezaToday } from '@/hooks/useFortalezaToday';
@@ -9,6 +10,8 @@ import MobileBottomNav from './MobileBottomNav';
 import { DuplicateChoiceProvider } from '@/components/shared/DuplicateChoice';
 import GlobalSearch from './GlobalSearch';
 import MobileTopBar from './MobileTopBar';
+import { titleForPath } from './MobileTopBar';
+import DayStreakPill from './DayStreakPill';
 import { RouteSkeleton } from './PageSkeletons';
 import ParticleBackground from '@/components/shared/ParticleBackground';
 import PraxisLevelUpListener from '@/components/gamification/PraxisLevelUpListener';
@@ -25,6 +28,9 @@ const IDLE_PREFETCH = [...new Set([...mobileNavItems, ...primaryNavItems].map((i
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const desktopSearchRef = useRef(null);
+  const mobileSearchRef = useRef(null);
+  const mobileMenuRef = useRef(null);
   const location = useLocation();
   const isLogin = location.pathname === '/login';
   const today = useFortalezaToday();
@@ -40,6 +46,31 @@ export default function AppLayout() {
 
   useEffect(() => prefetchWhenIdle(IDLE_PREFETCH), []);
 
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 1024px)');
+    let lastFocused = document.activeElement;
+    const rememberFocus = (event) => { lastFocused = event.target; };
+    const moveFocus = (event) => {
+      const focused = document.activeElement === document.body ? lastFocused : document.activeElement;
+      if (event.matches) {
+        const inIsland = document.querySelector('nav[aria-label="Navegação principal"]')?.contains(focused);
+        if (focused === mobileSearchRef.current || focused === mobileMenuRef.current || inIsland) {
+          desktopSearchRef.current?.focus({ preventScroll: true });
+        }
+      } else if (focused === desktopSearchRef.current) {
+        mobileSearchRef.current?.focus({ preventScroll: true });
+      } else if (document.getElementById('praxis-menu')?.contains(focused)) {
+        mobileMenuRef.current?.focus({ preventScroll: true });
+      }
+    };
+    document.addEventListener('focusin', rememberFocus);
+    media.addEventListener('change', moveFocus);
+    return () => {
+      document.removeEventListener('focusin', rememberFocus);
+      media.removeEventListener('change', moveFocus);
+    };
+  }, []);
+
   return (
     // reducedMotion="user": com movimento reduzido no sistema, o framer-motion não move nada.
     // transition padrão = tween curto; sem mola implícita onde a tela não definiu transição.
@@ -48,10 +79,35 @@ export default function AppLayout() {
       <div className="praxis-app min-h-screen bg-background relative">
         <PraxisLevelUpListener />
         <ParticleBackground />
-        <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} streakQuery={streakQuery} />
+        <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
         <div className="lg:pl-72 relative z-10">
-          {!isLogin ? <MobileTopBar onSearch={() => setSearchOpen(true)} menuOpen={sidebarOpen} onOpenMenu={() => setSidebarOpen(true)} streakQuery={streakQuery} /> : null}
+          {!isLogin ? <MobileTopBar onSearch={() => setSearchOpen(true)} menuOpen={sidebarOpen} onOpenMenu={() => setSidebarOpen(true)} streakQuery={streakQuery} menuRef={mobileMenuRef} searchRef={mobileSearchRef} /> : null}
+          {!isLogin ? (
+            <header className="sticky top-0 z-30 hidden h-16 border-b border-border bg-background/90 backdrop-blur-xl lg:block">
+              <div className="mx-auto flex h-full max-w-[1480px] items-center justify-between gap-6 px-6">
+                <p className="min-w-0 truncate text-sm text-muted-foreground">
+                  Praxis <span aria-hidden className="mx-2 text-border">/</span>
+                  <span className="font-semibold text-foreground">{titleForPath(location.pathname)}</span>
+                </p>
+                <div className="flex shrink-0 items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setSearchOpen(true)}
+                    ref={desktopSearchRef}
+                    aria-label="Buscar na Praxis, Ctrl K"
+                    aria-keyshortcuts="Control+K Meta+K"
+                    className="flex h-11 min-w-64 items-center gap-3 rounded-xl border border-border bg-card px-3.5 text-sm text-muted-foreground transition-[border-color,background-color,color] duration-200 hover:border-domain-gold/40 hover:bg-secondary hover:text-foreground motion-reduce:transition-none"
+                  >
+                    <Search className="size-4 shrink-0" aria-hidden />
+                    <span className="flex-1 text-left">Buscar na Praxis</span>
+                    <kbd className="rounded-md border border-border bg-background px-1.5 py-1 text-[11px] font-medium text-muted-foreground">Ctrl K</kbd>
+                  </button>
+                  <DayStreakPill query={streakQuery} />
+                </div>
+              </div>
+            </header>
+          ) : null}
           <main
             className={
               isLogin
