@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
-import { useOutletContext } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { praxisApi } from '@/api/praxisClient';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
@@ -11,8 +11,8 @@ import PillTabs from '@/components/layout/PillTabs';
 import { format, subDays } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
-import { Timer, Flame, Smile, Zap } from 'lucide-react';
-import { PageHero, StatGrid, StatTile } from '@/components/layout/PraxisPage';
+import { Timer, Flame, Smile, Zap, CalendarDays } from 'lucide-react';
+import { PageHero, PraxisEmptyState, StatGrid, StatTile } from '@/components/layout/PraxisPage';
 import YearHeatmap from '@/components/dashboard/YearHeatmap';
 import CorrelationWidget from '@/components/dashboard/CorrelationWidget';
 import UpcomingPosts from '@/components/dashboard/UpcomingPosts';
@@ -72,6 +72,11 @@ export default function History() {
   const showWellness = wellnessRead.status === 'loading' || wellnessRead.status === 'error' || wellnessChecks.some(check => check.mood != null || check.sleep_quality != null || check.productivity != null);
   const showHabits = habitHistoryRead.status === 'loading' || habitHistoryRead.status === 'error' || yearMapQuery.data?.history_days?.some(day => day.habits_due > 0);
   const showFocus = focusRead.status === 'loading' || focusRead.status === 'error' || focusDays.some(day => day.total_seconds > 0);
+  const historyEmpty = [habitsRead, habitHistoryRead, focusRead, wellnessRead].every(read => read.status === 'ready')
+    && !wellnessChecks.some(check => check.mood != null || check.sleep_quality != null || check.productivity != null)
+    && !habitLogs.some(log => log.completed)
+    && !yearMapQuery.data?.history_days?.some(day => day.habits_done > 0)
+    && !focusDays.some(day => day.sessions > 0 || day.total_seconds > 0);
 
   const chartTooltipStyle = { contentStyle: { background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '8px', color: 'hsl(var(--foreground))' } };
 
@@ -79,12 +84,16 @@ export default function History() {
     <div className="praxis-page">
       <PageHero
         title="Histórico"
-        action={<Button asChild variant="outline" className="rounded-full"><a href="#graficos">Ver gráficos</a></Button>}
+        action={!historyEmpty && <Button asChild variant="outline" className="rounded-full"><a href="#graficos">Ver gráficos</a></Button>}
         description="Seus hábitos, foco e bem-estar ao longo do tempo."
       />
 
       <YearHeatmap today={today} bestHabitStreak={bestHabitStreak} />
 
+      {historyEmpty ? <PraxisEmptyState data-testid="historico-vazio" icon={CalendarDays} tone="gold"
+        title="Seu histórico começa com o primeiro registro"
+        description="Registre uma tarefa, hábito ou check-in hoje. Seus avanços aparecerão aqui com o tempo."
+        action={<Button asChild shape="pill"><Link to="/">Registrar hoje</Link></Button>} /> : <>
       <StatGrid className="mt-0 grid-cols-3 sm:grid-cols-3">
         <StatTile
           icon={Timer}
@@ -175,6 +184,7 @@ export default function History() {
           </SectionRead>
         </CardContent>
       </Card>}
+      </>}
 
       <div className="space-y-6 pt-4 border-t border-border">
         <p className="text-sm font-medium text-muted-foreground">Extras (antes no Hoje)</p>

@@ -1,5 +1,7 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Activity } from 'lucide-react';
+import { PraxisEmptyState } from '@/components/layout/PraxisPage';
 import { Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from 'recharts';
 import { buildSectionRead } from '@/lib/readState';
 import { SectionRead } from '@/components/shared/SectionRead';
@@ -45,7 +47,7 @@ export function Funnel({ hidden }) {
   );
 }
 
-export function ActivityChart({ today }) {
+export function ActivityChart({ today, onNewDeal }) {
   const query = useActivityDays(today);
   const rows = dailyActivity(query.data, today);
   const total = rows.reduce((sum, row) => sum + row.count, 0);
@@ -73,7 +75,10 @@ export function ActivityChart({ today }) {
             </dl>
           </DataDetails>
         </ChartFigure>
-      ) : <p className="self-start rounded-xl border border-border p-4 text-sm text-muted-foreground">Nenhuma atividade registrada nos últimos 30 dias.</p>}
+      ) : <PraxisEmptyState compact data-testid="negocios-atividade-vazia" icon={Activity}
+        title="Nenhuma atividade nos últimos 30 dias"
+        description="Ao criar seu primeiro negócio, o registro aparece aqui."
+        actionLabel="Criar negócio" onAction={onNewDeal} />}
     </SectionRead>
   );
 }

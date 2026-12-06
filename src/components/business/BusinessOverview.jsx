@@ -138,7 +138,7 @@ export default function BusinessOverview({ overview, today, hidden, onOpenDeal, 
       <CountsStrip counts={counts} />
       <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[1.12fr_1fr]">
         <Funnel hidden={hidden} />
-        <ActivityChart today={today} />
+        <ActivityChart today={today} onNewDeal={onNewDeal} />
       </div>
 
       <OverviewReadings hidden={hidden} onGoTab={onGoTab} onOpenDeal={onOpenDeal} />

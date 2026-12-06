@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { stamp } from '@/lib/crmCampaignView';
 import { Link } from 'react-router-dom';
-import { ExternalLink, Pencil, Plus } from 'lucide-react';
+import { ExternalLink, Pencil, Plus, UserPlus } from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
+import { PraxisEmptyState } from '@/components/layout/PraxisPage';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { ActionsDue, FreshTag, Read, SmallButton, cnpjText, dayName, money, monthName, phoneText, place } from './CrmBits';
 
@@ -60,7 +61,7 @@ export default function CrmSheet({id,close,edit}) {
         <section className="space-y-2 rounded-xl border border-primary/25 bg-primary/[0.04] p-4"><h3 className="font-semibold">Próxima ação</h3>
           <ActionsDue account={a}/><div className="flex flex-wrap gap-2"><SmallButton onClick={() => open('acao')}>{a.next_action_title ? 'Alterar ação' : 'Marcar retorno'}</SmallButton>
           {a.next_action_title && <SmallButton disabled={done.isPending} onClick={() => done.mutate()}>Feito</SmallButton>}</div>{done.isError && <p role="alert" className="text-sm">{done.error?.body?.message || 'Não foi possível concluir a ação.'}</p>}</section>
-        <Section title="Contatos" action={<SmallButton onClick={() => open('contato')}><Plus aria-hidden/>Adicionar contato</SmallButton>}>
+        <Section title="Contatos" action={a.contacts.length > 0 ? <SmallButton onClick={() => open('contato')}><Plus aria-hidden/>Adicionar contato</SmallButton> : null}>
           {a.contacts.length ? a.contacts.map(c => <div key={c.id} className="border-b border-border py-2 last:border-0">
             <div className="flex flex-wrap items-center gap-2"><strong className="text-sm">{c.name || 'Contato sem nome'}</strong>
               {c.is_primary === 1 && <span className="text-xs text-primary">Principal</span>}{c.blocked === 1 && <span className="text-xs text-muted-foreground">Bloqueado</span>}</div>
@@ -68,7 +69,10 @@ export default function CrmSheet({id,close,edit}) {
             <div className="flex flex-wrap items-center gap-x-4 text-sm"><a className="inline-flex min-h-11 items-center text-primary" href={'tel:'+c.phone}>{phoneText(c.phone)}</a>
               {!c.blocked && <a className="inline-flex min-h-11 items-center gap-1 text-primary" href={'https://wa.me/'+c.phone.slice(1)} target="_blank" rel="noreferrer">WhatsApp <ExternalLink className="size-3"/></a>}
               <SmallButton onClick={() => open('contato',c)}>Editar contato</SmallButton></div></div>)
-            : <p className="text-sm text-muted-foreground">Nenhum contato cadastrado.</p>}</Section>
+            : <PraxisEmptyState compact data-testid="crm-contatos-vazio" icon={UserPlus}
+                title="Nenhum contato cadastrado"
+                description="Adicione um contato para ter o telefone à mão nesta ficha."
+                actionLabel="Adicionar contato" onAction={() => open('contato')} />}</Section>
         <Section title="Disparos e respostas">
           {dispatches.length + responses.length > 0 ? <ol className="divide-y divide-border">
             {[...dispatches.map(i => ({id:i.id,at:i.sent_at,label:i.status === 'incerto' ? 'Resultado incerto' : i.status === 'simulado' ? 'Disparo simulado' : 'Disparo enviado',text:i.rendered_text})),
