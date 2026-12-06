@@ -22,8 +22,9 @@ export default function History() {
   const [range, setRange] = useState('30');
   const { today } = useOutletContext();
   const reduceMotion = useReducedMotion();
+  const from90 = format(subDays(new Date(today + 'T12:00:00'), 89), 'yyyy-MM-dd');
 
-  const wellnessChecksQuery = useQuery({ queryKey: ['wellnessAll'], queryFn: () => praxisApi.wellness.list() });
+  const wellnessChecksQuery = useQuery({ queryKey: ['wellnessHistory', from90, today], queryFn: () => praxisApi.wellness.list({ from: from90, to: today }) });
   const { data: wellnessChecks = [] } = wellnessChecksQuery;
   const habitsQuery = useQuery({ queryKey: ['habitsAll'], queryFn: () => praxisApi.habits.list({ status: 'active' }) });
   const habits = habitsQuery.data || [];
@@ -31,8 +32,10 @@ export default function History() {
   const { data: habitLogs = [] } = habitLogsQuery;
   const focusDaysQuery = useQuery({ queryKey: ['focusDaily', 'all'], queryFn: () => praxisApi.focus.daily() });
   const { data: focusDays = [] } = focusDaysQuery;
+  const yearMapQuery = useQuery({ queryKey: ['yearMap', today], queryFn: praxisApi.insights.yearMap, staleTime: 60_000 });
 
   const habitsRead = buildSectionRead([habitsQuery, habitLogsQuery]);
+  const habitHistoryRead = buildSectionRead([yearMapQuery]);
   const focusRead = buildSectionRead([focusDaysQuery]);
   const wellnessRead = buildSectionRead([wellnessChecksQuery]);
 
@@ -46,15 +49,15 @@ export default function History() {
     const check = wellnessChecks.find(w => w.date === date);
     return {
       date: format(new Date(date + 'T12:00:00'), 'dd/MM', { locale: ptBR }),
-      mood: check?.mood || null,
-      sleep: check?.sleep_quality || null,
-      productivity: check?.productivity || null,
+      mood: check?.mood ?? null,
+      sleep: check?.sleep_quality ?? null,
+      productivity: check?.productivity ?? null,
     };
   });
 
   const habitData = dateRange.map(date => {
-    const logsForDay = habitLogs.filter(l => l.date === date && l.completed);
-    const rate = habits.length > 0 ? Math.round((logsForDay.length / habits.length) * 100) : 0;
+    const day = yearMapQuery.data?.history_days?.find(row => row.date === date);
+    const rate = day?.habits_due ? Math.round((day.habits_done / day.habits_due) * 100) : null;
     return { date: format(new Date(date + 'T12:00:00'), 'dd/MM', { locale: ptBR }), rate };
   });
 
@@ -66,6 +69,9 @@ export default function History() {
   const totalFocusMinutes = focusDays.reduce((sum, day) => sum + day.total_seconds, 0) / 60;
   const totalSessions = focusDays.reduce((sum, day) => sum + day.sessions, 0);
   const bestHabitStreak = habitsQuery.data?.reduce((best, habit) => Math.max(best, habit.current_streak || 0), 0);
+  const showWellness = wellnessRead.status === 'loading' || wellnessRead.status === 'error' || wellnessChecks.some(check => check.mood != null || check.sleep_quality != null || check.productivity != null);
+  const showHabits = habitHistoryRead.status === 'loading' || habitHistoryRead.status === 'error' || yearMapQuery.data?.history_days?.some(day => day.habits_due > 0);
+  const showFocus = focusRead.status === 'loading' || focusRead.status === 'error' || focusDays.some(day => day.total_seconds > 0);
 
   const chartTooltipStyle = { contentStyle: { background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '8px', color: 'hsl(var(--foreground))' } };
 
@@ -105,7 +111,7 @@ export default function History() {
         className="w-fit" items={['7', '30', '90'].map(id => ({ id, label: `${id} dias` }))} />
       </div>
 
-      <Card className="bg-card border-border">
+      {showWellness && <Card className="bg-card border-border">
         <CardHeader className="pb-2">
           <CardTitle className="text-base flex items-center gap-2"><Smile className="w-4 h-4 text-chart-4" />Bem-estar</CardTitle>
         </CardHeader>
@@ -126,14 +132,14 @@ export default function History() {
             </div>
           </SectionRead>
         </CardContent>
-      </Card>
+      </Card>}
 
-      <Card className="bg-card border-border">
+      {showHabits && <Card className="bg-card border-border">
         <CardHeader className="pb-2">
           <CardTitle className="text-base flex items-center gap-2"><Flame className="w-4 h-4 text-accent" />Taxa de Hábitos</CardTitle>
         </CardHeader>
         <CardContent>
-          <SectionRead read={habitsRead} what="os hábitos">
+          <SectionRead read={habitHistoryRead} what="os hábitos">
             <div className="h-48">
               <ResponsiveContainer>
                 <BarChart data={habitData}>
@@ -147,9 +153,9 @@ export default function History() {
             </div>
           </SectionRead>
         </CardContent>
-      </Card>
+      </Card>}
 
-      <Card className="bg-card border-border">
+      {showFocus && <Card className="bg-card border-border">
         <CardHeader className="pb-2">
           <CardTitle className="text-base flex items-center gap-2"><Timer className="w-4 h-4 text-primary" />Sessões de Foco</CardTitle>
         </CardHeader>
@@ -168,7 +174,7 @@ export default function History() {
             </div>
           </SectionRead>
         </CardContent>
-      </Card>
+      </Card>}
 
       <div className="space-y-6 pt-4 border-t border-border">
         <p className="text-sm font-medium text-muted-foreground">Extras (antes no Hoje)</p>

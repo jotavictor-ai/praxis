@@ -18,7 +18,7 @@
 import { randomUUID } from 'node:crypto';
 import { bindPositional, applyAffinity } from '../../storage/sqliteSemantics.js';
 import { bindRow, unsupported, sqliteError, sqlStamp } from './affinity.js';
-import { fortalezaDay, isDateKey } from '../../lib/dayStreak.js';
+import { fortalezaDay, isDateKey, shiftDay } from '../../lib/dayStreak.js';
 import { MAX_DAY_SECONDS, MAX_SESSION_SECONDS } from '../../lib/focusLimits.js';
 
 function invalidFocus(message) { return Object.assign(new Error(message), { status: 400 }); }
@@ -80,7 +80,15 @@ export function createFocusService({ storage, now = () => new Date(), newId = ra
 export function createWellnessService({ storage, now = () => new Date(), newId = randomUUID }) {
   if (!storage?.wellnessChecks || typeof storage.transaction !== 'function') throw new TypeError('wellness service requires storage');
   return Object.freeze({
-    list: ({ date } = {}) => storage.wellnessChecks.list({ date: dateFilter(date), limit: 30 }),
+    list: ({ date, from, to } = {}) => {
+      if (from !== undefined || to !== undefined) {
+        if (date || !isDateKey(from) || !isDateKey(to) || from > to || shiftDay(from, 89) < to) {
+          throw invalidFocus('Informe um período de bem-estar válido de até 90 dias.');
+        }
+        return storage.insightsRead.wellnessBetween(from, to);
+      }
+      return storage.wellnessChecks.list({ date: dateFilter(date), limit: 30 });
+    },
     /** `{ created, row }`; o chamador já recusou `date` vazio (400). */
     async upsert(body) {
       const id = newId();

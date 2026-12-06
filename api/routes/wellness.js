@@ -11,7 +11,7 @@ export function createWellnessRouter({ wellness }) {
   const router = Router();
 
   router.get('/', asyncRoute(async (req, res) => {
-    res.json(await wellness.list({ date: req.query.date }));
+    res.json(await wellness.list({ date: req.query.date, from: req.query.from, to: req.query.to }));
   }));
 
   router.post('/', asyncRoute(async (req, res) => {
