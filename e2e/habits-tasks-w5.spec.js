@@ -44,3 +44,10 @@ test('Hábitos e Tarefas partilham progresso do dia, check acessível e tarefas 
   const lastTile = await tiles.last().boundingBox();
   expect(Math.abs(firstTile.y - lastTile.y)).toBeLessThan(2);
 });
+
+test('a rota combinada apresenta um único título principal no celular', async ({ page, context }) => {
+  await context.addInitScript(id => localStorage.setItem('praxis:last-seen-release', id), latestRelease.id);
+  expect((await page.request.post('/api/auth/login', { data: { password: process.env.PRAXIS_E2E_PASSWORD } })).ok()).toBe(true);
+  await page.goto('/habitos-tarefas');
+  await expect(page.locator('main h1')).toHaveCount(1);
+});
