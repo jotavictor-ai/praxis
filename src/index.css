@@ -419,6 +419,14 @@
     overflow-wrap: anywhere;
   }
 
+  .praxis-stat-tile--hero {
+    @apply col-span-2 gap-2 rounded-2xl p-4 sm:p-5;
+  }
+
+  .praxis-stat-tile--hero .praxis-stat-value {
+    @apply text-4xl leading-[1.08] sm:text-5xl;
+  }
+
   .praxis-title,
   .forja-title {
     @apply font-display tracking-[-0.03em];

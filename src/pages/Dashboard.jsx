@@ -386,7 +386,6 @@ export default function Dashboard() {
           userName={settings?.full_name}
           left={streakQuery.data?.today_left}
           total={streakQuery.data?.today_total}
-          dayClosed={streakQuery.data?.today_closed}
           unknown={!dayCountKnown}
         />
       </div>

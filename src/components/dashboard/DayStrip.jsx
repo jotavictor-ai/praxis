@@ -1,22 +1,17 @@
-import { PageHero } from '@/components/layout/PraxisPage';
+import { PageHero, StatTile } from '@/components/layout/PraxisPage';
 import React from 'react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { Check } from 'lucide-react';
 import { fortalezaDisplayDate } from '@/lib/dates';
-
-const RING_R = 20;
-const RING_C = 2 * Math.PI * RING_R;
 
 /**
  * Faixa do dia: data, hora, saudação e quanto falta pra fechar o dia.
  * Fechado = feito, não rolou ou não hoje.
  */
 /** `unknown`: tarefas ou hábitos não foram lidos; zero ali seria mentira. */
-export default function DayStrip({ greeting, clock, userName, left = 0, total = 0, dayClosed, unknown = false }) {
+export default function DayStrip({ greeting, clock, userName, left = 0, total = 0, unknown = false }) {
   const dateStr = format(fortalezaDisplayDate(), 'EEE d MMM', { locale: ptBR });
   const firstName = userName ? String(userName).split(' ')[0] : '';
-  const closedRatio = !unknown && total > 0 ? (total - left) / total : 0;
   const empty = !unknown && total === 0;
 
   return (
@@ -24,35 +19,12 @@ export default function DayStrip({ greeting, clock, userName, left = 0, total = 
       data-testid="day-strip"
       title={firstName ? `${greeting}, ${firstName}` : greeting}
       kicker={<>{dateStr} · <time className="tabular-nums" dateTime={clock}>{clock}</time></>}
-      action={(
-      <a href="#trilha-do-dia" title="Ver trilha do dia"
-        className="flex shrink-0 items-center gap-2.5 rounded-full px-1 hover:bg-secondary"
-        aria-label={'Ver trilha do dia. ' + (unknown ? 'Contagem do dia indisponível' : empty ? 'Nada previsto para hoje' : dayClosed ? 'Dia fechado' : `${left === 1 ? 'Falta' : 'Faltam'} ${left} pra fechar o dia`)}
-      >
-        <span className="text-right text-xs leading-tight text-muted-foreground" aria-hidden>
-          {unknown ? '' : empty ? 'dia livre' : dayClosed ? 'dia fechado' : left === 1 ? 'falta' : 'faltam'}
-        </span>
-        <span className="relative flex h-12 w-12 items-center justify-center" aria-hidden>
-          <svg className="h-12 w-12 -rotate-90" viewBox="0 0 48 48">
-            <circle cx="24" cy="24" r={RING_R} fill="none" strokeWidth="4" className="stroke-white/[0.09]" />
-            <circle
-              cx="24"
-              cy="24"
-              r={RING_R}
-              fill="none"
-              strokeWidth="4"
-              strokeLinecap="round"
-              className="stroke-domain-gold transition-[stroke-dashoffset] duration-500 ease-out motion-reduce:transition-none"
-              strokeDasharray={RING_C}
-              strokeDashoffset={RING_C * (1 - closedRatio)}
-            />
-          </svg>
-          <span className="praxis-stat-value absolute text-base leading-none text-foreground" data-testid="day-left">
-            {unknown ? '–' : dayClosed ? <Check className="h-4 w-4 text-domain-gold" /> : left}
-          </span>
-        </span>
-      </a>
-      )}
-    />
+      action={<a href="#trilha-do-dia" className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm font-medium hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Ver trilha do dia</a>}
+    >
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatTile emphasis="hero" label="Faltam hoje" period={unknown || empty ? dateStr : `${dateStr} · ${total - left} de ${total} resolvidos`}
+          value={<><span data-testid="day-left">{unknown ? '–' : empty ? 'Dia livre' : left}</span>{!unknown && !empty && <span className="ml-2 font-sans text-base font-medium text-muted-foreground">{left === 1 ? 'passo' : 'passos'}</span>}</>} />
+      </div>
+    </PageHero>
   );
 }

@@ -12,7 +12,7 @@ import { format, addDays } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { pickWeeklyTaskTitles, taskDatesForNextWeek } from '@/lib/weeklyReviewTasks';
-import { PageHero, PraxisEmptyState } from '@/components/layout/PraxisPage';
+import { PageHero, PraxisEmptyState, StatTile } from '@/components/layout/PraxisPage';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { tweenFast } from '@/lib/motion';
@@ -78,6 +78,10 @@ export default function WeeklyReview() {
   const weekEnd = fortalezaAddDays(weekStart, 6);
   const selected = reviewRange(period, isWeek ? weekStart : monthStart);
   const latest = reviewRange(period, today).start;
+  const taskSummaryQuery = useQuery({
+    queryKey: ['reviewSummary', period, selected.start, 'tasks'],
+    queryFn: () => praxisApi.review.summary(period, selected.start, 'tasks'),
+  });
 
   function changePeriod(value) {
     const next = new URLSearchParams(params);
@@ -253,6 +257,11 @@ export default function WeeklyReview() {
             </Button>
           </div>
         </div>
+        <SectionRead read={buildSectionRead([taskSummaryQuery])} what="as tarefas do período">
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <StatTile emphasis="hero" label="Tarefas concluídas" value={taskSummaryQuery.data?.blocks?.tasks?.current?.completed ?? 'Sem registro'} period={`${isWeek ? 'Semana' : 'Mês'} de ${periodLabel}`} />
+          </div>
+        </SectionRead>
       </PageHero>
 
       <section id="revisao-periodo" role="tabpanel" aria-labelledby={tabId(period)} className="space-y-6">
@@ -290,7 +299,7 @@ export default function WeeklyReview() {
                 />
                 <WeekNumber label="Foco" value={v?.focus_minutes || v?.focus_sessions || 'Sem registro'}
                   detail={v?.focus_sessions ? (v.focus_minutes ? 'min' : sessionUnit) : null} />
-                <WeekNumber label="Ideias viraram tarefa" value={v?.ideas_promoted ?? 0} />
+                <WeekNumber label="Ideias viraram tarefa" value={v?.ideas_promoted ?? 'Sem registro'} />
               </dl>
 
               <FocusWeeklyGoal

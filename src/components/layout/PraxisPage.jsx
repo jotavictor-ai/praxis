@@ -35,14 +35,16 @@ export function StatGrid({ children, className }) {
   return <div className={cn('mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4', className)}>{children}</div>;
 }
 
-export function StatTile({ label, value, valueClassName, icon: Icon, tone }) {
+export function StatTile({ label, value, valueClassName, icon: Icon, tone, emphasis, period, className }) {
+  const hero = emphasis === 'hero';
   return (
-    <div className="praxis-stat-tile">
+    <div className={cn('praxis-stat-tile', hero && 'praxis-stat-tile--hero', className)} data-testid={hero ? 'hero-stat' : undefined}>
       <p className="praxis-stat-label flex items-center gap-1.5">
         {Icon && <Icon className="size-4 shrink-0" aria-hidden />}
         {label}
       </p>
-      <p className={cn('praxis-stat-value', tone === 'amber' && 'text-primary', valueClassName)}>{value}</p>
+      <p className={cn('praxis-stat-value', tone === 'amber' && 'text-primary', valueClassName)} data-testid={hero ? 'hero-value' : undefined}>{value ?? 'Sem dado'}</p>
+      {period && <p className="text-xs leading-relaxed text-muted-foreground" data-testid={hero ? 'hero-period' : undefined}>{period}</p>}
     </div>
   );
 }

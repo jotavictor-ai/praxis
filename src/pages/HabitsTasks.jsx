@@ -19,7 +19,7 @@ import {
 import { buttonVariants } from '@/components/ui/button';
 import { Plus, CheckCircle2, Circle, Flame, Eraser, Archive, ListTodo, GripVertical, SlidersHorizontal, BarChart3 } from 'lucide-react';
 import { PageHero, StatGrid, StatTile, PraxisEmptyState, SectionHeader } from '@/components/layout/PraxisPage';
-import { SectionLoadError, SectionLoading } from '@/components/shared/SectionRead';
+import { SectionLoadError, SectionLoading, SectionRead } from '@/components/shared/SectionRead';
 import { buildSectionRead, isReadable } from '@/lib/readState';
 import { cn } from '@/lib/utils';
 import TaskForm from '@/components/habits-tasks/TaskForm';
@@ -104,10 +104,10 @@ import {
 } from '@/components/habits-tasks/TaskCardParts';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 
-function DestinationHeader({ title, icon: Icon, count, children }) {
+function DestinationHeader({ title, icon: Icon, count, summary, children }) {
   return (
     <PageHero title={<><span>{title}</span> <span className="align-middle font-sans text-sm font-medium tabular-nums tracking-normal text-muted-foreground">{count}</span></>}
-      kicker="Rotina" kickerIcon={Icon} action={children} />
+      kicker="Rotina" kickerIcon={Icon} action={children}>{summary}</PageHero>
   );
 }
 
@@ -848,9 +848,9 @@ export default function HabitsTasks({ destination = null }) {
           </div>
         )}
       >
-        {isReadable(tasksRead) && isReadable(habitsRead) && <StatGrid className="grid-cols-3 sm:grid-cols-3">
-          <StatTile label="Hoje" value={todayRadarCount} tone="cyan" />
-          <StatTile label="Hábitos hoje" value={`${completedHabits}/${activeHabitsDueToday.length}`} />
+        {isReadable(tasksRead) && isReadable(habitsRead) && <StatGrid className="grid-cols-2 sm:grid-cols-4">
+          <StatTile emphasis="hero" label="Hábitos feitos" value={activeHabitsDueToday.length ? `${completedHabits} de ${activeHabitsDueToday.length}` : 'Sem previsão'} period={`Hoje, ${today.slice(8, 10)}/${today.slice(5, 7)}`} />
+          <StatTile label="Tarefas hoje" value={todayRadarCount} tone="cyan" />
           <StatTile
             label="Área"
             value={categoryFilter === 'all' ? 'Todas' : (CATEGORIES[categoryFilter]?.label || 'Outra')}
@@ -1180,12 +1180,7 @@ export default function HabitsTasks({ destination = null }) {
                 <DestinationHeader
                   title="Hábitos"
                   icon={Flame}
-                  count={(
-                    <>
-                      <span className="sr-only">Feitos hoje: </span>
-                      {completedHabits}/{activeHabitsDueToday.length}
-                    </>
-                  )}
+                  summary={<SectionRead read={habitsRead} what="os hábitos de hoje"><div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4"><StatTile emphasis="hero" label="Hábitos feitos" value={activeHabitsDueToday.length ? `${completedHabits} de ${activeHabitsDueToday.length}` : 'Sem previsão'} period={`Hoje, ${today.slice(8, 10)}/${today.slice(5, 7)}`} /></div></SectionRead>}
                 >
                   {optionsToggle('Área', habitOptionsVisible)}
                   <Button shape="pill"

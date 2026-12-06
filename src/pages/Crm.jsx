@@ -12,19 +12,20 @@ import CrmGoals from '@/components/crm/CrmGoals';
 import CrmCampaigns from '@/components/crm/CrmCampaigns';
 import CrmSheet from '@/components/crm/CrmSheet';
 import CrmDialog from '@/components/crm/CrmDialog';
+import { fortalezaDateKey } from '@/lib/dates';
 
 const tabs = [{id:'clientes',label:'Clientes',icon:UsersRound},{id:'radar',label:'Radar',icon:RadarIcon},{id:'metas',label:'Metas',icon:Target},{id:'disparos',label:'Disparos',icon:ListChecks}];
 const tabId = id => 'aba-crm-'+id;
 function Summary({query:q}) {
   const s = q.data;
+  const today = fortalezaDateKey();
   return <Read query={q} what="o resumo da carteira">{s && <div className="mt-4 space-y-2">
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <StatTile emphasis="hero" label="Ações vencidas" value={s.overdue_count} period={`Até ${today.slice(8, 10)}/${today.slice(5, 7)}`} />
       <StatTile label="Contas na carteira" value={s.portfolio_count}/>
       <StatTile label="Positivação do mês" value={percent(s.positivity.percent)}/>
-      <StatTile label="Esfriaram no Radar" value={s.cooled_count ?? 'Sem dado'}/>
-      <StatTile label="Valor em jogo" value={money(s.at_stake_cents)} valueClassName="break-words text-xl sm:text-2xl"/>
-      <div className="col-span-2 sm:col-span-1"><StatTile label="Ações vencidas" value={s.overdue_count}/></div>
     </div>
+    <p className="text-xs text-muted-foreground">Esfriaram no Radar: <span className="text-foreground">{s.cooled_count ?? 'Sem dado'}</span> · Valor em jogo: <span className="text-foreground">{money(s.at_stake_cents)}</span></p>
     {s.missing_months.length > 0 && <p className="text-xs text-muted-foreground">Os indicadores do Radar aguardam os dados de {missingMonthNames(s.missing_months)}.</p>}
   </div>}</Read>;
 }

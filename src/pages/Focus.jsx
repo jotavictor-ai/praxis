@@ -184,12 +184,13 @@ export default function Focus() {
   const { data: me } = useQuery({ queryKey: ['me'], queryFn: () => praxisApi.user.getSettings() });
   const focusGoalMinutes = me?.focus_weekly_goal_minutes ?? null;
   const weekStart = weekRange(today).start;
-  const { data: weekInsights } = useQuery({
+  const weekInsightsQuery = useQuery({
     queryKey: ['weeklyInsights', weekStart],
     queryFn: () => praxisApi.insights.weekly(weekStart),
-    enabled: focusGoalMinutes != null,
     staleTime: 60_000,
   });
+  const { data: weekInsights } = weekInsightsQuery;
+  const weekRead = buildSectionRead([weekInsightsQuery]);
 
   const selectedTask = tasks.find((t) => t.id === selectedTaskId);
   const activePreset = PRESETS[selectedPreset] || PRESETS[0];
@@ -514,6 +515,8 @@ export default function Focus() {
 
   const todayFocusMinutes = Math.round((focusDays[0]?.total_seconds || 0) / 60);
   const todaySessionCount = focusDays[0]?.sessions || 0;
+  const weekSessions = weekInsights?.victories?.focus_sessions;
+  const weekMinutes = weekInsights?.victories?.focus_minutes;
 
   const dismissPostSession = () => {
     setPostSessionOpen(false);
@@ -526,25 +529,23 @@ export default function Focus() {
         kicker="Sessão"
         kickerIcon={Timer}
         title="Modo Foco"
-        action={<Button asChild variant="outline" className="rounded-full"><a href={inSession ? "#cronometro" : "#nova-sessao"}>{inSession ? "Ver cronômetro" : "Preparar sessão"}</a></Button>}
+        action={<Button asChild shape="pill" variant="outline"><a href={inSession ? "#cronometro" : "#nova-sessao"}>{inSession ? "Ver cronômetro" : "Preparar sessão"}</a></Button>}
         description="Escolha a duração da sessão. Se quiser, vincule uma tarefa."
       >
         {!inSession && (
-          <StatGrid className="grid-cols-3">
-            <div className="col-span-2 min-w-0">
-              <SectionRead read={daysRead} what="as sessões de hoje">
-                <div className="grid h-full grid-cols-2 gap-3">
-                  <StatTile label="Minutos hoje" value={`${todayFocusMinutes} min`} tone="amber" valueClassName="tabular-nums" />
-                  <StatTile label="Sessões hoje" value={String(todaySessionCount)} valueClassName="tabular-nums" />
-                </div>
-              </SectionRead>
+          <>
+            <div className="mt-4 text-center">
+              <span role="timer" data-testid="focus-ready-timer" aria-label={`Sessão preparada para ${focusDuration} minutos`} className="font-mono text-6xl font-semibold leading-none tabular-nums text-primary sm:text-7xl">{formatTime(focusDuration * 60)}</span>
+              <p className="mt-1 text-xs text-muted-foreground">Pronto para começar</p>
             </div>
-            <StatTile
-              label="Tarefas (30 dias)"
-              value={focusStatsQuery.data ? String(focusStats.filter((s) => s.task_id).length) : '…'}
-              valueClassName="tabular-nums"
-            />
-          </StatGrid>
+            <SectionRead read={weekRead} what="a semana de foco">
+              <StatGrid className="grid-cols-2 sm:grid-cols-4">
+                <StatTile emphasis="hero" label="Foco na semana" value={weekSessions ? (weekMinutes ? `${weekMinutes} min` : 'Menos de 1 min') : 'Sem sessão'} period={`Semana de ${weekStart.slice(8, 10)}/${weekStart.slice(5, 7)} até hoje`} tone="amber" />
+                <StatTile label="Sessões na semana" value={weekSessions ? String(weekSessions) : 'Sem sessão'} />
+                <StatTile label="Minutos hoje" value={focusDaysQuery.data ? (todaySessionCount ? `${todayFocusMinutes} min` : 'Sem sessão') : null} valueClassName="tabular-nums" />
+              </StatGrid>
+            </SectionRead>
+          </>
         )}
         {!inSession && weekInsights ? (
           <FocusWeeklyGoal
