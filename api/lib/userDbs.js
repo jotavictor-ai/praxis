@@ -74,8 +74,10 @@ export function createUserDbs({ controlDb, dataDir, prepare, log = console }) {
     assertUserId(owner);
     if (!findUser.get(owner)) throw new TenantScopeError('conta desconhecida');
     fs.mkdirSync(usersDir, { recursive: true, mode: 0o700 });
+    fs.chmodSync(usersDir, 0o700);
     const file = fileFor(owner);
     const created = !fs.existsSync(file);
+    if (!created) fs.chmodSync(file, 0o600);
     const db = new Database(file);
     try {
       if (created) fs.chmodSync(file, 0o600);
