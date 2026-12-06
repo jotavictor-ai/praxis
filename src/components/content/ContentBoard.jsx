@@ -2,21 +2,34 @@ import React from 'react';
 import { CalendarDays, Clapperboard } from 'lucide-react';
 import { PraxisEmptyState } from '@/components/layout/PraxisPage';
 import PillTabs from '@/components/layout/PillTabs';
+import { Card } from '@/components/ui/card';
 import { FORMATS, OWNERS } from '@/lib/apiShared/contentVocabulary';
 import { boardStages, displayDate, stageColor } from '@/lib/content';
 
 function PieceCard({ card, open }) {
-  return <button type="button" aria-label={card.title} onClick={() => open(card.id)}
-    className="w-full min-w-0 space-y-3 rounded-2xl border border-border bg-card p-3 text-left shadow-elev-1 transition-colors hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-    <span className="block space-y-1">
-      <span className="block break-words text-xs font-medium text-muted-foreground">@{card.profile}</span>
-      <span className="praxis-card-title block break-words text-base leading-snug">{card.title}</span>
-    </span>
-    <span className="block space-y-1 text-xs leading-5 text-muted-foreground">
-      <span className="block">{FORMATS[card.format]} · {OWNERS[card.owner]}</span>
-      <span className="flex items-center gap-1.5 tabular-nums"><CalendarDays aria-hidden className="size-3.5 shrink-0"/>{displayDate(card.target_date)}</span>
-    </span>
-  </button>;
+  const cover = stageColor(card.stage);
+  return <Card className="min-w-0 overflow-hidden p-0 transition-[border-color,transform] duration-200 hover:border-foreground/30 motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none">
+    <button type="button" aria-label={card.title} onClick={() => open(card.id)}
+      className="block min-h-11 w-full min-w-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+      <span data-testid="piece-cover" aria-hidden className="relative flex h-24 w-full flex-col justify-between overflow-hidden border-b border-border p-3 sm:h-28"
+        style={{ backgroundImage: `linear-gradient(145deg, hsl(var(--card)) 10%, ${cover} 240%)` }}>
+        <span className="relative z-10 flex items-start justify-between gap-1">
+          <span className="max-w-[65%] truncate rounded-full border border-white/15 bg-background/35 px-2 py-1 text-[10px] font-medium text-foreground">@{card.profile}</span>
+          <span className="rounded-full border border-white/15 bg-background/35 px-2 py-1 text-[10px] font-medium text-foreground">{FORMATS[card.format]}</span>
+        </span>
+        <span className="absolute -bottom-9 right-2 size-28 rotate-[-18deg] rounded-[28px] border border-white/15 bg-white/[0.04]"/>
+        <span className="absolute -bottom-4 right-9 size-20 rotate-[-18deg] rounded-[20px] border border-white/20 bg-white/[0.05]"/>
+        <span className="relative z-10 font-display text-lg font-semibold tracking-tight text-foreground/90">{card.format === 'carrossel' ? 'SÉRIE' : card.format === 'reels' ? 'VÍDEO' : 'EDITORIAL'}</span>
+      </span>
+      <span className="block space-y-3 p-3">
+        <span className="praxis-card-title block break-words text-sm leading-snug sm:text-base">{card.title}</span>
+        <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-border pt-2 text-xs text-muted-foreground">
+          <span>{FORMATS[card.format]} · {OWNERS[card.owner]}</span>
+          <span className="inline-flex items-center gap-1 tabular-nums"><CalendarDays aria-hidden className="size-3.5 shrink-0"/>{displayDate(card.target_date)}</span>
+        </span>
+      </span>
+    </button>
+  </Card>;
 }
 
 const tabId = id => 'etapa-conteudo-' + id;
@@ -36,11 +49,12 @@ export default function ContentBoard({ cards, profile, stage, chooseStage, clear
     description={hasFilter ? 'Você pode consultar outro perfil ou outra etapa.' : firstStep}
     actionLabel={hasFilter ? 'Limpar filtros' : 'Criar a primeira peça'} onAction={hasFilter ? clear : create}/>;
   return <div className="min-w-0 space-y-4">
+    {!cards.length && empty}
     <PillTabs className="md:hidden" label="Etapas do conteúdo" items={tabs} value={active.id} onChange={chooseStage} tabId={tabId} panelId="pecas-da-etapa"/>
     <div className="hidden max-w-full overflow-x-auto pb-1 md:block">
-      <div className={stage ? 'max-w-sm' : 'grid grid-cols-[repeat(7,minmax(8.75rem,1fr))] gap-2'}>
+      <div className={stage ? 'max-w-sm' : 'grid grid-cols-[repeat(7,minmax(9rem,1fr))] items-start gap-2'}>
         {visible.map(group => <section key={group.id} aria-label={group.label} className="min-w-0 space-y-3">
-          <div className="flex min-h-11 items-center gap-2 border-b border-border px-1">
+          <div className="flex min-h-11 items-center gap-2 border-b border-border px-1" style={{ borderBottomColor: stageColor(group.id) }}>
             <Dot stage={group.id}/><h3 className="text-sm font-semibold">{group.label}</h3>
             <span className="ml-auto text-xs tabular-nums text-muted-foreground">{group.cards.length}</span>
           </div>
@@ -55,6 +69,5 @@ export default function ContentBoard({ cards, profile, stage, chooseStage, clear
         description="Escolha outra etapa para ver onde as peças estão." actionLabel="Ver etapa com peças"
         onAction={() => chooseStage(groups.find(g => g.cards.length).id)}/>}
     </div>
-    {!cards.length && empty}
   </div>;
 }

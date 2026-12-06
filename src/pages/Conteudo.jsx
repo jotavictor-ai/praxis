@@ -5,15 +5,17 @@ import { Clapperboard, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { praxisApi } from '@/api/praxisClient';
 import { Button } from '@/components/ui/button';
-import { PageHero, SectionHeading, StatGrid, StatTile } from '@/components/layout/PraxisPage';
+import { PageHero, SectionHeading } from '@/components/layout/PraxisPage';
 import { SectionRead } from '@/components/shared/SectionRead';
 import ContentBoard from '@/components/content/ContentBoard';
 import ContentPanel, { Field, selectClass } from '@/components/content/ContentPanel';
 import PieceForm from '@/components/content/PieceForm';
 import PieceDetail from '@/components/content/PieceDetail';
+import { ContentPipeline, ContentStats, ContentWeek } from '@/components/content/ContentOverview';
 import { PROFILES, STAGES } from '@/lib/apiShared/contentVocabulary';
 import { buildSectionRead } from '@/lib/readState';
 import { ConteudoSkeleton } from '@/components/layout/PageSkeletons';
+import { contentOverview } from '@/lib/content';
 
 export default function Conteudo() {
   const [params, setParams] = useSearchParams();
@@ -42,15 +44,23 @@ export default function Conteudo() {
   });
   const start = list.data?.can_create ? () => { creation.reset(); setCreating(true); } : undefined;
   if (list.isPending) return <ConteudoSkeleton />;
-  const approvalCount = list.data?.cards?.filter(card => card.stage === 'aprovacao').length;
+  const cards = list.data?.cards;
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Fortaleza', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const overview = cards && contentOverview(cards, today);
+  function chooseStageFromHero(next) {
+    navigate({ etapa: next });
+    const board = document.getElementById('quadro-de-pecas');
+    board?.focus({ preventScroll: true });
+    board?.scrollIntoView({ block: 'start' });
+  }
   return <div className="praxis-page min-w-0 space-y-6">
-    <PageHero kicker="Fluxo editorial" kickerIcon={Clapperboard} title="Conteúdo" description="Acompanhe as peças de cada perfil e revise o que precisa da sua aprovação."
+    <PageHero kicker="Estúdio editorial" kickerIcon={Clapperboard} title="Conteúdo"
       action={start && <Button className="min-h-11 rounded-full px-4 transition-transform motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none" onClick={start}><Plus aria-hidden/>Nova peça</Button>}>
-      {approvalCount !== undefined && <StatGrid className="sm:grid-cols-2">
-        <StatTile emphasis="hero" label="Para aprovar" value={approvalCount} period="Peças aguardando sua revisão" />
-      </StatGrid>}
+      {cards?.length > 0 && <><ContentPipeline cards={cards} stage={stage} chooseStage={chooseStageFromHero}/>
+        <ContentStats overview={overview}/></>}
     </PageHero>
-    <section aria-label="Quadro de peças" className="min-w-0 space-y-4">
+    {cards?.length > 0 && <ContentWeek week={overview.week} open={id => navigate({ peca: id })}/>}
+    <section id="quadro-de-pecas" tabIndex={-1} aria-label="Quadro de peças" className="min-w-0 space-y-4 focus:outline-none">
       <SectionHeading title="Quadro de peças" trailing={<div className="flex flex-wrap gap-3">
         <Field label="Filtrar por perfil"><select className={selectClass} value={profile} onChange={e => navigate({ perfil: e.target.value })}>
           <option value="">Todos os perfis</option>{PROFILES.map(p => <option key={p} value={p}>@{p}</option>)}
