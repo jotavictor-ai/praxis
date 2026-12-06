@@ -129,12 +129,14 @@ test('o leitor de tela distingue a duração do foco e da pausa', async ({ page 
 test('a troca de foto de perfil aceita Tab e Enter', async ({ page }) => {
   await page.goto('/configuracoes');
   await expect(page.getByText('Perfil', { exact: true })).toBeVisible();
+  // O Chromium precisa armar a captura do seletor antes da ativação nativa por Enter.
+  const seletorAberto = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Últimas atualizações' }).focus();
   await page.keyboard.press('Tab');
   const arquivo = page.locator('input[type="file"]');
   await expect(arquivo).toBeFocused({ timeout: 2500 });
   await expect(arquivo).toHaveAccessibleName('Alterar foto do perfil');
-  const [escolha] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Enter')]);
+  const [escolha] = await Promise.all([seletorAberto, page.keyboard.press('Enter')]);
   expect(escolha.isMultiple()).toBe(false);
 });
 

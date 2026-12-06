@@ -13,7 +13,7 @@ elif [[ -d /root/.hermes/workspaces/praxis/api ]]; then
 fi
 
 # Prefer live praxis.db after migration; keep forja.db as fallback source
-if [[ -z "${FORJA_DB:-}" ]]; then
+if [[ -z "${FORJA_DB:-}${PRAXIS_DB:-}" ]]; then
   if [[ -f "$API_DIR/praxis.db" ]]; then
     export FORJA_DB="$API_DIR/praxis.db"
   elif [[ -f "$API_DIR/forja.db" ]]; then

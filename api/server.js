@@ -305,7 +305,7 @@ const tasks = createTasksService({
 // --- Domain routes ---
 app.use('/api/search', createSearchRouter(storageRuntime.storage));
 app.use('/api/categories', createCategoriesRouter(CATEGORIES));
-registerOpsRoutes(app, { apiDir: __dirname });
+registerOpsRoutes(app, { apiDir: __dirname, storage: storageRuntime.storage });
 app.use('/api/purchases', createPurchasesRouter({ purchases }));
 app.use('/api/projects', createProjectsRouter({ projects: createProjectsService({ storage: storageRuntime.storage }), guidance: createGuidanceService({ storage: storageRuntime.storage }), getLocalDateString }));
 // Mission Control (negócios): clientes, negócios e histórico; autor da gravação só nestas rotas.

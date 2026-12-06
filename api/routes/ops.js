@@ -1,13 +1,48 @@
 import { Router } from 'express';
 import fs from 'fs';
 import path from 'path';
-import { isWebAuthEnabled } from '../praxisAuth.js';
+import { isWebAuthEnabled, LEGACY_OWNER } from '../praxisAuth.js';
+import { asyncRoute } from '../lib/asyncRoute.js';
 
-/**
- * Health + ops — mount paths at app level:
- * registerOpsRoutes(app, { apiDir })
- */
-export function registerOpsRoutes(app, { apiDir }) {
+export function readBackupMeta(backupDir, { owner, now = Date.now() } = {}) {
+  const dailyDir = path.join(backupDir, 'daily');
+  let arquivos = [];
+  let last = null;
+  try {
+    arquivos = fs.readdirSync(dailyDir, { withFileTypes: true })
+      .filter(item => item.isFile() && item.name.endsWith('.db.gz')).map(item => item.name);
+  } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  try {
+    last = JSON.parse(fs.readFileSync(path.join(backupDir, 'last-backup.json'), 'utf8'));
+  } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  if (last) {
+    // O inventário individual fica no metadado privado do servidor.
+    delete last.user_counts;
+    const ultimaCopia = last.last_success_at || last.at;
+    last.stale = now - Date.parse(ultimaCopia) > 36 * 60 * 60 * 1000;
+    if (last.verified !== false) {
+      if (!arquivos.includes(last.daily)) {
+        last.verified = false;
+        last.reason = 'O arquivo registrado não foi encontrado.';
+      } else if (Number.isFinite(last.bytes) && fs.statSync(path.join(dailyDir, last.daily)).size !== last.bytes) {
+        last.verified = false;
+        last.reason = 'O tamanho do arquivo mudou desde o backup.';
+      }
+    }
+    if (owner !== LEGACY_OWNER) {
+      delete last.counts;
+      delete last.user_databases;
+      delete last.source;
+      delete last.backup_dir;
+    }
+  }
+  return {
+    ok: true, ...(owner === LEGACY_OWNER && { backup_dir: backupDir }),
+    daily_snapshots: arquivos.length, last, cron_hint: '15 3 * * * scripts/praxis-backup.sh',
+  };
+}
+
+export function registerOpsRoutes(app, { apiDir, storage }) {
   app.get('/api/health', (req, res) => {
     res.json({
       status: 'ok',
@@ -16,28 +51,31 @@ export function registerOpsRoutes(app, { apiDir }) {
     });
   });
 
+  app.get('/api/export', asyncRoute(async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    if (req.praxisAuth?.type === 'api_key') {
+      return res.status(403).json({ error: 'A exportação exige a sessão da sua conta.' });
+    }
+    if (req.praxisAuth?.type !== 'session' || !req.praxisOwner) {
+      return res.status(401).json({ error: 'Entre na sua conta para exportar os dados.' });
+    }
+    let tables;
+    try {
+      tables = await storage.dataExport.read();
+    } catch {
+      return res.status(500).json({ error: 'Não foi possível gerar a exportação. Tente de novo.' });
+    }
+    const exported_at = new Date().toISOString();
+    res.attachment('praxis-export-' + exported_at.slice(0, 10) + '.json');
+    res.json({ format_version: 1, exported_at, owner: req.praxisOwner, tables });
+  }));
+
   app.get('/api/ops/backup-meta', (req, res) => {
     try {
-      const backupDir = path.join(apiDir, 'backups');
-      const metaPath = path.join(backupDir, 'last-backup.json');
-      const dailyDir = path.join(backupDir, 'daily');
-      let last = null;
-      if (fs.existsSync(metaPath)) {
-        last = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
-      }
-      let dailyCount = 0;
-      try {
-        dailyCount = fs.readdirSync(dailyDir).filter((f) => f.endsWith('.db.gz')).length;
-      } catch { /* ignore */ }
-      res.json({
-        ok: true,
-        backup_dir: backupDir,
-        daily_snapshots: dailyCount,
-        last,
-        cron_hint: '15 3 * * * scripts/praxis-backup.sh',
-      });
-    } catch (e) {
-      res.status(500).json({ error: e.message });
+      const backupDir = process.env.BACKUP_DIR || path.join(apiDir, 'backups');
+      res.set('Cache-Control', 'private, no-store').json(readBackupMeta(backupDir, { owner: req.praxisOwner }));
+    } catch {
+      res.status(500).json({ error: 'Não foi possível ler o registro do backup.' });
     }
   });
 }

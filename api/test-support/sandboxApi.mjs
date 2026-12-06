@@ -18,17 +18,26 @@ export function sandboxToday(date = new Date()) {
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
-export async function startSandboxApi({ apiKey, password, prefix = 'praxis-sandbox-' }) {
-  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+/** Copia o código e o manifesto usado na exportação. Os arquivos de dados ficam na origem. */
+export function copySandboxApi(sandbox) {
   const apiDir = path.join(sandbox, 'api');
   fs.cpSync(API_DIR, apiDir, {
     recursive: true,
     filter: (src) => {
       const name = path.basename(src);
-      return name !== 'node_modules' && name !== '.env' && name !== 'uploads' && name !== 'data' && !/\.db(-shm|-wal)?$/.test(name);
+      return !['node_modules', 'uploads', 'data', 'backups'].includes(name)
+        && !name.startsWith('.env') && !/\.db(?:-shm|-wal|\.gz)?$/.test(name);
     },
   });
   fs.symlinkSync(fs.realpathSync(path.join(API_DIR, 'node_modules')), path.join(apiDir, 'node_modules'));
+  const manifest = path.join('docs', 'migration', 'schema-manifest.json');
+  fs.cpSync(path.join(API_DIR, '..', manifest), path.join(sandbox, manifest));
+  return apiDir;
+}
+
+export async function startSandboxApi({ apiKey, password, prefix = 'praxis-sandbox-' }) {
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const apiDir = copySandboxApi(sandbox);
   const port = 19000 + Math.floor(Math.random() * 900);
   const base = `http://127.0.0.1:${port}`;
   let log = '';
