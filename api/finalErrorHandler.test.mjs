@@ -53,6 +53,22 @@ test('erro inesperado devolve 500 em JSON sem o detalhe interno; status 5xx do e
   assert.doesNotMatch(r2.texto, /detalhe interno/);
 });
 
+test('5xx usa o mesmo filtro das rotas: mensagem antiga reconhecida passa, o resto não', async t => {
+  t.mock.method(console, 'error', () => {});
+  const app = express();
+  app.get('/data', () => { throw new RangeError('Invalid time value'); });
+  app.get('/sqlite', () => { throw Object.assign(new Error('datatype mismatch'), { code: 'SQLITE_MISMATCH' }); });
+  app.use(finalErrorHandler);
+  const server = await startTestServer(app);
+  t.after(server.close);
+  const a = await pede(server.base, '/data');
+  assert.equal(a.status, 500);
+  assert.deepEqual(JSON.parse(a.texto), { error: 'Invalid time value' });
+  assert.doesNotMatch(a.texto, /RangeError|at /);
+  const b = await pede(server.base, '/sqlite');
+  assert.deepEqual(JSON.parse(b.texto), { error: 'datatype mismatch' });
+});
+
 test('pedido válido segue intocado', async t => {
   const base = await montar(t);
   const r = await pede(base, '/eco', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"a":1}' });
