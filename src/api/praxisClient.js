@@ -73,22 +73,31 @@ export function getOfflineStatus() {
 const OFFLINE_STATE_EVENT = 'praxis:offline-state';
 let servingStale = false;
 let servingStaleSince = null;
+let serverFailure = false;
+let serverCopyRequested = false;
 
-function emitOfflineState(stale, cachedAt = null) {
-  if (stale === servingStale && cachedAt === servingStaleSince) return;
+function emitOfflineState(stale, cachedAt = null, serverError = false) {
+  if (stale === servingStale && cachedAt === servingStaleSince && serverError === serverFailure) return;
   servingStale = stale;
   servingStaleSince = stale ? cachedAt : null;
+  serverFailure = serverError;
   if (typeof window === 'undefined') return;
   window.dispatchEvent(
     new CustomEvent(OFFLINE_STATE_EVENT, {
-      detail: { stale: servingStale, cachedAt: servingStaleSince },
+      detail: { stale: servingStale, cachedAt: servingStaleSince, serverError: serverFailure },
     }),
   );
 }
 
 /** Current stale state — for components mounting after the last transition. */
 export function getStaleState() {
-  return { stale: servingStale, cachedAt: servingStaleSince };
+  return { stale: servingStale, cachedAt: servingStaleSince, serverError: serverFailure };
+}
+
+/** O usuário escolheu ver a cópia após uma falha HTTP do servidor. */
+export function showServerCopy() {
+  serverCopyRequested = true;
+  return queryClientInstance.invalidateQueries();
 }
 
 /** Subscribe to stale transitions. Returns an unsubscribe function. */
@@ -158,6 +167,9 @@ async function request(path, options = {}) {
   }
 
   try {
+    if (isGet && typeof navigator !== 'undefined' && navigator.onLine === false) {
+      throw apiError('Sem conexão', { kind: 'offline', sent: false, requestId });
+    }
     let res;
     try {
       res = await fetch(`${PRAXIS_API}${path}`, {
@@ -191,17 +203,21 @@ async function request(path, options = {}) {
     const data = await res.json();
     if (isGet && isCacheable(path)) {
       writeOfflineCache(path, data, account);
+      serverCopyRequested = false;
       emitOfflineState(false);
     }
     return data;
   } catch (err) {
-    // Resposta do servidor não é falta de rede: sessão, permissão e "não existe" sobem como são.
-    if (err?.status === 401 || err?.status === 403 || err?.status === 404 || err?.accountChanged) throw err;
+    // O erro HTTP sobe ao chamador; a cópia só aparece após escolha explícita.
+    if (err?.status >= 500) {
+      emitOfflineState(false, null, true);
+      if (!serverCopyRequested) throw err;
+    } else if (err?.status || err?.accountChanged) throw err;
     // Fall back to cached payload only on cacheable GETs — never silently swallow writes.
-    if (isGet && !fresh && isCacheable(path)) {
+    if (isGet && !fresh && isCacheable(path) && (err?.kind === 'network' || err?.kind === 'offline' || (serverCopyRequested && err?.status >= 500))) {
       const cached = readOfflineCache(path);
       if (cached) {
-        emitOfflineState(true, cached.timestamp);
+        emitOfflineState(true, cached.timestamp, err?.status >= 500);
         const stale = { __stale: true, __cachedAt: cached.timestamp };
         return Array.isArray(cached.data)
           ? Object.assign(cached.data.slice(), stale)

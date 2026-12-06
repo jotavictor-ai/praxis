@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { praxisApi, getStaleState, subscribeStaleState } from '@/api/praxisClient';
+import { praxisApi, getOfflineStatus, getStaleState, showServerCopy, subscribeStaleState } from '@/api/praxisClient';
 import { WifiOff } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -27,7 +27,7 @@ export default function OfflineBanner() {
 
   useEffect(() => subscribeStaleState(setStale), []);
 
-  const { isError, dataUpdatedAt } = useQuery({
+  const { isError, error, dataUpdatedAt } = useQuery({
     queryKey: ['health'],
     queryFn: () => praxisApi.health(),
     refetchInterval: 60_000,
@@ -35,7 +35,8 @@ export default function OfflineBanner() {
     staleTime: 30_000,
   });
 
-  const isDown = !navigatorOnline || isError || stale.stale;
+  const serverError = stale.serverError || error?.kind === 'server';
+  const isDown = !navigatorOnline || isError || stale.stale || serverError;
   if (!isDown) return null;
 
   const syncedAt = stale.cachedAt || dataUpdatedAt || null;
@@ -44,10 +45,12 @@ export default function OfflineBanner() {
     : null;
 
   const message = !navigatorOnline
-    ? 'Você está offline — mostrando a última cópia local.'
-    : stale.stale
-      ? 'Sem resposta do servidor — estes dados são de uma cópia salva, não do que está lá agora.'
-      : 'API indisponível — mostrando dados em cache.';
+    ? 'Você está offline. Mostrando a última cópia local.'
+    : serverError
+      ? stale.stale ? 'O servidor falhou. Você está vendo uma cópia local salva.' : 'O servidor falhou ao carregar dados.'
+      : stale.stale
+        ? 'Sem resposta do servidor. Estes dados são de uma cópia local salva.'
+        : 'Não foi possível consultar a API.';
 
   return (
     <div
@@ -56,6 +59,9 @@ export default function OfflineBanner() {
     >
       <WifiOff className="h-4 w-4 shrink-0" aria-hidden />
       <span className="flex-1">{message}</span>
+      {serverError && !stale.stale && getOfflineStatus().lastSyncAt && (
+        <button type="button" onClick={showServerCopy} className="shrink-0 underline">Ver cópia local</button>
+      )}
       {lastSync && <span className="shrink-0 opacity-70">salvo {lastSync}</span>}
     </div>
   );
