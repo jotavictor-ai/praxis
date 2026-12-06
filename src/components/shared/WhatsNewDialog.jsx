@@ -47,6 +47,7 @@ function formatReleaseDate(isoDay) {
  */
 export default function WhatsNewDialog() {
   const [open, setOpen] = useState(false);
+  const [firstVisit, setFirstVisit] = useState(() => readLastSeenRelease() == null);
 
   useEffect(() => {
     if (!shouldShowWhatsNew(readLastSeenRelease(), latestRelease)) return undefined;
@@ -79,7 +80,10 @@ export default function WhatsNewDialog() {
 
   const handleOpenChange = (next) => {
     setOpen(next);
-    if (!next && latestRelease) markReleaseSeen(latestRelease.id);
+    if (!next && latestRelease) {
+      markReleaseSeen(latestRelease.id);
+      setFirstVisit(false);
+    }
   };
 
   if (!latestRelease) return null;
@@ -96,6 +100,10 @@ export default function WhatsNewDialog() {
           </DialogTitle>
           <DialogDescription className="sr-only">O que mudou na Praxis nesta publicação.</DialogDescription>
         </DialogHeader>
+        {firstVisit ? <div className="rounded-2xl border border-primary/25 bg-primary/[0.06] p-4" aria-label="Primeiro passo na Praxis">
+          <p className="praxis-title text-4xl font-semibold tabular-nums text-primary">1%</p>
+          <p className="mt-1 text-sm leading-relaxed text-foreground/85">Um passo por dia. Abra o Hoje, escolha uma ação e registre o que fez.</p>
+        </div> : null}
         <ul className="space-y-2.5 text-sm leading-relaxed text-foreground/85">
           {latestRelease.items.map((item) => (
             <li key={item} className="flex gap-2.5">
@@ -106,7 +114,7 @@ export default function WhatsNewDialog() {
         </ul>
         <DialogFooter>
           <Button type="button" className="praxis-touch-target w-full rounded-full sm:w-auto" onClick={() => handleOpenChange(false)}>
-            Entendi
+            {firstVisit ? 'Começar' : 'Entendi'}
           </Button>
         </DialogFooter>
       </DialogContent>
