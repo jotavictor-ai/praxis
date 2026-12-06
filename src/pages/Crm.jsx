@@ -44,7 +44,7 @@ export default function Crm() {
   const newLead = () => setDialog({type:'novo'});
   return <div className="praxis-page space-y-6">
     <PageHero title="CRM" description={tab === 'disparos' ? 'Prepare mensagens para sua carteira e acompanhe a fila.' : 'Sua carteira e seus leads, com quem esfriou e o que fazer hoje.'} action={tab !== 'disparos' &&
-      <Button onClick={newLead} className="praxis-touch-target min-h-11 rounded-full px-4"><UserPlus aria-hidden/>Novo lead</Button>
+      <Button shape="pill" onClick={newLead} className="praxis-touch-target min-h-11 rounded-full px-4"><UserPlus aria-hidden/>Novo lead</Button>
     }>{tab !== 'disparos' && <Summary query={summary}/>}</PageHero>
     <PillTabs label="Abas do CRM" items={tabs} value={tab} onChange={go} tabId={tabId} panelId="crm-painel"/>
     <section role="tabpanel" id="crm-painel" aria-labelledby={tabId(tab)}>

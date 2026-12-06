@@ -437,7 +437,7 @@ export default function Dashboard() {
           data-testid="day-tools"
         >
           <SectionHeader
-            action={<Button asChild variant="outline" className="min-h-11 rounded-full"><Link to="/praxis-ia">Praxis IA</Link></Button>}
+            action={<Button shape="pill" asChild variant="outline" className="min-h-11 rounded-full"><Link to="/praxis-ia">Praxis IA</Link></Button>}
             title={<span id="tools-title">Ferramentas</span>}
             icon={LayoutGrid}
             iconClassName="text-domain-gold"
@@ -461,7 +461,7 @@ export default function Dashboard() {
         style={{ "--praxis-reveal-delay": "120ms" }}
       >
         <CollapsibleTrigger asChild>
-          <Button variant="ghost" className="h-auto min-h-12 w-full justify-between rounded-2xl px-4 py-3 hover:bg-white/[0.025] sm:px-5">
+          <Button shape="pill" variant="ghost" className="h-auto min-h-12 w-full justify-between rounded-2xl px-4 py-3 hover:bg-white/[0.025] sm:px-5">
             <span className="text-left text-sm font-medium">Sugestões e reflexão</span>
             <ChevronDown className="h-4 w-4 shrink-0 opacity-55" />
           </Button>
@@ -554,7 +554,7 @@ export default function Dashboard() {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction
-              className={buttonVariants({ variant: "destructive" })}
+              className={buttonVariants({ variant: "destructive", shape: "pill" })}
               onClick={() => {
                 if (taskPendingDelete) deleteTaskMutation.mutate(taskPendingDelete.id);
                 setTaskPendingDelete(null);

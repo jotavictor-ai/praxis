@@ -780,7 +780,7 @@ export default function HabitsTasks({ destination = null }) {
 
   const taskListActions = (
     <>
-      <Button
+      <Button shape="pill"
         type="button"
         variant={taskSelectionMode ? 'secondary' : 'outline'}
         size="sm"
@@ -792,7 +792,7 @@ export default function HabitsTasks({ destination = null }) {
       >
         {taskSelectionMode ? 'Pronto' : 'Selecionar'}
       </Button>
-      <Button
+      <Button shape="pill"
         type="button"
         variant="outline"
         size="sm"
@@ -812,7 +812,7 @@ export default function HabitsTasks({ destination = null }) {
   const taskOptionsVisible = optionsOpen || lens !== 'list' || Boolean(selectedDay) || taskSelectionMode || areaFiltered;
   const habitOptionsVisible = optionsOpen || areaFiltered;
   const optionsToggle = (label, visible) => (
-    <Button
+    <Button shape="pill"
       type="button"
       variant={visible ? 'secondary' : 'outline'}
       size="sm"
@@ -835,10 +835,10 @@ export default function HabitsTasks({ destination = null }) {
         description="Veja o que está previsto e escolha por onde começar."
         action={(
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => handleOpenCreateTask(null)} className="praxis-touch-target h-11 rounded-full px-4">
+            <Button shape="pill" onClick={() => handleOpenCreateTask(null)} className="praxis-touch-target h-11 rounded-full px-4">
               <Plus className="mr-1.5 h-4 w-4" /> Tarefa
             </Button>
-            <Button
+            <Button shape="pill"
               onClick={() => { setEditingHabit(null); setShowHabitForm(true); }}
               className="praxis-touch-target h-11 rounded-full px-4"
               variant="outline"
@@ -879,7 +879,7 @@ export default function HabitsTasks({ destination = null }) {
       {lens === 'board' ? (
         <section className="min-w-0 space-y-3 pt-1">
           <DestinationHeader title="Tarefas" count={isReadable(tasksRead) ? boardTasksCount : null} icon={ListTodo}>
-            <Button onClick={() => handleOpenCreateTask(null)} className="rounded-full">
+            <Button shape="pill" onClick={() => handleOpenCreateTask(null)} className="rounded-full">
               <Plus className="size-4" aria-hidden /> Tarefa
             </Button>
           </DestinationHeader>
@@ -920,7 +920,7 @@ export default function HabitsTasks({ destination = null }) {
                 icon={ListTodo}
                 count={isReadable(tasksRead) ? (lens === 'week' ? weekTasksCount : filteredTasks.length) : null}
               >
-                {destination ? optionsToggle('Planejar', taskOptionsVisible) : <Button className="rounded-full" onClick={() => handleOpenCreateTask(null)}><Plus aria-hidden /> Tarefa</Button>}
+                {destination ? optionsToggle('Planejar', taskOptionsVisible) : <Button shape="pill" className="rounded-full" onClick={() => handleOpenCreateTask(null)}><Plus aria-hidden /> Tarefa</Button>}
               </DestinationHeader>
             ) : (
               <SectionHeader
@@ -936,7 +936,7 @@ export default function HabitsTasks({ destination = null }) {
               <TaskLensSwitch value={lens} onChange={handleLensChange} />
               {destination && lens === 'list' ? taskListActions : null}
               {destination ? (
-                <Button
+                <Button shape="pill"
                   type="button"
                   variant="outline"
                   size="sm"
@@ -947,7 +947,7 @@ export default function HabitsTasks({ destination = null }) {
                 </Button>
               ) : null}
               {lens === 'list' && taskScope === 'overdue' && noiseTasks.length > 0 && (
-                <Button
+                <Button shape="pill"
                   type="button"
                   variant="outline"
                   size="sm"
@@ -1005,7 +1005,7 @@ export default function HabitsTasks({ destination = null }) {
                 title={'Nada em ' + formatDayLabel(listDay)}
                 description="Toque no dia de novo para voltar ao filtro, ou crie algo para esse dia."
                 action={
-                  <Button onClick={() => handleOpenCreateTask({ date: listDay })} className="rounded-full praxis-touch-target">
+                  <Button shape="pill" onClick={() => handleOpenCreateTask({ date: listDay })} className="rounded-full praxis-touch-target">
                     <Plus className="mr-1.5 h-4 w-4" /> Tarefa nesse dia
                   </Button>
                 }
@@ -1025,13 +1025,13 @@ export default function HabitsTasks({ destination = null }) {
                 }
                 action={
                   taskScope === 'inbox' ? (
-                    <Button onClick={() => handleOpenCreateTask({ date: null, status: 'pending' })} className="rounded-full">
+                    <Button shape="pill" onClick={() => handleOpenCreateTask({ date: null, status: 'pending' })} className="rounded-full">
                       <Plus className="mr-1.5 size-4" aria-hidden /> Adicionar à caixa
                     </Button>
                   ) : (
                     <>
                       {taskScope === 'today' && overdueOpenTotal > 0 && (
-                        <Button
+                        <Button shape="pill"
                           type="button"
                           variant="outline"
                           className="rounded-full praxis-touch-target"
@@ -1040,7 +1040,7 @@ export default function HabitsTasks({ destination = null }) {
                           Ver atrasadas ({overdueOpenTotal})
                         </Button>
                       )}
-                      <Button onClick={() => handleOpenCreateTask(null)} className="rounded-full praxis-touch-target">
+                      <Button shape="pill" onClick={() => handleOpenCreateTask(null)} className="rounded-full praxis-touch-target">
                         <Plus className="mr-1.5 h-4 w-4" /> Nova tarefa
                       </Button>
                     </>
@@ -1188,7 +1188,7 @@ export default function HabitsTasks({ destination = null }) {
                   )}
                 >
                   {optionsToggle('Área', habitOptionsVisible)}
-                  <Button
+                  <Button shape="pill"
                     type="button"
                     size="sm"
                     onClick={() => { setEditingHabit(null); setShowHabitForm(true); }}
@@ -1211,7 +1211,7 @@ export default function HabitsTasks({ destination = null }) {
                   </>
                 )}
                 action={filteredHabits.length > 0 ? (
-                  <Button
+                  <Button shape="pill"
                     type="button"
                     variant="outline"
                     size="sm"
@@ -1259,7 +1259,7 @@ export default function HabitsTasks({ destination = null }) {
                 actionLabel="Ver todas as áreas"
                 onAction={() => setCategoryFilter('all')}
                 action={!habits.length && (
-                  <Button
+                  <Button shape="pill"
                     onClick={() => { setEditingHabit(null); setShowHabitForm(true); }}
                     className="rounded-full praxis-touch-target"
                   >
@@ -1457,7 +1457,7 @@ export default function HabitsTasks({ destination = null }) {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction
-              className={buttonVariants({ variant: 'destructive' })}
+              className={buttonVariants({ variant: 'destructive', shape: 'pill' })}
               onClick={() => {
                 if (taskPendingDelete) {
                   if (String(taskPendingDelete.id) === openTaskId) closeTask();
@@ -1491,7 +1491,7 @@ export default function HabitsTasks({ destination = null }) {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction
-              className={buttonVariants({ variant: 'destructive' })}
+              className={buttonVariants({ variant: 'destructive', shape: 'pill' })}
               onClick={() => {
                 if (habitPendingDelete) deleteHabit.mutate(habitPendingDelete.id);
                 setHabitPendingDelete(null);

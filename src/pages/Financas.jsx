@@ -312,7 +312,7 @@ export default function Financas() {
     <div className="praxis-page space-y-8">
       <PageHero title="Finanças" kicker="Dinheiro" kickerIcon={Wallet} action={(
           <div className="flex shrink-0 items-center gap-1.5">
-            <Button
+            <Button shape="pill"
               type="button"
               aria-label="Lançar gasto"
               className="h-10 rounded-full px-4 font-semibold"
@@ -348,7 +348,7 @@ export default function Financas() {
             <p className="praxis-card-title text-lg leading-snug">{text(overview.next_step?.label)}</p>
           </div>
           {overview.next_step?.kind === "cover" && overview.next_step.ref?.kind === "fixed" ? (
-            <Button
+            <Button shape="pill"
               type="button"
               variant="outline"
               className="h-10 shrink-0 rounded-full border-white/15 bg-white/[0.03]"
@@ -511,7 +511,7 @@ export default function Financas() {
                 </div>
                 <div className="flex items-center gap-3">
                   <p className="text-lg font-semibold tabular-nums">{money(debt.balance)}</p>
-                  <Button type="button" size="sm" className="h-10 rounded-full" onClick={() => openPay(debt)}>
+                  <Button shape="pill" type="button" size="sm" className="h-10 rounded-full" onClick={() => openPay(debt)}>
                     Paguei
                   </Button>
                 </div>
@@ -590,7 +590,7 @@ export default function Financas() {
               })}
               {installments.length > INSTALLMENTS_SHORT ? (
                 <div className="flex justify-center pt-1">
-                  <Button
+                  <Button shape="pill"
                     type="button"
                     variant="outline"
                     className="h-11 rounded-full border-white/10 bg-white/[0.03] px-5"
@@ -629,7 +629,7 @@ export default function Financas() {
                   </div>
                   <div className="flex items-center gap-2">
                     <p className="tabular-nums font-semibold">{money(sub.amount)}</p>
-                    <Button
+                    <Button shape="pill"
                       type="button"
                       size="sm"
                       variant="ghost"
@@ -705,10 +705,10 @@ export default function Financas() {
               </p>
             ) : null}
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="ghost" className="rounded-full" onClick={closePay}>
+              <Button shape="pill" type="button" variant="ghost" className="rounded-full" onClick={closePay}>
                 Cancelar
               </Button>
-              <Button type="submit" className="rounded-full" disabled={payMutation.isPending}>
+              <Button shape="pill" type="submit" className="rounded-full" disabled={payMutation.isPending}>
                 {payMutation.isPending ? "Registrando…" : payError === UNCONFIRMED_MESSAGE ? "Tentar de novo" : "Confirmar"}
               </Button>
             </div>
@@ -732,10 +732,10 @@ export default function Financas() {
             className="tabular-nums"
           />
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" className="rounded-full" onClick={() => setCaixaOpen(false)}>
+            <Button shape="pill" type="button" variant="ghost" className="rounded-full" onClick={() => setCaixaOpen(false)}>
               Cancelar
             </Button>
-            <Button
+            <Button shape="pill"
               type="button"
               className="rounded-full"
               disabled={caixaMutation.isPending || !Number.isFinite(caixaValue)}
