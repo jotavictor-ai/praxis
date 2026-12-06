@@ -1,5 +1,7 @@
 # Praxis — Poda do sistema de decisão
 
+> **Histórico.** Referência atual de 06/12/2026, base `275f043`. O plano deixou a categoria GoFluxo para outra fase. Hoje a captura por voz reconhece essa categoria. [Uso da captura](COMO-JOAO-USA.md#o-dia-a-dia) · [Categorias do analisador](../api/routes/parseVoice.js)
+
 **Status:** Fase 0 feita na API em 2026-08-24. Fase 1 ainda não.  
 **Data:** 2026-08-24  
 **Norte:** a Praxis deixa de registrar tudo e reduz o que o João precisa pensar.  

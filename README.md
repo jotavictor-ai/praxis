@@ -1,51 +1,20 @@
 # Praxis
 
-> **Fale. Organize. Execute.**
+João usa a Praxis para organizar o dia, acompanhar hábitos, tarefas, foco e finanças e revisar a semana ou o mês. Os agentes da casa trabalham com ele em Negócios, na carteira do CRM e no quadro de Conteúdo. O navegador abre o front React na Vercel. A API Express guarda os dados de cada conta em SQLite na VPS. [Estado do sprint de 06/12/2026, base `275f043`](docs/ONDE-ESTAMOS.md)
 
-Praxis é o cockpit diário pessoal para transformar intenção em execução. Tarefas, hábitos, foco, revisão e captura por áudio — tudo num lugar só, com **PraxIA** como copiloto.
+## Abrir uma cópia local
 
-## Stack
-
-- **Frontend:** React 18 + Vite + Tailwind + shadcn/ui + TanStack Query
-- **Backend:** Express + better-sqlite3 (SQLite WAL) + Multer
-- **Deploy:** Vercel (front) + VPS Tailscale (API)
-- **Integrações:** Google Calendar, captura de voz por áudio
-
-## Desenvolvimento local
+Na raiz, com Node 22 e as dependências da raiz e de `api/` disponíveis, escolha uma senha descartável para entrar na cópia. Abra `http://127.0.0.1:5498`. Ctrl+C encerra a pilha e remove os bancos temporários. [Desenvolvimento, testes, backup e publicação](docs/COMO-RODAR.md)
 
 ```bash
-# Frontend
-npm install
-npm run dev
-
-# API (porta 18556)
-cd api
-npm install
-node server.js
+export PATH=/usr/bin:$PATH
+read -rs -p 'Senha local da cópia: ' PRAXIS_E2E_PASSWORD
+export PRAXIS_E2E_PASSWORD PRAXIS_E2E_API_PORT=19998 PRAXIS_E2E_WEB_PORT=5498
+npm run build
+node scripts/e2e-local-stack.mjs
 ```
 
-## Estrutura
+## Guias
 
-```
-/              → frontend React (Vercel)
-/api           → backend Express (VPS)
-/src/pages     → páginas do app
-/src/components→ UI compartilhada
-```
-
-## PRD e evolução
-
-- Conceito atual: [`PRD-PRAXIS-v1.md`](./PRD-PRAXIS-v1.md)
-- Histórico legado: `docs/archive/` (não usar como fonte de verdade)
-
-## Domínio e repo
-
-| O quê | Valor |
-|-------|--------|
-| Repo | https://github.com/joaovsgoncalves1-jpg/praxis |
-| Projeto Vercel | `praxis` (team `jotaai`) |
-| Canônico (produto) | https://dopraxis.app *(DNS após compra)* |
-| Funciona agora | https://dopraxis.vercel.app |
-| Interim legado | https://praxis-jota.vercel.app |
-
-API em produção via proxy `/api` → VPS.
+- Para mudar o app, consulte a [arquitetura](docs/ARQUITETURA.md), as [rotas e suas permissões](docs/ROTAS.md) e o [modelo de dados](docs/MODELO-DE-DADOS.md).
+- Para operar com agentes, consulte [Negócios](docs/MISSION-CONTROL-AGENTES.md), [Conteúdo](docs/CONTEUDO-AGENTES.md) e [CRM](docs/CRM.md).

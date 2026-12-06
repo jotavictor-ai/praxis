@@ -1,5 +1,7 @@
 # Plano / PRD — Finanças dentro da Praxis
 
+> **Histórico.** Referência atual de 06/12/2026, base `275f043`. O módulo de Finanças previsto neste plano já tem tela, rotas de API e armazenamento. [Rotas atuais](ROTAS.md) · [Modelo de Finanças](MODELO-DE-DADOS.md#finanças)
+
 **Data:** 2026-08-12  
 **Status:** plano (sem código ainda)  
 **Produto:** módulo **Finanças** na Praxis (não app paralelo, não vira o Midas)  

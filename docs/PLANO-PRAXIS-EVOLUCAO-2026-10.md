@@ -1,5 +1,7 @@
 # Plano Praxis: evolução pós-auditoria (out/2026)
 
+> **Histórico.** Referência atual de 06/12/2026, base `275f043`. Este é o fechamento de outubro. As perguntas prontas da Praxis IA entraram em dezembro. [Entrega P3](ONDE-ESTAMOS.md)
+
 Criado em 2026-10-15. **Atualizado em 2026-10-15, 20h (Fortaleza): fases A a F no ar. Plano encerrado.**
 Substitui as fases 5 e 6 de `docs/PLANO-PRAXIS-VISUAL-PREMIUM.md` (fases 0 a 4 entregues e no ar).
 Fontes: auditoria do Sistema Forja (`audits/forja-rea-2026-10-14/RELATORIO.md`), revisão do Hoje pelo Fable 5.1 (`audits/forja-rea-2026-10-14/REVISAO-HOJE-FABLE-2026-10-15.md`), prints de produção de 15/10 e o feedback do João no mesmo dia.

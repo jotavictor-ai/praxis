@@ -1,5 +1,7 @@
 # Plano de implementação — Praxis (pós-review Sêneca)
 
+> **Histórico.** Referência atual de 06/12/2026, base `275f043`. O menu e as rotas mudaram desde estas ondas. Hoje o endereço de Rituais abre a aba de hábitos. [Telas e menu atuais](ROTAS.md)
+
 **Criado:** 2026-07-02  
 **Dono:** João Victor  
 **Executor:** A.N.A. (implementação por ondas na `main`)  

@@ -1,5 +1,7 @@
 # Rituais em Hábitos & Tarefas — Implementation Plan
 
+> **Histórico.** Referência atual de 06/12/2026, base `275f043`. O plano descreve o agrupamento de rituais em julho. Hoje o endereço de Rituais redireciona para a aba de hábitos. [Telas atuais](../ROTAS.md#telas)
+
 > **For Hermes:** implement only the UI grouping described below; the user’s habits and rituals are configured separately through the authenticated Praxis API.
 
 **Goal:** Mostrar os rituais ativos dentro da aba **Hábitos**, com checklists marcáveis, sem duplicar seus hábitos na lista geral.

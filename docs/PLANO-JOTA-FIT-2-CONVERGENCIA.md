@@ -1,5 +1,7 @@
 # Plano Jota Fit 2.0 — convergência dentro da Praxis
 
+> **Histórico.** Referência atual de 06/12/2026, base `275f043`. O plano de agosto tratava o treino como um módulo da Praxis. A integração entregue abre o Jota Fit por link. [Telas e destinos](ROTAS.md#telas)
+
 **Fase:** 0 (auditoria). Sem implementação.
 **Data:** 2026-08-25
 **Repos auditados:**

@@ -1,37 +1,21 @@
-# Como o João usa o Praxis
+# Como o João usa a Praxis
 
-Atualizado: 2026-10-15 (treino e alimentação foram para o Jota Fit)
+Conferido em 06/12/2026 na base `275f043`. Abra a Praxis em `dopraxis.vercel.app`. [Endereço de publicação](PRAXIS-DEPLOY-ALIASES.md)
 
-## URL certa
+## O dia a dia
 
-- **App:** https://dopraxis.vercel.app
-- `dopraxis.app` = marca/canônico; **só usar quando o DNS resolver** (hoje não resolve).
-- Se a tela parecer velha: **Ctrl+F5** (PWA no celular: às vezes precisa remover/recolocar atalho).
+- **Hoje** reúne o próximo passo, os hábitos e as tarefas do dia.
+- **Captura por voz** abre em `/captura`. Para revisar o que entrou, abra `/capturas`.
+- **Tarefas** permite ver atrasos, organizar a semana, editar e concluir itens.
+- **Frentes** mostra o próximo passo de cada frente. Nos detalhes, use **Começar no Modo Foco** ou **Fiz isso**.
+- **Revisar** abre a semana em `/revisao-semanal`. Escolha **Mês** para comparar o mês com o anterior. O endereço direto é `/revisao-semanal?aba=mes`. A reflexão escrita fica na semana. [Tela de revisão](../src/pages/WeeklyReview.jsx)
+- **Conteúdo** reúne roteiro, aprovação, material publicado e resultado de cada peça. [Guia do quadro](CONTEUDO-AGENTES.md)
+- **Histórico** mostra o mapa do ano e gráficos de hábitos, foco e bem-estar em períodos de 7, 30 e 90 dias. [Tela de histórico](../src/pages/History.jsx)
 
-## Os comandos do dia
+Na barra de baixo do celular ficam Hoje, Hábitos, Tarefas e Finanças. O menu do cabeçalho e a barra lateral dão acesso a Praxis IA, Frentes, Negócios, CRM, Conteúdo e às demais ferramentas. O endereço antigo de rituais abre a aba de hábitos. [Telas e menu](ROTAS.md#menu)
 
-1. **Hoje** — o que fazer agora + ritual/hábitos do dia
-2. **Falar** (botão do meio no celular) — grava áudio; cai na fila de capturas
-3. **Tarefas** — lista completa, atrasadas, semana, editar, excluir
-4. **Frentes** (`/frentes`) — o que vem primeiro hoje recomendado pelo Sêneca e onde cada área da vida ficou (detalhe sob demanda, Modo Foco manual e Fiz isso)
+Treino, alimentação, suplementos e remédios ficam no Jota Fit. A entrada do menu e os endereços antigos `/treinos`, `/nutricao` e `/jota-fit` abrem o outro app. [Destino do Jota Fit](../src/components/jota-fit/JotaFitRedirect.jsx)
 
-**Revisar** = revisão semanal.
-Ferramentas (Frentes, Ideias, Modo Foco, Compras, Finanças, Metas, Rituais, Conquistas, Histórico, Config…) ficam na **sidebar** / drawer **Menu** — **não** tem hub “Mais”.
+## Se a tela parecer desatualizada
 
-**Treino, alimentação, suplementos e remédios** ficam no app **Jota Fit** (https://jota-fit.web.app). A aba Jota Fit do menu só abre o app; links velhos (`/treinos`, `/nutricao`, `/jota-fit`) levam para lá.
-
-## Se “sumiu” algo
-
-1. Confirma **dopraxis.vercel.app** (não bookmark morto).
-2. **Ctrl+F5** / reinstall PWA.
-3. Se a API falhar: login de novo; avisa a A.N.A. com print.
-4. Doc de status velho **não** prova bug — confere código/prod.
-
-## Onde ficaram gráficos
-
-**Histórico** (menu lateral): heatmap, correlações, etc.
-
-## Deploy (só referência)
-
-- Front: push `main` -> `npm run deploy:prod` (+ alias `dopraxis.vercel.app`)
-- API (só se mexeu em `api/`): `npm run ship:api` + restart `praxis-api` na VPS
+Confira o endereço, recarregue a página e entre novamente se a API pedir login. Se o problema continuar, avise a A.N.A. com a tela e o horário. Para conferir a versão publicada, o alias ou a situação do backup, consulte o guia de operação. [Como rodar e publicar](COMO-RODAR.md)

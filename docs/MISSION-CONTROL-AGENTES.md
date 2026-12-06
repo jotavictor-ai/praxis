@@ -1,6 +1,8 @@
 # Mission Control: contrato dos agentes
 
-Este documento diz o que cada agente grava na área **Negócios** da Praxis, quando grava, o que nunca grava e como chamar a API. Vale para agente e para gente. Os exemplos de lote (Midas e Argos) são testados contra a API de verdade em `api/business.agents-doc.test.mjs`: se um deles parar de funcionar, o teste falha.
+Conferido em 06/12/2026 na base `275f043`.
+
+Este guia cobre as gravações de Negócios e Infra. O teste dos agentes envia os lotes de Midas e Argos à API local e compara as respostas. A Íris participa do quadro de Conteúdo, que tem sua própria matriz. [Permissões de Negócios](../api/services/business/permissions.js) · [Teste dos lotes](../api/business.agents-doc.test.mjs) · [Agentes de Conteúdo](CONTEUDO-AGENTES.md)
 
 ## O que é a área Negócios
 
@@ -50,7 +52,7 @@ Detalhes da matriz:
 - Autor: `X-Praxis-Actor: <seu nome>` em toda chamada (na leitura não é obrigatório, mas mande mesmo assim).
 - Corpo em JSON (`Content-Type: application/json`). Até 100 KB nas rotas comuns e até 2 MB nos dois lotes.
 - `:id` de cliente e de negócio aceita o id ou o slug.
-- Erro sempre sai como `{ "error": "<código>", "message": "<frase em português>" }`.
+- Os erros de negócio e de infra trazem `error` e `message`. Um conflito de revisão também informa `current_revision`. A autenticação acontece antes desses roteadores.
 
 Leituras úteis para todo agente:
 

@@ -1,5 +1,7 @@
 # Plano / PRD — Nutrição (Macros) dentro da Praxis
 
+> **Histórico.** Referência atual de 06/12/2026, base `275f043`. Este plano descreve treino ou nutrição dentro da Praxis. Hoje os endereços antigos abrem o Jota Fit, que tem app próprio. [Telas e destinos atuais](ROTAS.md#telas)
+
 **Data:** 2026-07-09  
 **Status:** plano (sem código ainda)  
 **Produto:** módulo **Nutrição** na Praxis (não app paralelo)  

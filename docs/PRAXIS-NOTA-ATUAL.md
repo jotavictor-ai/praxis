@@ -1,5 +1,7 @@
 # Praxis — nota de produto (atual)
 
+> **Histórico.** Referência atual de 06/12/2026, base `275f043`. A avaliação e as evidências deste documento são de julho de 2026. [Estado do sprint](ONDE-ESTAMOS.md)
+
 **Data:** 2026-07-24  
 **HEAD:** `ca7ff9a` — `fix(focus): persist active session so leaving Foco can resume`  
 **Prod:** https://dopraxis.vercel.app · deploy Ready 2026-07-22 21:11 UTC  

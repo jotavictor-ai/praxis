@@ -1,5 +1,7 @@
 # Jota Fit — domínio canônico
 
+> **Histórico.** Referência atual de 06/12/2026, base `275f043`. Este inventário descreve o antigo módulo de treino. A Praxis mantém o acervo identificado no modelo de dados e abre o Jota Fit para o uso atual. [Acervo](../MODELO-DE-DADOS.md#histórico) · [Telas e destinos](../ROTAS.md#telas)
+
 **Fase:** 2 (só documento). Sem mudança de runtime, schema ou API.  
 **Data:** 2026-08-25  
 **Fonte viva:** `api/workouts.js` (`initWorkoutSchema` + rotas).  

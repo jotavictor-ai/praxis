@@ -1,5 +1,7 @@
 # Praxis — Projetos v2: continuidade
 
+> **Histórico.** Referência atual de 06/12/2026, base `275f043`. A área se chama Frentes. O endereço antigo de Projetos redireciona para ela. [Telas atuais](ROTAS.md#telas)
+
 Data: 2026-08-25
 
 ## Problema que esta tela resolve

@@ -1,5 +1,7 @@
 # Conteúdo na Praxis para os agentes
 
+Conferido em 06/12/2026 na base `275f043`. [Permissões do quadro](../api/services/content/permissions.js) · [Teste dos exemplos HTTP](../api/content.agents-doc.test.mjs)
+
 O quadro acompanha uma peça por card, da ideia ao resultado, nos perfis @jotav.fit e @jotav.sg. O roteiro pode ficar na ficha ou no Content OS da Athena, com o link na ficha. A publicação acontece na rede social. A Praxis registra a confirmação.
 
 ## Quem grava o quê
@@ -32,7 +34,7 @@ A base é `/api/content`. Defina `BASE` com a origem da sua instalação seguida
 
 A Íris responde por Ideia, Publicado e Medido. A Athena responde por Pauta, Roteiro e Produzido. Aprovação fica com João. A aprovação libera a Athena para registrar o material. Enquanto o card ainda está em Aprovação, alterar a ficha exige nova revisão. Reprovação e pedido de ajuste ficam no histórico com o comentário, o autor e a hora.
 
-Cada gravação em um card existente usa `expected_revision` com a revisão lida. Ao corrigir métricas, envie a medição inteira. As contagens aceitam zero. A variação de seguidores pode ser negativa. A data alvo é só uma data. O lembrete cria uma tarefa separada e segue as regras de agenda das tarefas.
+Envie a revisão lida em `expected_revision` ao editar a ficha, mover a peça, registrar uma decisão ou informar o resultado. Ao corrigir métricas, envie a medição inteira. As contagens aceitam zero. A variação de seguidores pode ser negativa. A data alvo é só uma data. Para criar um lembrete, a sessão do João envia apenas `date` e `time`. A API cria uma tarefa separada e preserva a revisão do card.
 
 ## Exemplo de uma peça completa
 

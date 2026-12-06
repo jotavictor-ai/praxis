@@ -1,5 +1,7 @@
 # Revisar como histórico de andamento da vida — Implementation Plan
 
+> **Histórico.** Referência atual de 06/12/2026, base `275f043`. Este plano cobre a visão semanal de agosto. Hoje Revisar compara semanas e meses em nove áreas. [Revisão do período](../ONDE-ESTAMOS.md)
+
 > **For Hermes:** implementar com agente de código focado e verificar diff/testes/build/browser independentemente.
 
 **Goal:** transformar a aba Revisar em um histórico semanal factual do andamento da vida de João, incorporando Continuidade e tarefas concluídas, sem alterar prioridades soberanas nem o fechamento read-only das 18:30.

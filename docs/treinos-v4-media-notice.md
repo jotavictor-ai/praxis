@@ -1,5 +1,7 @@
 # Treinos V4 — Aviso de Mídia, Licenciamento e Arquitetura
 
+> **Histórico.** Referência atual de 06/12/2026, base `275f043`. O aviso conserva o licenciamento da mídia do antigo módulo de treino da Praxis. O uso atual de treino abre o Jota Fit. [Telas e destinos](ROTAS.md#telas)
+
 **Data:** 2026-08-22  
 **Referência / PRD:** [PLANO-PRAXIS-TREINOS-V4-OPENGYM.md](./PLANO-PRAXIS-TREINOS-V4-OPENGYM.md)  
 **Status:** Fase 0 (Scaffold & Governança de Mídia)

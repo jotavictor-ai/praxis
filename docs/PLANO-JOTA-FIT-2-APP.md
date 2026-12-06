@@ -1,5 +1,7 @@
 # Jota Fit 2.0 — correção de produto (app, não aba)
 
+> **Histórico.** Referência atual de 06/12/2026, base `275f043`. Esta proposta tratava o treino dentro da Praxis. Hoje a entrada Jota Fit abre o app próprio. [Telas e destinos](ROTAS.md#telas)
+
 **Data:** 2026-08-25
 **Status:** substitui a leitura “módulo de ferramenta da Praxis” do `PLANO-JOTA-FIT-2-CONVERGENCIA.md`.
 **O que NÃO muda:** tabelas `workout_*` continuam a fonte de treino. Sem iframe. Sem segundo banco. Sem port Base44.

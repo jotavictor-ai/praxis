@@ -1,5 +1,7 @@
 # Praxis — Hábitos e tarefas em 3 lentes
 
+> **Histórico.** Referência atual de 06/12/2026, base `275f043`. Este é o estado das lentes em agosto. A entrega P3 já permite mover tarefas pelo menu do cartão. [Estado do sprint](ONDE-ESTAMOS.md)
+
 **Status:** MVP 0–3 no ar em `dopraxis.vercel.app` (`3b3ba8f`, 2026-08-24). Fase 4 (Foco→andamento + marcas de hábito) continua opcional.  
 **Data:** 2026-08-24  
 **Referência visual:** Sistema Forja (`/productivity` e `/habits`) como **padrão de lentes + catálogo de hábitos**, não como pele.  

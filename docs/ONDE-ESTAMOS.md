@@ -1,127 +1,31 @@
-# Onde estamos — Praxis (para o João)
+# Onde estamos na Praxis
 
-**Atualizado:** 2026-10-15 · evidência git/prod
-**URL que abre:** https://dopraxis.vercel.app
-**Repo:** `joaovsgoncalves1-jpg/praxis` · **HEAD:** ver `git log -1` (não este parágrafo)
-**API:** `praxis-api` · `GET /api/health` 200 · porta 18556
+Conferido em 06/12/2026. A documentação foi exercitada na base `275f043`. A `main` consultada chegou a `64da8cf`, depois da auditoria de segurança integrada em `82aba63`. João organiza a rotina e o dinheiro na Praxis. Negócios acompanha clientes e oportunidades, o CRM acompanha a carteira comercial e Conteúdo acompanha peças até a medição do resultado. A aba Revisar compara a semana ou o mês com o período anterior. [Telas e menu](ROTAS.md) · [Modelo de dados](MODELO-DE-DADOS.md)
 
-## Frentes e Continuidade Operacional (set/2026)
+## Entregas de 5 e 6 de dezembro
 
-O módulo Projetos evoluiu para **Frentes** (Evolução Frentes v3): rota canônica `/frentes`; `/projetos` redireciona com replace.
-Entregas consolidadas das Fases 1, 2 e 3:
-- **Fase 1 (Filtro e Métricas):** Filtro de status real no grid (`ativas` vs `todas`), cards honestos de total/ativas/concluídas/bloqueadas calculados sobre o snapshot filtrado.
-- **Fase 2 (Proteção de Foco e Conclusão de Passo):** Regra de ouro de no máximo 3 frentes ativas (`live`); início de foco manual com criação segura de tarefa (`source = 'project_focus'`, sem fantasma); botão "Fiz isso" idempotente com trava `expected_step` na API (`POST /api/projects/:id/complete-next-step`).
-- **Fase 3 (Leitura Direta, Edição sob Demanda e Proteção de Conflito):** Drawer abre em modo somente-leitura por padrão; primeira dobra em linguagem natural (Situação atual, Fatia atual, Próximo passo, Bloqueio real apenas quando preenchido); seletor de coluna isolado na gaveta sob "Editar estado"; timeline posicionada abaixo do contexto operacional; proteção contra concorrência via `409 NEXT_STEP_CHANGED` (toast informativo, refetch automático e preservação do novo passo); invariantes de integridade (coluna, foco e live mantidos); copy alinhada para `"Criada por Frentes"`.
+| Frente | Commit | O que está na base |
+| --- | --- | --- |
+| P1, sistema visual | `07ded9b` | As páginas de módulo compartilham cabeçalho, abas em pílula, números de destaque e estados vazios com ação. [Sistema visual](DESIGN.md) |
+| P2, sequência e foco | `75a15fd` | Tarefas e hábitos alimentam a sequência do dia, os marcos e o mapa do ano. O foco limita a duração registrada a 12 horas por sessão e 24 por dia. [Sequência](../api/lib/dayStreak.js) · [Mapa](../src/components/dashboard/YearHeatmap.jsx) · [Tetos](../api/lib/focusLimits.js) |
+| P3, Praxis IA e tarefas | `ec74591` | Quatro perguntas consultam semana, hábito, adiamentos e foco. A busca localiza registros, o quadro move cartões sem arrastar e o aviso de duplicado permite escolher como seguir. [Perguntas](../src/pages/PraxisIa.jsx) · [Busca](../src/components/layout/GlobalSearch.jsx) · [Quadro](../src/components/habits-tasks/TaskBoard.jsx) · [Duplicados](../src/components/shared/DuplicateChoice.jsx) |
+| P4, notificações | `1788995` | Configurações mostra o estado do aparelho e permite testar avisos. O relógio respeita horário de tarefa ou hábito, silêncio e fechamento opcional do dia. [Card de push](../src/components/settings/PushCard.jsx) · [Decisão de envio](../api/lib/pushReminders.js) |
+| N1, tipografia | `afea487` | Títulos e destaques usam Bricolage Grotesque, o corpo usa Geist e a Geist Mono aparece em relógios e dados tabulares. [Estilos](../src/index.css) |
+| N2, Negócios | `3898613`, ajuste `7182ad6` | As cinco abas ganharam gráficos. O funil usa cor por estágio e apresenta oportunidades sem valor informado. Dinheiro e Infra distinguem ausência de dados. [Tela](../src/pages/Negocios.jsx) · [Cores de estágio](../src/lib/businessStageColors.js) |
+| N3, carteira do CRM | `fd1b75e` | Contas e contatos têm ficha, próxima ação, metas e positivação. O Radar Quem Esfriou consulta o histórico de compras e verifica cobertura. A importação reconhece a repetição do arquivo. [CRM](CRM.md) · [Importador](../api/services/crm/import.js) |
+| N4, campanhas do CRM | `fb92ece` | A prévia mostra público e mensagem por conta. A simulação percorre a fila com intervalo de 1 a 2 segundos, de segunda a sábado, das 8h até antes das 18h em Fortaleza, com teto de 200 sucessos no dia. O canal real depende das travas do servidor e da decisão do João. [Regras de disparo](../api/lib/crmDispatch.js) · [Canal](../api/services/crm/dispatchChannel.js) |
+| Q, qualidade | `6c91cce` | A visão financeira do Hoje passou a ler saldos e assinaturas em lote. A revisão usa datas civis de Fortaleza. Compras e Ideias preservam rascunhos. A varredura também corrigiu contraste, foco e nomes acessíveis. [Teste das leituras](../api/finance.overview-leituras.test.mjs) · [Semana](../api/lib/week.js) · [Compras](../src/pages/Compras.jsx) · [Ideias](../src/pages/Ideas.jsx) |
+| Conteúdo | `79ffd22` | O quadro tem sete etapas, de Ideia a Medido. O serviço registra cada alteração da peça no histórico. Só a sessão do titular decide a aprovação. O lembrete de revisão cria uma tarefa. [Quadro e autores](CONTEUDO-AGENTES.md) · [Serviço](../api/services/content/index.js) |
+| Backup e exportação | `4d40088` | O backup verifica o gzip de cada banco antes de guardá-lo. Há rotação por conta e ensaio de restauração em leitura. Em Configurações, a sessão baixa os dados exportáveis da própria conta em JSON. [Backup](../api/scripts/backup.sh) · [Ensaio](../scripts/praxis-restore-check.sh) · [Exportação](../api/routes/ops.js) |
+| Revisão do período | `2ac8fa2` | A semana e o mês comparam nove áreas. Cada bloco informa quando falta registro e pode falhar separadamente. O resumo é de leitura. A reflexão escrita continua na aba Semana. [Resumo por área](../api/services/reviewSummary.js) · [Tela](../src/pages/WeeklyReview.jsx) |
+| Publicação do front | `275f043` | O script obtém o host da saída do deploy para mover o alias. A listagem de deploys prontos fica como alternativa. [Script de publicação](../scripts/deploy-praxis-front.sh) |
+| Auditoria de segurança | `e895de2`, integrada em `82aba63` | A troca da senha configurada do titular encerra suas sessões anteriores. O login limita tentativas por conta. A exportação filtra credenciais também nos objetos aninhados, a API reduz os detalhes internos nas respostas e a Vercel define cabeçalhos de segurança. O diff pode ser consultado com `git show e895de2`. |
+| Respostas de erro da API | `64da8cf` | O tratador final do Express devolve erros em JSON. Um corpo JSON inválido recebe 400, um corpo acima do limite recebe 413 e uma exceção inesperada recebe 500. A resposta traz uma mensagem curta em `error`. |
 
----
+O ajuste `aacd291` tirou as importações de `api/` do front. As regras compartilhadas com o navegador ficam em `src/lib/apiShared/`, com paridade testada. [Teste do front](../src/lib/apiShared.test.mjs)
 
-## Treino e alimentação saíram da Praxis (15/10/2026)
+## Operação
 
-Fase 8 do PRD do Jota Fit: treino, alimentação, suplementos e medicamentos vivem só no app **Jota Fit** (https://jota-fit.web.app). A Praxis fica com rotina, metas e foco.
-- A aba Jota Fit do menu abre o app; `/jota-fit`, `/treinos` e `/nutricao` redirecionam para lá (`JotaFitRedirect`).
-- Saiu o código de treino e nutrição (páginas, componentes, libs, `api/workouts.js`, `api/nutrition*.js`, rotas, testes, smokes). `/api/workouts/*` e `/api/nutrition/*` dão 404. Hoje sem card de macros; Revisão semanal sem bloco de nutrição.
-- **Dados ficam no banco** como histórico, sem tela e sem rota: tabelas `workout_*`, `food_*`, `nutrition_*`, `body_weight_logs` e colunas `nutrition_*` de `user_settings`. Backup antes da saída: `/root/.hermes/backups/praxis/praxis-pre-fase8-20261015.db`.
-- Planos antigos de Treinos/Nutrição em `docs/` são histórico.
+Frentes fica em `/frentes` e guarda próximo passo, bloqueio e histórico. A conclusão confere se o passo visto pela pessoa ainda é o atual. O link Jota Fit e os endereços antigos de treino e nutrição abrem o app próprio. [Serviço de frentes](../api/services/personal/projects.js) · [Destino do Jota Fit](../src/components/jota-fit/JotaFitRedirect.jsx)
 
----
-
-## Hierarquia de verdade (ler antes do resto)
-
-1. **`git` HEAD + working tree** neste path (`apps/praxis`)
-2. **Prod vivo** — bundle em `dopraxis.vercel.app` + API health/auth
-3. **Skill/ops** `praxis-product-ops`
-4. **Este arquivo / nota** — só narrativa; se a data for velha ou o HEAD não bater, **ignora e verifica 1–2**
-
-Working tree em 2026-07-24: **limpo** e alinhado a `origin/main`.
-
----
-
-## Em uma frase
-
-O **plano grande (ondas 1–24)** e os módulos extras pedidos (Compras, lotes de design, outcomes honestos, marca/motion, fixes de lista/foco) estão **no código e no ar**. Nutrição e Treinos foram para o Jota Fit em 15/10/2026. Não há onda obrigatória aberta. Evoluir daqui = **dor tua no uso**, não “fechar o combinado”.
-
----
-
-## Três camadas (não misturar)
-
-| Camada | Status | O que é |
-|--------|--------|---------|
-| **A. Produto core (ondas 1–24)** | **Fechado** | Auth, Agora, lista, voz/capturas, metas, rituais, mobile/PWA, backup, smoke, recorrência, avoidance… `docs/PLANO-IMPLEMENTACAO-PRAXIS.md` + archive pós-18 |
-| **B. Pedidos jul/2026 (pós-plano)** | **Fechado no ar** | Simplificação nav; Compras; Nutrição 0–12; Treinos V1; Lotes 7–10; Não rolou / Não hoje + nome honesto; editar hábito no ritual + `preferred_time`; marca P+seta / favicon / toast / partículas; hero hora + estoico; lista operacional (sem tarefa fantasma); Foco wall-clock + persistência; delete AlertDialog |
-| **C. Uso real / opcional** | **Contínuo** | Celular no dia a dia, revisão semanal de verdade, voz tua, copy fina, Playwright 390px, DNS `dopraxis.app`, branch protection, rclone offsite. **Não** bloqueia “entregue” |
-
----
-
-## O que o código/prod tem agora (além do snapshot antigo de 18/07)
-
-Doc antigo parou em 18/07. **Depois** (principalmente 20–22/07, ~22 commits) entrou e **está no prod**:
-
-| Frente | Evidência curta |
-|--------|-----------------|
-| **Lista honesta** | `include_overdue` traz abertas (incl. futuras), sem afogar em completed antigo — `c997901` / `858f1fe` |
-| **Foco** | ring/viewBox; timer wall-clock; sessão em `localStorage` `praxis:focus:active-v1` + `endsAt` — `d9a7fd4` / `ca7ff9a` |
-| **Delete** | `AlertDialog` Praxis no path de excluir tarefa — `d9a7fd4` |
-| **Hábitos no ritual** | editar no `RitualWidget` + `preferred_time` — `8a72e13` |
-| **Hoje / marca** | obsidian-âmbar; monograma P+seta ouro; favicon legível; partículas em movimento; toast X; hero `HH:mm` + memento mori/hora — `a0776b8`…`5e74d28` |
-| **Infra de dados** | migração transparente `forja.db` → `praxis.db`; backup prefere `praxis.db` — `14afca8` / `ac2b5ba` |
-| **API/UI** | modularização routes/components; haptics; fallback de voz no browser — `dc70032` |
-| **Compras** | wishlist shipped — planos em `docs/` + archive (Nutrição e Treinos saíram em 15/10/2026 → Jota Fit) |
-| **Frentes v3** | Filtro ativas/todas, limite 3 ativas, leitura direta por padrão, edição de estado isolada, Fiz isso com expected_step, 409 conflict sem perda — Fases 1–3 |
-
-Nav canônica no código (`src/lib/praxisNav.js`):
-
-- **Primary:** Hoje · Hábitos e tarefas · Revisar
-- **Secondary:** Jota Fit (link para o app) · Frentes · Ideias · Metas · Finanças · Compras · Modo Foco · Conquistas\* · Histórico · Configurações
-- **Sem** hub “Mais” e **sem** Fila no menu (`/capturas` existe por rota/banner)
-
----
-
-## Dívida / aberto (honesto)
-
-- [ ] **DNS `dopraxis.app`** — no projeto Vercel, mas apex **não resolve** publicamente; link do dia a dia = `dopraxis.vercel.app`
-- [ ] **Branch protection** — repo privado free; CI verde no push, merge não trava sozinho
-- [ ] **RCLONE offsite** — opcional; backup local/VPS ok
-- [x] Testes API + CI Node 22 + crons backup/health
-- [x] Alias/prod no HEAD recente (smoke bundle Agora OK em 24/07)
-
----
-
-## Design global — checklist de shell
-
-Todas as abas de produto usam `praxis-page` + padrões Praxis onde faz sentido (Hoje, Tarefas, Ideias, Compras, Metas, Rituais, Histórico, Captura, Capturas, Foco, Conquistas, Config, Revisão).
-`/compartilhar` = PWA share mínimo — ok simples.
-
-Regra: pedido de **design geral** = **todas** as abas, não um print só. Ver `docs/DESIGN.md` + audits em `docs/PRAXIS-DESIGN-AUDIT-*.md`.
-
----
-
-## O que **não** falta para “fechar o combinado”
-
-Nada do plano original de ondas nem dos módulos/lotes que tu pediu e shipamos.
-**Não** usar este arquivo como backlog inventado.
-
----
-
-## Próximo só se **você** quiser
-
-Não há P0 de roadmap pendente no repo. Exemplos de direção **se** doer:
-
-1. Uso: 2 semanas no celular + 1 revisão real + 1 voz tua
-2. DNS marca `dopraxis.app`
-3. Ajuste fino de copy/UX na tela que te irritar
-4. Feature **nova** com PRD curto (uma fase por vez) — não reabrir 24 ondas
-
----
-
-## Como provar que está no ar
-
-```bash
-cd apps/praxis
-git log -1 --oneline
-curl -sS https://dopraxis.vercel.app/api/health
-npm run smoke:prod          # completo com senha na VPS
-# front novo: npm run deploy:prod  (+ alias dopraxis.vercel.app)
-# api: npm run ship:api + restart praxis-api se api/ mudou
-```
-
-Nota de produto (técnica vs confiança): `docs/PRAXIS-NOTA-ATUAL.md`.
+O alias usado pelo app é `dopraxis.vercel.app`. O roteiro de operação cobre publicação, conferência do alias, smoke e restauração. A verificação desta documentação usou servidores locais e bancos descartáveis. [Arquitetura](ARQUITETURA.md) · [Como rodar e publicar](COMO-RODAR.md)

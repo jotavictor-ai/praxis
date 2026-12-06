@@ -1,5 +1,7 @@
 # Praxis — passe de design: lentes (Quadro / Semana)
 
+> **Histórico.** Referência atual de 06/12/2026, base `275f043`. Este documento registra a etapa de design em agosto. A entrega P3 inclui o quadro de tarefas e as ações nos cartões. [Estado atual](ONDE-ESTAMOS.md)
+
 **Status:** D1 no Gemini 3.7 high (`agent/lentes-d1-quadro`). Norte B+C travado. Sem ship até QA visual.  
 **Data:** 2026-08-24  
 **Superfície:** `/habitos-tarefas` nas lentes Quadro e Semana (Lista só o que vazar da mesma linguagem).  

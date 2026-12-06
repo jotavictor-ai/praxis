@@ -1,5 +1,7 @@
 # Nutrição — correções e UI/UX
 
+> **Histórico.** Referência atual de 06/12/2026, base `275f043`. Este plano descreve treino ou nutrição dentro da Praxis. Hoje os endereços antigos abrem o Jota Fit, que tem app próprio. [Telas e destinos atuais](ROTAS.md#telas)
+
 Data: 2026-09-14. Escopo: Nutrição da Praxis/Jota Fit.
 Pedido: corrigir erros e melhorar UI/UX, em tarefas sequenciais.
 

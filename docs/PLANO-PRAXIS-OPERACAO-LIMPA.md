@@ -1,5 +1,7 @@
 # Plano / PRD — Operação limpa (Hábitos, alinhamento, Finanças)
 
+> **Histórico.** Referência atual de 06/12/2026, base `275f043`. O diagnóstico das telas e as fases propostas são de agosto. A navegação e as entregas em uso estão no [estado atual](ONDE-ESTAMOS.md).
+
 **Data:** 2026-08-27  
 **Status:** plano (sem código ainda)  
 **Produto:** limpar a bancada diária da Praxis. Não é onda nova do plano 1–24.  
