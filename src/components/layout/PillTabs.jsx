@@ -108,7 +108,7 @@ export default function PillTabs({ label, items, value, onChange, panelId, tabId
                 tabIndex={panelId && !selected ? -1 : 0}
                 onClick={() => onChange(item.id)}
                 className={cn(
-                  'praxis-touch-target flex min-h-11 min-w-11 flex-none grow gap-1.5 items-center justify-center whitespace-nowrap rounded-full px-3 text-[13px] font-medium focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-safe:transition-colors sm:px-4 sm:text-sm',
+                  'praxis-interactive praxis-touch-target flex min-h-11 min-w-11 flex-none grow gap-1.5 items-center justify-center whitespace-nowrap rounded-full px-3 text-[13px] font-medium transition-[background-color,color,transform] active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-reduce:transform-none sm:px-4 sm:text-sm',
                   selected
                     ? 'bg-primary/15 text-primary ring-1 ring-inset ring-primary/40'
                     : 'text-muted-foreground hover:bg-white/[0.06] hover:text-foreground',

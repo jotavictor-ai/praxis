@@ -95,7 +95,7 @@ function NavLinkRow({ item, isActive, onClose, density = 'primary' }) {
       {...linkProps}
       onClick={onClose}
       className={cn(
-        'group relative flex min-h-11 items-center gap-3.5 rounded-xl border font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-200',
+        'praxis-interactive group relative flex min-h-11 items-center gap-3.5 rounded-xl border font-medium transition-[background-color,border-color,color,box-shadow,transform] active:scale-[0.98] motion-reduce:transform-none',
         density === 'primary' ? 'px-3.5 py-2.5 text-[15px]' : 'px-3.5 py-2.5 text-[14px]',
         isActive
           ? 'border-domain-gold/20 bg-domain-gold/[0.10] text-foreground shadow-[inset_0_1px_0_hsl(0_0%_100%/0.035)]'

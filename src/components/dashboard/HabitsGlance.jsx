@@ -48,7 +48,7 @@ function HabitMark({ step, isNext, busy, onPress }) {
     >
       <span
         className={cn(
-          'relative flex h-[18px] w-[18px] items-center justify-center rounded-full transition-[background-color,box-shadow,transform] duration-150 ease-out group-active:scale-[0.96] motion-reduce:transition-none',
+          'praxis-check-mark relative flex h-[18px] w-[18px] items-center justify-center rounded-full transition-[background-color,box-shadow,transform] ease-out group-active:scale-[0.96] motion-reduce:transition-none',
           outcome === 'done' && 'bg-domain-wellness text-black',
           outcome === 'skipped' && 'bg-white/[0.04] text-muted-foreground shadow-[inset_0_0_0_1.5px_hsl(0_0%_100%/0.16)]',
           outcome === 'open' && (isNext

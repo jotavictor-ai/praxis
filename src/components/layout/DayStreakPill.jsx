@@ -1,20 +1,33 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Check, Flame, X } from 'lucide-react';
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
+import { motionScale } from '@/lib/motion';
 
 const daysLabel = n => n === 1 ? '1 dia' : `${n} dias`;
 
 export default function DayStreakPill({ query, className }) {
   const { data, isError, refetch } = query;
   const current = data?.current;
+  const previousCurrent = useRef(null);
+  const [confirmed, setConfirmed] = useState(false);
+  useEffect(() => {
+    if (current == null) return;
+    if (previousCurrent.current != null && current > previousCurrent.current) {
+      setConfirmed(true);
+      const timer = setTimeout(() => setConfirmed(false), motionScale.feedback * 1000);
+      previousCurrent.current = current;
+      return () => clearTimeout(timer);
+    }
+    previousCurrent.current = current;
+  }, [current]);
   const active = data?.milestones.filter(n => n <= current).at(-1);
   const todayLabel = data?.today_closed ? 'Hoje já está fechado.' : data?.today_left ? 'Hoje ainda está em aberto.' : 'Hoje não tem itens previstos.';
 
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <button type="button" className={cn('inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-border bg-card px-3 text-sm font-semibold tabular-nums focus-visible:ring-2 focus-visible:ring-ring', className)}
+        <button type="button" className={cn('inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-border bg-card px-3 text-sm font-semibold tabular-nums transition-[border-color,background-color,transform] hover:border-primary/40 hover:bg-card/80 active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transform-none', confirmed && 'praxis-streak-confirm', className)}
           aria-label={data ? `Sequência de ${daysLabel(current)}. Abrir marcos.` : 'Abrir marcos da sequência'} data-testid="day-streak-pill">
           <Flame className={cn('size-4', data?.today_closed ? 'text-primary' : 'text-muted-foreground')} aria-hidden />
           {current ?? '·'}

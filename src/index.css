@@ -706,7 +706,28 @@ a:focus-visible .praxis-brand-mark {
   width: 100%;
   transform-origin: left center;
   transform: scaleX(var(--p, 0));
-  transition: transform 500ms cubic-bezier(0.23, 1, 0.32, 1);
+  transition: transform var(--praxis-motion-progress) cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.praxis-day-progress {
+  transition: transform var(--praxis-motion-progress) cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.praxis-check-mark {
+  transition-duration: var(--praxis-motion-press);
+}
+
+.praxis-app :where(button, a[href], [role="combobox"]):where(.praxis-interactive),
+.praxis-app [data-testid="day-streak-pill"] {
+  transition-duration: var(--praxis-motion-press);
+}
+
+@keyframes praxis-streak-confirm {
+  50% { transform: scale(1.06); }
+}
+
+.praxis-streak-confirm {
+  animation: praxis-streak-confirm var(--praxis-motion-feedback) cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 /* Entrada do Hoje: só na primeira visita da sessão (data-reveal="once" vem do Dashboard). */
@@ -730,7 +751,7 @@ a:focus-visible .praxis-brand-mark {
 }
 
 .praxis-route-fade {
-  animation: praxis-route-fade 150ms ease-out;
+  animation: praxis-route-fade var(--praxis-motion-feedback) cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 /* Skeleton das telas: pulso discreto só de opacidade. */
@@ -763,22 +784,18 @@ a:focus-visible .praxis-brand-mark {
 @keyframes praxis-completion-glow {
   0% {
     opacity: 0;
-    box-shadow: inset 0 0 0 1px hsl(var(--domain-wellness) / 0);
   }
   35% {
     opacity: 1;
-    box-shadow:
-      inset 0 0 0 1px hsl(var(--domain-wellness) / 0.35),
-      inset 0 0 34px hsl(var(--domain-wellness) / 0.10);
   }
   100% {
     opacity: 0;
-    box-shadow: inset 0 0 0 1px hsl(var(--domain-wellness) / 0);
   }
 }
 
 .praxis-completion-glow {
-  animation: praxis-completion-glow 1.15s cubic-bezier(0.22, 1, 0.36, 1) both;
+  box-shadow: inset 0 0 0 1px hsl(var(--domain-wellness) / 0.35), inset 0 0 24px hsl(var(--domain-wellness) / 0.10);
+  animation: praxis-completion-glow var(--praxis-motion-progress) cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -788,12 +805,14 @@ a:focus-visible .praxis-brand-mark {
     animation: none !important;
   }
 
-  .praxis-progress-fill {
+  .praxis-progress-fill,
+  .praxis-day-progress {
     transition: none !important;
   }
 
   .praxis-now-pulse > span:first-child,
-  .praxis-completion-glow {
+  .praxis-completion-glow,
+  .praxis-streak-confirm {
     animation: none !important;
   }
 

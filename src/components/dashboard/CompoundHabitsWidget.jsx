@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { SectionHeader } from '@/components/layout/PraxisPage';
@@ -19,6 +19,7 @@ import { sortCompoundHabitsForDay } from '@/lib/compoundHabitOrder';
 import { toast } from 'sonner';
 import SkipHabitSheet from '@/components/habits-tasks/SkipHabitSheet';
 import HabitForm from '@/components/habits-tasks/HabitForm';
+import { motionScale } from '@/lib/motion';
 
 function habitDayState(habit) {
   if (habit?.day_outcome === 'skipped' || habit?.skipped_today) return 'skipped';
@@ -26,7 +27,7 @@ function habitDayState(habit) {
   return 'open';
 }
 
-function ConfettiOverlay() {
+function CompletionGlow() {
   return (
     <div
       className="praxis-completion-glow pointer-events-none absolute inset-0 z-10 overflow-hidden rounded-xl"
@@ -62,13 +63,13 @@ function CompoundHabitItem({
   onOpenSkip,
   onCompleteMinimum,
   onEditCompound,
+  confirmedCompletionToken = 0,
   collapsible = true,
   listItem = false,
   defaultOpen = false,
 }) {
-  const [showConfetti, setShowConfetti] = useState(false);
+  const [showGlow, setShowGlow] = useState(false);
   const [isOpen, setIsOpen] = useState(defaultOpen);
-  const prevAllDoneRef = useRef(null);
   const steps = compound.children || [];
   const completedCount = steps.filter((step) => habitDayState(step) === 'done').length;
   const skippedCount = steps.filter((step) => habitDayState(step) === 'skipped').length;
@@ -85,13 +86,15 @@ function CompoundHabitItem({
     : null;
 
   useEffect(() => {
-    if (prevAllDoneRef.current === false && allDone) {
-      setShowConfetti(true);
-      const timer = setTimeout(() => setShowConfetti(false), 1200);
-      return () => clearTimeout(timer);
+    if (!allDone) {
+      setShowGlow(false);
+      return;
     }
-    prevAllDoneRef.current = allDone;
-  }, [allDone]);
+    if (!confirmedCompletionToken) return;
+    setShowGlow(true);
+    const timer = setTimeout(() => setShowGlow(false), motionScale.progress * 1000);
+    return () => clearTimeout(timer);
+  }, [confirmedCompletionToken, allDone]);
 
   return (
     <div
@@ -99,7 +102,7 @@ function CompoundHabitItem({
       className="praxis-board-card relative rounded-xl p-3.5"
     >
       <AreaRuler category={compound.category} done={isClosed} />
-      {showConfetti && <ConfettiOverlay />}
+      {showGlow && <CompletionGlow />}
 
       <div className="flex items-center gap-1.5">
         {collapsible ? (
@@ -355,6 +358,7 @@ export default function CompoundHabitsWidget({
   const [skipHabitTarget, setSkipHabitTarget] = useState(null);
   const [quantHabitTarget, setQuantHabitTarget] = useState(null);
   const [editingCompound, setEditingCompound] = useState(null);
+  const [confirmedRoutine, setConfirmedRoutine] = useState({ id: null, token: 0 });
 
   const { data: queriedHabits = [], isLoading, isError } = useQuery({
     queryKey: compoundQueryKey,
@@ -365,6 +369,18 @@ export default function CompoundHabitsWidget({
   const compoundsRaw = compoundsProp
     ?? queriedHabits.filter((habit) => habit.kind === 'compound');
   const compounds = sortCompoundHabitsForDay(compoundsRaw);
+
+  const markHabit = (habitId, isDone, value) => {
+    const routine = !isDone && compounds.find(compound =>
+      compound.children?.some(step => step.id === habitId)
+      && compound.children.every(step => step.id === habitId || habitDayState(step) === 'done'));
+    toggleHabitMutation.mutate({ habitId, isDone, ...(value === undefined ? {} : { value }) }, {
+      onSuccess: () => {
+        if (!routine || queryClient.isMutating({ mutationKey: ['habitDay'] }) > 1) return;
+        setConfirmedRoutine(prev => ({ id: routine.id, token: prev.token + 1 }));
+      },
+    });
+  };
 
   const { toggleHabit: toggleHabitMutation, skipHabit: skipHabitMutation } = useHabitDay({
     today,
@@ -417,6 +433,7 @@ export default function CompoundHabitsWidget({
               // Virou a janela (ex.: 11h, 20h)? Recomeça no estado da hora; dentro dela, o toque manda.
               key={`${compound.id}:${startsOpen ? 'open' : 'closed'}`}
               compound={compound}
+              confirmedCompletionToken={confirmedRoutine.id === compound.id ? confirmedRoutine.token : 0}
               collapsible={collapsible}
               defaultOpen={startsOpen}
               listItem={variant !== 'card'}
@@ -427,7 +444,7 @@ export default function CompoundHabitsWidget({
                   return;
                 }
                 const habitId = typeof stepOrId === 'object' ? stepOrId.id : stepOrId;
-                toggleHabitMutation.mutate({ habitId, isDone });
+                markHabit(habitId, isDone);
               }}
               onSkipHabit={(stepOrId) => {
                 const habitId = typeof stepOrId === 'object' ? stepOrId.id : stepOrId;
@@ -442,7 +459,7 @@ export default function CompoundHabitsWidget({
                   return;
                 }
                 const habitId = typeof stepOrId === 'object' ? stepOrId.id : stepOrId;
-                toggleHabitMutation.mutate({ habitId, isDone: false });
+                markHabit(habitId, false);
               }}
             />
             );
@@ -489,7 +506,7 @@ export default function CompoundHabitsWidget({
         }
         onUndo={() => {
           if (!skipHabitTarget) return;
-          toggleHabitMutation.mutate({ habitId: skipHabitTarget.id, isDone: true });
+          markHabit(skipHabitTarget.id, true);
           setSkipHabitTarget(null);
         }}
         onMarkDone={() => {
@@ -500,7 +517,7 @@ export default function CompoundHabitsWidget({
             setQuantHabitTarget(target);
             return;
           }
-          toggleHabitMutation.mutate({ habitId: target.id, isDone: false });
+          markHabit(target.id, false);
         }}
       />
 
@@ -520,7 +537,7 @@ export default function CompoundHabitsWidget({
           if (!quantHabitTarget) return;
           const habitId = quantHabitTarget.id;
           setQuantHabitTarget(null);
-          toggleHabitMutation.mutate({ habitId, isDone: false, value });
+          markHabit(habitId, false, value);
         }}
       />
 

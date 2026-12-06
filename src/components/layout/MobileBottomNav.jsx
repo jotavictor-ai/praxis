@@ -6,8 +6,8 @@ import { prefetchHandlers } from "@/lib/routePrefetch";
 
 const linkClass = ({ isActive }) =>
   cn(
-    "flex flex-1 flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-medium leading-none praxis-touch-target",
-    "transition-[color,background-color,box-shadow,transform] duration-150 ease-out active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100",
+    "praxis-interactive flex flex-1 flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-medium leading-none praxis-touch-target",
+    "transition-[color,background-color,box-shadow,transform] ease-out active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70",
     isActive
       ? "bg-primary/[0.12] text-primary shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.2)]"
