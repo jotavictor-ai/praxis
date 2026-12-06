@@ -4,6 +4,7 @@ import { PRAXIA_QUESTIONS } from '../lib/praxiaAnswers.js';
 import { mondayOf } from '../lib/week.js';
 import { asyncRoute } from '../lib/asyncRoute.js';
 import { publicServerError } from '../lib/publicServerError.js';
+import { reserveModelCall } from '../lib/modelRequestBudget.js';
 
 /**
  * Insights router — mounted at /api/insights
@@ -112,6 +113,8 @@ export function registerPraxiaRoutes(app, { insights, getLocalDateString, openai
         return res.json({ ...rulesMirror, avoidance_headline: avoidance.headline });
       }
 
+      const release = reserveModelCall(app, req, res);
+      if (!release) return;
       try {
         const context = [
           `Data: ${today}`,
@@ -120,8 +123,9 @@ export function registerPraxiaRoutes(app, { insights, getLocalDateString, openai
           note ? `Nota do usuário: ${note}` : '',
         ].filter(Boolean).join('\n');
 
-        const openaiRes = await fetch('https://api.openai.com/v1/chat/completions', {
+        const openaiRes = await requestModel('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
+          signal: AbortSignal.timeout(8000),
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${openaiApiKey}`,
@@ -161,6 +165,8 @@ Sem listas numeradas dentro das strings. Sem emoji.`,
         }
       } catch (llmErr) {
         console.error('PraxIA confront error:', llmErr.message);
+      } finally {
+        release();
       }
 
       res.json({ ...rulesMirror, avoidance_headline: avoidance.headline });
