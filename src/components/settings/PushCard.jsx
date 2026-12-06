@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
 import { browserPushEnvironment, deviceCapabilities, deviceState, currentSubscription, enablePush, disablePush } from '@/lib/push';
 
 const api = praxisApi.push;
@@ -133,7 +134,10 @@ export default function PushCard() {
         {status.isError ? <div className="space-y-3">
           <p role="status" className="text-sm">{status.error?.status === 503 ? 'As notificações estão indisponíveis no servidor.' : 'Não foi possível consultar seus avisos.'}</p>
           <Button variant="outline" className="min-h-11 rounded-full" onClick={() => status.refetch()}>Tentar de novo</Button>
-        </div> : !data ? <p role="status" className="text-sm text-muted-foreground">Consultando este aparelho…</p> : <>
+        </div> : !data ? <div role="status" aria-label="Carregando notificações" className="space-y-3">
+          <span className="sr-only">Consultando este aparelho…</span>
+          <Skeleton className="h-4 w-32" /><Skeleton className="h-9 w-48 max-w-full" /><Skeleton className="h-4 w-full max-w-sm" />
+        </div> : <>
           <div className="space-y-1">
             <p className="praxis-stat-label">Neste aparelho</p>
             <h3 className="praxis-stat-value">{states[data.state][0]}</h3>
