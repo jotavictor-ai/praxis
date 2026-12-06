@@ -12,6 +12,7 @@ import CrmGoals from '@/components/crm/CrmGoals';
 import CrmCampaigns from '@/components/crm/CrmCampaigns';
 import CrmSheet from '@/components/crm/CrmSheet';
 import CrmDialog from '@/components/crm/CrmDialog';
+import { CrmSkeleton } from '@/components/layout/PageSkeletons';
 
 const tabs = [{id:'clientes',label:'Clientes',icon:UsersRound},{id:'radar',label:'Radar',icon:RadarIcon},{id:'metas',label:'Metas',icon:Target},{id:'disparos',label:'Disparos',icon:ListChecks}];
 const tabId = id => 'aba-crm-'+id;
@@ -42,6 +43,7 @@ export default function Crm() {
   }
   const open = value => navigate({conta:value}), go = value => navigate({aba:value,conta:null,campanha:null});
   const newLead = () => setDialog({type:'novo'});
+  if (summary.isPending) return <CrmSkeleton />;
   return <div className="praxis-page space-y-6">
     <PageHero title="CRM" description={tab === 'disparos' ? 'Prepare mensagens para sua carteira e acompanhe a fila.' : 'Sua carteira e seus leads, com quem esfriou e o que fazer hoje.'} action={tab !== 'disparos' &&
       <Button onClick={newLead} className="praxis-touch-target min-h-11 rounded-full px-4"><UserPlus aria-hidden/>Novo lead</Button>

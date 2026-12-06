@@ -185,8 +185,15 @@ export default function YearHeatmap({ today, bestHabitStreak, compact = false, i
     {query.isError ? <p className="text-sm text-muted-foreground">Não deu para carregar o mapa. <button type="button" className="min-h-11 underline" onClick={() => query.refetch()}>Tentar de novo</button></p>
       : <div className="mt-3 grid grid-cols-7 gap-1.5" aria-label="Carregando consistência">{Array.from({ length: 7 }, (_, i) => <span key={i} className="h-7 animate-pulse rounded-md bg-secondary motion-reduce:animate-none" />)}</div>}
   </Card>;
-  if (!query.data) return <Card className="p-5" role="status"><h2 className="praxis-title text-xl font-semibold">Mapa do ano</h2>
-    {query.isError ? <p className="text-sm text-muted-foreground">Não deu para carregar o mapa. <button className="min-h-11 underline" onClick={() => query.refetch()}>Tentar de novo</button></p>
-      : <p className="mt-2 text-sm text-muted-foreground">Carregando os dias…</p>}</Card>;
+  if (!query.data && query.isError) return <Card className="p-5" role="alert"><h2 className="praxis-title text-xl font-semibold">Mapa do ano</h2>
+    <p className="text-sm text-muted-foreground">Não deu para carregar o mapa. <button type="button" className="min-h-11 underline" onClick={() => query.refetch()}>Tentar de novo</button></p></Card>;
+  if (!query.data) return <Card className="space-y-4 p-5" role="status" aria-busy="true" aria-label="Carregando mapa do ano" data-testid="year-map-skeleton">
+    <h2 className="praxis-title text-xl font-semibold">Mapa do ano</h2>
+    <div className="praxis-skel h-5 w-52 rounded-md" />
+    <div className="grid grid-cols-7 gap-2 sm:grid-cols-[repeat(14,minmax(0,1fr))]">
+      {Array.from({ length: 21 }, (_, i) => <div key={i} className="praxis-skel h-9 rounded-md" />)}
+    </div>
+    <div className="praxis-skel h-5 w-36 rounded-md" />
+  </Card>;
   return <YearCalendar key={`${query.data.today}-${initialMode}`} data={query.data} bestHabitStreak={bestHabitStreak} initialMode={initialMode} />;
 }

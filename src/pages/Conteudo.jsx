@@ -13,6 +13,7 @@ import PieceForm from '@/components/content/PieceForm';
 import PieceDetail from '@/components/content/PieceDetail';
 import { PROFILES, STAGES } from '@/lib/apiShared/contentVocabulary';
 import { buildSectionRead } from '@/lib/readState';
+import { ConteudoSkeleton } from '@/components/layout/PageSkeletons';
 
 export default function Conteudo() {
   const [params, setParams] = useSearchParams();
@@ -40,6 +41,7 @@ export default function Conteudo() {
     },
   });
   const start = list.data?.can_create ? () => { creation.reset(); setCreating(true); } : undefined;
+  if (list.isPending) return <ConteudoSkeleton />;
   return <div className="praxis-page min-w-0 space-y-6">
     <PageHero title="Conteúdo" description="Acompanhe as peças de cada perfil e revise o que precisa da sua aprovação."
       action={start && <Button className="min-h-11 rounded-full px-4" onClick={start}><Plus aria-hidden/>Nova peça</Button>}/>

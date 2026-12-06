@@ -14,6 +14,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { Timer, Flame, Smile, Zap } from 'lucide-react';
 import { PageHero, StatGrid, StatTile } from '@/components/layout/PraxisPage';
 import YearHeatmap from '@/components/dashboard/YearHeatmap';
+import { HistorySkeleton } from '@/components/layout/PageSkeletons';
 import CorrelationWidget from '@/components/dashboard/CorrelationWidget';
 import UpcomingPosts from '@/components/dashboard/UpcomingPosts';
 import WeeklyProgress from '@/components/dashboard/WeeklyProgress';
@@ -69,6 +70,8 @@ export default function History() {
   const bestHabitStreak = habitsQuery.data?.reduce((best, habit) => Math.max(best, habit.current_streak || 0), 0);
 
   const chartTooltipStyle = { contentStyle: { background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '8px', color: 'hsl(var(--foreground))' } };
+
+  if ([wellnessChecksQuery, habitsQuery, habitLogsQuery, focusDaysQuery].some(query => query.isPending)) return <HistorySkeleton />;
 
   return (
     <div className="praxis-page">

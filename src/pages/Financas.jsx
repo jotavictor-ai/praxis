@@ -16,8 +16,8 @@ import {
   PageHero,
   PraxisEmptyState,
   PraxisListSkeleton,
-  PraxisColumnsSkeleton,
 } from "@/components/layout/PraxisPage";
+import { FinancasSkeleton } from '@/components/layout/PageSkeletons';
 import {
   APR_LABELS,
   DEBT_STATUS_LABELS,
@@ -292,11 +292,7 @@ export default function Financas() {
   }
 
   if (read.status === 'loading') {
-    return (
-      <div className="praxis-page">
-        <PraxisColumnsSkeleton />
-      </div>
-    );
+    return <FinancasSkeleton />;
   }
 
   if (read.status === 'error' || !overview) {
