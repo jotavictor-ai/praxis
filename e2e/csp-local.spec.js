@@ -25,7 +25,7 @@ test('CSP efetiva preserva login e rotas principais e bloqueia script embutido',
   const routes = [
     ['/', () => page.getByTestId('day-tools')],
     ['/captura', () => page.getByRole('heading', { name: 'Descarregar meu dia em áudio' })],
-    ['/habitos-tarefas', () => page.getByRole('heading', { name: 'Hábitos e tarefas' })],
+    ['/habitos-tarefas', () => page.getByRole('heading', { name: 'Tarefas', exact: true })],
     ['/crm', () => page.getByRole('heading', { name: 'CRM' })],
     ['/conteudo', () => page.getByRole('heading', { name: 'Conteúdo' })],
     ['/financas', () => page.getByRole('heading', { name: 'Finanças' })],

@@ -235,6 +235,7 @@ function pluggyBody(extra = {}) {
   return {
     source: 'pluggy',
     fetched_at: '2026-11-14T18:00:00Z',
+    transactions: [],
     institutions: [{
       institution: 'inter',
       updated_at: '2026-11-14T17:59:00Z',

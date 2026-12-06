@@ -50,11 +50,11 @@ test('check liga marca e barra imediatamente, sequência só após confirmação
   });
   await page.getByRole('button', { name: `Concluir ${title}`, exact: true }).click();
   await expect(page.getByRole('button', { name: `Desmarcar ${title}`, exact: true })).toBeVisible();
-  await expect(page.getByTestId('day-left')).toHaveText(left === 1 ? '' : String(left - 1));
+  await expect(page.getByTestId('day-left')).toHaveText(String(left - 1));
   expect(await page.locator('[data-testid="day-streak-pill"]:visible').innerText()).toBe(before);
   release();
   await expect.poll(async () => page.locator('[data-testid="day-streak-pill"]:visible').innerText()).toBe('1');
-  await expect(page.getByTestId('day-left')).toHaveText(left === 1 ? '' : String(left - 1));
+  await expect(page.getByTestId('day-left')).toHaveText(String(left - 1));
   await page.getByRole('button', { name: `Desmarcar ${title}`, exact: true }).click();
   await expect(page.getByTestId('day-left')).toHaveText(String(left));
   await expect.poll(async () => page.locator('[data-testid="day-streak-pill"]:visible').innerText()).toBe('0');
@@ -75,9 +75,10 @@ test('falha de escrita devolve marca e barra, anuncia erro e movimento reduzido 
     await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'falha simulada' }) });
   });
   await page.getByRole('button', { name: `Concluir ${title}`, exact: true }).click();
-  await expect(page.getByTestId('day-left')).toHaveText(left === 1 ? '' : String(left - 1));
-  const duration = await page.getByTestId('day-strip').locator('circle.stroke-domain-gold').evaluate((el) => getComputedStyle(el).transitionDuration);
-  expect(duration).toBe('1e-05s');
+  await expect(page.getByTestId('day-left')).toHaveText(String(left - 1));
+  const transition = await page.getByRole('button', { name: `Desmarcar ${title}`, exact: true })
+    .locator('span[aria-hidden]').first().evaluate((el) => getComputedStyle(el).transitionProperty);
+  expect(transition).toBe('none');
   release();
   await expect(page.getByRole('button', { name: `Concluir ${title}`, exact: true })).toBeVisible();
   await expect(page.getByTestId('day-left')).toHaveText(String(left));
