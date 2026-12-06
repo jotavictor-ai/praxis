@@ -54,4 +54,4 @@ jobs:
         working-directory: api
       - run: npm run build
       - run: npx playwright install chromium --only-shell
-      - run: node scripts/e2e-local-stack.mjs -- ./node_modules/.bin/playwright test e2e/critical-local.spec.js
+      - run: node scripts/e2e-local-stack.mjs -- ./node_modules/.bin/playwright test e2e/critical-local.spec.js e2e/csp-local.spec.js --workers=1

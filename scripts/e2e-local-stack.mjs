@@ -21,6 +21,8 @@ import { copySandboxApi } from '../api/test-support/sandboxApi.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
+const vercel = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
+const pageHeaders = Object.fromEntries(vercel.headers.find(({ source }) => source === '/(.*)').headers.map(({ key, value }) => [key, value]));
 const apiPort = Number(process.env.PRAXIS_E2E_API_PORT || 18599);
 const webPort = Number(process.env.PRAXIS_E2E_WEB_PORT || 4179);
 const password = process.env.PRAXIS_E2E_PASSWORD || `e2e-${Math.random().toString(36).slice(2, 12)}`;
@@ -112,6 +114,7 @@ const web = http.createServer((req, res) => {
   res.writeHead(200, {
     'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream',
     'Cache-Control': 'no-store',
+    ...pageHeaders,
   });
   fs.createReadStream(file).pipe(res);
 });
