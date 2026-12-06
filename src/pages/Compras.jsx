@@ -113,7 +113,7 @@ export default function Compras() {
         )}
       >
         {itemsQuery.data && <StatGrid className="sm:grid-cols-3">
-          <StatTile emphasis="hero" label={heroLabel} value={String(items.length)} period={heroPeriod} className="sm:col-span-3" />
+          <StatTile emphasis="hero" label={heroLabel} value={String(visible.length)} period={heroPeriod} className="sm:col-span-3" />
           <StatTile label="Curto prazo" value={String(counts.short)} tone="cyan" valueClassName="tabular-nums" />
           <StatTile label="Médio prazo" value={String(counts.medium)} valueClassName="tabular-nums" />
           <StatTile label="Longo prazo" value={String(counts.long)} tone="amber" valueClassName="tabular-nums" className="col-span-2 sm:col-span-1" />

@@ -61,3 +61,23 @@ test('Compras mantém a silhueta do número durante a leitura', async ({ page, c
   release();
   await expect(page.getByTestId('hero-stat')).toBeVisible();
 });
+
+test('Compras conta apenas os itens do prazo visível no número principal', async ({ page, context }) => {
+  await login(page, context);
+  for (const [title, horizon] of [['Caderno curto', 'short'], ['Cadeira longa', 'long']]) {
+    const response = await page.request.post('/api/purchases', { data: { title, horizon } });
+    expect(response.status()).toBe(201);
+  }
+  const listResponse = await page.request.get('/api/purchases?status=want');
+  expect(listResponse.ok()).toBe(true);
+  const items = await listResponse.json();
+  const shortCount = items.filter(item => item.horizon === 'short').length;
+  await page.goto('/compras');
+  const hero = page.getByTestId('hero-stat').getByTestId('hero-value');
+  await expect(hero).toHaveText(String(items.length));
+  await page.getByRole('combobox', { name: 'Filtrar por prazo' }).click();
+  await page.getByRole('option', { name: 'Curto prazo' }).click();
+  await expect(page.getByText('Caderno curto')).toBeVisible();
+  await expect(page.getByText('Cadeira longa')).toBeHidden();
+  await expect(hero).toHaveText(String(shortCount));
+});
