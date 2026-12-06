@@ -1,13 +1,15 @@
 import PillTabs from '@/components/layout/PillTabs';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { CalendarDays, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
 import { cn } from '@/lib/utils';
 import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import './YearHeatmap.css';
 
-const MODES = { habits: ['Hábitos', '--domain-wellness'], focus: ['Foco', '--domain-focus'], wellness: ['Bem-estar', '--domain-sky'] };
+const MODES = { habits: 'Hábitos', focus: 'Foco', wellness: 'Bem-estar' };
 const WEEKDAYS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
 const LEVELS = [0, 0.19, 0.35, 0.58, 0.9];
 const monthName = new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'UTC' });
@@ -48,11 +50,14 @@ function YearCalendar({ data, bestHabitStreak }) {
   const [edges, setEdges] = useState({ start: false, end: false });
   const scroll = useRef(null);
   const rows = new Map(data.days.map(day => [day.date, day]));
+  const hasModeData = data.days.some(day => mode === 'habits' ? day.habits_due > 0
+    : mode === 'focus' ? day.focus_seconds > 0 : day[metric] != null);
   const detailDate = hovered || selected;
   const detail = describe(rows.get(detailDate), mode, metric);
 
   useLayoutEffect(() => {
     const element = scroll.current;
+    if (!element) return undefined;
     const current = element.children[Number(today.slice(5, 7)) - 1];
     const align = () => { element.scrollLeft = current.offsetLeft; };
     const onScroll = () => setEdges({ start: element.scrollLeft < 2, end: element.scrollLeft + element.clientWidth >= element.scrollWidth - 2 });
@@ -62,7 +67,7 @@ function YearCalendar({ data, bestHabitStreak }) {
     observer.observe(element);
     element.addEventListener('scroll', onScroll, { passive: true });
     return () => { observer.disconnect(); element.removeEventListener('scroll', onScroll); };
-  }, [today]);
+  }, [today, hasModeData]);
 
   function moveMonth(direction) {
     const el = scroll.current;
@@ -80,14 +85,20 @@ function YearCalendar({ data, bestHabitStreak }) {
     if (button) { button.focus(); setHovered(null); }
   }
 
-  return <Card className="year-map min-w-0 overflow-hidden" style={{ '--map-color': `var(${MODES[mode][1]})` }} data-testid="year-map">
+  const empty = mode === 'habits'
+    ? { title: 'Nenhum hábito previsto neste período', action: 'Ver hábitos', to: '/habitos' }
+    : mode === 'focus'
+      ? { title: 'Nenhuma sessão de foco neste período', action: 'Iniciar foco', to: '/foco' }
+      : { title: 'Nenhum registro de bem-estar neste período', action: 'Registrar hoje', to: '/' };
+
+  return <Card className="year-map min-w-0 overflow-hidden" style={{ '--map-color': 'var(--primary)' }} data-testid="year-map">
     <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-5 sm:px-6">
       <div className="flex items-baseline gap-3">
         <h2 className="praxis-title flex items-center gap-2 text-xl font-semibold"><CalendarDays aria-hidden className="size-5 text-muted-foreground" />Mapa do ano</h2>
         <span className="text-sm tabular-nums text-muted-foreground">{year}</span>
       </div>
       <PillTabs label="Modo do mapa" value={mode}
-        items={Object.entries(MODES).map(([id, [label]]) => ({ id, label }))}
+        items={Object.entries(MODES).map(([id, label]) => ({ id, label }))}
         onChange={(id) => { setMode(id); setHovered(null); }} />
     </div>
     <div className="mx-4 mt-3 grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-t border-border sm:mx-6">
@@ -96,13 +107,13 @@ function YearCalendar({ data, bestHabitStreak }) {
         : mode === 'focus' ? <span className="text-xs text-muted-foreground">Minutos de foco por dia</span>
         : <label className="flex items-center gap-2 text-xs text-muted-foreground">Cor por <select value={metric} onChange={e => setMetric(e.target.value)} className="min-h-11 rounded-md bg-card pr-1 text-sm text-foreground">
           <option value="mood">Humor</option><option value="sleep_hours">Sono</option><option value="water_ml">Água</option></select></label>}
-      <div className="ml-auto flex">
+      {hasModeData && <div className="ml-auto flex">
         {[-1, 1].map(direction => <button type="button" key={direction} aria-label={direction < 0 ? 'Mês anterior' : 'Mês seguinte'}
           disabled={direction < 0 ? edges.start : edges.end} onClick={() => moveMonth(direction)}
           className="grid size-11 place-items-center rounded-full hover:bg-secondary disabled:opacity-30">{direction < 0 ? <ChevronLeft className="size-4" /> : <ChevronRight className="size-4" />}</button>)}
-      </div>
+      </div>}
     </div>
-    <div ref={scroll} className="year-map-scroll relative mx-2 flex snap-x snap-mandatory gap-6 overflow-x-auto overscroll-x-contain sm:mx-6"
+    {hasModeData ? <div ref={scroll} className="year-map-scroll relative mx-2 flex snap-x snap-mandatory gap-6 overflow-x-auto overscroll-x-contain sm:mx-6"
       aria-label={`Calendário de ${year}`} role="group" onPointerLeave={() => setHovered(null)}>
       {Array.from({ length: 12 }, (_, month) => {
         const first = new Date(Date.UTC(year, month, 1));
@@ -134,21 +145,33 @@ function YearCalendar({ data, bestHabitStreak }) {
           </div>
         </section>;
       })}
-    </div>
-    <div className="mx-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border py-4 sm:mx-6">
+    </div> : <div role="status" className="mx-4 my-4 flex min-h-40 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border px-4 py-5 text-center sm:mx-6">
+      <p className="text-sm text-muted-foreground">{empty.title}</p>
+      <Button asChild shape="pill" variant="outline"><Link to={empty.to}>{empty.action}</Link></Button>
+    </div>}
+    {hasModeData && <div className="mx-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border py-4 sm:mx-6">
       <p className="text-sm"><strong className="font-medium">{fullDate.format(new Date(detailDate + 'T12:00:00Z'))}</strong>
         <span className="text-muted-foreground"> · {detail.value}</span></p>
       <div className="flex items-center gap-1 text-xs text-muted-foreground" aria-label="Legenda de intensidade, de menos a mais">
-        <span className="mr-1">Menos</span>{LEVELS.map((_, i) => <span aria-hidden key={i} className="size-3 rounded-[3px]" style={{ backgroundColor: fill(i) }} />)}<span className="ml-1">Mais</span>
+        <span className="mr-1">Sem dado</span><span aria-hidden className="size-3 rounded-[3px] border border-border" />
+        <span className="ml-1 mr-1">Menos</span>{LEVELS.map((_, i) => <span aria-hidden key={i} className="size-3 rounded-[3px]" style={{ backgroundColor: fill(i) }} />)}<span className="ml-1">Mais</span>
       </div>
-    </div>
+    </div>}
   </Card>;
 }
 
 export default function YearHeatmap({ today, bestHabitStreak }) {
   const query = useQuery({ queryKey: ['yearMap', today], queryFn: praxisApi.insights.yearMap, staleTime: 60_000 });
-  if (!query.data) return <Card className="p-5" role="status"><h2 className="praxis-title text-xl font-semibold">Mapa do ano</h2>
-    {query.isError ? <p className="text-sm text-muted-foreground">Não deu para carregar o mapa. <button className="min-h-11 underline" onClick={() => query.refetch()}>Tentar de novo</button></p>
-      : <p className="mt-2 text-sm text-muted-foreground">Carregando os dias…</p>}</Card>;
+  if (!query.data && query.isError) return <Card className="space-y-3 p-5" role="alert">
+    <h2 className="praxis-title text-xl font-semibold">Mapa do ano</h2>
+    <p className="text-sm text-muted-foreground">Não deu para carregar o mapa.</p>
+    <Button shape="pill" variant="outline" disabled={query.isFetching} onClick={() => query.refetch()}><RefreshCw aria-hidden />Tentar novamente</Button>
+  </Card>;
+  if (!query.data) return <Card className="space-y-4 p-5" role="status" aria-busy="true" aria-label="Carregando mapa do ano">
+    <h2 className="praxis-title text-xl font-semibold">Mapa do ano</h2>
+    <div className="praxis-skel h-11 w-full rounded-full" aria-hidden />
+    <div className="praxis-skel h-5 w-48 rounded-lg" aria-hidden />
+    <div className="praxis-skel h-64 w-full rounded-xl" aria-hidden />
+  </Card>;
   return <YearCalendar key={query.data.today} data={query.data} bestHabitStreak={bestHabitStreak} />;
 }
