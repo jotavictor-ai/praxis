@@ -828,6 +828,7 @@ export default function HabitsTasks({ destination = null }) {
   return (
     <div className={cn('praxis-page', destination && 'praxis-page--tight')}>
       {!destination && lens !== 'board' && lens !== 'week' && (
+        <div className="hidden md:block">
         <PageHero
         kicker="Rotina"
         kickerIcon={ListTodo}
@@ -857,11 +858,12 @@ export default function HabitsTasks({ destination = null }) {
           />
         </StatGrid>}
       </PageHero>
+        </div>
       )}
 
       {!destination && lens !== 'board' && lens !== 'week' && (
         <section className="praxis-panel rounded-2xl p-3 sm:p-4 space-y-3">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2">
             <PillTabs label="Tipo de item" value={view} onChange={handleViewChange}
               items={[
                 { id: 'all', label: 'Todos' },
@@ -869,10 +871,10 @@ export default function HabitsTasks({ destination = null }) {
                 { id: 'habits', label: isReadable(habitsRead) ? `Hábitos (${habits.length})` : 'Hábitos' },
               ]}
             />
-
+            {optionsToggle('Área', habitOptionsVisible)}
           </div>
 
-          {areaChips}
+          {habitOptionsVisible ? areaChips : null}
         </section>
       )}
 
