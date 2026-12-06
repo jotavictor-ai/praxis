@@ -13,6 +13,8 @@ import { createHabitsRouter, registerHabitLogRoutes } from './routes/habits.js';
 import { createRitualsRouter } from './routes/rituals.js';
 import { createHabitsService, createHabitLogsService } from './services/routine/habits.js';
 import { buildRouteCtx } from './test-support/helpers.mjs';
+import { comDocumentoEmDisputa } from './test-support/firestoreContention.mjs';
+import { finalErrorHandler } from './lib/finalErrorHandler.js';
 import { habitRow } from './storage/domains/phase3.js';
 import { makeParityApp, parityEngines, runParityScript, testClock } from './test-support/httpParity.fase3.mjs';
 
@@ -287,13 +289,41 @@ test('hábitos: registros e criações simultâneos não perdem soma nem repetem
     const logs = await Promise.all(Array.from({ length: 6 }, () => post('/habit-logs', { habit_id: 'h-read', date: '2026-12-01', increment: 0.5 })));
     assert.deepEqual(logs.map((r) => r.status).sort(), [200, 200, 200, 200, 200, 201], `${kind}: um registro criado, os outros regravam`);
     assert.deepEqual(logs.map((r) => r.json.value).sort((a, b) => a - b), [0.5, 1, 1.5, 2, 2.5, 3], `${kind}: cada incremento soma sobre o anterior`);
-    assert.equal((await (await fetch(`${app.base}/habit-logs?habit_id=h-read&date=2026-12-01`)).json()).length, 1, `${kind}: um registro por hábito e dia`);
+    const gravados = await (await fetch(`${app.base}/habit-logs?habit_id=h-read&date=2026-12-01`)).json();
+    assert.deepEqual(gravados.map((r) => r.value), [3], `${kind}: um registro com a soma dos seis incrementos`);
 
     const made = await Promise.all(Array.from({ length: 6 }, (_, i) => post('/habits', { title: `corrida ${i}` })));
     assert.ok(made.every((r) => r.status === 201), kind);
     assert.deepEqual(made.map((r) => r.json.sort_order).sort((a, b) => a - b), [22, 23, 24, 25, 26, 27], `${kind}: MAX + 1 dentro da transação, sem repetir`);
     const comp = await Promise.all(Array.from({ length: 3 }, (_, i) => post('/habits', { title: `rotina ${i}`, kind: 'compound', children: [{ title: `a${i}` }, { title: `b${i}` }] })));
+    assert.deepEqual(comp.map((r) => r.status), [201, 201, 201], kind);
     const orders = comp.flatMap((r) => [r.json.sort_order, ...r.json.children.map((c) => c.sort_order)]);
-    assert.equal(new Set(orders).size, orders.length, `${kind}: compostos e filhos criados juntos não repetem posição (${orders})`);
+    assert.deepEqual(orders.sort((a, b) => a - b), [28, 29, 30, 31, 32, 33, 34, 35, 36], `${kind}: posições dos compostos e dos filhos`);
   }
+});
+
+test('hábitos: disputa persistente informa o conflito e preserva a soma do dia', { skip: !process.env.FIRESTORE_EMULATOR_HOST }, async (t) => {
+  const app = await makeParityApp('firestore', {
+    ...setup,
+    build: (storage, c) => setup.build(storage, c).use(finalErrorHandler),
+  });
+  t.after(app.dispose);
+  const incrementar = async () => {
+    const res = await fetch(app.base + '/habit-logs', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ habit_id: 'h-read', date: '2026-12-01', increment: 0.5 }),
+    });
+    return { status: res.status, body: await res.json() };
+  };
+  const primeiro = await incrementar();
+  assert.equal(primeiro.status, 201);
+  const documento = app.firestoreUser.collection('habitLogs').doc(primeiro.body.id);
+  const conflito = await comDocumentoEmDisputa(t, documento, Infinity, incrementar);
+  assert.equal(conflito.status, 409);
+  assert.deepEqual(conflito.body, { error: 'Outra gravação está em andamento. Tente novamente.', code: 'transaction_contention' });
+  const gravados = await (await fetch(app.base + '/habit-logs?habit_id=h-read&date=2026-12-01')).json();
+  assert.deepEqual(gravados.map((r) => [r.id, r.value]), [[primeiro.body.id, 0.5]]);
+  const seguinte = await incrementar();
+  assert.equal(seguinte.status, 200);
+  assert.equal(seguinte.body.value, 1);
 });

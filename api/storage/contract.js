@@ -3,6 +3,14 @@ export class StorageError extends Error {
   constructor(code, message = code) { super(message); this.name = 'StorageError'; this.code = code; }
 }
 
+export class TransactionContentionError extends StorageError {
+  constructor(cause) {
+    super('transaction_contention', 'Outra gravação está em andamento. Tente novamente.');
+    this.status = 409;
+    this.cause = cause;
+  }
+}
+
 export const TASK_DEFAULTS = Object.freeze({
   description: '', date: null, time: null, status: 'pending', priority: 'medium', category: 'personal',
   calendar_event_id: null, recurrence: 'none', recurrence_days: '[]', recurrence_parent_id: null,

@@ -57,7 +57,7 @@ async function listen(mount, router, scopeMiddleware) {
 export async function makeParityApp(kind, setup) {
   const { mount, dbOptions = {}, oracle, build, seed = [], clock = null, clockTables = [], mirror = [] } = setup;
   const cleanup = [];
-  let app, storage = null, db = null, as = null;
+  let app, storage = null, db = null, as = null, firestoreUser = null;
   if (kind === 'oracle') {
     db = createTestDb(dbOptions);
     cleanup.push(() => db.close());
@@ -87,7 +87,9 @@ export async function makeParityApp(kind, setup) {
       assert.match(host || '', /^(127\.0\.0\.1|localhost):\d+$/);
       const client = new Firestore({ projectId: 'demo-praxis-storage', host, ssl: false });
       cleanup.push(() => client.terminate());
-      driver = createFirestoreDriver({ client, root: client.collection('parityRuns').doc(randomUUID()) });
+      const root = client.collection('parityRuns').doc(randomUUID());
+      firestoreUser = root.collection('users').doc(OWNER);
+      driver = createFirestoreDriver({ client, root });
     }
     storage = createStorage({ driver, currentOwner: () => scope.getStore(), now: clock ? clock.now : undefined });
     as = (fn) => scope.run(OWNER, fn);
@@ -103,7 +105,7 @@ export async function makeParityApp(kind, setup) {
     });
     app = await listen(mount, build(storage, clock), (req, res, next) => scope.run(OWNER, next));
   }
-  return { ...app, storage, db, as, dispose: async () => { await app.close(); for (const fn of cleanup) await fn(); } };
+  return { ...app, storage, db, as, firestoreUser, dispose: async () => { await app.close(); for (const fn of cleanup) await fn(); } };
 }
 
 /** Compara o roteiro passo a passo nos motores novos contra o oráculo; devolve o roteiro do oráculo. */

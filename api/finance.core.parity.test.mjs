@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createFinanceRouter as createOracleRouter } from './test-support/oracles/financeRoutes.bcbadad.js';
 import { createFinanceRouter } from './routes/finance.js';
+import { comDocumentoEmDisputa } from './test-support/firestoreContention.mjs';
 import { makeFinanceParityApp, parityEngines, runFinanceScript } from './test-support/httpParity.fase5.mjs';
 
 const TODAY = '2026-11-15';
@@ -147,15 +148,61 @@ test('finanças: diferença intencional — id escolhido acima de 1500 bytes é 
   }
 });
 
+async function criarConta(app, dados) {
+  const resposta = await fetch(`${app.base}/accounts`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(dados),
+  });
+  return { status: resposta.status, conta: await resposta.json() };
+}
+
 test('finanças: contas criadas ao mesmo tempo não repetem posição', async (t) => {
   for (const kind of parityEngines()) {
     const app = await makeFinanceParityApp(kind, setup);
     t.after(app.dispose);
-    const created = await Promise.all(Array.from({ length: 8 }, (_, i) => fetch(`${app.base}/accounts`, {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: `corrida ${i}`, amount: i + 0.01 }),
-    }).then(async (res) => { assert.equal(res.status, 201, kind); return res.json(); })));
-    assert.deepEqual(created.map((row) => row.sort_order).sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8], kind);
+    const respostas = await Promise.all(Array.from({ length: 8 }, (_, i) => criarConta(app, { name: `corrida ${i}`, amount: i + 0.01 })));
+    assert.deepEqual(respostas.map((r) => r.status), Array(8).fill(201), kind);
+    const posicoes = [1, 2, 3, 4, 5, 6, 7, 8];
+    assert.deepEqual(respostas.map((r) => r.conta.sort_order).sort((a, b) => a - b), posicoes, kind);
+    const contas = await (await fetch(`${app.base}/accounts?status=all`)).json();
+    assert.deepEqual(contas.map((c) => c.sort_order), posicoes, kind);
+    assert.equal(new Set(contas.map((c) => c.id)).size, 8, kind);
     const balances = await (await fetch(`${app.base}/balances`)).json();
-    assert.equal(balances.length, 8, `${kind}: um saldo por conta`);
+    assert.deepEqual(balances.map((b) => b.account_id).sort(), contas.map((c) => c.id).sort(), `${kind}: um saldo por conta`);
+    for (const [i, { conta }] of respostas.entries()) {
+      assert.equal(contas.find((c) => c.id === conta.id)?.name, `corrida ${i}`, kind);
+      assert.equal(balances.find((b) => b.account_id === conta.id)?.amount, i + 0.01, kind);
+    }
   }
+});
+
+const contaEmDisputa = { id: 'disputa', name: 'Conta em disputa', amount: 12.34 };
+function criarComSequenciaOcupada(t, app, tentativasBloqueadas) {
+  const sequencia = app.firestoreUser.collection('sequences').doc('financeAccounts');
+  return comDocumentoEmDisputa(t, sequencia, tentativasBloqueadas, () => criarConta(app, contaEmDisputa));
+}
+
+const soEmulador = { skip: !process.env.FIRESTORE_EMULATOR_HOST };
+test('finanças: disputa que termina após cinco abortos cria a conta e o saldo uma vez', soEmulador, async (t) => {
+  const app = await makeFinanceParityApp('firestore', setup);
+  t.after(app.dispose);
+  const resposta = await criarComSequenciaOcupada(t, app, 5);
+  assert.equal(resposta.status, 201);
+  assert.equal(resposta.conta.sort_order, 1);
+  const contas = await (await fetch(`${app.base}/accounts?status=all`)).json();
+  assert.deepEqual(contas.map((c) => [c.id, c.sort_order]), [['disputa', 1]]);
+  const saldos = await (await fetch(`${app.base}/balances`)).json();
+  assert.deepEqual(saldos.map((s) => [s.account_id, s.amount]), [['disputa', 12.34]]);
+});
+
+test('finanças: disputa persistente informa o conflito sem consumir posição nem gravar saldo', soEmulador, async (t) => {
+  const app = await makeFinanceParityApp('firestore', setup);
+  t.after(app.dispose);
+  const resposta = await criarComSequenciaOcupada(t, app, Infinity);
+  assert.equal(resposta.status, 409);
+  assert.deepEqual(resposta.conta, { error: 'Outra gravação está em andamento. Tente novamente.', code: 'transaction_contention' });
+  assert.deepEqual(await (await fetch(`${app.base}/accounts?status=all`)).json(), []);
+  assert.deepEqual(await (await fetch(`${app.base}/balances`)).json(), []);
+  const nova = await criarConta(app, contaEmDisputa);
+  assert.equal(nova.status, 201);
+  assert.equal(nova.conta.sort_order, 1);
 });

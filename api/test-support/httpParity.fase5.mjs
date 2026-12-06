@@ -50,7 +50,7 @@ export async function makeFinanceParityApp(kind, { mount = '/api/finance', dbOpt
   const cleanup = [];
   const db = createTestDb(dbOptions);
   cleanup.push(() => db.close());
-  let app, storage = null;
+  let app, storage = null, firestoreUser = null;
   const scope = new AsyncLocalStorage();
   if (kind === 'oracle') {
     app = await listen(mount, oracle(db));
@@ -63,13 +63,15 @@ export async function makeFinanceParityApp(kind, { mount = '/api/finance', dbOpt
       assert.match(host || '', /^(127\.0\.0\.1|localhost):\d+$/);
       const client = new Firestore({ projectId: 'demo-praxis-storage', host, ssl: false });
       cleanup.push(() => client.terminate());
-      driver = createFirestoreDriver({ client, root: client.collection('financeParityRuns').doc(randomUUID()) });
+      const root = client.collection('financeParityRuns').doc(randomUUID());
+      firestoreUser = root.collection('users').doc('alice');
+      driver = createFirestoreDriver({ client, root });
     }
     storage = createStorage({ driver, currentOwner: () => scope.getStore() });
     app = await listen(mount, build({ storage, db }), (req, res, next) => scope.run('alice', next));
   }
   // `as(fn)`: chamada direta à camada assíncrona com o dono das rotas (só para conferência de teste).
-  return { ...app, db, storage, as: (fn) => scope.run('alice', fn), dispose: async () => { await app.close(); for (const fn of cleanup) await fn(); } };
+  return { ...app, db, storage, firestoreUser, as: (fn) => scope.run('alice', fn), dispose: async () => { await app.close(); for (const fn of cleanup) await fn(); } };
 }
 
 function normalizer() {
