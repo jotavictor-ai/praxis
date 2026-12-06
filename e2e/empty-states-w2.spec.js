@@ -15,6 +15,7 @@ test('Histórico sem registros convida a registrar hoje e abre Hoje', async ({ p
   await page.goto('/historico');
   const empty = page.getByTestId('historico-vazio');
   await expect(empty).toBeVisible();
+  await expect(empty).toContainText('Conclua um hábito, registre uma sessão de foco ou faça um check-in hoje.');
   await empty.getByRole('link', { name: 'Registrar hoje' }).click();
   await expect(page).toHaveURL(/\/$/);
 });

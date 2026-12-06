@@ -93,7 +93,7 @@ export default function History() {
 
       {historyEmpty ? <PraxisEmptyState data-testid="historico-vazio" icon={CalendarDays} tone="gold"
         title="Seu histórico começa com o primeiro registro"
-        description="Registre uma tarefa, hábito ou check-in hoje. Seus avanços aparecerão aqui com o tempo."
+        description="Conclua um hábito, registre uma sessão de foco ou faça um check-in hoje. Seus avanços aparecerão aqui com o tempo."
         action={<Button asChild shape="pill"><Link to="/">Registrar hoje</Link></Button>} /> : <>
       <StatGrid className="mt-0 grid-cols-3 sm:grid-cols-3">
         <StatTile
