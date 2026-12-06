@@ -46,7 +46,7 @@ for (const width of [390, 1440]) {
       await page.screenshot({ path: join(folder, `conteudo-${width}-${process.env.PRAXIS_W5_SHOT_PHASE}.png`), animations: 'disabled' });
     }
     const hero = page.getByTestId('hero-stat');
-    await expect(hero).toContainText('Para aprovar');
+    await expect(hero).toContainText('Na etapa de aprovação');
     await expect(hero.getByTestId('hero-value')).toHaveText(String(expected));
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     await context.close();

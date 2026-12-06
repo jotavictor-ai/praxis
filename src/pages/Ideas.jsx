@@ -5,12 +5,13 @@ import { SectionRead } from '@/components/shared/SectionRead';
 import React, { useMemo, useState, useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Lightbulb, Plus, Trash2, Sparkles, Archive, ArrowRightCircle, Star } from 'lucide-react';
+import { Lightbulb, Plus, Trash2, Sparkles, Archive, ArrowRightCircle, Star, Search } from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import IdeaForm from '@/components/ideas/IdeaForm';
@@ -23,10 +24,10 @@ import {
 } from '@/lib/ideas';
 import { toast } from 'sonner';
 import { stripQueryParam } from '@/lib/urlDeepLinks';
-import { PageHero, StatGrid, StatTile, PraxisBand, PraxisSplit, PraxisListSkeleton, PraxisEmptyState } from '@/components/layout/PraxisPage';
+import { PageHero, StatTile, PraxisBand, PraxisSplit, PraxisListSkeleton, PraxisEmptyState } from '@/components/layout/PraxisPage';
 
 const statusFilterOptions = [
-  { value: 'ativas', label: 'Ativas (captura + promissoras)' },
+  { value: 'ativas', label: 'Ativas' },
   ...IDEA_STATUSES.map((s) => ({ value: s, label: IDEA_STATUS_LABELS[s] })),
   { value: 'all', label: 'Todas' },
 ];
@@ -35,6 +36,7 @@ export default function Ideas() {
   const navigate = useNavigate();
   const [showIdeaForm, setShowIdeaForm] = useState(false);
   const [statusFilter, setStatusFilter] = useState('ativas');
+  const [search, setSearch] = useState('');
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const saveWithChoice = useDuplicateChoice();
@@ -64,12 +66,12 @@ export default function Ideas() {
 
   const filteredIdeas = useMemo(() => {
     if (linkedId) return linkedIdea.data?.category === 'ideias' ? [linkedIdea.data] : [];
-    if (statusFilter === 'all') return ideas;
-    if (statusFilter === 'ativas') {
-      return ideas.filter((i) => i.idea_status !== 'arquivada' && i.idea_status !== 'virou_tarefa');
-    }
-    return ideas.filter((i) => (i.idea_status || 'capturada') === statusFilter);
-  }, [ideas, statusFilter, linkedId, linkedIdea.data]);
+    const byStatus = statusFilter === 'all' ? ideas : statusFilter === 'ativas'
+      ? ideas.filter((i) => i.idea_status !== 'arquivada' && i.idea_status !== 'virou_tarefa')
+      : ideas.filter((i) => (i.idea_status || 'capturada') === statusFilter);
+    const term = search.trim().toLocaleLowerCase('pt-BR');
+    return term ? byStatus.filter(i => `${cleanIdeaTitle(i.title)} ${i.description || ''}`.toLocaleLowerCase('pt-BR').includes(term)) : byStatus;
+  }, [ideas, statusFilter, search, linkedId, linkedIdea.data]);
 
   const sortedIdeas = useMemo(() => {
     return [...filteredIdeas].sort((a, b) => {
@@ -139,22 +141,27 @@ export default function Ideas() {
         kicker="Banco de ideias"
         kickerIcon={Lightbulb}
         title="Ideias"
-        description="Guarde sem prazo. Quando fizer sentido, vira tarefa."
+        description="Guarde agora, decida depois."
         action={(
           <Button onClick={() => setShowIdeaForm(true)} className="min-h-11 rounded-full px-4 transition-transform motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none">
             <Plus className="mr-1.5 h-4 w-4" /> Nova ideia
           </Button>
         )}
       >
-        {ideasQuery.data && <StatGrid className="sm:grid-cols-2">
-          <StatTile emphasis="hero" label="Ideias ativas" value={counts.capturada + counts.promissora} period="Capturadas e promissoras" />
-          <StatTile label="Capturadas" value={counts.capturada} tone="cyan" />
+        {ideasQuery.data && <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1.4fr)_repeat(2,minmax(0,0.6fr))]">
+          <StatTile emphasis="hero" className="border-primary/25 bg-primary/[0.06] sm:col-span-1" label="Ideias ativas" value={counts.capturada + counts.promissora} period="Capturadas e promissoras" />
+          <StatTile label="Capturadas" value={counts.capturada} />
           <StatTile label="Promissoras" value={counts.promissora} tone="amber" />
-          <StatTile label="Viraram tarefa" value={counts.virou_tarefa} />
-          <StatTile label="Arquivadas" value={counts.arquivada} />
-        </StatGrid>}
-        {ideasQuery.isPending && <div data-testid="ideias-hero-skeleton" role="status" aria-label="Carregando ideias ativas" className="mt-4 space-y-3 rounded-2xl border border-border bg-background/40 p-4">
-          <Skeleton className="h-4 w-28" /><Skeleton className="h-11 w-16" /><Skeleton className="h-3 w-40" />
+          <p className="col-span-2 border-t border-border/70 pt-3 text-xs text-muted-foreground sm:col-span-3">
+            <strong className="mr-1 font-display text-base text-foreground tabular-nums">{counts.virou_tarefa}</strong> viraram tarefa
+            <span className="mx-3 text-border">/</span>
+            <strong className="mr-1 font-display text-base text-foreground tabular-nums">{counts.arquivada}</strong> arquivadas
+          </p>
+        </div>}
+        {ideasQuery.isPending && <div data-testid="ideias-hero-skeleton" role="status" aria-label="Carregando ideias ativas" className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1.4fr)_repeat(2,minmax(0,0.6fr))]">
+          <Skeleton className="col-span-2 h-32 rounded-2xl sm:col-span-1" />
+          <Skeleton className="h-32 rounded-xl" /><Skeleton className="h-32 rounded-xl" />
+          <Skeleton className="col-span-2 h-4 w-48 max-w-full rounded-md sm:col-span-3" />
         </div>}
       </PageHero>
 
@@ -164,16 +171,23 @@ export default function Ideas() {
         trailing={linkedId ? (
           <Button variant="outline" className="min-h-11 rounded-full" onClick={() => setSearchParams(stripQueryParam(searchParams, 'idea'))}>Ver todas as ideias</Button>
         ) : (
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger aria-label="Filtrar ideias por situação" className="min-h-11 w-full rounded-full border-white/10 bg-white/[0.03] sm:w-56">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {statusFilterOptions.map((o) => (
-                <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="grid w-full grid-cols-[minmax(0,1fr)_8.75rem] gap-2 sm:w-auto sm:grid-cols-[15rem_10rem]">
+            <div className="relative min-w-0">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden/>
+              <Input type="search" aria-label="Buscar ideias" placeholder="Buscar ideias" value={search} onChange={event => setSearch(event.target.value)}
+                className="h-11 rounded-xl border-border bg-card pl-10 text-base sm:text-sm" />
+            </div>
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger aria-label="Filtrar ideias por situação" className="min-h-11 w-full rounded-xl border-border bg-card">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {statusFilterOptions.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         )}
       >
         <SectionRead read={read} what="as ideias" loading={<PraxisListSkeleton rows={5} />}>
@@ -181,11 +195,11 @@ export default function Ideas() {
             <div className="mx-auto w-full max-w-xl">
               <PraxisEmptyState
                 icon={Lightbulb}
-                title={ideas.length ? 'Nenhuma ideia neste filtro' : 'Nenhuma ideia ainda'}
-                description={ideas.length ? 'Consulte as ideias dos outros filtros.' : 'Anote uma ideia para retomar depois.'}
-                actionLabel="Ver todas as ideias"
-                onAction={() => setStatusFilter('all')}
-                action={!ideas.length && (
+                title={search.trim() && !linkedId ? 'Nenhuma ideia para esta busca' : ideas.length ? 'Nenhuma ideia neste filtro' : 'Nenhuma ideia ainda'}
+                description={search.trim() && !linkedId ? 'Tente outro termo para encontrar a ideia.' : ideas.length ? 'Consulte as ideias dos outros filtros.' : 'Anote uma ideia para retomar depois.'}
+                actionLabel={search.trim() && !linkedId ? 'Limpar busca' : 'Ver todas as ideias'}
+                onAction={() => search.trim() && !linkedId ? setSearch('') : setStatusFilter('all')}
+                action={!ideas.length && !search.trim() && (
                   <>
                     <Button type="button" className="rounded-full praxis-touch-target" onClick={() => setShowIdeaForm(true)}>
                       <Plus className="mr-1.5 h-4 w-4" /> Nova ideia
@@ -201,9 +215,9 @@ export default function Ideas() {
             <PraxisSplit
               aside={(
                 <>
-                  <Card className="border-cyan-400/15 bg-cyan-500/5">
+                  <Card className="border-primary/20 bg-primary/[0.04]">
                     <CardContent className="space-y-3 p-5">
-                      <p className="praxis-kicker-row text-cyan-200/90">
+                      <p className="praxis-kicker-row text-primary">
                         <Sparkles className="h-3.5 w-3.5" aria-hidden />
                         <span>Revisão desta semana</span>
                       </p>
@@ -228,12 +242,6 @@ export default function Ideas() {
                     </CardContent>
                   </Card>
 
-                  <Card>
-                    <CardContent className="space-y-2 p-5 text-sm leading-relaxed text-muted-foreground">
-                      <p className="praxis-kicker-row">Dica</p>
-                      <p>Quando você transformar a ideia em tarefa, poderá escolher hora e prioridade.</p>
-                    </CardContent>
-                  </Card>
                 </>
               )}
             >
@@ -242,28 +250,28 @@ export default function Ideas() {
                   const status = idea.idea_status || 'capturada';
                   const canPromote = status !== 'virou_tarefa' && status !== 'arquivada';
                   return (
-                    <Card key={idea.id} className="border-border/80 bg-card/90 shadow-sm">
-                      <CardContent className="space-y-3 p-4 sm:p-5">
+                    <Card key={idea.id} className={`border-border/80 bg-card/90 shadow-sm transition-colors hover:border-primary/30 ${status === 'promissora' ? 'border-l-2 border-l-primary' : ''}`}>
+                      <CardContent className="space-y-4 p-4 sm:p-5">
                         <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0 flex-1 space-y-2">
-                            <p className="praxis-card-title text-base leading-snug text-foreground">
+                          <div className="min-w-0 flex-1 space-y-2.5">
+                            <Badge variant="outline" className={status === 'promissora' ? 'border-primary/30 bg-primary/10 text-primary' : 'text-muted-foreground'}>
+                              {IDEA_STATUS_LABELS[status] || status}
+                            </Badge>
+                            <p className="praxis-card-title break-words text-lg leading-snug text-foreground">
                               {cleanIdeaTitle(idea.title)}
                             </p>
                             {idea.description && (
-                              <p className="line-clamp-3 whitespace-pre-wrap text-sm text-muted-foreground">
+                              <p className="line-clamp-3 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
                                 {idea.description}
                               </p>
                             )}
-                            <Badge variant="outline" className="text-xs font-normal">
-                              {IDEA_STATUS_LABELS[status] || status}
-                            </Badge>
                           </div>
                           <button
                             type="button"
                             onClick={() => {
                               if (window.confirm('Excluir esta ideia?')) deleteIdea.mutate(idea.id);
                             }}
-                            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             aria-label="Excluir"
                           >
                             <Trash2 className="h-4 w-4" />

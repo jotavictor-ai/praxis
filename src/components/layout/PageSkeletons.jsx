@@ -43,7 +43,11 @@ function HeroSkeleton({ tiles = 0, tileCols = 'sm:grid-cols-3', actions = false,
           ))}
         </div>
       ) : null}
-      {contentHero && <div data-testid="conteudo-skeleton-hero" className="praxis-skel mt-4 h-28 w-full rounded-2xl" />}
+      {contentHero && <div data-testid="conteudo-skeleton-hero" className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-2">
+        <Bone className="col-span-2 h-28 lg:col-span-1" />
+        <Bone className="col-span-2 h-28 lg:col-span-1" />
+        <Bone className="col-span-2 h-5 w-60 max-w-full rounded-md" />
+      </div>}
     </section>
   );
 }
@@ -186,9 +190,11 @@ export function CrmSkeleton() {
 export function ConteudoSkeleton() {
   return <SkeletonPage testId="conteudo-skeleton" label="Carregando o quadro de conteúdo" className="min-w-0">
     <HeroSkeleton actions contentHero />
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <Bone className="h-8 w-44 rounded-lg" />
-      <Bone className="h-11 w-44 rounded-lg" />
+    <Bone className="h-8 w-44 rounded-lg" />
+    <div className="grid grid-cols-[minmax(0,1fr)_9.5rem] gap-2 md:grid-cols-[minmax(0,1fr)_10rem_10rem]">
+      <Bone className="h-11 min-w-0 rounded-xl" />
+      <Bone className="h-11 min-w-0 rounded-xl" />
+      <Bone className="hidden h-11 min-w-0 rounded-xl md:block" />
     </div>
     <Bone className="h-11 w-full rounded-full md:hidden" />
     <div className="space-y-3 md:grid md:grid-cols-[repeat(7,minmax(8.75rem,1fr))] md:gap-2 md:overflow-x-auto md:space-y-0">

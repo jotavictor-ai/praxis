@@ -1,22 +1,26 @@
 import React from 'react';
 import { CalendarDays, Clapperboard } from 'lucide-react';
 import { PraxisEmptyState } from '@/components/layout/PraxisPage';
+import { Card } from '@/components/ui/card';
 import PillTabs from '@/components/layout/PillTabs';
 import { FORMATS, OWNERS } from '@/lib/apiShared/contentVocabulary';
 import { boardStages, displayDate, stageColor } from '@/lib/content';
 
 function PieceCard({ card, open }) {
-  return <button type="button" aria-label={card.title} onClick={() => open(card.id)}
-    className="w-full min-w-0 space-y-3 rounded-2xl border border-border bg-card p-3 text-left shadow-elev-1 transition-colors hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-    <span className="block space-y-1">
-      <span className="block break-words text-xs font-medium text-muted-foreground">@{card.profile}</span>
-      <span className="praxis-card-title block break-words text-base leading-snug">{card.title}</span>
-    </span>
-    <span className="block space-y-1 text-xs leading-5 text-muted-foreground">
-      <span className="block">{FORMATS[card.format]} · {OWNERS[card.owner]}</span>
-      <span className="flex items-center gap-1.5 tabular-nums"><CalendarDays aria-hidden className="size-3.5 shrink-0"/>{displayDate(card.target_date)}</span>
-    </span>
-  </button>;
+  return <Card className="group min-w-0 overflow-hidden border-border/80 bg-card/90 shadow-elev-1 transition-colors hover:border-primary/35">
+    <button type="button" aria-label={card.title} onClick={() => open(card.id)}
+      className="flex min-h-36 w-full min-w-0 flex-col justify-between gap-4 border-l-2 p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-safe:transition-transform motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none"
+      style={{ borderLeftColor: stageColor(card.stage) }}>
+      <span className="block space-y-2">
+        <span className="block break-words text-xs font-medium text-muted-foreground">@{card.profile}</span>
+        <span className="praxis-card-title block break-words text-base leading-snug">{card.title}</span>
+      </span>
+      <span className="block space-y-1 text-xs leading-5 text-muted-foreground">
+        <span className="block">{FORMATS[card.format]} · {OWNERS[card.owner]}</span>
+        <span className="flex items-center gap-1.5 tabular-nums"><CalendarDays aria-hidden className="size-3.5 shrink-0"/>{displayDate(card.target_date)}</span>
+      </span>
+    </button>
+  </Card>;
 }
 
 const tabId = id => 'etapa-conteudo-' + id;
