@@ -40,6 +40,7 @@ test('busca contas CRM e peças do dono com links diretos, sem resultados de out
   const search = async (owner, q) => (await (await fetch(`${server.base}/api/search?q=${encodeURIComponent(q)}`, { headers: { 'x-test-owner': owner } })).json()).results;
   const found = await search('conta-a', 'Alfa');
   assert.deepEqual(found.map(row => row.target).sort(), ['content_card', 'crm_account']);
+  assert.deepEqual(found.map(row => row.type).sort(), ['content_card', 'crm_account']);
   assert.deepEqual(found.map(itemHref).sort(), ['/conteudo?peca=card-conta-a', '/crm?conta=crm-conta-a']);
   assert.deepEqual(await search('conta-a', 'Segredo'), []);
   assert.equal((await search('conta-b', 'Segredo')).length, 2);

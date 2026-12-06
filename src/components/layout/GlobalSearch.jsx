@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { ArrowUpRight, CheckCheck, Layers, Lightbulb, ListTodo } from 'lucide-react';
+import { ArrowUpRight, CheckCheck, FileText, Layers, Lightbulb, ListTodo, UsersRound } from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
 import { itemHref } from '@/lib/urlDeepLinks';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Command, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 
-const types = { task: ['Tarefa', ListTodo], habit: ['Hábito', CheckCheck], project: ['Frente', Layers], idea: ['Ideia', Lightbulb] };
+const types = { task: ['Tarefa', ListTodo], habit: ['Hábito', CheckCheck], project: ['Frente', Layers], idea: ['Ideia', Lightbulb],
+  crm_account: ['Conta CRM', UsersRound], content_card: ['Peça de Conteúdo', FileText] };
 
 function SearchContents({ onChoose }) {
   const [input, setInput] = useState('');
