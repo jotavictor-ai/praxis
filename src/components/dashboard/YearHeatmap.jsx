@@ -5,6 +5,7 @@ import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
 import { cn } from '@/lib/utils';
 import { Card } from '@/components/ui/card';
+import { Link } from 'react-router-dom';
 import './YearHeatmap.css';
 
 const MODES = { habits: ['Hábitos', '--domain-wellness'], focus: ['Foco', '--domain-focus'], wellness: ['Bem-estar', '--domain-sky'] };
@@ -39,9 +40,40 @@ function fill(level) {
   return level > 0 ? `hsl(var(--map-color) / ${LEVELS[level]})` : level === 0 ? 'hsl(var(--secondary))' : undefined;
 }
 
-function YearCalendar({ data, bestHabitStreak }) {
+function CompactYearCalendar({ data }) {
+  const byDate = new Map(data.days.map(day => [day.date, day]));
+  const week = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(`${data.today}T12:00:00Z`);
+    date.setUTCDate(date.getUTCDate() - 6 + index);
+    const key = date.toISOString().slice(0, 10);
+    return { date, day: byDate.get(key) };
+  });
+  const closed = week.filter(({ day }) => day?.habits_due > 0 && day.habits_done >= day.habits_due).length;
+
+  return <Card className="min-w-0 px-4 py-4 sm:px-5" data-testid="compact-year-map" style={{ '--map-color': 'var(--domain-wellness)' }}>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h2 className="praxis-title text-base font-semibold">Consistência</h2>
+        <p className="text-sm tabular-nums text-muted-foreground">{closed} de 7 dias fechados</p>
+      </div>
+      <Link to="/historico?modo=foco" className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">Ver Foco</Link>
+    </div>
+    <div className="mt-3 grid grid-cols-7 gap-1.5" aria-label="Últimos sete dias">
+      {week.map(({ date, day }) => {
+        const key = date.toISOString().slice(0, 10);
+        const { level, value } = describe(day, 'habits', 'mood');
+        return <span key={key} data-testid="compact-year-day" role="img"
+          aria-label={`${fullDate.format(date)}: ${value}`}
+          className={cn('grid h-8 place-items-center rounded-md border border-border/70 text-xs tabular-nums', level === 4 ? 'text-background' : 'text-muted-foreground')}
+          style={{ backgroundColor: fill(level) }}>{date.getUTCDate()}</span>;
+      })}
+    </div>
+  </Card>;
+}
+
+function YearCalendar({ data, bestHabitStreak, initialMode = 'habits' }) {
   const { today, year } = data;
-  const [mode, setMode] = useState('habits');
+  const [mode, setMode] = useState(initialMode);
   const [metric, setMetric] = useState('mood');
   const [selected, setSelected] = useState(today);
   const [hovered, setHovered] = useState(null);
@@ -145,10 +177,16 @@ function YearCalendar({ data, bestHabitStreak }) {
   </Card>;
 }
 
-export default function YearHeatmap({ today, bestHabitStreak }) {
+export default function YearHeatmap({ today, bestHabitStreak, compact = false, initialMode = 'habits' }) {
   const query = useQuery({ queryKey: ['yearMap', today], queryFn: praxisApi.insights.yearMap, staleTime: 60_000 });
+  if (compact && query.data) return <CompactYearCalendar data={query.data} />;
+  if (compact) return <Card className="min-w-0 px-4 py-4 sm:px-5" role="status" data-testid="compact-year-map">
+    <h2 className="praxis-title text-base font-semibold">Consistência</h2>
+    {query.isError ? <p className="text-sm text-muted-foreground">Não deu para carregar o mapa. <button type="button" className="min-h-11 underline" onClick={() => query.refetch()}>Tentar de novo</button></p>
+      : <div className="mt-3 grid grid-cols-7 gap-1.5" aria-label="Carregando consistência">{Array.from({ length: 7 }, (_, i) => <span key={i} className="h-7 animate-pulse rounded-md bg-secondary motion-reduce:animate-none" />)}</div>}
+  </Card>;
   if (!query.data) return <Card className="p-5" role="status"><h2 className="praxis-title text-xl font-semibold">Mapa do ano</h2>
     {query.isError ? <p className="text-sm text-muted-foreground">Não deu para carregar o mapa. <button className="min-h-11 underline" onClick={() => query.refetch()}>Tentar de novo</button></p>
       : <p className="mt-2 text-sm text-muted-foreground">Carregando os dias…</p>}</Card>;
-  return <YearCalendar key={query.data.today} data={query.data} bestHabitStreak={bestHabitStreak} />;
+  return <YearCalendar key={`${query.data.today}-${initialMode}`} data={query.data} bestHabitStreak={bestHabitStreak} initialMode={initialMode} />;
 }

@@ -9,6 +9,7 @@ import DayTrack from "@/components/dashboard/DayTrack";
 import HabitsGlance from "@/components/dashboard/HabitsGlance";
 import ToolsPanel from "@/components/dashboard/ToolsPanel";
 import WeekPanel, { WEEK_QUERY_KEY } from "@/components/dashboard/WeekPanel";
+import YearHeatmap from "@/components/dashboard/YearHeatmap";
 import XpProgressStrip from "@/components/dashboard/XpProgressStrip";
 import WeeklyReviewPrompt from "@/components/dashboard/WeeklyReviewPrompt";
 import AvoidanceWidget from "@/components/dashboard/AvoidanceWidget";
@@ -425,6 +426,7 @@ export default function Dashboard() {
               onSnooze15={handleSnooze15}
             />
           </div>
+          <YearHeatmap today={today} compact />
         </div>
 
         {/* Segunda coluna: hábitos e ferramentas. Rola com a página: com os hábitos aqui ela já não cabe fixa numa tela. */}

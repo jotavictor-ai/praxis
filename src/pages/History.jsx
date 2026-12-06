@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
-import { useOutletContext } from 'react-router-dom';
+import { useOutletContext, useSearchParams } from 'react-router-dom';
 import { praxisApi } from '@/api/praxisClient';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
@@ -21,6 +21,7 @@ import WeeklyProgress from '@/components/dashboard/WeeklyProgress';
 export default function History() {
   const [range, setRange] = useState('30');
   const { today } = useOutletContext();
+  const [searchParams] = useSearchParams();
   const reduceMotion = useReducedMotion();
 
   const wellnessChecksQuery = useQuery({ queryKey: ['wellnessAll'], queryFn: () => praxisApi.wellness.list() });
@@ -77,7 +78,7 @@ export default function History() {
         description="Seus hábitos, foco e bem-estar ao longo do tempo."
       />
 
-      <YearHeatmap today={today} bestHabitStreak={bestHabitStreak} />
+      <YearHeatmap today={today} bestHabitStreak={bestHabitStreak} initialMode={searchParams.get('modo') === 'foco' ? 'focus' : 'habits'} />
 
       <StatGrid className="mt-0 grid-cols-3 sm:grid-cols-3">
         <StatTile
