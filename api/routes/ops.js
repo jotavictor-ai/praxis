@@ -4,6 +4,13 @@ import path from 'path';
 import { isWebAuthEnabled, LEGACY_OWNER } from '../praxisAuth.js';
 import { asyncRoute } from '../lib/asyncRoute.js';
 
+const publicBackupReasons = new Set([
+  'Falha no gzip.',
+  'O arquivo gzip está corrompido.',
+  'O arquivo registrado não foi encontrado.',
+  'O tamanho do arquivo mudou desde o backup.',
+]);
+
 export function readBackupMeta(backupDir, { owner, now = Date.now() } = {}) {
   const dailyDir = path.join(backupDir, 'daily');
   let arquivos = [];
@@ -30,10 +37,10 @@ export function readBackupMeta(backupDir, { owner, now = Date.now() } = {}) {
       }
     }
     if (owner !== LEGACY_OWNER) {
-      delete last.counts;
-      delete last.user_databases;
-      delete last.source;
-      delete last.backup_dir;
+      // O motivo gravado pelo script pode conter a saída do sistema e o caminho de outra conta.
+      const { at, daily, bytes, verified, last_success_at, stale, reason } = last;
+      last = { at, daily, bytes, verified, last_success_at, stale,
+        reason: reason && !publicBackupReasons.has(reason) ? 'Não foi possível verificar o arquivo.' : reason };
     }
   }
   return {

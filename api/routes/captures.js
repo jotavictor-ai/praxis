@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import { execFile } from 'child_process';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import multer from 'multer';
 import { assertUserId, keepScope } from '../lib/tenantDb.js';
@@ -15,18 +16,38 @@ import {
   enqueueTextCapture,
 } from '../captureQueue.js';
 
+const transcriptionFailure = 'Não foi possível transcrever o áudio.';
+const publicCaptureErrors = new Set(['Transcrição vazia', 'Arquivo de áudio ausente no servidor.', transcriptionFailure]);
+
+function publicCapture(row) {
+  const { audio_path: _path, ...capture } = row;
+  if (capture.error_message && !publicCaptureErrors.has(capture.error_message)) capture.error_message = transcriptionFailure;
+  return capture;
+}
+
+function privateAudioDirectory(dir) {
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const stat = fs.lstatSync(dir);
+  if (!stat.isDirectory() || (process.getuid && stat.uid !== process.getuid())) {
+    throw Object.assign(new Error('Pasta de áudio indisponível.'), { code: 'EACCES' });
+  }
+  if ((stat.mode & 0o777) !== 0o700) fs.chmodSync(dir, 0o700);
+  return dir;
+}
+
 /**
  * Voice capture + STT routes.
  * Registers absolute paths: /api/transcribe, /api/captures/*, /api/webhooks/capture-text
  * Production paths for TRANSCRIBE_PYTHON default remain /root/.hermes/...
  */
-export function registerCaptureRoutes(app, { db, apiDir }) {
-  const UPLOAD_DIR = '/tmp/forja-uploads/';
+export function registerCaptureRoutes(app, {
+  db, apiDir, uploadDir = path.join(os.tmpdir(), 'praxis-audio-' + (process.getuid?.() ?? 'local')),
+  maxAudioBytes = 10 * 1024 * 1024,
+}) {
   const CAPTURE_DIR = path.join(apiDir, 'uploads', 'captures');
   try {
-    fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-    fs.mkdirSync(CAPTURE_DIR, { recursive: true });
-  } catch {}
+    privateAudioDirectory(CAPTURE_DIR);
+  } catch { /* A gravação confere novamente e devolve o erro à rota. */ }
   const ALLOWED_AUDIO_MIME_TYPES = new Set([
     'audio/webm',
     'audio/wav',
@@ -39,13 +60,26 @@ export function registerCaptureRoutes(app, { db, apiDir }) {
     'video/webm',
   ]);
   const upload = multer({
-    dest: UPLOAD_DIR,
-    limits: { fileSize: 10 * 1024 * 1024 }, // 10MB max for short voice captures
+    storage: multer.diskStorage({
+      destination(_req, _file, done) {
+        let dir;
+        try { dir = privateAudioDirectory(uploadDir); } catch (error) { return done(error); }
+        done(null, dir);
+      },
+    }),
+    limits: { fileSize: maxAudioBytes },
     fileFilter: (req, file, cb) => {
-      if (!file?.mimetype || ALLOWED_AUDIO_MIME_TYPES.has(file.mimetype)) return cb(null, true);
-      cb(new Error(`Unsupported audio type: ${file.mimetype}`));
+      if (ALLOWED_AUDIO_MIME_TYPES.has(file.mimetype)) return cb(null, true);
+      cb(Object.assign(new Error('Envie um arquivo de áudio compatível.'), { status: 415 }));
     },
-  });
+  }).single('audio');
+  const receiveAudio = keepScope((req, res, next) => upload(req, res, error => {
+    if (!error) return next();
+    if (error.status === 415) return res.status(415).json({ error: 'Envie um arquivo de áudio compatível.' });
+    if (error.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'O áudio passou do tamanho permitido.' });
+    if (error instanceof multer.MulterError || !error.code) return res.status(400).json({ error: 'Confira o arquivo de áudio enviado.' });
+    return res.status(500).json({ error: 'Não foi possível receber o áudio.' });
+  }));
   let activeTranscriptions = 0;
   const MAX_ACTIVE_TRANSCRIPTIONS = Number(process.env.FORJA_MAX_ACTIVE_TRANSCRIPTIONS || 1);
   const TRANSCRIBE_TIMEOUT_MS = Number(process.env.FORJA_TRANSCRIBE_TIMEOUT_MS || 120000);
@@ -75,13 +109,13 @@ export function registerCaptureRoutes(app, { db, apiDir }) {
         },
         (error, stdout) => {
           if (error) {
-            return reject(error);
+            return reject(new Error(transcriptionFailure, { cause: error }));
           }
           try {
             const parsed = JSON.parse(stdout || '{}');
             resolve(parsed);
           } catch (parseError) {
-            reject(parseError);
+            reject(new Error(transcriptionFailure, { cause: parseError }));
           }
         }
       );
@@ -89,9 +123,9 @@ export function registerCaptureRoutes(app, { db, apiDir }) {
   }
 
   // ==================== TRANSCRIPTION ====================
-  app.post('/api/transcribe', keepScope(upload.single('audio')), async (req, res) => {
+  app.post('/api/transcribe', receiveAudio, async (req, res) => {
     const startedAt = Date.now();
-    let audioPath = null;
+    const audioPath = req.file?.path;
     let transcriptionSlotAcquired = false;
     try {
       if (!req.file) {
@@ -103,7 +137,6 @@ export function registerCaptureRoutes(app, { db, apiDir }) {
 
       activeTranscriptions += 1;
       transcriptionSlotAcquired = true;
-      audioPath = req.file.path;
 
       let result;
       try {
@@ -153,16 +186,17 @@ export function registerCaptureRoutes(app, { db, apiDir }) {
 
   /** Áudio do dono legado fica onde sempre ficou; o das outras contas, em pasta própria. */
   function captureDirFor(owner) {
+    privateAudioDirectory(CAPTURE_DIR);
     if (!owner || owner === LEGACY_OWNER) return CAPTURE_DIR;
     const dir = path.join(CAPTURE_DIR, 'users', assertUserId(owner));
-    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    return dir;
+    return privateAudioDirectory(dir);
   }
 
   function persistCaptureAudio(tempPath, captureId, mime, owner) {
     const ext = audioExtensionForMime(mime);
     const destPath = path.join(captureDirFor(owner), `${captureId}.${ext}`);
-    fs.copyFileSync(tempPath, destPath);
+    fs.chmodSync(tempPath, 0o600);
+    fs.copyFileSync(tempPath, destPath, fs.constants.COPYFILE_EXCL);
     return destPath;
   }
 
@@ -170,7 +204,7 @@ export function registerCaptureRoutes(app, { db, apiDir }) {
   app.get('/api/captures', (req, res) => {
     const status = req.query.status || 'failed,transcribed,parsed';
     const limit = req.query.limit || 30;
-    res.json(listCaptures(db, { status, limit }));
+    res.json(listCaptures(db, { status, limit }).map(publicCapture));
   });
 
   app.get('/api/captures/pending-count', (req, res) => {
@@ -185,12 +219,13 @@ export function registerCaptureRoutes(app, { db, apiDir }) {
   app.get('/api/captures/:id', (req, res) => {
     const cap = getCapture(db, req.params.id);
     if (!cap) return res.status(404).json({ error: 'Capture not found' });
-    res.json(cap);
+    res.json(publicCapture(cap));
   });
 
-  app.post('/api/captures', keepScope(upload.single('audio')), async (req, res) => {
+  app.post('/api/captures', receiveAudio, async (req, res) => {
     const startedAt = Date.now();
-    let tempPath = null;
+    let tempPath = req.file?.path;
+    let unregisteredPath = null;
     let slot = false;
     try {
       if (!req.file) return res.status(400).json({ error: 'No audio file provided' });
@@ -199,10 +234,9 @@ export function registerCaptureRoutes(app, { db, apiDir }) {
       }
       activeTranscriptions += 1;
       slot = true;
-      tempPath = req.file.path;
 
       const captureId = randomUUID();
-      const destPath = persistCaptureAudio(tempPath, captureId, req.file.mimetype, req.praxisOwner);
+      unregisteredPath = persistCaptureAudio(tempPath, captureId, req.file.mimetype, req.praxisOwner);
       safeUnlink(tempPath);
       tempPath = null;
 
@@ -212,10 +246,11 @@ export function registerCaptureRoutes(app, { db, apiDir }) {
       `).run(
         captureId,
         CAPTURE_STATUSES.PENDING,
-        destPath,
+        unregisteredPath,
         req.file.mimetype || 'audio/webm',
         req.file.size || 0,
       );
+      unregisteredPath = null;
 
       const result = await runCaptureTranscription(db, captureId, {
         runLocalTranscription,
@@ -229,10 +264,11 @@ export function registerCaptureRoutes(app, { db, apiDir }) {
       return res.json(result);
     } catch (error) {
       console.error('Capture enqueue error:', error);
-      return res.status(500).json({ error: 'Capture failed', detail: error.message });
+      return res.status(500).json({ error: 'Capture failed', detail: 'Não foi possível guardar a captura.' });
     } finally {
       if (slot) activeTranscriptions = Math.max(0, activeTranscriptions - 1);
       safeUnlink(tempPath);
+      safeUnlink(unregisteredPath);
     }
   });
 
@@ -297,7 +333,7 @@ export function registerCaptureRoutes(app, { db, apiDir }) {
       return res.json(result);
     } catch (error) {
       console.error('Capture retry error:', error);
-      return res.status(500).json({ error: 'Retry failed', detail: error.message });
+      return res.status(500).json({ error: 'Retry failed', detail: transcriptionFailure });
     } finally {
       if (slot) activeTranscriptions = Math.max(0, activeTranscriptions - 1);
     }
@@ -308,10 +344,10 @@ export function registerCaptureRoutes(app, { db, apiDir }) {
     if (!cap) return res.status(404).json({ error: 'Capture not found' });
     const { parsed_items: parsedItems, status } = req.body || {};
     if (parsedItems !== undefined) {
-      return res.json(saveCaptureParsedItems(db, req.params.id, parsedItems));
+      return res.json(publicCapture(saveCaptureParsedItems(db, req.params.id, parsedItems)));
     }
     if (status === CAPTURE_STATUSES.ARCHIVED) {
-      return res.json(archiveCapture(db, req.params.id));
+      return res.json(publicCapture(archiveCapture(db, req.params.id)));
     }
     return res.status(400).json({ error: 'Nothing to update' });
   });

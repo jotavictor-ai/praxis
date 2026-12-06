@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { asyncRoute } from '../lib/asyncRoute.js';
+import { publicServerError } from '../lib/publicServerError.js';
 import { isDateKey } from '../lib/dayStreak.js';
 
 /**
@@ -38,7 +39,7 @@ export function createFocusRouter({ focus }) {
       res.json(await focus.stats(req.query.days));
     } catch (error) {
       console.error('Focus stats error:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json(publicServerError(error));
     }
   }));
 

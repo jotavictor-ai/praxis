@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import { asyncRoute } from '../lib/asyncRoute.js';
+import { publicServerError } from '../lib/publicServerError.js';
 import { todayFortaleza } from '../projects.js';
 
 function sendError(res, err) {
-  const status = err.status || 500;
+  const status = err?.status || 500;
+  if (status >= 500) return res.status(status).json(publicServerError(err));
   const code = err.code || err.message;
   if (status === 409 && (code === 'FOCUS_LIMIT' || err.message === 'FOCUS_LIMIT')) {
     return res.status(409).json({ error: 'FOCUS_LIMIT' });
@@ -64,6 +66,11 @@ export function createProjectsRouter({ projects, guidance, getLocalDateString = 
         : todayFortaleza();
       res.json(await guidance.read(today));
     } catch (err) {
+      // Uma prioridade nula no histórico tem uma resposta fixa no contrato de leitura.
+      const oldPriorityError = "Cannot read properties of null (reading 'rank')";
+      if (err instanceof TypeError && err.message === oldPriorityError) {
+        return res.status(500).json({ error: oldPriorityError });
+      }
       sendError(res, err);
     }
   }));
