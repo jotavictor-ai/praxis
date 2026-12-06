@@ -1,5 +1,5 @@
 // Uma coluna nova com nome de credencial já nasce fechada nos dois motores.
-const sensitive = /senha|password|passwd|passphrase|hash|digest|token|chave|segredo|secret|session|sessao|sessoes|cookie|nonce|p256dh|push_?(?:subscription|assinatura)|assinaturas?_(?:de_)?push|(?:^|_)(?:keys?|auth|authorization|bearer|endpoint|credentials?)(?:_|$)/;
+const sensitive = /senha|password|passwd|passphrase|hash|digest|token|chave|segredo|secret|session|sessao|sessoes|cookie|nonce|p256dh|push_?(?:subscription|assinatura)|assinaturas?_(?:de_)?push|(?:^|_)(?:(?:api)?keys?|auth|authorization|bearer|endpoint|credentials?)(?:_|$)/;
 
 export function isSensitiveName(name) {
   const normalized = name.normalize('NFD').replace(/\p{M}/gu, '')
@@ -15,10 +15,14 @@ const activityNames = new Set([
   'workout_exercises.equipment_key', 'biz_costs.key', 'ops_monitors.key', 'ops_monitors.parent_key',
 ]);
 
+const privateColumns = new Set([
+  'push_deliveries.devices_json', 'capture_queue.audio_path', 'capture_queue.error_message', 'transcriptions.audio_path',
+]);
+
 export function exportableName(table, column) {
   // Cadastro global de identidades e mapa de assinaturas usadas em cada entrega de push.
   if (table === 'praxis_users' || (isSensitiveName(table) && !activityNames.has(table))) return false;
   if (column === undefined) return true;
-  if (table === 'push_deliveries' && column === 'devices_json') return false;
+  if (privateColumns.has(table + '.' + column)) return false;
   return !isSensitiveName(column) || activityNames.has(table + '.' + column);
 }

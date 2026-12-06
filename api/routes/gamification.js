@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { asyncRoute } from '../lib/asyncRoute.js';
+import { publicServerError } from '../lib/publicServerError.js';
 
 /**
  * Gamification — mounted at /api/gamification.
@@ -15,7 +16,7 @@ export function createGamificationRouter({ gamification }) {
       res.json(await gamification.summary());
     } catch (error) {
       console.error('Gamification GET error:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json(publicServerError(error));
     }
   }));
 
@@ -28,7 +29,7 @@ export function createGamificationRouter({ gamification }) {
       res.json(await gamification.addXp({ amount, reason }));
     } catch (error) {
       console.error('Add XP error:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json(publicServerError(error));
     }
   }));
 
@@ -37,7 +38,7 @@ export function createGamificationRouter({ gamification }) {
       res.json(await gamification.checkAchievements());
     } catch (error) {
       console.error('Check achievements error:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json(publicServerError(error));
     }
   }));
 

@@ -102,22 +102,27 @@ export function ensureDefaultUser(db) {
     return;
   }
   if (!bcrypt.compareSync(password, existing.password_hash)) {
-    db.prepare('UPDATE praxis_users SET password_hash = ? WHERE id = ?').run(hash, existing.id);
+    db.transaction(() => {
+      db.prepare('UPDATE praxis_users SET password_hash = ? WHERE id = ?').run(hash, existing.id);
+      db.prepare('DELETE FROM praxis_sessions WHERE user_id = ?').run(existing.id);
+    })();
     console.log('[praxis-auth] Password hash updated from env');
   }
 }
 
-function parseCookies(req) {
+function sessionToken(req) {
   const header = req.headers.cookie || '';
-  const out = {};
+  let token;
   for (const part of header.split(';')) {
     const idx = part.indexOf('=');
-    if (idx === -1) continue;
-    const key = part.slice(0, idx).trim();
-    const val = part.slice(idx + 1).trim();
-    out[key] = decodeURIComponent(val);
+    if (idx === -1 || part.slice(0, idx).trim() !== SESSION_COOKIE) continue;
+    try {
+      token = decodeURIComponent(part.slice(idx + 1).trim());
+    } catch {
+      token = undefined;
+    }
   }
-  return out;
+  return token;
 }
 
 function safeEqual(a, b) {
@@ -129,8 +134,7 @@ function safeEqual(a, b) {
 }
 
 export function getSessionFromRequest(db, req) {
-  const cookies = parseCookies(req);
-  const token = cookies[SESSION_COOKIE];
+  const token = sessionToken(req);
   if (!token) return null;
   const row = db.prepare(`
     SELECT s.id AS session_id, s.user_id, s.expires_at, u.username, u.display_name, u.legacy_owner
@@ -146,7 +150,7 @@ export function getSessionFromRequest(db, req) {
  * "sessao_desconhecida" cobre revogada, apagada (o login limpa as vencidas) ou de outro ambiente.
  */
 export function describeSessionFailure(db, req) {
-  const token = parseCookies(req)[SESSION_COOKIE];
+  const token = sessionToken(req);
   if (!token) return 'sem_cookie';
   const row = db.prepare('SELECT expires_at FROM praxis_sessions WHERE token = ?').get(token);
   if (!row) return 'sessao_desconhecida';
@@ -197,8 +201,7 @@ export function clearSessionCookie(res, { secureCookie }) {
 }
 
 export function revokeSession(db, req) {
-  const cookies = parseCookies(req);
-  const token = cookies[SESSION_COOKIE];
+  const token = sessionToken(req);
   if (token) {
     db.prepare('DELETE FROM praxis_sessions WHERE token = ?').run(token);
   }
@@ -226,27 +229,26 @@ export function createApiAuthMiddleware({ db, apiKey, runAs = null }) {
     return runAs ? runAs(owner, next) : next();
   };
   return (req, res, next) => {
-    if (!req.path.startsWith('/api/')) return next();
-    if (PUBLIC_LEGACY_PATHS.has(req.path)) return scoped(req, LEGACY_OWNER, next);
-    if (PUBLIC_API_PATHS.has(req.path)) return next();
+    // O Express aceita variações de caixa e uma barra final no mesmo caminho.
+    const route = req.path.toLowerCase().replace(/\/$/, '');
+    if (route !== '/api' && !route.startsWith('/api/')) return next();
+    if (PUBLIC_LEGACY_PATHS.has(route)) return scoped(req, LEGACY_OWNER, next);
+    if (PUBLIC_API_PATHS.has(route)) return next();
 
-    if (!isWebAuthEnabled()) {
-      if (apiKey && ['1', 'true', 'yes'].includes(String(process.env.FORJA_AUTH_REQUIRED || '').toLowerCase())) {
-        const header = req.headers.authorization || '';
-        const provided = header.startsWith('Bearer ') ? header.slice(7) : req.headers['x-forja-key'];
-        if (!provided || !safeEqual(provided, apiKey)) {
-          res.locals.authFailure = 'chave_invalida';
-          return res.status(401).json({ error: 'Unauthorized' });
-        }
-      }
-      return scoped(req, LEGACY_OWNER, next);
-    }
+    const webAuth = isWebAuthEnabled();
+    const keyRequired = !webAuth && ['1', 'true', 'yes'].includes(String(process.env.FORJA_AUTH_REQUIRED || '').toLowerCase());
+    if (!webAuth && !keyRequired) return scoped(req, LEGACY_OWNER, next);
+    if (keyRequired && !apiKey) return res.status(503).json({ error: 'A autenticação está indisponível.' });
 
     const header = req.headers.authorization || '';
     const bearer = header.startsWith('Bearer ') ? header.slice(7) : req.headers['x-forja-key'];
     if (apiKey && bearer && safeEqual(bearer, apiKey)) {
       req.praxisAuth = { type: 'api_key', user: { username: 'automation' } };
       return scoped(req, LEGACY_OWNER, next);
+    }
+    if (keyRequired) {
+      res.locals.authFailure = 'chave_invalida';
+      return res.status(401).json({ error: 'Unauthorized' });
     }
 
     const session = getSessionFromRequest(db, req);
@@ -266,6 +268,10 @@ export function createApiAuthMiddleware({ db, apiKey, runAs = null }) {
 
 const UNKNOWN_USER_HASH = bcrypt.hashSync(randomBytes(18).toString('hex'), 12);
 
+function typedLoginName(req) {
+  return typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+}
+
 /**
  * Limite de tentativas erradas por conta, não por endereço: a API fica atrás de mais de um
  * intermediário, o endereço que chega aqui é o deles, e cabeçalho de origem pode ser forjado.
@@ -278,9 +284,7 @@ export const loginRateLimiter = rateLimit({
   legacyHeaders: false,
   skipSuccessfulRequests: true,
   keyGenerator: (req) => {
-    const typed = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
-    if (!typed) return `conta:${LEGACY_OWNER}`;
-    return `conta:${normalizeUsername(typed) || 'invalida'}`;
+    return req.praxisLoginAccountId ? `conta:${req.praxisLoginAccountId}` : `nome:${normalizeUsername(req.body?.username)}`;
   },
   validate: { xForwardedForHeader: false },
   message: { error: 'Too many login attempts. Try again later.' },
@@ -306,26 +310,33 @@ export function registerAuthRoutes(app, db, { secureCookie = true } = {}) {
     });
   });
 
-  app.post('/api/auth/login', loginRateLimiter, (req, res) => {
+  function limitLoginForAccount(req, res, next) {
+    if (isWebAuthEnabled()) {
+      const typed = typedLoginName(req);
+      if (typed) {
+        const name = normalizeUsername(typed);
+        if (name) req.praxisLoginAccountId = db.prepare('SELECT id FROM praxis_users WHERE lower(username) = ?').pluck().get(name);
+      } else {
+        req.praxisLoginAccountId = db.prepare('SELECT id FROM praxis_users WHERE legacy_owner = 1').pluck().get();
+      }
+    }
+    return loginRateLimiter(req, res, next);
+  }
+
+  app.post('/api/auth/login', limitLoginForAccount, (req, res) => {
     if (!isWebAuthEnabled()) {
       return res.status(400).json({ error: 'Web auth is disabled on this server' });
     }
-    const { password, username } = req.body || {};
+    const { password } = req.body || {};
     const normalized = typeof password === 'string' ? password.trim() : '';
     if (!normalized) {
       return res.status(400).json({ error: 'Password is required' });
     }
     // Sem usuário no pedido, vale o dono legado: quem já usava segue entrando só com a senha.
-    const typedName = typeof username === 'string' ? username.trim() : '';
-    let user;
-    if (typedName) {
-      const name = normalizeUsername(typedName);
-      user = name ? db.prepare('SELECT * FROM praxis_users WHERE lower(username) = ?').get(name) : null;
-    } else {
-      user = db.prepare('SELECT * FROM praxis_users WHERE legacy_owner = 1').get();
-      if (!user) {
-        return res.status(503).json({ error: 'Login not configured. Set PRAXIS_APP_PASSWORD on the server.' });
-      }
+    const user = req.praxisLoginAccountId
+      ? db.prepare('SELECT * FROM praxis_users WHERE id = ?').get(req.praxisLoginAccountId) : null;
+    if (!user && !typedLoginName(req)) {
+      return res.status(503).json({ error: 'Login not configured. Set PRAXIS_APP_PASSWORD on the server.' });
     }
     // Mesma resposta e mesmo custo para usuário que não existe e para senha errada.
     const matches = bcrypt.compareSync(normalized, user ? user.password_hash : UNKNOWN_USER_HASH);

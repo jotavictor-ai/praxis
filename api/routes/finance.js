@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { asyncRoute } from '../lib/asyncRoute.js';
+import { publicServerError } from '../lib/publicServerError.js';
 import { createFinanceCoreService } from '../services/finance/core.js';
 import { createFinanceRecordsService } from '../services/finance/records.js';
 import { createFinanceLedgerService } from '../services/finance/ledger.js';
@@ -10,7 +11,8 @@ import { seedFinanceIfEmpty, lastSync } from '../finance.js';
 import { syncPierre } from '../pierreSync.js';
 
 function sendError(res, err) {
-  const status = err.status || 500;
+  const status = err?.status || 500;
+  if (status >= 500) return res.status(status).json(publicServerError(err, { includeCode: true }));
   res.status(status).json({ error: err.message || 'error', ...(err.code ? { code: err.code } : {}) });
 }
 

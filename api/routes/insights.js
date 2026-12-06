@@ -3,6 +3,7 @@ import { buildRuleBasedPraxiaMirror } from '../lib/avoidanceInsights.js';
 import { PRAXIA_QUESTIONS } from '../lib/praxiaAnswers.js';
 import { mondayOf } from '../lib/week.js';
 import { asyncRoute } from '../lib/asyncRoute.js';
+import { publicServerError } from '../lib/publicServerError.js';
 
 /**
  * Insights router — mounted at /api/insights
@@ -27,7 +28,7 @@ export function createInsightsRouter({ insights, getLocalDateString }) {
       res.json(await insights.bestHours());
     } catch (error) {
       console.error('Best hours insights error:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json(publicServerError(error));
     }
   }));
 
@@ -36,7 +37,7 @@ export function createInsightsRouter({ insights, getLocalDateString }) {
       res.json(await insights.correlation(req.query.days));
     } catch (error) {
       console.error('Correlation insights error:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json(publicServerError(error));
     }
   }));
 
@@ -47,7 +48,7 @@ export function createInsightsRouter({ insights, getLocalDateString }) {
       res.json(payload);
     } catch (error) {
       console.error('Weekly insights error:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json(publicServerError(error));
     }
   }));
 
@@ -58,7 +59,7 @@ export function createInsightsRouter({ insights, getLocalDateString }) {
       res.json(payload);
     } catch (error) {
       console.error('Avoidance insights error:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json(publicServerError(error));
     }
   }));
 
@@ -165,7 +166,7 @@ Sem listas numeradas dentro das strings. Sem emoji.`,
       res.json({ ...rulesMirror, avoidance_headline: avoidance.headline });
     } catch (error) {
       console.error('PraxIA confront error:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json(publicServerError(error));
     }
   }));
 }
