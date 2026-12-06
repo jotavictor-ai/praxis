@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { praxisApi } from '@/api/praxisClient';
 import { SectionLoadError } from '@/components/shared/SectionRead';
 import { buildSectionRead } from '@/lib/readState';
+import { currentMonitor } from '@/lib/businessInfraSeries';
 import { freshness, sortGroupMonitors } from '@/lib/infra';
 import { cn } from '@/lib/utils';
 import { DetailSection } from '../BusinessBits';
@@ -26,7 +27,7 @@ export default function DealHealth({ dealId }) {
   if (read.status === 'error') {
     return <SectionLoadError what="a saúde dos serviços ligados" read={read} testId="detalhe-saude-erro" />;
   }
-  const monitors = Array.isArray(query.data) ? sortGroupMonitors(query.data.filter((monitor) => monitor.active !== 0)) : [];
+  const monitors = Array.isArray(query.data) ? sortGroupMonitors(query.data.filter((monitor) => monitor.active !== 0).map((monitor) => currentMonitor(monitor, now))) : [];
   if (!monitors.length) return null;
 
   return (

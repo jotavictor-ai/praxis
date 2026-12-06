@@ -1,9 +1,10 @@
 import React from 'react';
 import { Server, Wallet } from 'lucide-react';
-import { PraxisEmptyState, SectionHeader } from '@/components/layout/PraxisPage';
+import { PraxisEmptyState, SectionHeading } from '@/components/layout/PraxisPage';
 import { opportunityColumns } from '@/lib/business';
 import { cn } from '@/lib/utils';
-import { ClientGroupHeader, DealCard, NoReadingBlock, OpportunityCard } from './BusinessBits';
+import { ClientGroupHeader, DealCard, NoReadingBlock, OpportunityCard, StageLabel } from './BusinessBits';
+import { ActivityChart, Funnel } from './OverviewCharts';
 import ActivityBlock from './activity/ActivityBlock';
 import InfraOverviewBlock from './infra/InfraOverviewBlock';
 import BusinessMoneyBlock from './money/BusinessMoneyBlock';
@@ -103,7 +104,7 @@ function OpportunitiesPreview({ overview, today, hidden, onOpenDeal, onNewDeal }
       {columns.map((column) => (
         <div key={column.stage} className="min-w-0 space-y-2" data-testid={`visao-estagio-${column.stage}`}>
           <h3 className="flex items-center gap-2 px-1 text-xs font-medium text-muted-foreground">
-            {column.label}
+            <StageLabel stage={column.stage} />
             <span className="tabular-nums text-muted-foreground/70">{column.items.length}</span>
           </h3>
           {column.items.length ? (
@@ -121,14 +122,29 @@ function OpportunitiesPreview({ overview, today, hidden, onOpenDeal, onNewDeal }
   );
 }
 
+export function OverviewReadings({ hidden, onGoTab, onOpenDeal }) {
+  return (
+    <section className="grid grid-cols-1 items-start gap-4 md:grid-cols-2" aria-label="Dinheiro e Infra">
+      <BusinessMoneyBlock hidden={hidden} onGoTab={onGoTab} noReading={<NoReadingBlock title="Dinheiro" sentence={MONEY_NO_READING} icon={Wallet} testId="visao-dinheiro" onOpen={() => onGoTab('dinheiro')} />} />
+      <InfraOverviewBlock onGoTab={onGoTab} onOpenDeal={onOpenDeal} empty={<NoReadingBlock title="Infra" sentence={INFRA_NO_READING} icon={Server} testId="visao-infra" onOpen={() => onGoTab('infra')} />} />
+    </section>
+  );
+}
+
 export default function BusinessOverview({ overview, today, hidden, onOpenDeal, onOpenClient, onGoTab, onNewDeal }) {
   const counts = overview?.counts;
   return (
     <div className="space-y-8">
       <CountsStrip counts={counts} />
+      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[1.12fr_1fr]">
+        <Funnel hidden={hidden} />
+        <ActivityChart today={today} />
+      </div>
+
+      <OverviewReadings hidden={hidden} onGoTab={onGoTab} onOpenDeal={onOpenDeal} />
 
       <section className="space-y-3" aria-labelledby="visao-portfolio">
-        <SectionHeader
+        <SectionHeading
           title={<span id="visao-portfolio">Portfólio</span>}
           action={
             <button type="button" className={LINK_BUTTON} onClick={() => onGoTab('portfolio')}>
@@ -140,7 +156,7 @@ export default function BusinessOverview({ overview, today, hidden, onOpenDeal, 
       </section>
 
       <section className="space-y-3" aria-labelledby="visao-oportunidades">
-        <SectionHeader
+        <SectionHeading
           title={<span id="visao-oportunidades">Oportunidades</span>}
           action={
             <button type="button" className={LINK_BUTTON} onClick={() => onGoTab('oportunidades')}>
@@ -149,11 +165,6 @@ export default function BusinessOverview({ overview, today, hidden, onOpenDeal, 
           }
         />
         <OpportunitiesPreview overview={overview} today={today} hidden={hidden} onOpenDeal={onOpenDeal} onNewDeal={onNewDeal} />
-      </section>
-
-      <section className="grid grid-cols-1 items-start gap-3 md:grid-cols-2" aria-label="Dinheiro e Infra">
-        <BusinessMoneyBlock hidden={hidden} onGoTab={onGoTab} noReading={<NoReadingBlock title="Dinheiro" sentence={MONEY_NO_READING} icon={Wallet} testId="visao-dinheiro" onOpen={() => onGoTab('dinheiro')} />} />
-        <InfraOverviewBlock onGoTab={onGoTab} onOpenDeal={onOpenDeal} empty={<NoReadingBlock title="Infra" sentence={INFRA_NO_READING} icon={Server} testId="visao-infra" onOpen={() => onGoTab('infra')} />} />
       </section>
 
       <ActivityBlock hidden={hidden} onOpenDeal={onOpenDeal} onOpenClient={onOpenClient} />

@@ -99,3 +99,13 @@ npm run test:e2e:mobile:prod
 - Reserve 12 px em blocos compactos, 16 px em cards e 24 px em seções amplas. Use 12 px entre cards irmãos e 24 px entre seções.
 - Métricas ficam à esquerda, com legenda de 12 px em Geist e valor de 24 px em Bricolage 600 com algarismos tabulares. Use `StatTile` ou as classes `praxis-stat-label` e `praxis-stat-value` dentro de um card existente.
 - Depois da leitura, listas vazias usam `PraxisEmptyState` com uma ação contextual. Ações têm alvo de pelo menos 44 px e foco visível.
+
+## Cores de estágio
+
+Em Negócios, use o mapa de `src/lib/businessStageColors.js`. Cada estágio tem um token `--stage-<estagio>`, com contraste mínimo de 4,5:1 nas superfícies escuras. A marca de cor acompanha o nome em cartões, seletores e legendas.
+
+| Estágios | Cores |
+| --- | --- |
+| Potencial, Prospecção, Negociação | Azul acinzentado, azul e âmbar |
+| Piloto, Implantação, Operação | Verde suave, dourado e verde |
+| Pausado, Encerrado, Perdido | Cinza neutro, ardósia e rosa apagado |

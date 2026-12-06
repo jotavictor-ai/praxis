@@ -5,8 +5,8 @@ import { praxisApi } from '@/api/praxisClient';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { PRESS } from '@/components/business/BusinessBits';
-import { PORTFOLIO_STAGES, businessErrorMessage, stageLabel } from '@/lib/business';
+import { PRESS, StageLabel } from '@/components/business/BusinessBits';
+import { PORTFOLIO_STAGES, businessErrorMessage } from '@/lib/business';
 import { bpsToPercent, percentToBps, shareOfCents, validateAllocationDraft } from '@/lib/businessMoney';
 import { cn } from '@/lib/utils';
 import { Money } from './MoneyBits';
@@ -67,7 +67,7 @@ function AllocationForm({ cost, deals, hidden, onClose }) {
               <label htmlFor={inputId} className="min-w-0">
                 <span className="block text-sm font-medium text-stone-100 [overflow-wrap:anywhere]">{deal.title}</span>
                 <span className="block text-xs text-muted-foreground">
-                  {stageLabel(deal.stage)}
+                  <StageLabel stage={deal.stage} />
                   {parsed.ok && parsed.bps > 0 && monthCents !== null ? (
                     <>
                       {' · '}

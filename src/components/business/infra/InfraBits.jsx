@@ -46,6 +46,11 @@ export const STATE_TONES = Object.freeze({
   },
 });
 
+export const INFRA_COLORS = Object.freeze({
+  ok: 'hsl(var(--stage-operacao))', atencao: 'hsl(var(--chart-4))',
+  falha: 'hsl(0 76% 70%)', sem_leitura: 'hsl(var(--stage-pausado))',
+});
+
 export const toneOf = (state) => STATE_TONES[state] || STATE_TONES.sem_leitura;
 
 export function StateDot({ state, className }) {

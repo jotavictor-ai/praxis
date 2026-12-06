@@ -133,6 +133,15 @@ function parsePayload(event) {
   }
 }
 
+/** O detalhe inclui o payload. A atividade traz apenas o resumo automático ou a nota livre. */
+export function stageTransition(event) {
+  if (event?.kind !== 'estagio') return null;
+  const payload = parsePayload(event);
+  if (STAGES.includes(payload?.from) && STAGES.includes(payload?.to)) return payload;
+  const match = /^De ([a-z_]+) para ([a-z_]+)$/.exec(String(event.summary || '').trim());
+  return match && STAGES.includes(match[1]) && STAGES.includes(match[2]) ? { from: match[1], to: match[2] } : null;
+}
+
 /**
  * Linha da linha do tempo. A troca de estágio sem nota vem da API como "De negociacao para
  * implantacao": a tela reescreve com os rótulos. Com nota, a nota fica e a troca vai junto.
@@ -143,7 +152,7 @@ export function describeEvent(event) {
   const label = EVENT_KIND_LABELS[kind] || 'Registro';
   const summary = String(event?.summary ?? '').trim();
   if (kind === 'estagio') {
-    const payload = parsePayload(event);
+    const payload = stageTransition(event);
     const from = payload?.from;
     const to = payload?.to;
     if (from && to) {

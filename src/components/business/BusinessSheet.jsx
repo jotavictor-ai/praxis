@@ -28,7 +28,7 @@ import {
   typeLabel,
 } from '@/lib/business';
 import { cn } from '@/lib/utils';
-import { BusinessTimeline, DetailSection, DueLabel, FOCUS_RING, FrenteStep, PRESS, ROW_SURFACE, StageTag } from './BusinessBits';
+import { BusinessTimeline, DetailSection, DueLabel, FOCUS_RING, FrenteStep, PRESS, ROW_SURFACE, StageLabel, StageTag } from './BusinessBits';
 import { ClientForm, DealForm } from './BusinessForms';
 import DealHealth from './infra/DealHealth';
 import DealMoneyConfirm from './money/DealMoneyConfirm';
@@ -141,7 +141,7 @@ function StageChanger({ deal, onSubmit, busy, message }) {
             <SelectContent>
               {STAGES.map((value) => (
                 <SelectItem key={value} value={value}>
-                  {STAGE_LABELS[value]}
+                  <StageLabel stage={value} />
                 </SelectItem>
               ))}
             </SelectContent>

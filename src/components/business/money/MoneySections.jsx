@@ -1,22 +1,20 @@
 import React, { useState } from 'react';
-import { PraxisEmptyState, SectionHeader } from '@/components/layout/PraxisPage';
+import { PraxisEmptyState, SectionHeading } from '@/components/layout/PraxisPage';
 import { Button } from '@/components/ui/button';
 import { FOCUS_RING, PRESS, ROW_SURFACE } from '@/components/business/BusinessBits';
 import { categoryLabel } from '@/lib/business';
 import {
   COST_CADENCE_LABELS,
   COST_CATEGORY_LABELS,
-  barWidth,
-  bpsToPercent,
-  marginReason,
   noFeeText,
-  payerName,
   receivableDateText,
   receivableDescription,
   shareLabel,
   supportHoursText,
 } from '@/lib/businessMoney';
 import { cn } from '@/lib/utils';
+import { marginSeries } from '@/lib/businessMoneySeries';
+import { ColorKey } from '../BusinessChart';
 import { Money, NoData } from './MoneyBits';
 
 const SHORT_LIST = 5;
@@ -99,7 +97,7 @@ export function ReceivablesSection({ groups, monthName, today, hidden, onOpenDea
   const columns = { 1: '', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3' }[blocks.length];
   return (
     <section className="space-y-3" aria-labelledby="dinheiro-parcelas">
-      <SectionHeader title={<span id="dinheiro-parcelas">Parcelas</span>} />
+      <SectionHeading title={<span id="dinheiro-parcelas">Parcelas</span>} />
       <div className={cn('grid grid-cols-1 items-start gap-x-4 gap-y-6', columns)}>
         {blocks.map((block) => (
           <ReceivableGroup
@@ -205,7 +203,7 @@ function CostCard({ cost, hidden, onAllocate }) {
 export function CostsSection({ costs, registered, hidden, onAllocate, onPreviousMonth }) {
   return (
     <section id="dinheiro-custos" className="scroll-mt-20 space-y-3" aria-labelledby="dinheiro-custos-titulo">
-      <SectionHeader title={<span id="dinheiro-custos-titulo">Custos do mês</span>} count={costs.length || undefined} />
+      <SectionHeading title={<span id="dinheiro-custos-titulo">Custos do mês</span>} count={costs.length || undefined} />
       {costs.length ? (
         <ul className="space-y-2.5">
           {costs.map((cost) => (
@@ -213,7 +211,7 @@ export function CostsSection({ costs, registered, hidden, onAllocate, onPrevious
           ))}
         </ul>
       ) : (
-        <PraxisEmptyState compact title={registered ? 'Nenhum custo pesa neste mês.' : 'Nenhum custo cadastrado.'} actionLabel="Consultar mês anterior" onAction={onPreviousMonth} />
+        <PraxisEmptyState compact title={registered ? 'Nenhum custo pesa neste mês.' : 'O Midas ainda não mandou os custos deste mês.'} actionLabel="Consultar mês anterior" onAction={onPreviousMonth} />
       )}
     </section>
   );
@@ -244,12 +242,20 @@ function FeeCell({ margin, own, hidden }) {
 
 export function MarginsSection({ margins, allocated, own, hidden, onOpenDeal }) {
   if (!margins.length) return null;
+  const rows = marginSeries(margins, allocated, own);
+  const max = Math.max(...rows.map((r) => Math.abs(r.cents ?? 0)));
+  const hasValue = rows.some((r) => r.cents !== null);
+  const Tag = hasValue ? 'figure' : 'section';
   return (
-    <section className="space-y-3" aria-labelledby="dinheiro-margem">
-      <SectionHeader
+    <Tag className="space-y-3" aria-label="Margem por negócio antes das horas de suporte, com os valores acima e abaixo de zero.">
+      <SectionHeading
         title={<span id="dinheiro-margem">Margem por negócio</span>}
         action={<span className="px-1 text-xs text-muted-foreground">antes das tuas horas</span>}
       />
+      {hasValue && !hidden && <div className="flex flex-wrap gap-4 px-1 text-xs text-muted-foreground">
+        <ColorKey color="hsl(0 76% 70%)">Margem negativa</ColorKey>
+        <ColorKey color="hsl(var(--stage-operacao))">Margem positiva</ColorKey>
+      </div>}
       <div className="space-y-2">
         <div className={cn(MARGIN_GRID, 'hidden px-3.5 text-xs text-muted-foreground sm:grid')} aria-hidden>
           <span>Negócio</span>
@@ -259,8 +265,8 @@ export function MarginsSection({ margins, allocated, own, hidden, onOpenDeal }) 
           <span className="text-right">Suporte</span>
         </div>
         <ul className="space-y-2">
-          {margins.map((margin) => {
-            const reason = marginReason(margin, allocated, own);
+          {margins.map((margin, index) => {
+            const { cents, reason } = rows[index];
             const hours = supportHoursText(margin.hours_support_month);
             return (
               <li key={margin.deal?.id} data-testid="margem-linha">
@@ -288,7 +294,15 @@ export function MarginsSection({ margins, allocated, own, hidden, onOpenDeal }) 
                     {margin.allocated_cost_cents === null ? <NoData className="text-sm" /> : <Money cents={margin.allocated_cost_cents} hidden={hidden} className="font-mono" />}
                   </span>
                   <span className="text-right" data-testid="margem-valor">
-                    <MarginCell cents={margin.margin_cents} hidden={hidden} reason={reason} />
+                    <MarginCell cents={cents} hidden={hidden} reason={reason} />
+                    {cents !== null && !hidden && <span aria-hidden className="relative mt-1.5 block h-2 w-full min-w-20 rounded-full bg-white/[0.04]">
+                      <span className="absolute inset-y-[-2px] left-1/2 w-px bg-muted-foreground" />
+                      <span className="absolute inset-y-0 rounded-sm" style={{
+                        [cents < 0 ? 'right' : 'left']: '50%',
+                        width: `${max ? 50 * Math.abs(cents) / max : 0}%`,
+                        backgroundColor: cents < 0 ? 'hsl(0 76% 70%)' : 'hsl(var(--stage-operacao))',
+                      }} />
+                    </span>}
                   </span>
                   <span className="hidden text-right text-xs tabular-nums text-muted-foreground sm:block" data-testid="margem-suporte">
                     {hours || 'sem horas'}
@@ -299,36 +313,6 @@ export function MarginsSection({ margins, allocated, own, hidden, onOpenDeal }) 
           })}
         </ul>
       </div>
-    </section>
-  );
-}
-
-// --- De quem vem o dinheiro ---
-
-export function ConcentrationSection({ entries, hidden }) {
-  if (!entries.length) return null;
-  return (
-    <section className="space-y-3" aria-labelledby="dinheiro-origem">
-      <SectionHeader
-        title={<span id="dinheiro-origem">De quem vem o dinheiro</span>}
-        action={<span className="px-1 text-xs text-muted-foreground">recebido nos últimos 90 dias</span>}
-      />
-      <ul className="space-y-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4" data-testid="dinheiro-origem">
-        {entries.map((entry) => (
-          <li key={entry.client?.id || 'sem-cliente'} className="space-y-1.5">
-            <div className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="min-w-0 truncate text-stone-100">{payerName(entry)}</span>
-              <span className="flex shrink-0 items-baseline gap-3">
-                <span className="text-xs tabular-nums text-muted-foreground">{bpsToPercent(entry.share_bps)}%</span>
-                <Money cents={entry.received_cents} hidden={hidden} className="min-w-[5.5rem] text-right font-mono text-sm text-stone-200" />
-              </span>
-            </div>
-            <div className="h-1 overflow-hidden rounded-full bg-white/[0.06]" aria-hidden>
-              <div className="h-full rounded-full bg-domain-gold/70" style={{ width: barWidth(entry.share_bps) }} />
-            </div>
-          </li>
-        ))}
-      </ul>
-    </section>
+    </Tag>
   );
 }

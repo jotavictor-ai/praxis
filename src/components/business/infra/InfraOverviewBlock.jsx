@@ -1,11 +1,14 @@
 import React from 'react';
 import { ChevronRight } from 'lucide-react';
 import { SectionLoadError, SectionLoading } from '@/components/shared/SectionRead';
-import { buildSectionRead, isReadable } from '@/lib/readState';
+import { buildSectionRead } from '@/lib/readState';
+import { currentInfra, infraBlockState } from '@/lib/businessInfraSeries';
+import { SectionHeading, PraxisEmptyState } from '@/components/layout/PraxisPage';
+import { Donut } from '../BusinessChart';
 import { countItems, freshness } from '@/lib/infra';
 import { cn } from '@/lib/utils';
 import { FOCUS_RING } from '../BusinessBits';
-import { ImpactLine, StateBadge, StateDot, toneOf, useInfraOverview, useNow } from './InfraBits';
+import { INFRA_COLORS, ImpactLine, StateBadge, StateDot, useInfraOverview, useNow } from './InfraBits';
 
 const LINK_BUTTON =
   'inline-flex min-h-9 items-center rounded-full px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-white/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
@@ -18,48 +21,44 @@ export default function InfraOverviewBlock({ empty, onGoTab, onOpenDeal }) {
   const query = useInfraOverview();
   const read = buildSectionRead([query]);
   const now = useNow();
-  const overview = query.data;
+  const overview = currentInfra(query.data, now);
+  const state = infraBlockState(read, overview);
 
-  if (read.status === 'error') {
+  if (state === 'error') {
     return <SectionLoadError what="a infra" read={read} className="sm:flex-col sm:items-start" testId="visao-infra-erro" />;
   }
-  if (!isReadable(read) || !overview) return <SectionLoading className="h-[8.5rem]" label="Carregando a infra" />;
-  if (!overview.available) return empty;
+  if (state === 'loading') return <SectionLoading className="h-[8.5rem]" label="Carregando a infra" />;
+  if (state === 'empty') return empty;
+  if (state === 'noReading') return <PraxisEmptyState compact title="Infra · Sem leitura" description="O Argos ainda não enviou uma leitura atual dos monitores." actionLabel="Ver monitores" onAction={() => onGoTab('infra')} data-testid="visao-infra" data-reading="none" />;
 
-  const counts = countItems(overview.counts).filter((item) => item.value > 0);
+  const counts = countItems(overview.counts).map((item) => ({ ...item, id: item.state, color: INFRA_COLORS[item.state] }));
   const worst = overview.worst;
   const goTab = () => onGoTab('infra');
 
   return (
     <section
-      className="flex min-w-0 flex-col gap-3 rounded-2xl border border-white/[0.07] bg-card/30 p-4"
+      className="praxis-panel flex min-w-0 flex-col gap-4 rounded-2xl p-4 sm:p-5"
       aria-labelledby="visao-infra-titulo"
       data-testid="visao-infra"
       data-reading="ok"
     >
-      <div className="flex items-center justify-between gap-3">
-        <h3 id="visao-infra-titulo" className="text-sm font-semibold text-stone-100">
-          Infra
-        </h3>
-        <button type="button" className={cn(LINK_BUTTON, '-mr-2')} onClick={goTab}>
-          Ver tudo
-        </button>
-      </div>
-
-      <ul className="flex flex-wrap gap-x-4 gap-y-1.5" data-testid="visao-infra-contagem" aria-label="Monitores por estado">
-        {counts.map((item) => (
-          <li
-            key={item.state}
-            className={cn('inline-flex items-center gap-1.5 text-sm', item.state === 'sem_leitura' ? 'text-stone-300' : toneOf(item.state).text)}
-            data-state={item.state}
-          >
-            <StateDot state={item.state} />
-            <span className="font-semibold tabular-nums">{item.value}</span>
-            <span className="text-muted-foreground">{item.label.toLowerCase()}</span>
-          </li>
-        ))}
-      </ul>
-
+      <SectionHeading title={<span id="visao-infra-titulo">Infra</span>} size="sm" action={
+        <button type="button" className={LINK_BUTTON} onClick={goTab}>Ver tudo</button>
+      } />
+      <figure aria-label={`Monitores por estado. ${counts.map((r) => r.label + ' ' + r.value).join(', ')}.`}>
+        <figcaption className="sr-only">Monitores por estado</figcaption>
+        <Donut rows={counts} center={counts.reduce((sum, r) => sum + r.value, 0)} caption="monitores">
+          <ul className="space-y-2" data-testid="visao-infra-contagem" aria-label="Monitores por estado">
+            {counts.filter((item) => item.value > 0).map((item) => (
+              <li key={item.state} className="flex items-center gap-2 text-sm" data-state={item.state}>
+                <StateDot state={item.state} />
+                <span className="font-semibold tabular-nums">{item.value}</span>
+                <span className="text-stone-300">{item.label.toLowerCase()}</span>
+              </li>
+            ))}
+          </ul>
+        </Donut>
+      </figure>
       {worst ? (
         <div className="min-w-0 space-y-1 border-t border-white/[0.06] pt-3" data-testid="visao-infra-pior" data-state={worst.state}>
           <div className="flex min-w-0 items-start justify-between gap-3">

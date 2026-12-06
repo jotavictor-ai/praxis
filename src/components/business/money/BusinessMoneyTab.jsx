@@ -20,7 +20,8 @@ import {
 } from '@/lib/businessMoney';
 import { cn } from '@/lib/utils';
 import { Money, NoData, NumberStrip, scrollToId } from './MoneyBits';
-import { ConcentrationSection, CostsSection, MarginsSection, ReceivablesSection } from './MoneySections';
+import { ConcentrationChart, MoneyHistory, UnallocatedChart } from './MoneyCharts';
+import { CostsSection, MarginsSection, ReceivablesSection } from './MoneySections';
 import AllocationDialog from './AllocationDialog';
 import { useBusinessMoney } from './useBusinessMoney';
 
@@ -61,7 +62,7 @@ function MonthPicker({ month, current, onChange }) {
  * A receber e em negociação: abaixo dos quatro números, menores, e nunca somados ao recebido.
  * A receber e o atrasado são a situação de hoje: fora do mês atual, a faixa leva a data de hoje.
  */
-function SecondaryStrip({ summary, month, today, hidden }) {
+function SecondaryStrip({ summary, month, today, hidden, hasParcels }) {
   const { receivable, pipeline } = secondaryNumbers(summary);
   const parcelas = receivable.count === 1 ? '1 parcela em aberto' : `${receivable.count} parcelas em aberto`;
   const position = receivablePositionTag(month, today);
@@ -78,8 +79,8 @@ function SecondaryStrip({ summary, month, today, hidden }) {
           ) : null}
         </p>
         <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <Money cents={receivable.cents} hidden={hidden} className="praxis-stat-value text-stone-100" />
-          <span className="text-xs text-muted-foreground">{parcelas}</span>
+          {hasParcels ? <Money cents={receivable.cents} hidden={hidden} className="praxis-stat-value text-stone-100" /> : <NoData />}
+          <span className="text-xs text-muted-foreground">{hasParcels ? parcelas : 'O Midas ainda não mandou parcelas.'}</span>
         </p>
         {receivable.overdueCents > 0 ? (
           <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-domain-gold" data-testid="dinheiro-atrasado">
@@ -141,9 +142,9 @@ export default function BusinessMoneyTab({ hidden, onOpenDeal, noReading }) {
   const allocated = useMemo(() => allocatedDealIds(money.costs), [money.costs]);
   const own = useMemo(() => ownDealIds(money.deals), [money.deals]);
 
-  if (money.read.status === 'error') return <SectionLoadError what="o dinheiro" read={money.read} testId="dinheiro-erro" />;
-  if (!money.loaded) return <TabSkeleton />;
-  if (!money.hasReading) return noReading;
+  if (money.state === 'error') return <SectionLoadError what="o dinheiro" read={money.read} testId="dinheiro-erro" />;
+  if (money.state === 'loading') return <TabSkeleton />;
+  if (money.state === 'empty') return noReading;
 
   const numbers = topNumbers(money.summary, { receivables: money.receivables.length, costs: money.costs.length }).map((item) => {
     if (item.key === 'recebido') return { ...item, onPick: () => scrollToId('dinheiro-recebidas'), pickLabel: 'Ver as parcelas recebidas' };
@@ -157,15 +158,21 @@ export default function BusinessMoneyTab({ hidden, onOpenDeal, noReading }) {
         <MonthPicker month={month} current={current} onChange={pickMonth} />
         <div className={cn('space-y-3 transition-opacity duration-200', money.switching && 'opacity-60')}>
           <NumberStrip items={numbers} hidden={hidden} testId="dinheiro-numeros" />
-          <SecondaryStrip summary={money.summary} month={month} today={day} hidden={hidden} />
+
         </div>
       </div>
 
       <div className={cn('space-y-8 transition-opacity duration-200', money.switching && 'opacity-60')}>
+        <MoneyHistory month={month} counts={{ receivables: money.receivables.length, costs: money.costs.length }} hidden={hidden} />
+        <SecondaryStrip summary={money.summary} month={month} today={day} hidden={hidden} hasParcels={money.receivables.length > 0} />
+        <div className="grid items-start gap-4 xl:grid-cols-2">
+          <ConcentrationChart entries={money.summary.concentration} hidden={hidden} />
+          <UnallocatedChart costs={money.costs} hidden={hidden} />
+        </div>
+        <MarginsSection margins={money.summary.margins || []} allocated={allocated} own={own} hidden={hidden} onOpenDeal={onOpenDeal} />
         <ReceivablesSection onPreviousMonth={previousMonth} groups={groups} monthName={monthName(month)} today={day} hidden={hidden} onOpenDeal={onOpenDeal} />
         <CostsSection onPreviousMonth={previousMonth} costs={costs} registered={money.costs.length} hidden={hidden} onAllocate={setAllocating} />
-        <MarginsSection margins={money.summary.margins || []} allocated={allocated} own={own} hidden={hidden} onOpenDeal={onOpenDeal} />
-        <ConcentrationSection entries={money.summary.concentration || []} hidden={hidden} />
+
       </div>
 
       <AllocationDialog cost={allocating} deals={money.deals} hidden={hidden} onClose={() => setAllocating(null)} />

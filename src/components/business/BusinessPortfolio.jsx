@@ -1,5 +1,6 @@
 import React from 'react';
-import { PraxisEmptyState } from '@/components/layout/PraxisPage';
+import PortfolioCharts from './PortfolioCharts';
+import { PraxisEmptyState, SectionHeading } from '@/components/layout/PraxisPage';
 import { ChevronDown } from 'lucide-react';
 import { SectionLoadError, SectionLoading } from '@/components/shared/SectionRead';
 import { categoryLabel, clientStatusLabel, groupArchive } from '@/lib/business';
@@ -72,6 +73,7 @@ function Archive({ read, deals, clients, onOpenDeal, onOpenClient, onClose }) {
 export default function BusinessPortfolio({
   overview,
   otherClients,
+  hidden,
   onNew,
   archiveOpen,
   onToggleArchive,
@@ -86,9 +88,11 @@ export default function BusinessPortfolio({
   const archivedCount = overview?.counts?.archived || 0;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
+      <PortfolioCharts clients={clients} groups={groups} own={own} hidden={hidden} />
       {groups.length || own.length ? (
         <div className="space-y-6">
+          <SectionHeading title="Negócios do portfólio" />
           {groups.map((group) => (
             <Group
               key={group.client.id}

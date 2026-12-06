@@ -1,10 +1,12 @@
 import React, { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PraxisEmptyState } from '@/components/layout/PraxisPage';
 import { SectionLoadError, SectionLoading, StaleCopyNote } from '@/components/shared/SectionRead';
-import { buildSectionRead, isReadable } from '@/lib/readState';
+import { buildSectionRead } from '@/lib/readState';
 import { dependentsText, freshness, indexMonitors, kindLabel, parentName, sortGroupMonitors, whereText } from '@/lib/infra';
 import { cn } from '@/lib/utils';
 import { FOCUS_RING, PRESS, ROW_SURFACE } from '../BusinessBits';
+import { currentInfra, infraBlockState } from '@/lib/businessInfraSeries';
+import { InfraGroupChart, MonitorTrends } from './InfraCharts';
 import InfraMonitorSheet from './InfraMonitorSheet';
 import { DealTag, ImpactLine, InfraCounts, StateBadge, toneOf, useInfraOverview, useNow } from './InfraBits';
 
@@ -154,13 +156,14 @@ export default function InfraTab({ empty, onOpenDeal }) {
   const read = buildSectionRead([query]);
   const now = useNow();
   const [openKey, setOpenKey] = useState(null);
-  const overview = query.data;
+  const overview = useMemo(() => currentInfra(query.data, now), [query.data, now]);
+  const state = infraBlockState(read, overview);
   const byKey = useMemo(() => indexMonitors(overview), [overview]);
   const parentOf = (card) => parentName(card.parent_key, byKey);
 
-  if (read.status === 'error') return <SectionLoadError what="a infra" read={read} testId="infra-erro" />;
-  if (!isReadable(read) || !overview) return <TabSkeleton />;
-  if (!overview.available) return empty(() => query.refetch());
+  if (state === 'error') return <SectionLoadError what="a infra" read={read} testId="infra-erro" />;
+  if (state === 'loading') return <TabSkeleton />;
+  if (state === 'empty') return empty;
 
   const worst = overview.worst ? byKey.get(overview.worst.key) || overview.worst : null;
   const open = openKey ? byKey.get(openKey) || null : null;
@@ -172,6 +175,15 @@ export default function InfraTab({ empty, onOpenDeal }) {
         <StaleCopyNote read={read} />
         <InfraCounts counts={overview.counts} />
       </div>
+
+      {state === 'noReading' ? (
+        <PraxisEmptyState compact title="Sem leitura atual" description="O Argos ainda não enviou uma leitura atual dos monitores." actionLabel="Ver detalhe do monitor" onAction={() => openMonitor(worst || overview.groups[0].monitors[0])} />
+      ) : (
+        <div className="grid items-start gap-4 xl:grid-cols-2">
+          <InfraGroupChart groups={overview.groups} />
+          <MonitorTrends groups={overview.groups} now={now} />
+        </div>
+      )}
 
       {worst ? (
         <WorstItem card={worst} parent={parentOf(worst)} now={now} onOpenMonitor={openMonitor} onOpenDeal={onOpenDeal} />

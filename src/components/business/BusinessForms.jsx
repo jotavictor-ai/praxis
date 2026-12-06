@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { StageLabel } from './BusinessBits';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -12,7 +13,6 @@ import {
   DEAL_TYPES,
   OWN_PRODUCT,
   STAGES,
-  STAGE_LABELS,
   TYPE_LABELS,
   centsToInput,
   changedFields,
@@ -320,7 +320,7 @@ export function DealForm({
           </Field>
           {editing ? null : (
             <Field id="negocio-estagio" label="Estágio inicial">
-              <Choice id="negocio-estagio" value={form.stage} onChange={set('stage')} options={CREATE_STAGES.map((value) => ({ value, label: STAGE_LABELS[value] }))} />
+              <Choice id="negocio-estagio" value={form.stage} onChange={set('stage')} options={CREATE_STAGES.map((value) => ({ value, label: <StageLabel stage={value} /> }))} />
             </Field>
           )}
           <Field id="negocio-frente" label="Frente ligada" className={editing ? undefined : 'sm:col-span-2'}>

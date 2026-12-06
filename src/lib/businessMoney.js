@@ -399,3 +399,19 @@ function proposedValueText(field, value, hidden) {
   if (field === 'contract_start') return formatDueDate(value, '0000');
   return String(value);
 }
+
+const reaisInteiros = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
+const reaisComCentavos = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const escalaCurta = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+
+/** Valores de gráfico continuam em centavos. A abreviação é só para eixos e legendas curtas. */
+export function chartMoney(cents, { compact = false, hidden = false } = {}) {
+  if (!Number.isSafeInteger(cents)) return 'sem dado';
+  if (hidden) return MONEY_MASK;
+  const value = Math.abs(cents) / 100;
+  const prefix = cents < 0 ? '−R$ ' : 'R$ ';
+  if (compact && value >= 1_000_000) return prefix + escalaCurta.format(value / 1_000_000) + ' mi';
+  if (compact && value >= 1000) return prefix + escalaCurta.format(value / 1000) + ' mil';
+  const formatter = cents % 100 === 0 ? reaisInteiros : reaisComCentavos;
+  return prefix + formatter.format(value);
+}

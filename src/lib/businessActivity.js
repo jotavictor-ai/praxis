@@ -6,7 +6,7 @@
 // injetado e fuso de Fortaleza, os autores do filtro (com a sondagem de quem tem gravação além da página
 // carregada), a junção das páginas e o resumo de tela.
 
-import { MONEY_MASK, actorLabel, describeEvent, formatDueDate, STAGES } from './business.js';
+import { MONEY_MASK, actorLabel, describeEvent, formatDueDate } from './business.js';
 import { fortalezaAddDays, fortalezaDateKey } from './dates.js';
 
 /** Tamanho da página pedida à API e quantas linhas cada "Ver mais" acrescenta. */
@@ -45,8 +45,6 @@ export function activityWhen(createdAt, nowMs) {
   return formatDueDate(day, today);
 }
 
-const AUTO_STAGE = /^De ([a-z_]+) para ([a-z_]+)$/;
-
 /**
  * Resumo de tela de um item. A troca de estágio sem nota chega como "De negociacao para implantacao"
  * (a atividade não traz o payload): vira "Negociação → Implantação", como na linha do tempo.
@@ -55,12 +53,7 @@ const AUTO_STAGE = /^De ([a-z_]+) para ([a-z_]+)$/;
  */
 export function activitySummary(item, hidden = false) {
   const summary = String(item?.summary ?? '').trim();
-  let payload = null;
-  if (item?.kind === 'estagio') {
-    const match = AUTO_STAGE.exec(summary);
-    if (match && STAGES.includes(match[1]) && STAGES.includes(match[2])) payload = { from: match[1], to: match[2] };
-  }
-  const view = describeEvent({ kind: item?.kind, summary, payload });
+  const view = describeEvent({ kind: item?.kind, summary });
   return { label: view.label, text: maskMoneyText(view.text, hidden) || 'Sem resumo' };
 }
 

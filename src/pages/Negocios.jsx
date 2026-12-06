@@ -8,7 +8,7 @@ import { PageHero, PraxisEmptyState } from '@/components/layout/PraxisPage';
 import { SectionLoadError, SectionLoading } from '@/components/shared/SectionRead';
 import { HideMoneyButton } from '@/components/finance/WalletHero';
 import BusinessTabs, { BUSINESS_PANEL_ID, businessTabId } from '@/components/business/BusinessTabs';
-import BusinessOverview, { INFRA_NO_READING, MONEY_NO_READING } from '@/components/business/BusinessOverview';
+import BusinessOverview, { INFRA_NO_READING, MONEY_NO_READING, OverviewReadings } from '@/components/business/BusinessOverview';
 import BusinessPortfolio from '@/components/business/BusinessPortfolio';
 import BusinessOpportunities from '@/components/business/BusinessOpportunities';
 import BusinessSheet from '@/components/business/BusinessSheet';
@@ -18,6 +18,22 @@ import { useHideMoney } from '@/hooks/useHideMoney';
 import { buildSectionRead, isReadable } from '@/lib/readState';
 import { DEFAULT_BUSINESS_TAB, clientsOutsidePortfolio, isBusinessEmpty, resolveBusinessTab } from '@/lib/business';
 import { fortalezaDateKey } from '@/lib/dates';
+
+// Orientação para quem consulta, conforme as seções Midas e Argos do guia do Mission Control.
+function SourceGuide({ money = false }) {
+  return (
+    <PraxisEmptyState compact icon={money ? Wallet : Server} title="Sem leitura"
+      description={money ? MONEY_NO_READING : INFRA_NO_READING}
+      action={<details className="w-full rounded-xl border border-border px-3 text-left">
+        <summary className="min-h-11 cursor-pointer content-center text-center text-sm font-medium">Ver como os dados chegam</summary>
+        <p className="pb-3 text-sm leading-relaxed text-stone-300">
+          {money
+            ? 'O Midas envia parcelas, custos e mensalidades quando confere o cadastro financeiro. Os valores aparecem aqui depois desse envio.'
+            : 'O Argos envia o estado dos serviços a cada checagem. Abra um monitor para ver o horário e o histórico das leituras.'}
+        </p>
+      </details>} />
+  );
+}
 
 function PanelSkeleton() {
   return (
@@ -75,9 +91,9 @@ export default function Negocios() {
 
   let content = null;
   if (tab === 'dinheiro') {
-    content = <BusinessMoneyTab hidden={hide.hidden} onOpenDeal={openDeal} noReading={<PraxisEmptyState compact icon={Wallet} title="Sem leitura" description={MONEY_NO_READING} actionLabel="Cadastrar negócio" onAction={() => newDeal()} />} />;
+    content = <BusinessMoneyTab hidden={hide.hidden} onOpenDeal={openDeal} noReading={<SourceGuide money />} />;
   } else if (tab === 'infra') {
-    content = <InfraTab onOpenDeal={openDeal} empty={(refresh) => <PraxisEmptyState compact icon={Server} title="Sem leitura" description={INFRA_NO_READING} actionLabel="Atualizar monitores" onAction={refresh} />} />;
+    content = <InfraTab onOpenDeal={openDeal} empty={<SourceGuide />} />;
   } else if (read.status === 'error') {
     content = <SectionLoadError what="os negócios" read={read} testId="negocios-erro" />;
   } else if (!readable) {
@@ -118,6 +134,7 @@ export default function Negocios() {
       <BusinessPortfolio
         overview={overview}
         otherClients={otherClients}
+        hidden={hide.hidden}
         onNew={() => newDeal()}
         archiveOpen={archiveOpen}
         onToggleArchive={() => setArchiveOpen((value) => !value)}
@@ -163,6 +180,9 @@ export default function Negocios() {
         className="rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
       >
         {content}
+        {tab === 'visao' && (!readable || empty) && <div className="mt-6">
+          <OverviewReadings hidden={hide.hidden} onGoTab={goTab} onOpenDeal={openDeal} />
+        </div>}
       </div>
 
       <BusinessSheet panel={panel} onPanel={setPanel} onClose={() => setPanel(null)} today={today} hidden={hide.hidden} />

@@ -1,3 +1,4 @@
+import { MonitorTrend, monitorReadingsQuery } from './InfraCharts';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PraxisEmptyState } from '@/components/layout/PraxisPage';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -28,14 +29,11 @@ import { DealTag, ImpactLine, StateBadge, StateDot, toneOf } from './InfraBits';
 const SHEET_CLASS =
   'w-full max-w-none overflow-y-auto border-white/10 bg-[#101319] px-4 pb-6 pt-6 sm:w-[min(680px,96vw)] sm:max-w-[680px] sm:px-7';
 const OUTLINE_PILL = cn('h-10 rounded-full border-white/10 px-4 text-xs font-medium text-stone-200 hover:border-white/20 hover:bg-white/[0.05]', PRESS);
-const HISTORY_LIMIT = 30;
+
 
 /** Últimas leituras: estado, resumo e quando. */
-function History({ monitorKey, now }) {
-  const query = useQuery({
-    queryKey: ['infra', 'readings', monitorKey],
-    queryFn: () => praxisApi.infra.monitors.readings(monitorKey, { limit: HISTORY_LIMIT }),
-  });
+function History({ card, now }) {
+  const query = useQuery(monitorReadingsQuery(card.key));
   const read = buildSectionRead([query]);
   let body;
   if (read.status === 'error') body = <SectionLoadError what="o histórico" read={read} testId="infra-historico-erro" />;
@@ -43,6 +41,8 @@ function History({ monitorKey, now }) {
   else if (!query.data.length) body = <PraxisEmptyState compact title="Nenhuma leitura ainda." actionLabel="Atualizar histórico" onAction={() => query.refetch()} />;
   else {
     body = (
+      <>
+      <MonitorTrend card={card} readings={query.data} now={now} withTable={false} />
       <ol className="space-y-3" data-testid="infra-historico">
         {query.data.map((reading) => (
           <li key={reading.checked_at} className="min-w-0 border-t border-white/[0.05] pt-3 first:border-t-0 first:pt-0">
@@ -55,10 +55,12 @@ function History({ monitorKey, now }) {
                 {readingStamp(reading.checked_at)} · {ageText(reading.checked_at, now)}
               </span>
             </p>
+            {Number.isFinite(reading.metrics?.latency_ms) && <p className="mt-1 text-xs text-muted-foreground">Latência de {reading.metrics.latency_ms.toLocaleString('pt-BR')} ms</p>}
             <p className="mt-1 text-[13px] leading-relaxed text-stone-300 [overflow-wrap:anywhere]">{reading.summary}</p>
           </li>
         ))}
       </ol>
+      </>
     );
   }
   return (
@@ -223,7 +225,7 @@ function MonitorPanel({ card, parent, now, onOpenDeal }) {
           {dependents ? <p className="text-sm text-stone-300">{dependents}</p> : null}
         </section>
         <LinkedDeals card={card} onOpenDeal={onOpenDeal} />
-        <History monitorKey={card.key} now={now} />
+        <History card={card} now={now} />
       </div>
     </>
   );

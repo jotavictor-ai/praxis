@@ -8,6 +8,16 @@
  */
 export const changelog = [
   {
+    id: '2026-12-praxis-negocios-visual',
+    date: '2026-12-06',
+    title: 'Gráficos nas cinco abas de Negócios',
+    items: [
+      'Veja os negócios por estágio, as mensalidades por cliente e há quanto tempo cada oportunidade está parada.',
+      'Compare seis meses de recebimentos e custos e veja quanto sobra por negócio.',
+      'Acompanhe os monitores por estado e consulte as leituras que o Argos enviou.',
+    ],
+  },
+  {
     id: '2026-12-praxis-tipografia',
     date: '2026-12-06',
     title: 'Letra nova na Praxis',

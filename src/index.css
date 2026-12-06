@@ -71,6 +71,16 @@
     --chart-3: 200 80% 60%;
     --chart-4: 40 90% 60%;
     --chart-5: 330 80% 60%;
+    /* Negócios: o mesmo estágio tem a mesma cor no funil, nas listas e no detalhe. */
+    --stage-potencial: 210 32% 72%;
+    --stage-prospeccao: var(--chart-3);
+    --stage-negociacao: var(--chart-1);
+    --stage-piloto: 155 33% 68%;
+    --stage-implantacao: var(--chart-4);
+    --stage-operacao: 160 52% 56%;
+    --stage-pausado: 225 8% 69%;
+    --stage-encerrado: 218 7% 60%;
+    --stage-perdido: 335 14% 64%;
     --gold: 38 85% 52%;
     --radius: 0.75rem;
     --sidebar-background: 240 7% 8%;

@@ -1,7 +1,7 @@
 import React from 'react';
 import { PraxisEmptyState } from '@/components/layout/PraxisPage';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, ChevronRight } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronRight } from 'lucide-react';
 import {
   actorLabel,
   categoryLabel,
@@ -10,7 +10,9 @@ import {
   formatDueDate,
   isFollowupOverdue,
   stageLabel,
+  stageTransition,
 } from '@/lib/business';
+import { stageColor } from '@/lib/businessStageColors';
 import { cn } from '@/lib/utils';
 
 export const ROW_SURFACE =
@@ -19,18 +21,31 @@ export const FOCUS_RING =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-domain-gold/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 export const PRESS = 'transition-transform duration-150 ease-out active:scale-[0.99] motion-reduce:transform-none';
 
-/** Estágio como texto calmo; arquivo em tom mais apagado. */
-export function StageTag({ stage, className }) {
-  const archived = stage === 'encerrado' || stage === 'perdido';
+export function StageLabel({ stage }) {
   return (
-    <span
-      className={cn(
-        'inline-flex h-6 shrink-0 items-center rounded-full border px-2 text-[11px] font-medium',
-        archived ? 'border-white/[0.06] text-muted-foreground/70' : 'border-white/10 bg-white/[0.03] text-stone-200',
-        className,
-      )}
-    >
+    <span className="inline-flex items-center gap-1.5" style={{ color: stageColor(stage) }}>
+      <span aria-hidden className="size-2 shrink-0 rounded-full bg-current" />
       {stageLabel(stage)}
+    </span>
+  );
+}
+
+export function StageChange({ change }) {
+  return <><StageLabel stage={change.from} />{' → '}<StageLabel stage={change.to} /></>;
+}
+
+export function StageTag({ stage, className }) {
+  return (
+    <span className={cn('inline-flex min-h-6 shrink-0 items-center rounded-full border border-white/10 bg-white/[0.02] px-2 text-[11px] font-medium', className)}>
+      <StageLabel stage={stage} />
+    </span>
+  );
+}
+
+export function ConfirmedMoney({ deal }) {
+  return Number(deal.money_confirmed) === 1 && (
+    <span className="inline-flex items-center gap-1 rounded-full border border-white/10 px-1.5 text-[10px] text-stone-300">
+      <Check className="size-3" aria-hidden /> Confirmado por Jota
     </span>
   );
 }
@@ -104,7 +119,7 @@ export function DealCard({ deal, onOpen }) {
 }
 
 /** Oportunidade: título, cliente, próximo passo, retorno e valor estimado (respeita ocultar). */
-export function OpportunityCard({ deal, today, hidden, onOpen, compact = false }) {
+export function OpportunityCard({ deal, today, hidden, onOpen, age, compact = false }) {
   const value = formatCents(deal.est_value_cents, hidden);
   const step = String(deal.next_step || '').trim();
   return (
@@ -118,19 +133,21 @@ export function OpportunityCard({ deal, today, hidden, onOpen, compact = false }
         PRESS,
         deal.followup_overdue && 'border-domain-gold/25',
       )}
+      style={{ borderInlineStart: `3px solid ${stageColor(deal.stage)}` }}
       data-testid="oportunidade-cartao"
     >
       <span className="praxis-card-title text-sm leading-snug text-stone-100 [overflow-wrap:anywhere] group-hover:text-white">
         {deal.title}
       </span>
       <span className="truncate text-xs text-muted-foreground">{deal.client?.name || 'Sem cliente'}</span>
+      {age && <span className="text-xs text-muted-foreground">{age.days === null ? 'Sem data de entrada' : age.days === 0 ? 'Entrou no estágio hoje' : `Há ${age.days} ${age.days === 1 ? 'dia' : 'dias'} no estágio`}</span>}
       {!compact && step ? (
         <span className="line-clamp-2 text-[13px] leading-snug text-stone-300 [text-wrap:pretty]">{step}</span>
       ) : null}
       {deal.next_step_due || value ? (
         <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-0.5">
           <DueLabel deal={deal} today={today} />
-          {value ? <span className="ml-auto text-xs tabular-nums text-stone-300">{value}</span> : null}
+          {value ? <span className="ml-auto inline-flex flex-wrap items-center justify-end gap-1.5 text-xs tabular-nums text-stone-300">{value}<ConfirmedMoney deal={deal} /></span> : null}
         </span>
       ) : null}
     </button>
@@ -175,6 +192,7 @@ export function BusinessTimeline({ events = [], today, actionLabel, onAction }) 
     <ol className="space-y-3" data-testid="linha-do-tempo">
       {events.map((event) => {
         const view = describeEvent(event);
+        const change = stageTransition(event);
         return (
           <li key={event.id} className="relative min-w-0 pl-4">
             <span aria-hidden className="absolute left-0 top-1.5 h-1.5 w-1.5 rounded-full bg-domain-gold/70" />
@@ -183,8 +201,8 @@ export function BusinessTimeline({ events = [], today, actionLabel, onAction }) 
               <span>{actorLabel(event.actor)}</span>
               <span className="rounded-full border border-white/10 px-1.5 text-[10px]">{view.label}</span>
             </p>
-            <p className="mt-0.5 text-[13px] leading-relaxed text-stone-200/90 [overflow-wrap:anywhere]">{view.text}</p>
-            {view.detail ? <p className="text-xs text-muted-foreground">{view.detail}</p> : null}
+            <p className="mt-0.5 text-[13px] leading-relaxed text-stone-200/90 [overflow-wrap:anywhere]">{change && !view.detail ? <StageChange change={change} /> : view.text}</p>
+            {view.detail ? <p className="text-xs text-muted-foreground">{change ? <StageChange change={change} /> : view.detail}</p> : null}
           </li>
         );
       })}

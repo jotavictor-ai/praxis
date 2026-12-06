@@ -5,7 +5,7 @@ import { useInfiniteQuery, useQueries } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
 import { SectionLoadError, SectionLoading } from '@/components/shared/SectionRead';
-import { actorLabel } from '@/lib/business';
+import { actorLabel, stageTransition } from '@/lib/business';
 import {
   ACTIVITY_ACTORS,
   ACTIVITY_NO_ACTOR,
@@ -22,7 +22,7 @@ import {
 } from '@/lib/businessActivity';
 import { buildSectionRead } from '@/lib/readState';
 import { cn } from '@/lib/utils';
-import { FOCUS_RING } from '../BusinessBits';
+import { StageChange, FOCUS_RING } from '../BusinessBits';
 import { useNow } from '../infra/InfraBits';
 
 const ALL = 'todos';
@@ -61,7 +61,7 @@ function useActivityAuthors() {
 function ActorFilter({ options, selected, onSelect }) {
   if (!options.length) return null;
   return (
-    <div data-testid="atividade-filtro">
+    <div data-testid="atividade-filtro" className="[&_[role=group]]:flex-wrap [&_[role=group]]:rounded-xl [&>div>div]:rounded-2xl">
       <PillTabs
         label="Filtrar por autor"
         className="w-fit"
@@ -78,6 +78,7 @@ function ActorFilter({ options, selected, onSelect }) {
 /** Uma gravação: quem, o resumo, o negócio ou cliente e quando. Tocar abre o registro. */
 function ActivityRow({ item, now, hidden, onOpenDeal, onOpenClient }) {
   const summary = activitySummary(item, hidden);
+  const change = stageTransition(item);
   const entity = activityEntity(item);
   const when = activityWhen(item.created_at, now) ?? '';
   const open = entity.kind === 'deal'
@@ -105,7 +106,7 @@ function ActivityRow({ item, now, hidden, onOpenDeal, onOpenClient }) {
           {when}
         </span>
         <span className="col-span-2 row-start-2 line-clamp-2 text-sm leading-snug text-stone-200 [overflow-wrap:anywhere] lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:line-clamp-1">
-          {summary.text}
+          {change ? <StageChange change={change} /> : summary.text}
         </span>
         <span
           className={cn(
