@@ -66,6 +66,11 @@ export function createCrmRouter({storage,now = () => new Date(),channel,onQueueC
   router.post('/campaigns/preview',send(req => campaigns.preview(req.body)));
   for (const action of ['enqueue','pause','resume','cancel']) {
     router.post('/campaigns/:id/'+action,send(async req => {
+      // Aprovação por campanha: envio real só começa ou volta com a sessão do João aberta, nunca por chave de agente.
+      if (['enqueue','resume'].includes(action) && req.praxisAuth.type === 'api_key') {
+        const current = await campaigns.get(req.params.id);
+        if (current?.mode === 'real') throw new BusinessError(403,'real_needs_session','Só o João, com a sessão aberta, inicia ou retoma um envio real.');
+      }
       const result = action === 'enqueue' ? await campaigns.enqueue(req.params.id,req.body) : await campaigns.control(req.params.id,action);
       onQueueChange();
       return result;

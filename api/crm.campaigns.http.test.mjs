@@ -117,3 +117,34 @@ for (const kind of ['sqlite','firestore']) {
     assert.equal((await as('legacy',() => storage.tasks.list())).length,2);
   });
 }
+
+// Aprovação do João por campanha: com o canal real ligado, agente com chave da API cria rascunho e vê a
+// prévia, mas só uma sessão (o João na tela) coloca um envio real na fila ou o retoma.
+test('envio real: agente com chave não inicia nem retoma campanha real; a sessão do João inicia',async t => {
+  const env = {PRAXIS_CRM_SEND_MODE:'real',PRAXIS_CRM_UAZAPI_URL:'http://127.0.0.1:19398',PRAXIS_CRM_UAZAPI_TOKEN:'apenas-no-teste'};
+  let sent = 0;
+  const channel = createChannel({env,sendReal:async () => { sent++; return {status:'enviado',code:'http_200',external_id:'x'}; }});
+  const {call,agent,session} = await crmHttp('sqlite',t,{channel});
+  const a = await call('POST','/accounts',{name:'Conta real',in_portfolio:1},undefined,201);
+  await call('POST','/accounts/'+a.id+'/contacts',{name:'Contato',phone:phone(7)},undefined,201);
+  const c = await call('POST','/campaigns',{...draft,mode:'real'},agent('ana'),201);
+  const preview = await call('POST','/campaigns/preview',{id:c.id,revision:c.revision},agent('ana'));
+  const receipt = {revision:c.revision,preview_token:preview.preview_token};
+  const denied = await call('POST','/campaigns/'+c.id+'/enqueue',receipt,agent('ana'),403);
+  assert.equal(denied.error,'real_needs_session');
+  assert.equal((await call('GET','/campaigns/'+c.id)).status,'rascunho');
+  await call('POST','/campaigns/'+c.id+'/enqueue',receipt,session);
+  assert.notEqual((await call('GET','/campaigns/'+c.id)).status,'rascunho');
+  await call('POST','/campaigns/'+c.id+'/pause',{},session);
+  await call('POST','/campaigns/'+c.id+'/resume',{},agent('ana'),403);
+  assert.equal((await call('GET','/campaigns/'+c.id)).status,'pausada');
+  assert.equal(sent,0,'o teste não envia nada: só prova a trava');
+});
+
+test('campanha simulada continua liberada para agente com chave',async t => {
+  const {call,agent,session,account,prepare} = await setup('sqlite',t);
+  await account(3);
+  const {path,receipt} = await prepare();
+  await call('POST',path+'/enqueue',receipt,agent('ana'));
+  assert.ok(session);
+});
