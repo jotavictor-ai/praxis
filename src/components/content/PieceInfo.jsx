@@ -19,22 +19,35 @@ function Data({ label, value }) {
     <dd className="mt-1 break-words text-sm font-medium tabular-nums">{value}</dd></div>;
 }
 function Section({ title, children }) {
-  return <section className="space-y-2 border-t border-border pt-4">
-    <h3 className="praxis-card-title text-base">{title}</h3>{children}
+  return <section className="space-y-3 rounded-2xl border border-border/70 bg-card/55 p-4">
+    <h3 className="praxis-card-title text-base text-foreground">{title}</h3>{children}
   </section>;
 }
 
 export default function PieceInfo({ card, children }) {
+  const stageNumber = Object.keys(STAGES).indexOf(card.stage) + 1;
   return <div className="space-y-5">
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-1 text-sm font-medium">
-        <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: stageColor(card.stage) }}/>{STAGES[card.stage]}
-      </span>
-      {card.approved && <span className="text-sm text-muted-foreground">Aprovada para produção</span>}
+    <div className="space-y-4 rounded-2xl border border-primary/20 bg-primary/[0.06] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="praxis-kicker-row text-primary">Etapa atual</p>
+          <p className="praxis-card-title mt-1 flex items-center gap-2 text-xl">
+            <span aria-hidden className="size-2.5 rounded-full" style={{ backgroundColor: stageColor(card.stage) }}/>{STAGES[card.stage]}
+          </p>
+        </div>
+        <p className="text-xs font-medium tabular-nums text-muted-foreground">{stageNumber} de 7</p>
+      </div>
+      <div role="progressbar" aria-label="Avanço da peça" aria-valuemin={0} aria-valuemax={7} aria-valuenow={stageNumber}
+        className="grid grid-cols-7 gap-1.5">
+        {Object.keys(STAGES).map((stage, index) => <span key={stage} aria-hidden
+          className={index < stageNumber ? 'h-1.5 rounded-full bg-primary' : 'h-1.5 rounded-full bg-border'}/>)}
+      </div>
+      {card.approved && <p className="text-sm text-foreground">Aprovada para produção</p>}
     </div>
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
-      <Data label="Responsável" value={OWNERS[card.owner]}/><Data label="Data alvo" value={displayDate(card.target_date)}/>
-      <Data label="Origem" value={ORIGINS[card.origin]}/>
+    <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div className="rounded-xl border border-border/70 bg-card/55 p-3"><Data label="Responsável" value={OWNERS[card.owner]}/></div>
+      <div className="rounded-xl border border-border/70 bg-card/55 p-3"><Data label="Data alvo" value={displayDate(card.target_date)}/></div>
+      <div className="col-span-2 rounded-xl border border-border/70 bg-card/55 p-3 sm:col-span-1"><Data label="Origem" value={ORIGINS[card.origin]}/></div>
     </dl>
     {children}
     <Section title="Referência e roteiro">
