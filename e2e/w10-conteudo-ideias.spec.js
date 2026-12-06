@@ -70,7 +70,7 @@ for (const width of [390, 1440]) {
       }
       await page.goto('/conteudo?perfil=jotav.fit');
       await expect(page.getByRole('button', { name: selected })).toBeVisible();
-      await expect(page.getByText('Na etapa de aprovação', { exact: true })).toBeVisible({ timeout: 5000 });
+      await expect(page.getByText('Para aprovar', { exact: true })).toBeVisible({ timeout: 5000 });
       await shot(page, 'conteudo-quadro', width);
       const search = page.getByRole('searchbox', { name: 'Buscar peças' });
       await expect(search).toBeVisible({ timeout: 5000 });
