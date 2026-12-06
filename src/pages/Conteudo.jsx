@@ -1,21 +1,22 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowUpRight, Clapperboard, Plus, Search } from 'lucide-react';
+import { Clapperboard, Plus, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { praxisApi } from '@/api/praxisClient';
 import { Button } from '@/components/ui/button';
-import { PageHero, PraxisEmptyState, SectionHeading, StatTile } from '@/components/layout/PraxisPage';
+import { Input } from '@/components/ui/input';
+import { PageHero, PraxisEmptyState, SectionHeading } from '@/components/layout/PraxisPage';
 import { SectionRead } from '@/components/shared/SectionRead';
 import ContentBoard from '@/components/content/ContentBoard';
-import ContentPanel, { selectClass } from '@/components/content/ContentPanel';
+import ContentPanel, { Field, selectClass } from '@/components/content/ContentPanel';
 import PieceForm from '@/components/content/PieceForm';
 import PieceDetail from '@/components/content/PieceDetail';
+import { ContentPipeline, ContentStats, ContentWeek } from '@/components/content/ContentOverview';
 import { PROFILES, STAGES } from '@/lib/apiShared/contentVocabulary';
 import { buildSectionRead } from '@/lib/readState';
 import { ConteudoSkeleton } from '@/components/layout/PageSkeletons';
-import { Card, CardContent } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { contentOverview } from '@/lib/content';
 
 export default function Conteudo() {
   const [params, setParams] = useSearchParams();
@@ -45,48 +46,35 @@ export default function Conteudo() {
   });
   const start = list.data?.can_create ? () => { creation.reset(); setCreating(true); } : undefined;
   if (list.isPending) return <ConteudoSkeleton />;
-  const cards = list.data?.cards || [];
-  const approvalCards = cards.filter(card => card.stage === 'aprovacao');
-  const visibleCards = search.trim()
+  const cards = list.data?.cards;
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Fortaleza', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const overview = cards && contentOverview(cards, today);
+  const visibleCards = search.trim() && cards
     ? cards.filter(card => card.title.toLocaleLowerCase('pt-BR').includes(search.trim().toLocaleLowerCase('pt-BR')))
-    : cards;
+    : cards || [];
+  function chooseStageFromHero(next) {
+    navigate({ etapa: next });
+    const board = document.getElementById('quadro-de-pecas');
+    board?.focus({ preventScroll: true });
+    board?.scrollIntoView({ block: 'start' });
+  }
   return <div className="praxis-page min-w-0 space-y-6">
-    <PageHero kicker="Fluxo editorial" kickerIcon={Clapperboard} title="Conteúdo" description="Da ideia ao resultado, cada peça no seu lugar."
+    <PageHero kicker="Estúdio editorial" kickerIcon={Clapperboard} title="Conteúdo"
       action={start && <Button className="min-h-11 rounded-full px-4 transition-transform motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none" onClick={start}><Plus aria-hidden/>Nova peça</Button>}>
-      {list.data && <div className="mt-5 grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-        <StatTile emphasis="hero" className="border-primary/25 bg-primary/[0.06] lg:col-span-1" label="Na etapa de aprovação" value={approvalCards.length} period="Peças nessa etapa" />
-        <Card className="col-span-2 min-w-0 border-border/80 bg-background/35 shadow-none lg:col-span-1">
-          <CardContent className="flex h-full min-w-0 flex-col justify-between gap-3 p-4 sm:p-5">
-            <p className="praxis-kicker-row text-primary">Peça em aprovação</p>
-            {approvalCards.length ? <>
-              <p className="praxis-card-title line-clamp-2 break-words text-lg leading-snug sm:text-xl">{approvalCards[0].title}</p>
-              <Button variant="outline" className="min-h-11 w-fit rounded-full" onClick={() => navigate({ peca: approvalCards[0].id })}>
-                Abrir peça<ArrowUpRight className="ml-1 size-4" aria-hidden/>
-              </Button>
-            </> : <p className="text-sm text-muted-foreground">Nenhuma peça nesta etapa.</p>}
-          </CardContent>
-        </Card>
-        <div className="col-span-2 flex flex-wrap gap-x-5 gap-y-2 border-t border-border/70 pt-3 text-xs text-muted-foreground">
-          <span><strong className="mr-1 font-display text-base text-foreground tabular-nums">{cards.length}</strong> peças no quadro</span>
-          <span><strong className="mr-1 font-display text-base text-foreground tabular-nums">{cards.filter(card => ['publicado', 'medido'].includes(card.stage)).length}</strong> publicadas ou medidas</span>
-        </div>
-      </div>}
+      {cards?.length > 0 && <><ContentPipeline cards={cards} stage={stage} chooseStage={chooseStageFromHero}/>
+        <ContentStats overview={overview}/></>}
     </PageHero>
-    <section aria-label="Quadro de peças" className="min-w-0 space-y-4">
-      <SectionHeading title="Quadro de peças" />
-      <div className="grid grid-cols-[minmax(0,1fr)_9.5rem] gap-2 md:grid-cols-[minmax(0,1fr)_10rem_10rem]">
-        <div className="relative min-w-0">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden/>
-          <Input type="search" aria-label="Buscar peças" placeholder="Buscar peças" value={search} onChange={event => setSearch(event.target.value)}
-            className="h-11 rounded-xl border-border bg-card pl-10 text-base sm:text-sm" />
-        </div>
-        <select aria-label="Filtrar por perfil" className={selectClass} value={profile} onChange={e => navigate({ perfil: e.target.value })}>
+    {cards?.length > 0 && <ContentWeek week={overview.week} open={id => navigate({ peca: id })}/>}
+    <section id="quadro-de-pecas" tabIndex={-1} aria-label="Quadro de peças" className="min-w-0 space-y-4 focus:outline-none">
+      <SectionHeading title="Quadro de peças" trailing={<div className="flex flex-wrap gap-3">
+        <Field label="Buscar peças"><Input type="search" placeholder="Buscar peças" value={search} onChange={event => setSearch(event.target.value)} className="h-11 rounded-xl border-border bg-card text-base sm:text-sm"/></Field>
+        <Field label="Filtrar por perfil"><select className={selectClass} value={profile} onChange={e => navigate({ perfil: e.target.value })}>
           <option value="">Todos os perfis</option>{PROFILES.map(p => <option key={p} value={p}>@{p}</option>)}
-        </select>
-        <select aria-label="Filtrar por etapa" className={selectClass + ' hidden md:block'} value={stage} onChange={e => navigate({ etapa: e.target.value })}>
+        </select></Field>
+        <Field label="Filtrar por etapa" className="hidden md:grid"><select className={selectClass} value={stage} onChange={e => navigate({ etapa: e.target.value })}>
           <option value="">Todas as etapas</option>{Object.entries(STAGES).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-        </select>
-      </div>
+        </select></Field>
+      </div>}/>
       <SectionRead read={buildSectionRead([list])} what="o quadro de conteúdo">
         {list.data && search.trim() && visibleCards.length === 0 ? <PraxisEmptyState compact icon={Search} title="Nenhuma peça para esta busca"
           description="Tente outro título para encontrar a peça." actionLabel="Limpar busca" onAction={() => setSearch('')}/>
