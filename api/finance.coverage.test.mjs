@@ -258,9 +258,20 @@ test('Pluggy: carga só de saldo (como o Midas manda hoje) não registra extrato
   assert.equal(cov.accounts.find((a) => a.account_id === 'acc-inter').status, 'none');
 });
 
-test('Pluggy: carga com statement registra a janela da conta; repetir não duplica', async (t) => {
+test('Pluggy: statement sem lista explícita de transações aceita o saldo sem declarar cobertura', async (t) => {
   const { db, server } = await mountFinance(t);
   const body = pluggyBody({ statement: { from: '2026-10-15', to: TODAY } });
+  const result = await requestJson(server.base, '/api/finance/ingest/pluggy', { method: 'POST', body });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.applied[0].statement_accounts, []);
+  assert.deepEqual(windows(db), []);
+  const balance = db.prepare("SELECT amount FROM finance_balances WHERE source = 'pluggy' AND account_id = 'acc-inter' ORDER BY created_at DESC LIMIT 1").get();
+  assert.equal(balance.amount, 10);
+});
+
+test('Pluggy: carga com statement registra a janela da conta; repetir não duplica', async (t) => {
+  const { db, server } = await mountFinance(t);
+  const body = { ...pluggyBody({ statement: { from: '2026-10-15', to: TODAY } }), transactions: [] };
   const first = await requestJson(server.base, '/api/finance/ingest/pluggy', { method: 'POST', body });
   assert.ok(first.applied[0].statement_accounts.includes('acc-inter'));
   await requestJson(server.base, '/api/finance/ingest/pluggy', { method: 'POST', body });
@@ -290,10 +301,10 @@ test('Pluggy: o extrato cobre também o cartão achado pelo final, mesmo com out
   const { db, server } = await mountFinance(t);
   // cartão criado por outra origem: a instituição gravada é o nome do produto, não o banco
   createAccount(db, { id: 'acc-gold', name: 'GOLD', institution: 'gold', kind: 'credit', mask: '7788' });
-  const body = pluggyBody({
+  const body = { ...pluggyBody({
     statement: { from: '2026-10-15', to: TODAY },
     card: { last4: '7788', brand: 'MASTERCARD', used: 100, limit: 1000, available: 900, bill: null },
-  });
+  }), transactions: [] };
   const result = await requestJson(server.base, '/api/finance/ingest/pluggy', { method: 'POST', body });
   assert.ok(result.applied[0].statement_accounts.includes('acc-inter'));
   assert.ok(result.applied[0].statement_accounts.includes('acc-gold'));

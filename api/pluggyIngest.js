@@ -166,18 +166,15 @@ export function parsePluggyPayload(body) {
   pendingInstitutions.forEach((inst, i) => {
     if (!PLUGGY_INSTITUTIONS.includes(inst)) throw invalid(`pending_institutions[${i}]`, `use ${PLUGGY_INSTITUTIONS.join(', ')}`);
   });
-  if (pendingInstitutions.length && !Array.isArray(body.pending_transactions)) {
-    throw invalid('pending_transactions', 'lista obrigatória para leitura completa de pendências');
-  }
-  if (institutions.some((item) => item.statement) && !Array.isArray(body.transactions)) {
-    throw invalid('transactions', 'lista obrigatória para cobertura de extrato');
-  }
+  const transactions = parseTransactions(body.transactions);
+  const pendingTransactions = parseTransactions(body.pending_transactions, 'pending_transactions');
+  // Lista ausente permite atualizar o retrato bancário, mas não atesta extrato vazio nem limpa pendências.
   return {
     fetched_at: fetchedAt,
-    institutions,
-    transactions: parseTransactions(body.transactions),
-    pending_transactions: parseTransactions(body.pending_transactions, 'pending_transactions'),
-    pending_institutions: [...new Set(pendingInstitutions)],
+    institutions: body.transactions == null ? institutions.map(item => ({ ...item, statement: null })) : institutions,
+    transactions,
+    pending_transactions: pendingTransactions,
+    pending_institutions: body.pending_transactions == null ? [] : [...new Set(pendingInstitutions)],
   };
 }
 

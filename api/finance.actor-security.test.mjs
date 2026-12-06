@@ -66,7 +66,7 @@ test('chave de agente não apaga orçamentos com limites nulos em lote', async t
   assert.deepEqual((await current.json()).map(({ category, monthly_limit }) => [category, monthly_limit]), [['Lazer', 100], ['Transporte', 200]]);
 });
 
-test('ingest recusa lista de pendências omitida e cobertura sem extrato declarado', async t => {
+test('ingest sem listas explícitas não declara cobertura nem troca pendências', async t => {
   const key = 'finance-format-key';
   const api = await startSandboxApi({ apiKey: key, password: 'finance-format-pass', prefix: 'praxis-finance-format-' });
   t.after(api.stop);
@@ -74,6 +74,25 @@ test('ingest recusa lista de pendências omitida e cobertura sem extrato declara
   const headers = { 'content-type': 'application/json', authorization: `Bearer ${key}`, 'x-praxis-actor': 'midas' };
   const institution = { institution: 'inter', updated_at: '2026-11-14T12:00:00Z', status: 'UPDATED' };
   const call = body => fetch(endpoint, { method: 'POST', headers, body: JSON.stringify(body) });
-  assert.equal((await call({ source: 'pluggy', institutions: [institution], pending_institutions: ['inter'] })).status, 400);
-  assert.equal((await call({ source: 'pluggy', institutions: [{ ...institution, statement: { from: '2026-11-01', to: '2026-11-14' } }] })).status, 400);
+  const pending = await call({ source: 'pluggy', institutions: [institution], pending_institutions: ['inter'] });
+  assert.equal(pending.status, 200);
+  assert.deepEqual((await pending.json()).pending.institutions, []);
+  const statement = await call({ source: 'pluggy', institutions: [{ ...institution, statement: { from: '2026-11-01', to: '2026-11-14' } }] });
+  assert.equal(statement.status, 200);
+  assert.deepEqual((await statement.json()).applied[0].statement_accounts, []);
+});
+
+test('Midas pode enviar retrato parcial sem declarar cobertura nem substituir pendências', async t => {
+  const key = 'finance-partial-midas-key';
+  const api = await startSandboxApi({ apiKey: key, password: 'finance-partial-pass', prefix: 'praxis-finance-partial-' });
+  t.after(api.stop);
+  const institution = { institution: 'inter', updated_at: '2026-11-14T12:00:00Z', status: 'UPDATED',
+    bank: { balance: 50, reserved: [] }, statement: { from: '2026-11-01', to: '2026-11-14' } };
+  const response = await fetch(`${api.base}/api/finance/ingest/pluggy`, { method: 'POST', headers: {
+    'content-type': 'application/json', authorization: `Bearer ${key}`, 'x-praxis-actor': 'midas',
+  }, body: JSON.stringify({ source: 'pluggy', institutions: [institution], pending_institutions: ['inter'] }) });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.deepEqual(body.applied[0].statement_accounts, []);
+  assert.deepEqual(body.pending.institutions, []);
 });
