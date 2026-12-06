@@ -423,6 +423,14 @@ export const praxisApi = {
   },
 
   // Weekly reviews
+  review: {
+    summary: (period, date, source) => {
+      const params = new URLSearchParams({ period, date });
+      if (source) params.set('source', source);
+      return request('/api/review/summary?' + params);
+    },
+  },
+
   weeklyReviews: {
     list: (limit = 12) => request(`/api/weekly-reviews?limit=${limit}`),
     current: (date) => request(`/api/weekly-reviews/current${date ? '?date=' + date : ''}`),
