@@ -107,7 +107,15 @@ Os caminhos abaixo usam o prefixo `/api/crm`. A sessão ou chave autoriza leitur
 
 O retorno normal cria uma tarefa **Responder** para hoje, ligada à conta pela descrição e pelo evento. Uma próxima ação existente é preservada. Pedidos com as palavras inteiras *parar*, *sair*, *pare*, *não quero* ou *descadastrar* bloqueiam o telefone nas contas correspondentes, sem criar tarefa. A comparação ignora caixa e acentos. Sem conta correspondente, o recibo fica como `sem_conta`. Para um telefone compartilhado, a resposta fica com a conta do último disparo anterior à resposta ou, na ausência dele, com o contato principal disponível na ordenação. A Praxis expõe o receptor. O encaminhamento de mensagens depende da configuração externa do WhatsApp Control.
 
-### Ativação do envio real, só com a palavra do João
+### Estado do envio real (ativado em 06/12/2026)
+
+- **O envio real está ligado em produção** (`server_mode: real`), por ordem do João, pelo WhatsApp de trabalho (instância `trabalho_rca` da Uazapi). As três variáveis `PRAXIS_CRM_*` estão no ambiente da `praxis-api` (`forja-api.env`, permissão 600).
+- **Nenhuma campanha para clientes sai sem a aprovação do João da campanha específica.** Só a sessão dele (a tela, com a prévia na tela) coloca um envio real na fila ou o retoma: chave de agente recebe 403 `real_needs_session`. Rascunho e prévia continuam liberados para os agentes.
+- **Proteções que continuam valendo:** prévia por cliente, ritmo sorteado de 1 a 2 s, janela de segunda a sábado das 8h às 18h (horário de Fortaleza), teto de 200 por dia somando as campanhas e uma campanha por vez.
+- **Validação feita:** um único envio de teste, fora de campanha, para o número do próprio João (o dono da instância pessoal dele), pelo mesmo adaptador de produção. Resposta `enviado`, `http_200`, e a mensagem chegou.
+- **Para voltar à simulação:** apague as três linhas `PRAXIS_CRM_*` de `forja-api.env` e reinicie a `praxis-api`.
+
+### Ativação do envio real (histórico do roteiro)
 
 1. João confere a campanha pequena e sua prévia na tela. A decisão de ativar é dele.
 2. Só após a autorização, o responsável configura **no ambiente do servidor** `PRAXIS_CRM_SEND_MODE=real` e o par `PRAXIS_CRM_UAZAPI_URL`, `PRAXIS_CRM_UAZAPI_TOKEN` do canal de trabalho. As duas travas precisam estar abertas. Modo real com a trava fechada devolve 409 e “Envio real travado nesta versão.”
