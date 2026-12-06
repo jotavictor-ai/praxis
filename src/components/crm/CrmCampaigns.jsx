@@ -38,7 +38,11 @@ function CampaignDetail({id,back,edit,openAccount}) {
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="praxis-title min-w-0 break-words text-xl font-semibold sm:text-2xl">{c.name}</h2><StateTag status={c.status}/></div>
         <div className="flex flex-wrap justify-between gap-2 text-sm"><span>{c.mode === 'simulado' ? 'Progresso da simulação' : 'Progresso dos envios'}</span><strong className="tabular-nums">{done} de {c.total}</strong></div>
         <progress aria-label="Progresso da campanha" className="block h-2 w-full overflow-hidden rounded-full bg-muted accent-primary [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-primary" value={done} max={c.total || 1}/>
-        {message && <p className="flex items-center gap-2 text-sm" aria-live="polite"><Clock3 aria-hidden className="size-4 shrink-0 text-primary"/>{message}</p>}
+        {c.status === 'incerta' ? <div data-testid="crm-uncertain-stop" role="status" className="flex items-start gap-2.5 rounded-xl border border-amber-400/25 bg-amber-400/[0.06] p-3 text-sm">
+          <LockKeyhole aria-hidden className="mt-0.5 size-4 shrink-0 text-amber-200"/>
+          <div><strong className="font-semibold text-amber-100">Resultado incerto: a fila está travada.</strong>
+            <p className="mt-1 text-muted-foreground">Confira no canal se a mensagem saiu antes de confirmar. Reenfileirar sem essa conferência pode causar envio duplicado.</p></div>
+        </div> : message && <p className="flex items-center gap-2 text-sm" aria-live="polite"><Clock3 aria-hidden className="size-4 shrink-0 text-primary"/>{message}</p>}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <StatTile label="Envios hoje" value={c.sent_today+'/'+c.daily_limit}/>
           <StatTile label="Janela de envio" value={c.window_open ? 'Aberta' : 'Fechada'}/>
@@ -48,7 +52,7 @@ function CampaignDetail({id,back,edit,openAccount}) {
         <p className="text-xs tabular-nums text-muted-foreground">Em andamento {c.counts.enviando} · Enviados {c.counts.enviado} · Incertos {c.counts.incerto} · Falhas {c.counts.falhou} · Pulados {c.counts.pulado}</p>
         <div className="flex flex-wrap gap-2">
           {c.status === 'rascunho' && <SmallButton onClick={() => edit(c)}>Editar rascunho</SmallButton>}
-          {Object.keys(actionLabels).filter(type => type === 'resume' ? c.status === 'pausada' : type === 'pause' ? active(c) : !['cancelada','concluida'].includes(c.status)).map(type =>
+          {Object.keys(actionLabels).filter(type => type === 'resume' ? c.status === 'pausada' : type === 'pause' ? active(c) : ['rascunho','rodando','na_fila','pausada'].includes(c.status)).map(type =>
             <SmallButton key={type} disabled={mutation.isPending} onClick={() => setAction(type)}>{actionLabels[type]}</SmallButton>)}</div>
         {mutation.error && <p role="alert" className="text-sm text-amber-200">{apiError(mutation.error)}</p>}
       </div>

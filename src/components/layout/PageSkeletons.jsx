@@ -158,8 +158,25 @@ export function HistorySkeleton() {
 /** CRM: hero com indicadores, abas, busca e linhas da carteira. */
 export function CrmSkeleton() {
   return <SkeletonPage testId="crm-skeleton">
-    <HeroSkeleton tiles={5} tileCols="grid-cols-2 sm:grid-cols-3 xl:grid-cols-5" actions />
+    <section className="praxis-page-hero space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Bone className="h-9 w-32 rounded-lg" />
+        <Bone className="h-11 w-36 rounded-full" />
+      </div>
+      <Bone className="h-4 w-full max-w-md rounded-md" />
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div data-testid="crm-skeleton-hero" className="col-span-2"><Bone className="h-36 w-full rounded-2xl" /></div>
+        <Bone className="h-20 rounded-xl" />
+        <Bone className="h-20 rounded-xl" />
+      </div>
+      <Bone className="h-4 w-full max-w-lg rounded-md" />
+    </section>
     <Bone className="h-11 w-full max-w-lg rounded-full" />
+    <Bone className="h-8 w-32 rounded-lg" />
+    <div className="grid gap-2 md:grid-cols-2">
+      <Bone className="h-20 rounded-2xl" />
+      <Bone className="h-20 rounded-2xl" />
+    </div>
     <Bone className="h-8 w-44 rounded-lg" />
     <Bone className="h-11 w-full rounded-lg" />
     <ListColumnSkeleton rows={4} />

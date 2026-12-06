@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { PageHero, StatTile } from '@/components/layout/PraxisPage';
 import PillTabs from '@/components/layout/PillTabs';
 import { Read, missingMonthNames, money, percent } from '@/components/crm/CrmBits';
-import { ClientList, Radar } from '@/components/crm/CrmLists';
+import { ClientList, Radar, TodayQueue } from '@/components/crm/CrmLists';
 import CrmGoals from '@/components/crm/CrmGoals';
 import CrmCampaigns from '@/components/crm/CrmCampaigns';
 import CrmSheet from '@/components/crm/CrmSheet';
@@ -51,7 +51,7 @@ export default function Crm() {
     }>{tab !== 'disparos' && <Summary query={summary}/>}</PageHero>
     <PillTabs label="Abas do CRM" items={tabs} value={tab} onChange={go} tabId={tabId} panelId="crm-painel"/>
     <section role="tabpanel" id="crm-painel" aria-labelledby={tabId(tab)}>
-      {tab === 'clientes' && <ClientList open={open} newLead={newLead} summary={summary}/>}
+      {tab === 'clientes' && <div className="space-y-6"><TodayQueue open={open} newLead={newLead}/><ClientList open={open} newLead={newLead} summary={summary}/></div>}
       {tab === 'radar' && <Radar open={open} mark={account => setDialog({type:'acao',account})} goClients={() => go('clientes')}/>}
       {tab === 'metas' && <CrmGoals/>}
       {tab === 'disparos' && <CrmCampaigns id={params.get('campanha')} select={value => navigate({campanha:value,conta:null})} openAccount={open}/>}
