@@ -10,7 +10,7 @@ import { buildSectionRead } from '@/lib/readState';
 import PillTabs from '@/components/layout/PillTabs';
 import { format, subDays } from 'date-fns';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
-import { Timer, Flame, Smile, Zap, CalendarDays } from 'lucide-react';
+import { Timer, Flame, Smile, CalendarDays } from 'lucide-react';
 import { PageHero, PraxisEmptyState, StatGrid, StatTile } from '@/components/layout/PraxisPage';
 import YearHeatmap from '@/components/dashboard/YearHeatmap';
 import { HistorySkeleton } from '@/components/layout/PageSkeletons';
@@ -47,17 +47,31 @@ export default function History() {
     return format(d, 'yyyy-MM-dd');
   });
 
-  const { wellnessData, habitData, focusData, totalCompletedHabits } = buildHistorySeries({
+  const { wellnessData, habitData, focusData } = buildHistorySeries({
     dateRange, wellnessChecks, habitLogs, historyDays: yearMapQuery.data?.history_days, focusDays,
   });
-  const singleWellnessPoint = field => wellnessData.filter(day => day[field] != null).length === 1;
+  const wellnessDots = field => wellnessData.filter(day => day[field] != null).length <= 7
+    ? { r: 3, strokeWidth: 0 } : false;
 
-  const totalFocusMinutes = focusDays.reduce((sum, day) => sum + day.total_seconds, 0) / 60;
-  const totalSessions = focusDays.reduce((sum, day) => sum + day.sessions, 0);
+  const rangeDays = new Set(dateRange);
+  const historyDays = yearMapQuery.data?.history_days || [];
+  const recordedDays = new Set([
+    ...wellnessChecks.filter(check => check.mood != null || check.sleep_quality != null || check.productivity != null).map(check => check.date),
+    ...historyDays.filter(day => day.habits_done > 0 || day.focus_seconds > 0).map(day => day.date),
+    ...focusDays.filter(day => day.total_seconds > 0).map(day => day.date),
+  ]);
+  const daysWithRecords = dateRange.filter(day => recordedDays.has(day)).length;
+  const focusMinutesInRange = Math.round(focusDays.filter(day => rangeDays.has(day.date)).reduce((sum, day) => sum + day.total_seconds, 0) / 60);
+  const habitsDoneInRange = historyDays.filter(day => rangeDays.has(day.date)).reduce((sum, day) => sum + day.habits_done, 0);
+  const recordedDaysValue = yearMapQuery.isPending ? 'Carregando' : yearMapQuery.isError ? 'Indisponível'
+    : daysWithRecords ? `${daysWithRecords} de ${days}` : 'Sem registro';
   const bestHabitStreak = habitsQuery.data?.reduce((best, habit) => Math.max(best, habit.current_streak || 0), 0);
-  const showWellness = wellnessRead.status === 'loading' || wellnessRead.status === 'error' || wellnessChecks.some(check => check.mood != null || check.sleep_quality != null || check.productivity != null);
-  const showHabits = habitHistoryRead.status === 'loading' || habitHistoryRead.status === 'error' || yearMapQuery.data?.history_days?.some(day => day.habits_due > 0);
-  const showFocus = focusRead.status === 'loading' || focusRead.status === 'error' || focusDays.some(day => day.total_seconds > 0);
+  const hasWellness = wellnessData.some(day => day.mood != null || day.sleep != null || day.productivity != null);
+  const hasHabits = habitData.some(day => day.rate != null);
+  const hasFocus = focusDays.some(day => rangeDays.has(day.date) && day.total_seconds > 0);
+  const showWellness = wellnessRead.status !== 'ready' || hasWellness;
+  const showHabits = habitHistoryRead.status !== 'ready' || hasHabits;
+  const showFocus = focusRead.status !== 'ready' || hasFocus;
   const historyEmpty = [habitsRead, habitHistoryRead, focusRead, wellnessRead].every(read => read.status === 'ready')
     && wellnessChecks.length === 0
     && !habitLogs.some(log => log.completed)
@@ -73,8 +87,13 @@ export default function History() {
       <PageHero
         title="Histórico"
         action={!historyEmpty && <Button asChild variant="outline" className="rounded-full"><a href="#graficos">Ver gráficos</a></Button>}
-        description="Seus hábitos, foco e bem-estar ao longo do tempo."
-      />
+      >
+        <StatGrid className="grid-cols-1 sm:grid-cols-4">
+          <StatTile emphasis="hero" label="Dias com registros" value={recordedDaysValue} period={`Últimos ${days} dias`} />
+          <StatTile icon={Timer} label="Foco no período" value={focusMinutesInRange ? `${focusMinutesInRange} min` : 'Sem sessão'} className="hidden sm:block" />
+          <StatTile icon={Flame} label="Hábitos feitos" value={yearMapQuery.isError ? 'Indisponível' : habitsDoneInRange ? String(habitsDoneInRange) : 'Sem registro'} className="hidden sm:block" />
+        </StatGrid>
+      </PageHero>
 
       <YearHeatmap today={today} bestHabitStreak={bestHabitStreak} initialMode={searchParams.get('modo') === 'foco' ? 'focus' : 'habits'} />
 
@@ -82,27 +101,6 @@ export default function History() {
         title="Seu histórico começa com o primeiro registro"
         description="Conclua um hábito, registre uma sessão de foco ou faça um check-in hoje. Seus avanços aparecerão aqui com o tempo."
         action={<Button asChild shape="pill"><Link to="/">Registrar hoje</Link></Button>} /> : <>
-      <StatGrid className="mt-0 grid-cols-3 sm:grid-cols-3">
-        <StatTile
-          icon={Timer}
-          label="Tempo de foco total"
-          value={focusDaysQuery.data ? `${Math.round(totalFocusMinutes)} min` : '…'}
-          valueClassName="tabular-nums"
-        />
-        <StatTile
-          icon={Zap}
-          label="Sessões de foco"
-          value={focusDaysQuery.data ? String(totalSessions) : '…'}
-          valueClassName="tabular-nums"
-        />
-        <StatTile
-          icon={Flame}
-          label="Hábitos concluídos"
-          value={habitLogsQuery.data ? String(totalCompletedHabits) : '…'}
-          valueClassName="tabular-nums"
-        />
-      </StatGrid>
-
       <div id="graficos" className="scroll-mt-20">
         <PillTabs label="Período dos gráficos" value={range} onChange={setRange}
         className="w-fit" items={['7', '30', '90'].map(id => ({ id, label: `${id} dias` }))} />
@@ -110,7 +108,7 @@ export default function History() {
 
       {showWellness && <Card className="bg-card border-border">
         <CardHeader className="pb-2">
-          <CardTitle className="text-base flex items-center gap-2"><Smile className="w-4 h-4 text-chart-4" />Bem-estar</CardTitle>
+          <CardTitle role="heading" aria-level={2} className="text-base flex items-center gap-2"><Smile className="w-4 h-4 text-chart-4" />Bem-estar</CardTitle>
         </CardHeader>
         <CardContent>
           <SectionRead read={wellnessRead} what="o bem-estar">
@@ -121,9 +119,9 @@ export default function History() {
                   <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} interval="preserveStartEnd" />
                   <YAxis domain={[1, 5]} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} />
                   <Tooltip {...chartTooltipStyle} />
-                  <Line isAnimationActive={!reduceMotion} type="monotone" dataKey="mood" stroke="hsl(var(--primary))" name="Humor" strokeWidth={2} dot={singleWellnessPoint('mood')} connectNulls />
-                  <Line isAnimationActive={!reduceMotion} type="monotone" dataKey="sleep" stroke="hsl(var(--domain-sky))" name="Sono" strokeWidth={2} dot={singleWellnessPoint('sleep')} connectNulls />
-                  <Line isAnimationActive={!reduceMotion} type="monotone" dataKey="productivity" stroke="hsl(var(--domain-wellness))" name="Produtividade" strokeWidth={2} dot={singleWellnessPoint('productivity')} connectNulls />
+                  <Line isAnimationActive={!reduceMotion} type="monotone" dataKey="mood" stroke="hsl(var(--primary))" name="Humor" strokeWidth={2} dot={wellnessDots('mood')} connectNulls />
+                  <Line isAnimationActive={!reduceMotion} type="monotone" dataKey="sleep" stroke="hsl(var(--domain-sky))" name="Sono" strokeWidth={2} dot={wellnessDots('sleep')} connectNulls />
+                  <Line isAnimationActive={!reduceMotion} type="monotone" dataKey="productivity" stroke="hsl(var(--domain-wellness))" name="Produtividade" strokeWidth={2} dot={wellnessDots('productivity')} connectNulls />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -133,7 +131,7 @@ export default function History() {
 
       {showHabits && <Card className="bg-card border-border">
         <CardHeader className="pb-2">
-          <CardTitle className="text-base flex items-center gap-2"><Flame className="w-4 h-4 text-accent" />Taxa de Hábitos</CardTitle>
+          <CardTitle role="heading" aria-level={2} className="text-base flex items-center gap-2"><Flame className="w-4 h-4 text-accent" />Taxa de Hábitos</CardTitle>
         </CardHeader>
         <CardContent>
           <SectionRead read={habitHistoryRead} what="os hábitos">
@@ -154,7 +152,7 @@ export default function History() {
 
       {showFocus && <Card className="bg-card border-border">
         <CardHeader className="pb-2">
-          <CardTitle className="text-base flex items-center gap-2"><Timer className="w-4 h-4 text-primary" />Sessões de Foco</CardTitle>
+          <CardTitle role="heading" aria-level={2} className="text-base flex items-center gap-2"><Timer className="w-4 h-4 text-primary" />Sessões de Foco</CardTitle>
         </CardHeader>
         <CardContent>
           <SectionRead read={focusRead} what="as sessões de foco">

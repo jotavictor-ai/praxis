@@ -112,7 +112,7 @@ export default function HabitRowCard({
       ref={rowRef}
       data-done={done ? 'true' : 'false'}
       data-skipped={skipped ? 'true' : 'false'}
-      className="praxis-board-card relative grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-1 rounded-xl py-1.5 pl-1.5 pr-1.5 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:items-center sm:gap-x-2"
+      className="praxis-board-card relative grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-1 rounded-xl py-0.5 pl-1.5 pr-1.5 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:items-center sm:gap-x-2 sm:py-1.5"
     >
       <AreaRuler category={habit.category} done={done} />
       <div className="col-start-1 row-start-1 flex">
@@ -151,7 +151,7 @@ export default function HabitRowCard({
         )}
       </div>
 
-      <div className="col-start-2 row-start-1 min-w-0 py-2 pr-1">
+      <div className="col-start-2 row-start-1 min-w-0 py-1 pr-1 sm:py-2">
         <p
           className={cn(
             'break-words text-[15px] font-medium leading-snug [text-wrap:pretty]',
@@ -164,7 +164,7 @@ export default function HabitRowCard({
         >
           {title}
         </p>
-        <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-xs leading-none text-muted-foreground">
+        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-xs leading-none text-muted-foreground sm:mt-2">
           <TaskAreaChip category={habit.category} />
           {timeLabel ? (
             <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">

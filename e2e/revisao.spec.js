@@ -77,7 +77,7 @@ test('a revisão semanal sem foco mantém o vazio e permite salvar, reabrir e re
   await expect(balance.getByRole('button', { name: 'Criar 3 tarefas da semana' })).toBeVisible();
   await expect(balance.locator('dd').filter({ hasText: /^0\s*min$/ })).toHaveCount(0, { timeout: 2000 });
   await expect(balance.getByText(/ — /)).toHaveCount(0);
-  await page.getByRole('button', { name: 'Ir para a reflexão' }).click();
+  await page.getByTestId('review-hero-action').click();
   await page.getByLabel('O que foi bem?').fill('Fechei a leitura.');
   await page.getByRole('button', { name: 'Bom', exact: true }).click();
   await page.getByRole('button', { name: 'Salvar revisão' }).click();

@@ -7,12 +7,12 @@ import { praxisApi } from '@/api/praxisClient';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { ChevronLeft, ChevronRight, Save, Trash2, BarChart3, Wand2, ListChecks, History, CheckCircle2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Save, Trash2, BarChart3, Wand2, ListChecks, History, CheckCircle2, Flame, Timer } from 'lucide-react';
 import { format, addDays } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { pickWeeklyTaskTitles, taskDatesForNextWeek } from '@/lib/weeklyReviewTasks';
-import { PageHero, PraxisEmptyState, StatTile } from '@/components/layout/PraxisPage';
+import { PageHero, PraxisEmptyState, StatGrid, StatTile } from '@/components/layout/PraxisPage';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { tweenFast } from '@/lib/motion';
@@ -234,6 +234,11 @@ export default function WeeklyReview() {
   const v = auto?.victories;
   const sessionUnit = v?.focus_sessions === 1 ? 'sessão' : 'sessões';
   const priorities = (auto?.suggested_priorities || []).map(insightText);
+  const taskBlock = taskSummaryQuery.data?.blocks?.tasks?.current;
+  const habitValue = autoRead.status === 'error' ? 'Indisponível' : v?.habits_target
+    ? `${v.habits_done ?? 0}/${v.habits_target}` : 'Sem previsão';
+  const focusValue = autoRead.status === 'error' ? 'Indisponível' : v?.focus_minutes
+    ? `${v.focus_minutes} min` : v?.focus_sessions ? `${v.focus_sessions} ${sessionUnit}` : 'Sem sessão';
 
   return (
     <div className="praxis-page max-w-5xl">
@@ -257,18 +262,33 @@ export default function WeeklyReview() {
             </Button>
           </div>
         </div>
-        <SectionRead read={buildSectionRead([taskSummaryQuery])} what="as tarefas do período">
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <StatTile emphasis="hero" label="Tarefas concluídas" value={taskSummaryQuery.data?.blocks?.tasks?.current?.completed ?? 'Sem registro'} period={`${isWeek ? 'Semana' : 'Mês'} de ${periodLabel}`} />
+        <SectionRead read={buildSectionRead([taskSummaryQuery])} what="as tarefas do período" loading={(
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4" role="status" aria-label="Carregando resumo do período">
+            <Skeleton className="col-span-2 h-28 rounded-xl" />
+            <Skeleton className="h-28 rounded-xl" /><Skeleton className="h-28 rounded-xl" />
           </div>
+        )}>
+          <StatGrid>
+            <StatTile emphasis="hero" className="col-span-2" label="Tarefas concluídas" value={taskBlock?.completed ?? 'Sem registro'} period={`${isWeek ? 'Semana' : 'Mês'} de ${periodLabel}`} />
+            {isWeek ? <>
+              <div data-testid="review-hero-habits">{autoQuery.isPending ? <Skeleton className="h-full min-h-28 rounded-xl" />
+                : <StatTile icon={Flame} label="Hábitos" value={habitValue} />}</div>
+              <div data-testid="review-hero-focus">{autoQuery.isPending ? <Skeleton className="h-full min-h-28 rounded-xl" />
+                : <StatTile icon={Timer} label="Foco" value={focusValue} />}</div>
+            </> : <>
+              <div data-testid="review-hero-deferred"><StatTile label="Adiadas" value={taskBlock?.deferred ?? 'Sem registro'} /></div>
+              <div data-testid="review-hero-overdue"><StatTile label="Ainda atrasadas" value={taskBlock?.overdue ?? 'Sem registro'} /></div>
+            </>}
+          </StatGrid>
         </SectionRead>
+        {isWeek && <Button type="button" data-testid="review-hero-action" onClick={openReflection}
+          disabled={!canReadReflection} className={cn('mt-4 min-h-11 rounded-full px-5', PRESS)}>
+          {current?.review ? 'Abrir reflexão' : 'Escrever revisão'}
+        </Button>}
       </PageHero>
 
       <section id="revisao-periodo" role="tabpanel" aria-labelledby={tabId(period)} className="space-y-6">
-        <ReviewBlocks period={period} date={selected.start} previous={reviewRange(period, fortalezaAddDays(selected.start, -1))}
-          action={isWeek && canReadReflection ? (
-            <Button variant="ghost" size="sm" className="praxis-touch-target rounded-full" onClick={openReflection}>Ir para a reflexão</Button>
-          ) : undefined} />
+        <ReviewBlocks period={period} date={selected.start} previous={reviewRange(period, fortalezaAddDays(selected.start, -1))} />
       {isWeek && <>
       {/* Desktop: resumo, prioridades e reflexão na coluna larga; andamento e histórico no trilho. */}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
