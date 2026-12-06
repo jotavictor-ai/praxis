@@ -8,6 +8,16 @@
  */
 export const changelog = [
   {
+    id: '2026-12-praxis-crm',
+    date: '2026-12-06',
+    title: 'A carteira de clientes chegou à Praxis',
+    items: [
+      'O CRM reúne clientes, leads, contatos e próximos retornos.',
+      'O Radar mostra quem esfriou e o valor médio das compras dessas contas.',
+      'Em Metas, acompanhe quanto o setor realizou e quantas contas compraram no mês.',
+    ],
+  },
+  {
     id: '2026-12-praxis-push',
     date: '2026-12-06',
     title: 'Lembretes da Praxis no seu aparelho',

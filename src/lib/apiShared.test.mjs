@@ -15,6 +15,7 @@ const apiLib = join(here, '..', '..', 'api', 'lib');
 test('regras compartilhadas são cópia exata de api/lib', () => {
   const files = readdirSync(sharedDir).filter((f) => f.endsWith('.js'));
   assert.ok(files.length >= 4, 'esperava ao menos 4 regras compartilhadas');
+  assert.ok(files.includes('crmFreshness.js'), 'a regra do CRM precisa estar no front');
   for (const file of files) {
     const front = readFileSync(join(sharedDir, file), 'utf8');
     const api = readFileSync(join(apiLib, file), 'utf8');

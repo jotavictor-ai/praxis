@@ -52,12 +52,14 @@ export const PERMISSIONS = deepFreeze({
   },
   'money.ingest': { area: 'dinheiro', label: 'enviar o lote de dinheiro', actors: ['joao', 'midas'] },
   'money.allocations': { area: 'dinheiro', label: 'trocar o rateio de custo', actors: ['joao', 'midas'] },
+  'crm.write': { area: 'crm', label: 'editar contas e contatos', actors: OWNERS },
+  'crm.import': { area: 'crm', label: 'importar a carteira', actors: ['ana'] },
   'infra.ingest': { area: 'infra', label: 'enviar o lote de infra', actors: ['joao', 'argos'] },
   'infra.monitor': { area: 'infra', label: 'ajustar monitor (ativo, ordem e negócios)', actors: OWNERS },
 });
 
 const NAMES = { joao: 'João', ana: 'A.N.A.', alfred: 'Alfred', midas: 'Midas', argos: 'Argos', seneca: 'Sêneca', athena: 'Athena' };
-const AREAS = { negocios: 'negócios', dinheiro: 'dinheiro do negócio', infra: 'infra' };
+const AREAS = { negocios: 'negócios', dinheiro: 'dinheiro do negócio', infra: 'infra', crm: 'CRM' };
 
 function eventLabel(rule) {
   const kinds = rule.kinds === EVERY_KIND ? 'de qualquer tipo manual' : rule.kinds.join(' ou ');
@@ -66,7 +68,7 @@ function eventLabel(rule) {
 
 /** O que o autor pode gravar, por área (frases curtas, na ordem da matriz). */
 export function allowedFor(actor) {
-  const out = { negocios: [], dinheiro: [], infra: [] };
+  const out = { negocios: [], dinheiro: [], infra: [], crm: [] };
   for (const entry of Object.values(PERMISSIONS)) {
     const rule = entry.rules?.[actor];
     if (rule) out[entry.area].push(eventLabel(rule));

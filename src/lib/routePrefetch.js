@@ -13,6 +13,7 @@ export const routeLoaders = {
   '/compras': () => import('@/pages/Compras'),
   '/financas': () => import('@/pages/Financas'),
   '/frentes': () => import('@/pages/Projects'),
+  '/crm': () => import('@/pages/Crm'),
   '/negocios': () => import('@/pages/Negocios'),
   '/foco': () => import('@/pages/Focus'),
   '/metas': () => import('@/pages/Goals'),

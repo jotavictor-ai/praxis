@@ -81,6 +81,17 @@ export default function Negocios() {
     setSearchParams(next);
   };
 
+  const linkedClientId = searchParams.get('cliente');
+  const linkedPanel = linkedClientId ? { view: 'client', id: linkedClientId } : null;
+  const changePanel = (nextPanel) => {
+    setPanel(nextPanel);
+    if (linkedClientId) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('cliente');
+      setSearchParams(next, { replace: true });
+    }
+  };
+
   const openDeal = (deal) => setPanel({ view: 'deal', id: deal.id, title: deal.title });
   const openClient = (client) => setPanel({ view: 'client', id: client.id, title: client.name });
   const newClient = () => setPanel({ view: 'newClient' });
@@ -185,7 +196,7 @@ export default function Negocios() {
         </div>}
       </div>
 
-      <BusinessSheet panel={panel} onPanel={setPanel} onClose={() => setPanel(null)} today={today} hidden={hide.hidden} />
+      <BusinessSheet panel={panel || linkedPanel} onPanel={changePanel} onClose={() => changePanel(null)} today={today} hidden={hide.hidden} />
     </div>
   );
 }

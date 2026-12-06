@@ -14,6 +14,7 @@ import {
   Layers,
   Flame,
   Briefcase,
+  UsersRound,
   MessagesSquare,
 } from "lucide-react";
 
@@ -42,6 +43,7 @@ export const secondaryNavItems = [
   { path: "/jota-fit", label: "Jota Fit", icon: Dumbbell, external: JOTA_FIT_URL },
   { path: "/frentes", label: "Frentes", icon: Layers },
   { path: "/negocios", label: "Negócios", icon: Briefcase },
+  { path: "/crm", label: "CRM", icon: UsersRound },
   { path: "/ideias", label: "Ideias", icon: Lightbulb },
   { path: "/metas", label: "Metas", icon: Target },
   { path: "/financas", label: "Finanças", icon: Wallet },

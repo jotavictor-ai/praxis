@@ -1,0 +1,57 @@
+import React, { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { Radar as RadarIcon, Target, UserPlus, UsersRound } from 'lucide-react';
+import { praxisApi } from '@/api/praxisClient';
+import { Button } from '@/components/ui/button';
+import { PageHero, StatTile } from '@/components/layout/PraxisPage';
+import PillTabs from '@/components/layout/PillTabs';
+import { Read, missingMonthNames, money, percent } from '@/components/crm/CrmBits';
+import { ClientList, Radar } from '@/components/crm/CrmLists';
+import CrmGoals from '@/components/crm/CrmGoals';
+import CrmSheet from '@/components/crm/CrmSheet';
+import CrmDialog from '@/components/crm/CrmDialog';
+
+const tabs = [{id:'clientes',label:'Clientes',icon:UsersRound},{id:'radar',label:'Radar',icon:RadarIcon},{id:'metas',label:'Metas',icon:Target}];
+const tabId = id => 'aba-crm-'+id;
+function Summary({query:q}) {
+  const s = q.data;
+  return <Read query={q} what="o resumo da carteira">{s && <div className="mt-4 space-y-2">
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
+      <StatTile label="Contas na carteira" value={s.portfolio_count}/>
+      <StatTile label="Positivação do mês" value={percent(s.positivity.percent)}/>
+      <StatTile label="Esfriaram no Radar" value={s.cooled_count ?? 'Sem dado'}/>
+      <StatTile label="Valor em jogo" value={money(s.at_stake_cents)} valueClassName="break-words text-xl sm:text-2xl"/>
+      <div className="col-span-2 sm:col-span-1"><StatTile label="Ações vencidas" value={s.overdue_count}/></div>
+    </div>
+    {s.missing_months.length > 0 && <p className="text-xs text-muted-foreground">Os indicadores do Radar aguardam os dados de {missingMonthNames(s.missing_months)}.</p>}
+  </div>}</Read>;
+}
+export default function Crm() {
+  const summary = useQuery({queryKey:['crm','summary'],queryFn:praxisApi.crm.summary});
+  const [params,setParams] = useSearchParams(), [dialog,setDialog] = useState(null);
+  const selected = params.get('aba'), tab = tabs.some(t => t.id === selected) ? selected : 'clientes';
+  const id = params.get('conta');
+  function navigate(fields) {
+    setParams(old => {
+      const next = new URLSearchParams(old);
+      for (const [k,v] of Object.entries(fields)) { if (v) next.set(k,v); else next.delete(k); }
+      return next;
+    });
+  }
+  const open = value => navigate({conta:value}), go = value => navigate({aba:value,conta:null});
+  const newLead = () => setDialog({type:'novo'});
+  return <div className="praxis-page space-y-6">
+    <PageHero title="CRM" description="Sua carteira e seus leads, com quem esfriou e o que fazer hoje." action={
+      <Button onClick={newLead} className="praxis-touch-target min-h-11 rounded-full px-4"><UserPlus aria-hidden/>Novo lead</Button>
+    }><Summary query={summary}/></PageHero>
+    <PillTabs label="Abas do CRM" items={tabs} value={tab} onChange={go} tabId={tabId} panelId="crm-painel"/>
+    <section role="tabpanel" id="crm-painel" aria-labelledby={tabId(tab)}>
+      {tab === 'clientes' && <ClientList open={open} newLead={newLead} summary={summary}/>}
+      {tab === 'radar' && <Radar open={open} mark={account => setDialog({type:'acao',account})} goClients={() => go('clientes')}/>}
+      {tab === 'metas' && <CrmGoals/>}
+    </section>
+    {id && <CrmSheet key={id} id={id} close={() => open(null)} edit={setDialog}/>}
+    {dialog && <CrmDialog dialog={dialog} onClose={() => setDialog(null)} onCreated={open}/>}
+  </div>;
+}
