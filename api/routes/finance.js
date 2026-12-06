@@ -7,7 +7,7 @@ import { createFinanceLedgerService } from '../services/finance/ledger.js';
 import { createFinanceReadsService } from '../services/finance/reads.js';
 import { createFinanceIngestService } from '../services/finance/ingest.js';
 import { installFixedConfirmationRoutes } from '../finance.fixed-confirmation.candidate.mjs';
-import { seedFinanceIfEmpty, lastSync } from '../finance.js';
+import { lastSync } from '../finance.js';
 import { syncPierre } from '../pierreSync.js';
 
 function sendError(res, err) {
@@ -298,11 +298,6 @@ export function createFinanceRouter({ db, getLocalDateString, storage, now }) {
     if (!row) return res.status(404).json({ error: 'Not found' });
     res.json(row);
   }));
-
-  router.post('/seed', (req, res) => {
-    const result = seedFinanceIfEmpty(db, { force: Boolean(req.body?.force) });
-    res.json(result);
-  });
 
   // Midas manda o JSON normalizado do Pluggy de hora em hora
   router.post('/ingest/pluggy', asyncRoute(async (req, res) => {

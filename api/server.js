@@ -317,7 +317,6 @@ const crmRuntime = {storage:storageRuntime.storage,channel:createChannel({ownsCh
 const dispatchClock = createDispatchClock({...crmRuntime,forEachOwnerAsync,run:createDispatchRunner(crmRuntime)});
 app.use('/api/crm', createCrmRouter({...crmRuntime,onQueueChange:dispatchClock.wake}));
 app.use('/api/infra', createInfraRouter({ infra: createInfraService({ storage: storageRuntime.storage }) }));
-app.post('/api/finance/seed', legacyOnly('personal_seed', 'Dados de partida não existem para esta conta'));
 app.post('/api/finance/sync', legacyOnly('bank_not_linked', 'Banco não ligado a esta conta'));
 app.use('/api/finance', createFinanceRouter({ db, getLocalDateString, storage: storageRuntime.storage }));
 registerCaptureRoutes(app, { db, apiDir: __dirname });

@@ -213,7 +213,7 @@ test('insights ignore internal transfers', async (t) => {
 });
 
 test('locked joao balance is not the concern of empty seed rerun', async (t) => {
-  const { server } = await mountFinance(t);
+  const { db, server } = await mountFinance(t);
   await requestJson(server.base, '/api/finance/balances', {
     method: 'POST',
     body: {
@@ -224,7 +224,7 @@ test('locked joao balance is not the concern of empty seed rerun', async (t) => 
       locked: true,
     },
   });
-  const again = await requestJson(server.base, '/api/finance/seed', { method: 'POST', body: {} });
+  const again = seedFinanceIfEmpty(db);
   assert.equal(again.seeded, false);
   const overview = await requestJson(server.base, '/api/finance/overview');
   assert.equal(overview.caixa, 999.11);

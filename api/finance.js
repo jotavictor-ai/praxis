@@ -555,31 +555,14 @@ function insertSub(db, row) {
 }
 
 /** Semente da conversa 2026-08-12. Idempotente: só preenche se não houver conta. */
-export function seedFinanceIfEmpty(db, { force = false } = {}) {
+export function seedFinanceIfEmpty(db) {
   const existing = db.prepare('SELECT COUNT(*) AS n FROM finance_accounts').get();
-  if (existing.n > 0 && !force) return { seeded: false, reason: 'already_present' };
+  if (existing.n > 0) return { seeded: false, reason: 'already_present' };
 
   const created = '2026-08-12T18:00:00.000Z';
   const asOf = '2026-08-12';
 
   const run = db.transaction(() => {
-    if (force) {
-      db.exec(`
-        DELETE FROM finance_payments;
-        DELETE FROM finance_transactions;
-        DELETE FROM finance_balances;
-        DELETE FROM finance_goals;
-        DELETE FROM finance_subscriptions;
-        DELETE FROM finance_debts;
-        DELETE FROM finance_accounts;
-        DELETE FROM finance_settings;
-        DELETE FROM finance_sync_log;
-        DELETE FROM finance_card_status;
-        DELETE FROM finance_fixed_expenses;
-        DELETE FROM finance_budgets;
-      `);
-    }
-
     db.prepare(`
       INSERT OR REPLACE INTO finance_settings (id, reserved_car, reserved_live, snapshot_label, updated_at)
       VALUES ('default', 1270, 600, 'foto 12/08', ?)

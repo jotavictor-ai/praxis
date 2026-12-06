@@ -181,7 +181,6 @@ test('duas contas: cada uma só vê e só mexe no que é seu', async (t) => {
     assert.deepEqual(today.json, [], 'o dia da conta sem agenda não tem eventos, e nunca os do dono');
     const seed = await call('POST', '/api/finance/seed', { cookie: B, body: { force: true } });
     assert.equal(seed.status, 404);
-    assert.equal(seed.json.code, 'personal_seed');
     const sync = await call('POST', '/api/finance/sync', { cookie: B, body: {} });
     assert.equal(sync.status, 404);
     assert.equal(sync.json.code, 'bank_not_linked');

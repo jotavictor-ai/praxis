@@ -187,7 +187,6 @@ A sessão de outra conta recebe uma lista vazia em `GET /api/calendar/today`. O 
 | GET | `/api/finance/month` | Sessão ou chave de agente | [api/routes/finance.js](../api/routes/finance.js) |
 | GET | `/api/finance/overview` | Sessão ou chave de agente | [api/routes/finance.js](../api/routes/finance.js) |
 | GET | `/api/finance/pending` | Sessão ou chave de agente | [api/routes/finance.js](../api/routes/finance.js) |
-| POST | `/api/finance/seed` | Sessão do titular ou chave de agente | [api/server.js](../api/server.js), [api/routes/finance.js](../api/routes/finance.js) |
 | GET | `/api/finance/settings` | Sessão ou chave de agente | [api/routes/finance.js](../api/routes/finance.js) |
 | PATCH | `/api/finance/settings` | Sessão ou chave de agente | [api/routes/finance.js](../api/routes/finance.js) |
 | GET | `/api/finance/subscriptions` | Sessão ou chave de agente | [api/routes/finance.js](../api/routes/finance.js) |
