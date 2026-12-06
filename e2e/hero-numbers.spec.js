@@ -28,7 +28,8 @@ test('Foco mostra timer antes de iniciar e ausência de sessões como ausência'
   await page.goto('/foco');
   await expect(page.getByTestId('focus-ready-timer')).toHaveText('25:00', { timeout: 3000 });
   await expect(page.getByTestId('hero-stat')).toContainText('Sem sessão');
-  await expect(page.getByText('Sessões na semana')).toBeVisible();
+  await expect(page.getByTestId('focus-metrics')).toContainText('Média/dia');
+  await expect(page.getByTestId('focus-metrics')).toContainText('Hoje');
 });
 
 test('Hábitos sem previsão e Revisão sem registro não inventam zero', async ({ page }) => {

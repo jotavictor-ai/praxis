@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { praxisApi } from '@/api/praxisClient';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -28,8 +29,9 @@ import {
   Zap,
   Hourglass,
 } from 'lucide-react';
-import { PageHero, StatGrid, StatTile, SectionHeading, PraxisEmptyState } from '@/components/layout/PraxisPage';
+import { PageHero, StatGrid, StatTile } from '@/components/layout/PraxisPage';
 import FocusWeeklyGoal from '@/components/focus/FocusWeeklyGoal';
+import YearHeatmap from '@/components/dashboard/YearHeatmap';
 import { weekRange } from '@/lib/taskLenses';
 import { cn } from '@/lib/utils';
 import { buildSnoozeTomorrowUpdate, fortalezaDateKey } from '@/lib/dates';
@@ -96,6 +98,24 @@ function projectSlugFromTaskSource(source) {
   return value.startsWith('project_focus:') ? value.slice('project_focus:'.length).trim() : '';
 }
 
+function FocusHistorySkeleton() {
+  return <div role="status" aria-busy="true" aria-label="Carregando histórico de foco" data-testid="focus-history-skeleton" className="space-y-6">
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="praxis-skel col-span-2 h-28 rounded-2xl sm:col-span-1" />
+      <div className="praxis-skel h-24 rounded-xl" />
+      <div className="praxis-skel h-24 rounded-xl" />
+    </div>
+    <div data-testid="focus-week-skeleton" className="rounded-2xl border border-border bg-card p-4">
+      <div className="praxis-skel h-6 w-32 rounded-md" />
+      <div className="mt-4 grid grid-cols-7 gap-2">{Array.from({ length: 7 }, (_, i) => <div key={i} className="praxis-skel h-32 rounded-lg" />)}</div>
+    </div>
+    <div data-testid="focus-map-skeleton" className="rounded-2xl border border-border bg-card p-4">
+      <div className="praxis-skel h-6 w-36 rounded-md" />
+      <div className="mt-4 grid grid-cols-7 gap-2">{Array.from({ length: 21 }, (_, i) => <div key={i} className="praxis-skel h-8 rounded-md" />)}</div>
+    </div>
+  </div>;
+}
+
 export default function Focus() {
   const urlParams = new URLSearchParams(window.location.search);
   const initialTaskId = urlParams.get('taskId') || '';
@@ -107,6 +127,7 @@ export default function Focus() {
   const [focusDuration, setFocusDuration] = useState(() => stored?.focusDuration || 25);
   const [breakDuration, setBreakDuration] = useState(() => stored?.breakDuration || 5);
   const [selectedPreset, setSelectedPreset] = useState(() => stored?.selectedPreset ?? 0);
+  const [settingsOpen, setSettingsOpen] = useState(Boolean(initialTaskId));
   const [isRunning, setIsRunning] = useState(() => Boolean(stored?.isRunning && !stored?.isPaused));
   const [isPaused, setIsPaused] = useState(() => Boolean(stored?.isPaused));
   const [isBreak, setIsBreak] = useState(() => Boolean(stored?.isBreak));
@@ -165,8 +186,8 @@ export default function Focus() {
   const { data: tasks = [] } = tasksQuery;
 
   const focusDaysQuery = useQuery({
-    queryKey: ['focusDaily', today],
-    queryFn: () => praxisApi.focus.daily(today),
+    queryKey: ['focusDaily', 'all'],
+    queryFn: () => praxisApi.focus.daily(),
   });
   const { data: focusDays = [] } = focusDaysQuery;
 
@@ -190,7 +211,6 @@ export default function Focus() {
     staleTime: 60_000,
   });
   const { data: weekInsights } = weekInsightsQuery;
-  const weekRead = buildSectionRead([weekInsightsQuery]);
 
   const selectedTask = tasks.find((t) => t.id === selectedTaskId);
   const activePreset = PRESETS[selectedPreset] || PRESETS[0];
@@ -513,10 +533,26 @@ export default function Focus() {
   const topFocusStats = focusStats.filter((s) => s.task_id).slice(0, 5);
   const phaseKey = isBreak ? 'break' : isPaused ? 'paused' : 'focus';
 
-  const todayFocusMinutes = Math.round((focusDays[0]?.total_seconds || 0) / 60);
-  const todaySessionCount = focusDays[0]?.sessions || 0;
-  const weekSessions = weekInsights?.victories?.focus_sessions;
-  const weekMinutes = weekInsights?.victories?.focus_minutes;
+  const focusByDate = new Map(focusDays.map(day => [day.date, day]));
+  const todayFocus = focusByDate.get(today);
+  const todayFocusMinutes = Math.round((todayFocus?.total_seconds || 0) / 60);
+  const todaySessionCount = todayFocus?.sessions || 0;
+  const weekDays = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(`${weekStart}T12:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + index);
+    const key = date.toISOString().slice(0, 10);
+    return { date: key, seconds: focusByDate.get(key)?.total_seconds || 0 };
+  });
+  const weekSeconds = weekDays.reduce((sum, day) => sum + day.seconds, 0);
+  const weekMinutes = Math.round(weekSeconds / 60);
+  const weekSessions = weekDays.reduce((sum, day) => sum + (focusByDate.get(day.date)?.sessions || 0), 0);
+  const lastSevenSeconds = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(`${today}T12:00:00Z`);
+    date.setUTCDate(date.getUTCDate() - index);
+    return focusByDate.get(date.toISOString().slice(0, 10))?.total_seconds || 0;
+  }).reduce((sum, seconds) => sum + seconds, 0);
+  const averageMinutes = Math.round(lastSevenSeconds / 60 / 7);
+  const maxWeekSeconds = Math.max(...weekDays.map(day => day.seconds), 1);
 
   const dismissPostSession = () => {
     setPostSessionOpen(false);
@@ -524,39 +560,27 @@ export default function Focus() {
   };
 
   return (
-    <div className="praxis-page max-w-2xl">
-      <PageHero
-        kicker="Sessão"
-        kickerIcon={Timer}
-        title="Modo Foco"
-        action={<Button asChild shape="pill" variant="outline"><a href={inSession ? "#cronometro" : "#nova-sessao"}>{inSession ? "Ver cronômetro" : "Preparar sessão"}</a></Button>}
-        description="Escolha a duração da sessão. Se quiser, vincule uma tarefa."
-      >
-        {!inSession && (
-          <>
-            <div className="mt-4 text-center">
-              <span role="timer" data-testid="focus-ready-timer" aria-label={`Sessão preparada para ${focusDuration} minutos`} className="font-mono text-6xl font-semibold leading-none tabular-nums text-primary sm:text-7xl">{formatTime(focusDuration * 60)}</span>
-              <p className="mt-1 text-xs text-muted-foreground">Pronto para começar</p>
-            </div>
-            <SectionRead read={weekRead} what="a semana de foco">
-              <StatGrid className="grid-cols-2 sm:grid-cols-4">
-                <StatTile emphasis="hero" label="Foco na semana" value={weekSessions ? (weekMinutes ? `${weekMinutes} min` : 'Menos de 1 min') : 'Sem sessão'} period={`Semana de ${weekStart.slice(8, 10)}/${weekStart.slice(5, 7)} até hoje`} tone="amber" />
-                <StatTile label="Sessões na semana" value={weekSessions ? String(weekSessions) : 'Sem sessão'} />
-                <StatTile label="Minutos hoje" value={focusDaysQuery.data ? (todaySessionCount ? `${todayFocusMinutes} min` : 'Sem sessão') : null} valueClassName="tabular-nums" />
-              </StatGrid>
-            </SectionRead>
-          </>
-        )}
-        {!inSession && weekInsights ? (
-          <FocusWeeklyGoal
-            className="mt-4"
-            goalMinutes={focusGoalMinutes}
-            doneMinutes={weekInsights.victories?.focus_minutes}
-            weekStart={weekStart}
-            today={today}
-          />
-        ) : null}
-      </PageHero>
+    <div className="praxis-page max-w-5xl">
+      <PageHero kicker="Sessão" kickerIcon={Timer} title="Modo Foco" />
+
+      {!inSession && <Card data-testid="focus-timer-hero" className="overflow-hidden border-primary/20 bg-[linear-gradient(160deg,hsl(var(--primary)/0.075),hsl(var(--card))_55%)]">
+        <CardContent className="flex flex-col items-center px-4 py-6 text-center sm:py-8">
+          <p className="praxis-kicker-row">Pronto para focar</p>
+          <div id="cronometro" className="relative mt-4 grid size-56 place-items-center sm:size-64">
+            <svg viewBox="0 0 192 192" className="absolute inset-0 size-full -rotate-90" aria-hidden>
+              <circle cx="96" cy="96" r="90" fill="none" stroke="currentColor" className="text-white/[0.07]" strokeWidth="4" />
+              <circle cx="96" cy="96" r="90" fill="none" stroke="currentColor" className="text-primary/70" strokeWidth="4" strokeDasharray={`${2 * Math.PI * 90}`} strokeDashoffset={2 * Math.PI * 90 * 0.25} strokeLinecap="round" />
+            </svg>
+            <motion.span key={focusDuration} role="timer" data-testid="focus-ready-timer" aria-label={`Sessão preparada para ${focusDuration} minutos`}
+              initial={reduceMotion ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={reduceMotion ? { duration: 0 } : tweenFast}
+              className="font-mono text-6xl font-semibold leading-none tabular-nums text-foreground sm:text-7xl">{formatTime(focusDuration * 60)}</motion.span>
+          </div>
+          <p className="mt-2 text-sm text-muted-foreground">{activePreset.label} · {breakDuration} min de pausa{selectedTask ? ` · ${selectedTask.title}` : ''}</p>
+          <Button onClick={startSession} size="lg" className={cn('mt-5 h-12 w-full max-w-xs gap-2 rounded-full', PRESS)}>
+            <Play className="size-5" aria-hidden /> Iniciar {focusDuration} min
+          </Button>
+        </CardContent>
+      </Card>}
 
       <Dialog open={postSessionOpen} onOpenChange={(open) => !open && dismissPostSession()}>
         <DialogContent className="sm:max-w-md">
@@ -619,8 +643,12 @@ export default function Focus() {
 
       {!inSession ? (
         <div className="space-y-6">
-          <section id="nova-sessao" className="scroll-mt-20 space-y-3">
-            <SectionHeading title="Nova sessão" />
+          <Collapsible open={settingsOpen} onOpenChange={setSettingsOpen} asChild>
+          <section id="nova-sessao" data-testid="focus-settings" className="scroll-mt-20 space-y-3">
+            <CollapsibleTrigger asChild>
+              <Button variant="outline" className="min-h-11 w-full justify-between rounded-full px-5 text-sm font-medium sm:w-auto">Ajustar sessão <Timer className="size-4" aria-hidden /></Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
             <Card>
               <CardContent className="space-y-5 p-4 sm:p-5">
                 <div className="space-y-2">
@@ -689,19 +717,67 @@ export default function Focus() {
                   </SectionRead>
                 </div>
 
-                <div className="space-y-2 border-t border-white/[0.06] pt-4">
-                  <p className="text-xs leading-relaxed text-muted-foreground tabular-nums [text-wrap:pretty]">
-                    {focusDuration} min de foco, depois {breakDuration} de pausa
-                    {selectedTask ? ` · ${selectedTask.title}` : ' · foco livre'}
-                  </p>
-                  <Button onClick={startSession} size="lg" className={cn('h-12 w-full gap-2 rounded-full', PRESS)}>
-                    <Play className="h-5 w-5" aria-hidden />
-                    Iniciar {activePreset.label} ({focusDuration} min)
-                  </Button>
-                </div>
               </CardContent>
             </Card>
+            </CollapsibleContent>
           </section>
+          </Collapsible>
+
+          <SectionRead read={daysRead} what="o histórico de foco" loading={<FocusHistorySkeleton />}>
+            <>
+              <div data-testid="focus-metrics">
+                <StatGrid className="grid-cols-2 sm:grid-cols-3">
+                  <StatTile emphasis="hero" className="sm:col-span-1" label="Foco na semana"
+                    value={weekSessions ? (weekMinutes ? `${weekMinutes} min` : 'Menos de 1 min') : 'Sem sessão'}
+                    period={`Semana de ${weekStart.slice(8, 10)}/${weekStart.slice(5, 7)} até hoje`} tone="amber" />
+                  <StatTile label="Média/dia" value={lastSevenSeconds ? (averageMinutes ? `${averageMinutes} min` : 'Menos de 1 min') : 'Sem sessão'}
+                    period="Últimos 7 dias" valueClassName="tabular-nums" />
+                  <StatTile label="Hoje" value={todaySessionCount ? (todayFocusMinutes ? `${todayFocusMinutes} min` : 'Menos de 1 min') : 'Sem sessão'}
+                    period={today.split('-').reverse().join('/')} valueClassName="tabular-nums" />
+                </StatGrid>
+              </div>
+
+              {weekInsights && <FocusWeeklyGoal goalMinutes={focusGoalMinutes} doneMinutes={weekInsights.victories?.focus_minutes}
+                weekStart={weekStart} today={today} />}
+
+              <Card data-testid="focus-week-bars">
+                <CardContent className="p-4 sm:p-5">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h2 className="praxis-title text-lg font-semibold">Esta semana</h2>
+                    <span className="text-xs tabular-nums text-muted-foreground">{weekSessions ? `${weekSessions} ${weekSessions === 1 ? 'sessão' : 'sessões'}` : 'Sem sessão'}</span>
+                  </div>
+                  <ol className="mt-4 grid grid-cols-7 gap-1.5 sm:gap-3">
+                    {weekDays.map((day, index) => {
+                      const minutes = Math.round(day.seconds / 60);
+                      const label = day.date > today ? 'Dia futuro' : day.seconds ? (minutes ? `${minutes} min` : 'Menos de 1 min') : 'Sem sessão';
+                      return <li key={day.date} data-focus-day={day.date} aria-label={`${['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'][index]}: ${label}`}
+                        className={cn('flex min-w-0 flex-col items-center gap-1.5 rounded-xl py-2', day.date === today && 'bg-primary/[0.08] ring-1 ring-primary/25')}>
+                        <div className="relative h-24 w-4 overflow-hidden rounded-full bg-white/[0.07]" aria-hidden>
+                          <span className="absolute inset-0 origin-bottom rounded-full bg-primary transition-transform duration-300 ease-out motion-reduce:transition-none"
+                            style={{ transform: `scaleY(${day.seconds ? Math.max(0.06, day.seconds / maxWeekSeconds) : 0})` }} />
+                        </div>
+                        <span className="text-xs font-medium text-muted-foreground">{['S', 'T', 'Q', 'Q', 'S', 'S', 'D'][index]}</span>
+                        <span className="text-[10px] tabular-nums text-muted-foreground">{day.date > today ? '·' : day.seconds ? (minutes ? `${minutes}m` : '<1m') : '·'}</span>
+                      </li>;
+                    })}
+                  </ol>
+                </CardContent>
+              </Card>
+
+              {focusDays.length ? <YearHeatmap today={today} initialMode="focus" /> :
+                <Card data-testid="focus-empty" className="border-dashed">
+                  <CardContent className="flex flex-col items-center px-5 py-8 text-center">
+                    <div className="relative grid size-24 place-items-center rounded-full border border-primary/25 bg-primary/[0.06]" aria-hidden>
+                      <div className="absolute inset-3 rounded-full border border-dashed border-primary/35" />
+                      <Timer className="size-10 text-primary" />
+                    </div>
+                    <h2 className="praxis-title mt-4 text-lg font-semibold">Seu histórico de foco começa aqui</h2>
+                    <p className="mt-1 max-w-sm text-sm text-muted-foreground">Uma sessão curta já conta como prática.</p>
+                    <Button variant="outline" className="mt-5 min-h-11 rounded-full" onClick={() => setSettingsOpen(true)}>Preparar sessão</Button>
+                  </CardContent>
+                </Card>}
+            </>
+          </SectionRead>
 
           <SectionRead read={statsRead} what="o foco por tarefa">
           {topFocusStats.length ? (
@@ -737,15 +813,12 @@ export default function Focus() {
                 </div>
               </CardContent>
             </Card>
-          ) : (
-            <PraxisEmptyState compact icon={Timer} title="Nenhuma sessão com tarefa nos últimos 30 dias"
-              action={<Button asChild variant="outline" className="rounded-full"><a href="#nova-sessao">Preparar sessão</a></Button>} />
-          )}
+          ) : null}
           </SectionRead>
         </div>
       ) : (
         <div className="space-y-6">
-          <Card>
+          <Card data-testid="focus-timer-hero">
             <CardContent className="flex flex-col items-center gap-6 px-5 py-8 sm:py-10">
               <div className="flex h-8 items-center" aria-live="polite">
                 <AnimatePresence mode="wait" initial={false}>
@@ -753,8 +826,8 @@ export default function Focus() {
                     key={phaseKey}
                     initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4, transition: { duration: 0.12 } }}
-                    transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+                    exit={reduceMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: -4, transition: { duration: 0.12 } }}
+                    transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
                     className={cn(
                       'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-sm font-medium',
                       isBreak ? 'bg-accent/15 text-accent' : isPaused ? 'bg-white/[0.06] text-muted-foreground' : 'bg-primary/15 text-primary',

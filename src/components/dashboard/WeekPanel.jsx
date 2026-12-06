@@ -23,7 +23,7 @@ function DayBar({ day }) {
       aria-label={weekDayAriaLabel(day)}
       aria-current={day.is_today ? 'date' : undefined}
       className={cn(
-        'flex h-[92px] min-w-0 flex-col items-center justify-end gap-2 rounded-xl pb-2 pt-2.5 transition-colors duration-150 hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        'flex h-[108px] min-w-0 flex-col items-center justify-end gap-1.5 rounded-xl pb-2 pt-2.5 transition-colors duration-150 hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none',
         day.is_today && 'bg-white/[0.045] shadow-[inset_0_0_0_1px_hsl(var(--domain-gold)/0.35)]',
         day.is_future && 'opacity-50',
       )}
@@ -47,6 +47,7 @@ function DayBar({ day }) {
       >
         {WEEKDAY_LETTER[day.weekday]}
       </span>
+      <span className="text-[10px] leading-none tabular-nums text-muted-foreground" aria-hidden>{day.is_future ? '–' : day.total ? `${day.done}/${day.total}` : 'livre'}</span>
     </Link>
   );
 }
@@ -72,10 +73,11 @@ export default function WeekPanel({ today }) {
 
   return (
     <nav className="praxis-panel rounded-2xl p-2.5" aria-label="Semana" data-testid="week-panel">
+      <h2 className="praxis-title px-1.5 pt-1 text-base font-semibold">Esta semana</h2>
       {isLoading ? (
         <div className="grid grid-cols-7 gap-1" aria-hidden>
           {Array.from({ length: 7 }, (_, i) => (
-            <div key={i} className="flex h-[92px] flex-col items-center justify-end gap-2 pb-2 pt-2.5">
+            <div key={i} className="flex h-[108px] flex-col items-center justify-end gap-2 pb-2 pt-2.5">
               <span className="praxis-skel block h-14 w-3 rounded-full" />
               <span className="praxis-skel block h-[11px] w-2.5 rounded-sm" />
             </div>

@@ -27,7 +27,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { ChevronDown, LayoutGrid } from "lucide-react";
-import { SectionHeader } from "@/components/layout/PraxisPage";
 import { DashboardSkeleton } from "@/components/layout/PageSkeletons";
 import { markDashboardRevealed, shouldRevealDashboard } from "@/lib/dashboardReveal";
 import TaskForm from "@/components/habits-tasks/TaskForm";
@@ -412,6 +411,11 @@ export default function Dashboard() {
           {/* Celular: o primeiro hábito fica marcável sem rolar, logo abaixo do Agora. */}
           {twoColumns ? null : habitsGlance}
 
+          <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-1">
+            <WeekPanel today={today} />
+            <YearHeatmap today={today} compact />
+          </div>
+
           <div id="trilha-do-dia" className="praxis-dashboard-reveal scroll-mt-20" style={{ "--praxis-reveal-delay": "90ms" }}>
             <DayTrack
               tasks={tasks}
@@ -427,34 +431,39 @@ export default function Dashboard() {
               onSnooze15={handleSnooze15}
             />
           </div>
-          <YearHeatmap today={today} compact />
         </div>
 
         {/* Segunda coluna: hábitos e ferramentas. Rola com a página: com os hábitos aqui ela já não cabe fixa numa tela. */}
         <div className="min-w-0 space-y-4 sm:space-y-5">
           {twoColumns ? habitsGlance : null}
+        <Collapsible defaultOpen={false} asChild>
         <aside
           className="praxis-dashboard-reveal min-w-0 space-y-3"
           style={{ "--praxis-reveal-delay": "120ms" }}
           aria-labelledby="tools-title"
           data-testid="day-tools"
         >
-          <SectionHeader
-            action={<Button shape="pill" asChild variant="outline" className="min-h-11 rounded-full"><Link to="/praxis-ia">Praxis IA</Link></Button>}
-            title={<span id="tools-title">Ferramentas</span>}
-            icon={LayoutGrid}
-            iconClassName="text-domain-gold"
-          />
-          <ToolsPanel
-            today={today}
-            clock={clock}
-            todayCheck={todayCheck}
-            wellnessQuery={wellnessQuery}
-            onSaveWellness={(d) => saveWellnessMutation.mutateAsync(d)}
-            focusGoalMinutes={settings?.focus_weekly_goal_minutes}
-          />
-          <WeekPanel today={today} />
+          <div className="flex min-w-0 items-center gap-2">
+            <CollapsibleTrigger asChild>
+              <Button variant="ghost" className="min-h-12 min-w-0 flex-1 justify-between rounded-2xl border border-border bg-card/60 px-4 text-base font-semibold hover:bg-secondary" aria-labelledby="tools-title">
+                <span id="tools-title" className="inline-flex items-center gap-2"><LayoutGrid className="size-4 text-domain-gold" aria-hidden />Ferramentas</span>
+                <ChevronDown className="size-4" aria-hidden />
+              </Button>
+            </CollapsibleTrigger>
+            <Button shape="pill" asChild variant="outline" className="min-h-11 shrink-0 rounded-full"><Link to="/praxis-ia">Praxis IA</Link></Button>
+          </div>
+          <CollapsibleContent className="space-y-3" data-testid="tools-grid">
+            <ToolsPanel
+              today={today}
+              clock={clock}
+              todayCheck={todayCheck}
+              wellnessQuery={wellnessQuery}
+              onSaveWellness={(d) => saveWellnessMutation.mutateAsync(d)}
+              focusGoalMinutes={settings?.focus_weekly_goal_minutes}
+            />
+          </CollapsibleContent>
         </aside>
+        </Collapsible>
         </div>
       </div>
 
