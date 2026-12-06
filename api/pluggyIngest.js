@@ -166,6 +166,12 @@ export function parsePluggyPayload(body) {
   pendingInstitutions.forEach((inst, i) => {
     if (!PLUGGY_INSTITUTIONS.includes(inst)) throw invalid(`pending_institutions[${i}]`, `use ${PLUGGY_INSTITUTIONS.join(', ')}`);
   });
+  if (pendingInstitutions.length && !Array.isArray(body.pending_transactions)) {
+    throw invalid('pending_transactions', 'lista obrigatória para leitura completa de pendências');
+  }
+  if (institutions.some((item) => item.statement) && !Array.isArray(body.transactions)) {
+    throw invalid('transactions', 'lista obrigatória para cobertura de extrato');
+  }
   return {
     fetched_at: fetchedAt,
     institutions,

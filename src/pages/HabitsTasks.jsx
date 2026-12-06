@@ -217,11 +217,13 @@ export default function HabitsTasks({ destination = null }) {
   const tasksQuery = useQuery({
     queryKey: ['tasks', today],
     queryFn: () => praxisApi.tasks.list({ limit: 50, include_overdue: '1', today }),
+    staleTime: 60_000,
   });
   const { data: tasks = [] } = tasksQuery;
   const habitsQuery = useQuery({
-    queryKey: ['allHabits', 'active', today],
+    queryKey: ['habits', 'active', today],
     queryFn: () => praxisApi.habits.list({ status: 'active', date: today }),
+    staleTime: 60_000,
   });
   const { data: habits = [] } = habitsQuery;
   const linkedHabitId = searchParams.get('habit');
@@ -242,10 +244,7 @@ export default function HabitsTasks({ destination = null }) {
   // Lista vazia só vale depois de ler: antes disso é "carregando" ou "não consegui ler", nunca "nenhum hábito".
   const tasksRead = buildSectionRead([tasksQuery]);
   const habitsRead = buildSectionRead([habitsQuery, habitLogsQuery]);
-  const { data: activeHabitsList = [] } = useQuery({
-    queryKey: ['habits', 'active', today],
-    queryFn: () => praxisApi.habits.list({ status: 'active', date: today }),
-  });
+  const activeHabitsList = habits;
 
   const createTask = useMutation({
     mutationFn: (data) => saveWithChoice(praxisApi.tasks.create, data),

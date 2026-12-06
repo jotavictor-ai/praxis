@@ -2,6 +2,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import path from 'path'
 import { execFileSync } from 'child_process'
+import { createHash } from 'crypto'
 
 // Vendors em chunks estáveis: mudam pouco entre publicações (cache longo) e baixam em paralelo.
 // Só o que é de fato compartilhado; o resto o Rollup coloca junto da tela que usa.
@@ -31,7 +32,7 @@ function manualChunks(id) {
 
 /*
  * Landing e login são chunks próprios, mas o import() deles só sai depois que o index executa.
- * Para o visitante sem sessão (o teste do Google), este script inline pede o chunk certo já no
+ * Para o visitante sem sessão (o teste do Google), este script externo pede o chunk certo já no
  * parse do HTML, em paralelo com o resto. A pista de sessão replica src/lib/sessionHint.js.
  */
 function publicRoutePreload() {
@@ -60,9 +61,11 @@ function publicRoutePreload() {
           visit(chunk.fileName)
           map[route] = [...files].map((f) => `/${f}`)
         }
-        const script = `<script>(function(){try{var m=${JSON.stringify(map)}[location.pathname];if(!m)return;var s=localStorage;if(s.getItem('praxis:session-hint')==='1')return;for(var i=0;i<s.length;i++){var k=s.key(i)||'';if(k.indexOf('praxis:offline:')===0||k.indexOf('forja:offline:')===0)return}m.forEach(function(h){var l=document.createElement('link');l.rel='modulepreload';l.crossOrigin='';l.href=h;document.head.appendChild(l)})}catch(e){}})()</script>`
-        // Antes do CSS: script inline depois de um <link rel=stylesheet> espera o CSS baixar.
-        return html.replace(/(\n\s*)<script type="module"/, `$1${script}$1<script type="module"`)
+        const script = `(function(){try{var m=${JSON.stringify(map)}[location.pathname];if(!m)return;var s=localStorage;if(s.getItem('praxis:session-hint')==='1')return;for(var i=0;i<s.length;i++){var k=s.key(i)||'';if(k.indexOf('praxis:offline:')===0||k.indexOf('forja:offline:')===0)return}m.forEach(function(h){var l=document.createElement('link');l.rel='modulepreload';l.crossOrigin='';l.href=h;document.head.appendChild(l)})}catch(e){}})()`
+        const digest = createHash('sha256').update(script).digest('hex').slice(0, 12)
+        const fileName = `assets/public-route-preload-${digest}.js`
+        ctx.bundle[fileName] = { type: 'asset', fileName, name: 'public-route-preload.js', source: script }
+        return html.replace(/(\n\s*)<script type="module"/, `$1<script src="/${fileName}"></script>$1<script type="module"`)
       },
     },
   }

@@ -18,7 +18,7 @@ const questions = ['semana', 'habito', 'adiamentos', 'foco'];
 const apiKey = 'somente-para-este-teste';
 
 async function fixture(t, kind, model = {}) {
-  const app = await makeParityApp(kind, { mount: '', dbOptions: { withTaskRoutine: true, withProjects: true }, build(storage) {
+  const app = await makeParityApp(kind, { mount: '', dbOptions: { withTaskRoutine: true, withProjects: true, withCrm: true }, build(storage) {
     const r = Router();
     const ctx = buildRouteCtx(null, { getLocalDateString: () => today });
     r.use(createApiAuthMiddleware({ apiKey }));

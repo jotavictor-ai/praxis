@@ -238,6 +238,7 @@ export function createCalendarServices({ db, getLocalDateString }) {
 
     router.get('/today', (req, res) => {
       try {
+        if (!FORJA_CALENDAR_SYNC_ENABLED) return res.json([]);
         const now = new Date();
         const todayDate = now.toLocaleDateString('en-CA', { timeZone: 'America/Fortaleza' });
 

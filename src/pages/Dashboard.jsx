@@ -67,8 +67,9 @@ export default function Dashboard() {
   }, [searchParams, navigate]);
 
   const tasksQuery = useQuery({
-    queryKey: ["dashboardTasks", today],
+    queryKey: ["tasks", today],
     queryFn: () => praxisApi.tasks.list({ limit: 50, include_overdue: "1", today }),
+    staleTime: 60_000,
   });
   const { data: allTasks = [], isLoading: isLoadingTasks } = tasksQuery;
 
@@ -87,8 +88,9 @@ export default function Dashboard() {
   }, [allTasks, today]);
 
   const habitsQuery = useQuery({
-    queryKey: ["habits", today],
+    queryKey: ["habits", "active", today],
     queryFn: () => praxisApi.habits.list({ status: "active", date: today }),
+    staleTime: 60_000,
   });
   const { data: habits = [], isLoading: isLoadingHabits } = habitsQuery;
 

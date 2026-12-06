@@ -65,6 +65,10 @@ export function createFinanceRouter({ db, getLocalDateString, storage, now }) {
 
   router.put('/budgets', asyncRoute(async (req, res) => {
     try {
+      const budgets = Array.isArray(req.body) ? req.body : req.body?.budgets ?? [req.body];
+      if (req.praxisAuth?.type === 'api_key' && Array.isArray(budgets) && budgets.some((item) => item?.monthly_limit === null)) {
+        return res.status(403).json({ error: 'budget_removal_requires_session' });
+      }
       res.json(await records.saveBudgets(req.body));
     } catch (err) {
       sendError(res, err);

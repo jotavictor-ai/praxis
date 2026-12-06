@@ -25,17 +25,20 @@ export function crmReads(storage, now) {
     counts: () => storage.transaction(async tx => Object.fromEntries(await Promise.all(Object.entries(countDomains).map(async ([k,d]) =>
       [k,(await tx[d].list()).filter(r => k !== 'imports' || r.applied_at).length])))),
     accounts: query => storage.transaction(async tx => {
-      rejectUnknown(query,['q','state','action','tag','kind','portfolio']);
+      rejectUnknown(query,['q','state','action','tag','kind','portfolio','limit','offset']);
       for (const [key, options] of Object.entries({state:['em_dia','esfriou','poucas_compras','sem_historico','aguardando_dado'],action:['vencida','hoje','semana','sem'],kind:['cliente','lead'],portfolio:['1','0']})) {
         if (query[key] !== undefined && !options.includes(query[key])) throw invalid('invalid_filter','Filtro inválido.');
       }
       if (Object.values(query).some(v => typeof v !== 'string')) throw invalid('invalid_filter','Informe um valor por filtro.');
+      if (query.offset !== undefined && query.limit === undefined) throw invalid('invalid_page','Informe limit para paginar.');
+      if (query.limit !== undefined && !/^(?:[1-9]|[1-9]\d|100)$/.test(query.limit)) throw invalid('invalid_page','Use limit de 1 a 100.');
+      if (query.offset !== undefined && (!/^(?:0|[1-9]\d*)$/.test(query.offset) || !Number.isSafeInteger(Number(query.offset)))) throw invalid('invalid_page','Use offset não negativo.');
       const {rows,byAccount} = await snapshot(tx);
       const contacts = await tx.crmContacts.list();
       const primary = new Map();
       for (const c of contacts) if (c.is_primary) primary.set(c.account_id,publicContact(c));
       const term = fold(query.q), digits = term.replace(/[.\/\s-]/g,'');
-      return rows.map(row => ({...row,freshness:byAccount.get(row.id).freshness,primary_contact:primary.get(row.id) ?? null}))
+      const result = rows.map(row => ({...row,freshness:byAccount.get(row.id).freshness,primary_contact:primary.get(row.id) ?? null}))
         .filter(a => (!query.state || query.state === a.freshness.state) && (!query.kind || a.kind === query.kind)
           && (query.portfolio === undefined || a.in_portfolio === Number(query.portfolio))
           && (!query.action || a.action_status === query.action || (query.action === 'semana' && a.action_status === 'hoje'))
@@ -43,6 +46,9 @@ export function crmReads(storage, now) {
           && (!term || [a.name,a.city].some(value => fold(value).includes(term)) || (/^\d+$/.test(digits) && a.cnpj?.includes(digits))))
         .sort((a,b) => Number(b.action_status === 'vencida') - Number(a.action_status === 'vencida')
           || byName.compare(a.name,b.name) || a.id.localeCompare(b.id));
+      if (query.limit === undefined) return result;
+      const offset = Number(query.offset ?? 0), limit = Number(query.limit);
+      return {accounts:result.slice(offset,offset+limit),total:result.length,next_offset:offset+limit < result.length ? offset+limit : null};
     }),
     get: id => storage.transaction(async tx => {
       const {rows,byAccount,purchases,today} = await snapshot(tx);

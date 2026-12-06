@@ -12,13 +12,14 @@ test('todas as páginas recebem proteção de enquadramento, tipos de arquivo e 
   assert.equal(headers['referrer-policy'], 'strict-origin-when-cross-origin');
   const permissions = headers['permissions-policy'].split(/,\s*/);
   for (const value of ['microphone=(self)', 'camera=()', 'geolocation=()']) assert.ok(permissions.includes(value));
+  assert.equal(headers['content-security-policy-report-only'], undefined);
   const csp = headers['content-security-policy'].split(/;\s*/);
-  for (const value of ["frame-ancestors 'none'", "object-src 'none'", "base-uri 'self'"]) assert.ok(csp.includes(value));
-  const report = headers['content-security-policy-report-only'].split(/;\s*/);
-  assert.ok(report.includes("script-src 'self'"));
-  assert.ok(report.includes("worker-src 'self'"));
-  assert.ok(report.includes("font-src 'self' https://fonts.gstatic.com"));
-  assert.ok(report.includes("style-src 'self' 'unsafe-inline' https://fonts.googleapis.com"));
+  for (const value of [
+    "default-src 'self'", "script-src 'self'", "frame-ancestors 'none'", "object-src 'none'",
+    "base-uri 'self'", "form-action 'self'", "worker-src 'self'", "connect-src 'self'",
+    "font-src 'self' https://fonts.gstatic.com",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  ]) assert.ok(csp.includes(value), `diretiva não efetiva: ${value}`);
   const worker = config.headers.find(({ source }) => source === '/sw.js');
   assert.ok(worker.headers.some(({ key, value }) => key === 'Service-Worker-Allowed' && value === '/'));
 });

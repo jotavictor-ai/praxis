@@ -51,6 +51,9 @@ export function initCrmSchema(db) {
     db.exec('CREATE TABLE IF NOT EXISTS ' + def.table + ' (' + [...columns, ...keys].join(', ') + ')');
   }
   db.exec('CREATE INDEX IF NOT EXISTS idx_crm_items_status ON crm_campaign_items(status, next_attempt_at)');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_crm_items_campaign_status ON crm_campaign_items(campaign_id, status, next_attempt_at)');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_crm_campaigns_updated ON crm_campaigns(updated_date DESC, id DESC)');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_crm_campaigns_status_updated ON crm_campaigns(status, updated_date, id)');
   db.exec('CREATE INDEX IF NOT EXISTS idx_crm_items_account ON crm_campaign_items(account_id, sent_at)');
   db.exec('CREATE INDEX IF NOT EXISTS idx_crm_inbound_account ON crm_inbound(account_id, received_at)');
   db.exec('CREATE INDEX IF NOT EXISTS idx_crm_events_account ON crm_events(account_id, created_at)');
