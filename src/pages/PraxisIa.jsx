@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CalendarDays, CheckCheck, CircleHelp, ListTodo, MessagesSquare, Timer } from 'lucide-react';
+import { ArrowRight, CalendarDays, CheckCheck, CircleHelp, ListTodo, Timer } from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
 import { useFortalezaToday } from '@/hooks/useFortalezaToday';
 import { PageHero, PraxisEmptyState } from '@/components/layout/PraxisPage';
@@ -16,6 +16,25 @@ const questions = [
   { id: 'foco', title: 'Como está meu foco?', icon: Timer, to: '/foco', link: 'Abrir foco' },
 ];
 const shortDate = date => date?.slice(8, 10) + '/' + date?.slice(5, 7);
+const count = (value, singular, plural) => `${value} ${value === 1 ? singular : plural}`;
+
+function AnswerEvidence({ facts }) {
+  const period = facts.week_start
+    ? `${shortDate(facts.week_start)} a ${shortDate(facts.through)}`
+    : `Hoje, ${shortDate(facts.date)}`;
+  return <div data-testid="praxia-evidence" className="space-y-2 border-b border-border pb-4 text-xs text-muted-foreground">
+    <p className="font-medium text-foreground/80">Base desta resposta</p>
+    <p data-testid="praxia-period">Período: {period}</p>
+    {facts.habits || facts.tasks || facts.focus || facts.streak_days != null ? (
+      <div className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
+        {facts.habits ? <span data-testid="fact-habits">{facts.habits.done} de {facts.habits.due} hábitos previstos</span> : null}
+        {facts.tasks ? <span data-testid="fact-tasks">{count(facts.tasks.open, 'tarefa', 'tarefas')} em aberto · {count(facts.tasks.postponed, 'adiada', 'adiadas')} · {count(facts.tasks.overdue, 'vencida', 'vencidas')}</span> : null}
+        {facts.focus ? <span data-testid="fact-focus">{count(facts.focus.sessions, 'sessão', 'sessões')} de foco{facts.focus.minutes == null ? '' : ` · ${facts.focus.minutes} min`}</span> : null}
+        {facts.streak_days != null ? <span data-testid="fact-streak">{count(facts.streak_days, 'dia', 'dias')} de sequência</span> : null}
+      </div>
+    ) : <p>Sem registros para esta resposta</p>}
+  </div>;
+}
 
 export default function PraxisIa() {
   const [question, select] = useState(questions[0]);
@@ -52,14 +71,14 @@ export default function PraxisIa() {
               <Skeleton className="h-6 w-2/3" /><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-4/5" />
             </CardContent></Card>
           ) : empty ? (
-            <PraxisEmptyState icon={question.icon} title={answer.data.answer_lines[0]} description={answer.data.answer_lines.slice(1).join(' ')} action={action} />
+            <div className="space-y-4">
+              <AnswerEvidence facts={facts} />
+              <PraxisEmptyState icon={question.icon} title={answer.data.answer_lines[0]} description={answer.data.answer_lines.slice(1).join(' ')} action={action} />
+            </div>
           ) : (
             <Card><CardContent className="space-y-5 p-4 sm:p-6">
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <MessagesSquare className="size-4 text-primary" aria-hidden />
-                {facts.week_start ? `${shortDate(facts.week_start)} a ${shortDate(facts.through)}` : `Hoje, ${shortDate(facts.date)}`}
-              </div>
               <h2 className="praxis-title text-xl font-semibold sm:text-2xl">{question.title}</h2>
+              <AnswerEvidence facts={facts} />
               <div className="space-y-3 text-base leading-relaxed text-foreground/90">
                 {answer.data.answer_lines.map((line, i) => <p key={i}>{line}</p>)}
               </div>

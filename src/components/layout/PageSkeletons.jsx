@@ -11,9 +11,9 @@ function Bone({ className }) {
   return <div className={cn('praxis-skel rounded-2xl', className)} />;
 }
 
-function SkeletonPage({ className, children }) {
+function SkeletonPage({ className, children, testId }) {
   return (
-    <div className={cn('praxis-page', className)} role="status" aria-busy="true" aria-label="Carregando">
+    <div className={cn('praxis-page', className)} role="status" aria-busy="true" aria-label="Carregando" data-testid={testId}>
       {children}
     </div>
   );
@@ -108,7 +108,7 @@ export function HabitsTasksSkeleton() {
 /** Finanças: cabeçalho, resumo do mês, pilha de cartões + saldo, abas e o primeiro bloco. */
 export function FinancasSkeleton() {
   return (
-    <SkeletonPage className="space-y-8">
+    <SkeletonPage className="space-y-8" testId="financas-skeleton">
       <HeroSkeleton />
       <Bone className="h-[164px] sm:h-[87px]" />
       <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-6">
@@ -126,6 +126,56 @@ export function FinancasSkeleton() {
       </div>
     </SkeletonPage>
   );
+}
+
+/** Histórico: mapa anual, três números e os três gráficos. */
+export function HistorySkeleton() {
+  return <SkeletonPage testId="historico-skeleton">
+    <HeroSkeleton actions />
+    <div className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-6">
+      <Bone className="h-7 w-40 rounded-lg" />
+      <div className="grid grid-cols-7 gap-2 sm:grid-cols-[repeat(14,minmax(0,1fr))]">
+        {Array.from({ length: 21 }, (_, i) => <Bone key={i} className="h-8 rounded-md" />)}
+      </div>
+      <Bone className="h-5 w-52 rounded-md" />
+    </div>
+    <div className="grid grid-cols-3 gap-2 sm:gap-3">
+      {Array.from({ length: 3 }, (_, i) => <Bone key={i} className="h-24 rounded-xl" />)}
+    </div>
+    <Bone className="h-11 w-64 max-w-full rounded-full" />
+    <Bone className="h-[256px]" />
+    <Bone className="h-48" />
+    <Bone className="h-48" />
+  </SkeletonPage>;
+}
+
+/** CRM: hero com indicadores, abas, busca e linhas da carteira. */
+export function CrmSkeleton() {
+  return <SkeletonPage testId="crm-skeleton">
+    <HeroSkeleton tiles={5} tileCols="grid-cols-2 sm:grid-cols-3 xl:grid-cols-5" actions />
+    <Bone className="h-11 w-full max-w-lg rounded-full" />
+    <Bone className="h-8 w-44 rounded-lg" />
+    <Bone className="h-11 w-full rounded-lg" />
+    <ListColumnSkeleton rows={4} />
+  </SkeletonPage>;
+}
+
+/** Conteúdo: filtros, etapas e cartões do quadro. */
+export function ConteudoSkeleton() {
+  return <SkeletonPage testId="conteudo-skeleton" className="min-w-0">
+    <HeroSkeleton actions />
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <Bone className="h-8 w-44 rounded-lg" />
+      <Bone className="h-11 w-44 rounded-lg" />
+    </div>
+    <Bone className="h-11 w-full rounded-full md:hidden" />
+    <div className="space-y-3 md:grid md:grid-cols-[repeat(7,minmax(8.75rem,1fr))] md:gap-2 md:overflow-x-auto md:space-y-0">
+      {Array.from({ length: 7 }, (_, i) => <div key={i} className={cn('space-y-3', i > 1 && 'hidden md:block')}>
+        <Bone className="h-11 rounded-lg" />
+        <Bone className="h-32" />
+      </div>)}
+    </div>
+  </SkeletonPage>;
 }
 
 /** Foco: coluna estreita, cabeçalho com números e o cartão do timer. */
@@ -188,6 +238,12 @@ export function RouteSkeleton({ pathname }) {
       return <HabitsTasksSkeleton />;
     case '/financas':
       return <FinancasSkeleton />;
+    case '/historico':
+      return <HistorySkeleton />;
+    case '/crm':
+      return <CrmSkeleton />;
+    case '/conteudo':
+      return <ConteudoSkeleton />;
     case '/foco':
       return <FocusSkeleton />;
     case '/revisao-semanal':

@@ -41,9 +41,40 @@ function fill(level) {
   return level > 0 ? `hsl(var(--map-color) / ${LEVELS[level]})` : level === 0 ? 'hsl(var(--secondary))' : undefined;
 }
 
-function YearCalendar({ data, bestHabitStreak }) {
+function CompactYearCalendar({ data }) {
+  const byDate = new Map(data.days.map(day => [day.date, day]));
+  const week = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(`${data.today}T12:00:00Z`);
+    date.setUTCDate(date.getUTCDate() - 6 + index);
+    const key = date.toISOString().slice(0, 10);
+    return { date, day: byDate.get(key) };
+  });
+  const closed = week.filter(({ day }) => day?.habits_due > 0 && day.habits_done >= day.habits_due).length;
+
+  return <Card className="min-w-0 px-4 py-4 sm:px-5" data-testid="compact-year-map" style={{ '--map-color': 'var(--domain-wellness)' }}>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h2 className="praxis-title text-base font-semibold">Consistência</h2>
+        <p className="text-sm tabular-nums text-muted-foreground">{closed} de 7 dias fechados</p>
+      </div>
+      <Link to="/historico?modo=foco" className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">Ver Foco</Link>
+    </div>
+    <div className="mt-3 grid grid-cols-7 gap-1.5" aria-label="Últimos sete dias">
+      {week.map(({ date, day }) => {
+        const key = date.toISOString().slice(0, 10);
+        const { level, value } = describe(day, 'habits', 'mood');
+        return <span key={key} data-testid="compact-year-day" role="img"
+          aria-label={`${fullDate.format(date)}: ${value}`}
+          className={cn('grid h-8 place-items-center rounded-md border border-border/70 text-xs tabular-nums', level === 4 ? 'text-background' : 'text-muted-foreground')}
+          style={{ backgroundColor: fill(level) }}>{date.getUTCDate()}</span>;
+      })}
+    </div>
+  </Card>;
+}
+
+function YearCalendar({ data, bestHabitStreak, initialMode = 'habits' }) {
   const { today, year } = data;
-  const [mode, setMode] = useState('habits');
+  const [mode, setMode] = useState(initialMode);
   const [metric, setMetric] = useState('mood');
   const [selected, setSelected] = useState(today);
   const [hovered, setHovered] = useState(null);
@@ -160,18 +191,30 @@ function YearCalendar({ data, bestHabitStreak }) {
   </Card>;
 }
 
-export default function YearHeatmap({ today, bestHabitStreak }) {
+export default function YearHeatmap({ today, bestHabitStreak, compact = false, initialMode = 'habits' }) {
   const query = useQuery({ queryKey: ['yearMap', today], queryFn: praxisApi.insights.yearMap, staleTime: 60_000 });
+  if (compact && query.data) return <CompactYearCalendar data={query.data} />;
+  if (compact && query.isError) return <Card className="min-w-0 space-y-3 px-4 py-4 sm:px-5" role="alert" data-testid="compact-year-map">
+    <h2 className="praxis-title text-base font-semibold">Consistência</h2>
+    <p className="text-sm text-muted-foreground">Não deu para carregar o mapa.</p>
+    <Button shape="pill" variant="outline" disabled={query.isFetching} onClick={() => query.refetch()}><RefreshCw aria-hidden />Tentar novamente</Button>
+  </Card>;
+  if (compact) return <Card className="min-w-0 px-4 py-4 sm:px-5" role="status" aria-busy="true" data-testid="compact-year-map">
+    <h2 className="praxis-title text-base font-semibold">Consistência</h2>
+    <div className="mt-3 grid grid-cols-7 gap-1.5" aria-label="Carregando consistência">{Array.from({ length: 7 }, (_, i) => <span key={i} className="praxis-skel h-7 rounded-md" aria-hidden />)}</div>
+  </Card>;
   if (!query.data && query.isError) return <Card className="space-y-3 p-5" role="alert">
     <h2 className="praxis-title text-xl font-semibold">Mapa do ano</h2>
     <p className="text-sm text-muted-foreground">Não deu para carregar o mapa.</p>
     <Button shape="pill" variant="outline" disabled={query.isFetching} onClick={() => query.refetch()}><RefreshCw aria-hidden />Tentar novamente</Button>
   </Card>;
-  if (!query.data) return <Card className="space-y-4 p-5" role="status" aria-busy="true" aria-label="Carregando mapa do ano">
+  if (!query.data) return <Card className="space-y-4 p-5" role="status" aria-busy="true" aria-label="Carregando mapa do ano" data-testid="year-map-skeleton">
     <h2 className="praxis-title text-xl font-semibold">Mapa do ano</h2>
-    <div className="praxis-skel h-11 w-full rounded-full" aria-hidden />
-    <div className="praxis-skel h-5 w-48 rounded-lg" aria-hidden />
-    <div className="praxis-skel h-64 w-full rounded-xl" aria-hidden />
+    <div className="praxis-skel h-5 w-52 rounded-md" aria-hidden />
+    <div className="grid grid-cols-7 gap-2 sm:grid-cols-[repeat(14,minmax(0,1fr))]">
+      {Array.from({ length: 21 }, (_, i) => <div key={i} className="praxis-skel h-9 rounded-md" aria-hidden />)}
+    </div>
+    <div className="praxis-skel h-5 w-36 rounded-md" aria-hidden />
   </Card>;
-  return <YearCalendar key={query.data.today} data={query.data} bestHabitStreak={bestHabitStreak} />;
+  return <YearCalendar key={`${query.data.today}-${initialMode}`} data={query.data} bestHabitStreak={bestHabitStreak} initialMode={initialMode} />;
 }

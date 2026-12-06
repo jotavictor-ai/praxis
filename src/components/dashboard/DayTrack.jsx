@@ -33,7 +33,6 @@ import {
 import { SectionHeader } from '@/components/layout/PraxisPage';
 import { TaskAreaChip, formatTaskDuration } from '@/components/habits-tasks/TaskCardParts';
 import { cn } from '@/lib/utils';
-import { sparkFromElement } from '@/lib/celebration';
 import { buildDayTrack } from '@/lib/dayTrack';
 import { formatBehindSince, formatTaskTimeLabel } from '@/lib/nowTask';
 import { cleanPriorityPrefix } from '@/lib/tasks';
@@ -261,7 +260,6 @@ export default function DayTrack({
   const busyTasks = useBusyTasks();
   const complete = (task) => {
     if (busyTasks.has(task.id)) return;
-    sparkFromElement(rowRefs.current.get(task.id), 'ember');
     onToggleComplete?.(task);
   };
 

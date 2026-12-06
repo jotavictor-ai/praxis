@@ -19,7 +19,7 @@ test('mapa reserva a grade enquanto carrega e orienta cada modo sem registros', 
   try {
     await page.goto('/historico');
     await expect(page.getByRole('status', { name: 'Carregando mapa do ano' })).toBeVisible();
-    await expect(page.getByRole('status', { name: 'Carregando mapa do ano' }).locator('.praxis-skel')).toHaveCount(3);
+    expect(await page.getByRole('status', { name: 'Carregando mapa do ano' }).locator('.praxis-skel').count()).toBeGreaterThan(10);
   } finally {
     gate.resolve();
   }

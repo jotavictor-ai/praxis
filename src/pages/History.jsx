@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
-import { Link, useOutletContext } from 'react-router-dom';
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { praxisApi } from '@/api/praxisClient';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
@@ -9,11 +9,12 @@ import { SectionRead } from '@/components/shared/SectionRead';
 import { buildSectionRead } from '@/lib/readState';
 import PillTabs from '@/components/layout/PillTabs';
 import { format, subDays } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
 import { Timer, Flame, Smile, Zap, CalendarDays } from 'lucide-react';
 import { PageHero, PraxisEmptyState, StatGrid, StatTile } from '@/components/layout/PraxisPage';
 import YearHeatmap from '@/components/dashboard/YearHeatmap';
+import { HistorySkeleton } from '@/components/layout/PageSkeletons';
+import { buildHistorySeries } from '@/lib/historyByDate';
 import CorrelationWidget from '@/components/dashboard/CorrelationWidget';
 import UpcomingPosts from '@/components/dashboard/UpcomingPosts';
 import WeeklyProgress from '@/components/dashboard/WeeklyProgress';
@@ -21,6 +22,7 @@ import WeeklyProgress from '@/components/dashboard/WeeklyProgress';
 export default function History() {
   const [range, setRange] = useState('30');
   const { today } = useOutletContext();
+  const [searchParams] = useSearchParams();
   const reduceMotion = useReducedMotion();
   const from90 = format(subDays(new Date(today + 'T12:00:00'), 89), 'yyyy-MM-dd');
 
@@ -45,25 +47,8 @@ export default function History() {
     return format(d, 'yyyy-MM-dd');
   });
 
-  const wellnessData = dateRange.map(date => {
-    const check = wellnessChecks.find(w => w.date === date);
-    return {
-      date: format(new Date(date + 'T12:00:00'), 'dd/MM', { locale: ptBR }),
-      mood: check?.mood ?? null,
-      sleep: check?.sleep_quality ?? null,
-      productivity: check?.productivity ?? null,
-    };
-  });
-
-  const habitData = dateRange.map(date => {
-    const day = yearMapQuery.data?.history_days?.find(row => row.date === date);
-    const rate = day?.habits_due ? Math.round((day.habits_done / day.habits_due) * 100) : null;
-    return { date: format(new Date(date + 'T12:00:00'), 'dd/MM', { locale: ptBR }), rate };
-  });
-
-  const focusData = dateRange.map(date => {
-    const seconds = focusDays.find(day => day.date === date)?.total_seconds || 0;
-    return { date: format(new Date(date + 'T12:00:00'), 'dd/MM', { locale: ptBR }), minutes: Math.round(seconds / 60) };
+  const { wellnessData, habitData, focusData, totalCompletedHabits } = buildHistorySeries({
+    dateRange, wellnessChecks, habitLogs, historyDays: yearMapQuery.data?.history_days, focusDays,
   });
 
   const totalFocusMinutes = focusDays.reduce((sum, day) => sum + day.total_seconds, 0) / 60;
@@ -80,6 +65,8 @@ export default function History() {
 
   const chartTooltipStyle = { contentStyle: { background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '8px', color: 'hsl(var(--foreground))' } };
 
+  if ([wellnessChecksQuery, habitsQuery, habitLogsQuery, focusDaysQuery].some(query => query.isPending)) return <HistorySkeleton />;
+
   return (
     <div className="praxis-page">
       <PageHero
@@ -88,7 +75,7 @@ export default function History() {
         description="Seus hábitos, foco e bem-estar ao longo do tempo."
       />
 
-      <YearHeatmap today={today} bestHabitStreak={bestHabitStreak} />
+      <YearHeatmap today={today} bestHabitStreak={bestHabitStreak} initialMode={searchParams.get('modo') === 'foco' ? 'focus' : 'habits'} />
 
       {historyEmpty ? <PraxisEmptyState data-testid="historico-vazio" icon={CalendarDays} tone="gold"
         title="Seu histórico começa com o primeiro registro"
@@ -110,7 +97,7 @@ export default function History() {
         <StatTile
           icon={Flame}
           label="Hábitos concluídos"
-          value={habitLogsQuery.data ? String(habitLogs.filter((l) => l.completed).length) : '…'}
+          value={habitLogsQuery.data ? String(totalCompletedHabits) : '…'}
           valueClassName="tabular-nums"
         />
       </StatGrid>

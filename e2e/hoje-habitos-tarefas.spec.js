@@ -3,6 +3,7 @@
 //   npm run build && npm run test:e2e:local
 import { test, expect } from '@playwright/test';
 import { latestRelease } from '../src/data/changelog.js';
+import { mkdirSync } from 'node:fs';
 
 const LOCAL = process.env.PRAXIS_E2E_LOCAL_STACK === '1';
 const BASE = process.env.PRAXIS_E2E_BASE || '';
@@ -155,6 +156,28 @@ for (const size of SIZES) {
     await context.close();
   });
 }
+
+test('390px: tela conjunta põe o primeiro check acima da navegação e recolhe filtro de área', async ({ browser }) => {
+  const { context, page } = await openSession(browser, PHONE);
+  await seedOnce(page);
+  await page.goto('/habitos-tarefas?tab=habits');
+  await expectAboveFold(page, PHONE, habitAction(page.getByRole('main')), 'primeiro hábito da tela conjunta');
+  expect((await habitAction(page.getByRole('main')).boundingBox()).y, 'primeiro check perto do topo').toBeLessThan(500);
+  await expect(page.getByRole('group', { name: 'Filtrar por área' })).toBeHidden();
+  await expectNoSidewaysScroll(page);
+  if (process.env.PRAXIS_CAPTURE_PRINTS) {
+    mkdirSync('.agent-context/prints', { recursive: true });
+    await page.screenshot({ path: '.agent-context/prints/pu07-conjunta-390.png', fullPage: true });
+  }
+  await page.getByRole('button', { name: 'Área' }).click();
+  await expect(page.getByRole('group', { name: 'Filtrar por área' })).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expectNoSidewaysScroll(page);
+  if (process.env.PRAXIS_CAPTURE_PRINTS) {
+    await page.screenshot({ path: '.agent-context/prints/pu07-conjunta-1440.png', fullPage: true });
+  }
+  await context.close();
+});
 
 test('primeiro toque já grava: Concluir do Agora e hábito do Hoje', async ({ browser }) => {
   const { context, page } = await openSession(browser, PHONE);
