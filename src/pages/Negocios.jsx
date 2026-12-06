@@ -182,9 +182,9 @@ export default function Negocios() {
           </>
         )}
       >
-        {readable ? <StatGrid className="sm:grid-cols-2">
+        {readable && tab !== 'dinheiro' && tab !== 'infra' ? <StatGrid className="sm:grid-cols-2">
           <StatTile emphasis="hero" label="Negócios ativos" value={activeDeals} period="No portfólio e em oportunidades" />
-        </StatGrid> : read.status !== 'error' ? <div data-testid="negocios-hero-skeleton" className="mt-4 rounded-2xl border border-border bg-background/40 p-4 sm:p-5" role="status" aria-label="Carregando negócios ativos">
+        </StatGrid> : !readable && read.status !== 'error' && tab !== 'dinheiro' && tab !== 'infra' ? <div data-testid="negocios-hero-skeleton" className="mt-4 rounded-2xl border border-border bg-background/40 p-4 sm:p-5" role="status" aria-label="Carregando negócios ativos">
           <Skeleton className="h-4 w-32" /><Skeleton className="mt-3 h-11 w-16" /><Skeleton className="mt-3 h-3 w-44" />
         </div> : null}
       </PageHero>

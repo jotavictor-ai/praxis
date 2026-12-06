@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { SectionLoadError, SectionLoading } from '@/components/shared/SectionRead';
+import { Card } from '@/components/ui/card';
 import { FOCUS_RING } from '@/components/business/BusinessBits';
 import { fortalezaDateKey } from '@/lib/dates';
 import {
@@ -151,19 +152,35 @@ export default function BusinessMoneyTab({ hidden, onOpenDeal, noReading }) {
     if (item.key === 'custos') return { ...item, onPick: () => scrollToId('dinheiro-custos'), pickLabel: 'Ver os custos' };
     return item;
   });
+  const received = numbers[0];
 
   return (
-    <div className="space-y-8" data-testid="dinheiro" aria-busy={money.switching || undefined}>
-      <div className="space-y-3">
+    <div className="space-y-7" data-testid="dinheiro" aria-busy={money.switching || undefined}>
+      <div className="space-y-4">
         <MonthPicker month={month} current={current} onChange={pickMonth} />
-        <div className={cn('space-y-3 transition-opacity duration-200', money.switching && 'opacity-60')}>
-          <NumberStrip items={numbers} hidden={hidden} testId="dinheiro-numeros" />
-
+        <div className={cn('space-y-3 transition-opacity duration-200 motion-reduce:transition-none', money.switching && 'opacity-60')}>
+          <div className="grid items-stretch gap-3 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+            <Card data-testid="dinheiro-numero-recebido" data-reading={received.cents === null ? 'none' : 'value'} className="relative min-w-0 overflow-hidden border-domain-gold/25 bg-domain-gold/[0.055] p-5 sm:p-6">
+              <div data-testid="dinheiro-caixa" className="relative flex h-full min-w-0 flex-col justify-between gap-8">
+                <p className="praxis-stat-label text-domain-gold">Entrou no caixa</p>
+                <div>
+                  <p className="min-w-0 text-[clamp(2.6rem,5vw,4.6rem)] font-semibold leading-none tracking-tight text-stone-50">
+                    {received.cents === null ? <NoData className="text-2xl" /> : <Money cents={received.cents} hidden={hidden} unitClassName="text-[0.48em] text-domain-gold" />}
+                  </p>
+                  <p className="mt-3 text-sm text-stone-300">{received.note}</p>
+                  {money.summary.received_count > 0 && received.onPick ? <button type="button" onClick={received.onPick} className={cn('mt-5 inline-flex min-h-11 items-center rounded-full border border-domain-gold/30 px-4 text-sm font-medium text-domain-gold transition-colors hover:bg-domain-gold/10 motion-reduce:transition-none', FOCUS_RING)}>
+                    Ver parcelas recebidas <span aria-hidden className="ml-2">↓</span>
+                  </button> : null}
+                </div>
+              </div>
+            </Card>
+            <MoneyHistory month={month} counts={{ receivables: money.receivables.length, costs: money.costs.length }} hidden={hidden} />
+          </div>
+          <NumberStrip items={numbers.slice(1)} hidden={hidden} support testId="dinheiro-numeros" />
         </div>
       </div>
 
-      <div className={cn('space-y-8 transition-opacity duration-200', money.switching && 'opacity-60')}>
-        <MoneyHistory month={month} counts={{ receivables: money.receivables.length, costs: money.costs.length }} hidden={hidden} />
+      <div className={cn('space-y-8 transition-opacity duration-200 motion-reduce:transition-none', money.switching && 'opacity-60')}>
         <SecondaryStrip summary={money.summary} month={month} today={day} hidden={hidden} hasParcels={money.receivables.length > 0} />
         <div className="grid items-start gap-4 xl:grid-cols-2">
           <ConcentrationChart entries={money.summary.concentration} hidden={hidden} />

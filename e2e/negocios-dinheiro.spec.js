@@ -204,6 +204,18 @@ test('sem parcela, custo nem valor: a aba e o bloco ficam em Sem leitura, nunca 
   await context.close();
 });
 
+test('negócio com valor e sem parcelas mostra vazio do fluxo no padrão de cartão', async ({ browser }) => {
+  const { context, page } = await openSession(browser, PHONE);
+  await midas(page, { deals: [{ slug: 'agente-e2e', monthly_cents: 150000 }] });
+  await page.reload();
+  const empty = page.getByTestId('dinheiro-fluxo-vazio');
+  await expect(empty).toBeVisible();
+  await expect(empty).toHaveClass(/praxis-panel/);
+  await expect(empty).toContainText('O Midas ainda não mandou recebimentos ou custos com valor');
+  await expect(page.getByTestId('dinheiro-caixa').getByRole('button')).toHaveCount(0);
+  await context.close();
+});
+
 test('com dado: os quatro números, a faixa do que falta entrar e as parcelas batem com o lote', async ({ browser }) => {
   const { context, page } = await openSession(browser, DESKTOP);
   const sent = await midas(page, {
@@ -233,6 +245,10 @@ test('com dado: os quatro números, a faixa do que falta entrar e as parcelas ba
   await expect(number(page, 'custos')).toContainText('R$ 200,00');
   await expect(number(page, 'resultado')).toContainText('R$ 3.800,00');
   await expect(page.getByTestId('dinheiro-mes')).toContainText(monthLabel(MONTH));
+  // A leitura decisiva vem antes dos detalhes e conserva o valor recebido, sem tratá-lo como saldo bancário.
+  await expect(page.getByTestId('dinheiro-caixa')).toContainText('R$ 4.000,00');
+  await expect(page.getByTestId('dinheiro-fluxo-svg')).toBeVisible();
+  await expect(page.getByTestId('dinheiro-comparativo')).toContainText('Mês anterior');
 
   // A receber (em aberto) e o pipeline ficam à parte, com o atrasado em destaque.
   await expect(page.getByTestId('dinheiro-a-receber')).toContainText('R$ 2.300,00');
@@ -559,6 +575,20 @@ for (const size of SIZES) {
     if (shoot) fs.mkdirSync(PRINTS, { recursive: true });
 
     await expect(number(page, 'recebido')).toContainText('R$ 4.000,00');
+    if (size.name === '390') {
+      await expect(page.getByTestId('dinheiro-caixa')).toBeInViewport();
+      for (const button of await page.getByTestId('dinheiro-mes').getByRole('button').all()) {
+        const box = await button.boundingBox();
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+      }
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const duration = await page.getByTestId('dinheiro-caixa').getByRole('button').evaluate((button) => getComputedStyle(button).transitionDuration);
+      expect(parseFloat(duration)).toBeLessThan(0.001);
+      await page.getByText('Ver valores dos seis meses').click();
+      await expectNoSidewaysScroll(page, '390 valores do fluxo abertos');
+      await page.getByText('Ver valores dos seis meses').click();
+    }
     await expectNoSidewaysScroll(page, `${size.name} aba`);
     expect(await textTooCloseToEdges(page), `${size.name} aba: texto a 10 px da borda`).toEqual([]);
     if (shoot) await page.screenshot({ path: path.join(PRINTS, `dinheiro-${size.name}-aba.png`), fullPage: true });

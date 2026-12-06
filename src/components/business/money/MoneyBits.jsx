@@ -38,12 +38,12 @@ export function NoData({ className }) {
  * Faixa de números no desenho da visão geral (linhas finas entre as células).
  * `items`: [{ key, label, cents, note, onPick?, pickLabel? }]. Célula com `onPick` vira botão inteiro.
  */
-export function NumberStrip({ items, hidden, compact = false, testId }) {
+export function NumberStrip({ items, hidden, compact = false, support = false, testId }) {
   return (
     <dl
       className={cn(
-        'grid grid-cols-2 overflow-hidden rounded-2xl border border-white/[0.07] bg-card/30',
-        !compact && 'lg:grid-cols-4',
+        support ? 'grid grid-cols-1 overflow-hidden rounded-2xl border border-white/[0.07] bg-card/30 sm:grid-cols-3' : 'grid grid-cols-2 overflow-hidden rounded-2xl border border-white/[0.07] bg-card/30',
+        !compact && !support && 'lg:grid-cols-4',
       )}
       data-testid={testId}
     >
@@ -54,10 +54,10 @@ export function NumberStrip({ items, hidden, compact = false, testId }) {
             key={item.key}
             className={cn(
               'relative flex min-w-0 flex-col px-4 py-3.5',
-              index % 2 === 1 && 'border-l border-white/[0.06]',
-              index >= 2 && 'border-t border-white/[0.06]',
-              !compact && index >= 2 && 'lg:border-t-0',
-              !compact && index === 2 && 'lg:border-l',
+              support ? index > 0 && 'border-t border-white/[0.06] sm:border-l sm:border-t-0' : index % 2 === 1 && 'border-l border-white/[0.06]',
+              !support && index >= 2 && 'border-t border-white/[0.06]',
+              !compact && !support && index >= 2 && 'lg:border-t-0',
+              !compact && !support && index === 2 && 'lg:border-l',
               item.onPick && 'transition-colors hover:bg-white/[0.025]',
             )}
             data-testid={`dinheiro-numero-${item.key}`}
