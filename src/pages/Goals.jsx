@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Slider } from '@/components/ui/slider';
-import { Plus, Target, Trash2, CheckCircle2, Pencil, Wand2 } from 'lucide-react';
+import { Plus, Target, Trash2, CheckCircle2, Pencil, Wand2, Pin } from 'lucide-react';
 import { format } from 'date-fns';
 import GoalWizard from '@/components/goals/GoalWizard';
 import GoalQuickForm from '@/components/goals/GoalQuickForm';
@@ -27,6 +27,21 @@ import { PageHero, StatGrid, StatTile, PraxisListSkeleton, PraxisEmptyState } fr
 const timeframeLabels = { short: 'Curto prazo', medium: 'Médio prazo', long: 'Longo prazo' };
 const statusLabels = { active: 'Ativa', paused: 'Pausada', completed: 'Concluída', abandoned: 'Abandonada' };
 
+const boundedPercent = value => Math.max(0, Math.min(100, Number(value) || 0));
+
+function projectedProgress(goal, progress, today) {
+  const created = String(goal.created_date || '').slice(0, 10);
+  const deadline = String(goal.deadline || '').slice(0, 10);
+  const dayNumber = date => /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(`${date}T12:00:00Z`) : NaN;
+  const start = dayNumber(created);
+  const current = dayNumber(today);
+  const end = dayNumber(deadline);
+  if (![start, current, end].every(Number.isFinite) || start >= current || current >= end) return null;
+  const elapsed = (current - start) / 86_400_000;
+  const duration = (end - start) / 86_400_000;
+  return boundedPercent(Math.round(boundedPercent(progress) * duration / elapsed));
+}
+
 export default function Goals() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [showQuick, setShowQuick] = useState(false);
@@ -34,6 +49,7 @@ export default function Goals() {
   const [wizardPreset, setWizardPreset] = useState(null);
   const [editingGoal, setEditingGoal] = useState(null);
   const [filter, setFilter] = useState('all');
+  const [selectedGoalId, setSelectedGoalId] = useState(null);
   const queryClient = useQueryClient();
   const today = fortalezaDateKey();
 
@@ -104,6 +120,11 @@ export default function Goals() {
 
   const filtered = goals.filter((g) => filter === 'all' || g.timeframe === filter);
   const activeGoals = goals.filter((g) => g.status === 'active');
+  const featuredGoal = filtered.find(goal => goal.id === selectedGoalId)
+    || filtered.find(goal => goal.status === 'active') || filtered[0];
+  const featuredProgress = featuredGoal
+    ? boundedPercent(computeGoalProgress(featuredGoal, tasks, habits, habitLogs)) : null;
+  const projection = featuredGoal ? projectedProgress(featuredGoal, featuredProgress, today) : null;
 
   useEffect(() => {
     const starter = searchParams.get('starter');
@@ -115,13 +136,6 @@ export default function Goals() {
     next.delete('starter');
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
-
-  const completedGoals = goals.filter((g) => g.status === 'completed');
-  const averageProgress = goals.length
-    ? Math.round(
-        goals.reduce((sum, goal) => sum + computeGoalProgress(goal, tasks, habits, habitLogs), 0) / goals.length,
-      )
-    : 0;
 
   const openQuick = () => {
     setEditingGoal(null);
@@ -139,7 +153,6 @@ export default function Goals() {
         kicker="Planejamento"
         kickerIcon={Target}
         title="Metas pessoais"
-        description="Escolha um prazo e acompanhe seus próximos passos."
         action={(
           <>
             <Button
@@ -159,10 +172,15 @@ export default function Goals() {
           </>
         )}
       >
-        {isReadable(read) && <StatGrid className="grid-cols-3 sm:grid-cols-3">
-          <StatTile label="Ativas" value={String(activeGoals.length)} valueClassName="tabular-nums" />
-          <StatTile label="Progresso médio" value={`${averageProgress}%`} tone="cyan" valueClassName="tabular-nums" />
-          <StatTile label="Concluídas" value={String(completedGoals.length)} valueClassName="tabular-nums" />
+        {isReadable(read) && featuredGoal && <StatGrid className="grid-cols-1 sm:grid-cols-4">
+          <StatTile emphasis="hero" label={featuredGoal.title} value={`${featuredProgress}%`}
+            period={featuredGoal.deadline ? `Até ${format(new Date(`${featuredGoal.deadline}T12:00:00`), 'dd/MM/yyyy')}` : 'Sem prazo definido'} />
+          <div data-testid="goal-projection" className="praxis-stat-tile">
+            <p className="praxis-stat-label">Projeção no prazo</p>
+            <p className="praxis-stat-value tabular-nums">{projection == null ? 'Sem projeção' : `${projection}%`}</p>
+            <p className="text-xs text-muted-foreground">Ritmo desde a criação</p>
+          </div>
+          <StatTile label="Metas ativas" value={String(activeGoals.length)} valueClassName="tabular-nums" className="hidden sm:block" />
         </StatGrid>}
       </PageHero>
 
@@ -215,9 +233,10 @@ export default function Goals() {
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {filtered.map((goal) => {
               const detail = goalProgressDetail(goal, tasks, habits, habitLogs);
-              const progress = detail.percent;
+              const progress = boundedPercent(detail.percent);
+              const selected = goal.id === featuredGoal?.id;
               return (
-                <Card key={goal.id} className="border-border bg-card">
+                <Card key={goal.id} className={selected ? 'border-primary/40 bg-card' : 'border-border bg-card'}>
                   <CardHeader className="pb-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
@@ -283,13 +302,19 @@ export default function Goals() {
                     <div>
                       <p className="mb-2 text-xs text-muted-foreground">Ajuste manual (opcional)</p>
                       <Slider
-                        value={[goal.manual_progress || 0]}
+                        value={[boundedPercent(goal.manual_progress)]}
                         min={0}
                         max={100}
                         step={5}
                         onValueChange={([v]) => updateGoal.mutate({ id: goal.id, data: { manual_progress: v } })}
                       />
                     </div>
+                    <Button type="button" variant={selected ? 'secondary' : 'outline'}
+                      aria-label={`Destacar ${goal.title}`} aria-pressed={selected}
+                      onClick={() => setSelectedGoalId(goal.id)}
+                      className="min-h-11 w-full rounded-full transition-transform active:scale-[0.97] motion-reduce:transition-none">
+                      <Pin className="mr-1.5 h-4 w-4" aria-hidden /> {selected ? 'Meta em foco' : 'Destacar meta'}
+                    </Button>
                   </CardContent>
                 </Card>
               );
