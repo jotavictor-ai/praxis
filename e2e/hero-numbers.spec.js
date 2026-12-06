@@ -9,7 +9,7 @@ test.beforeEach(async ({ context, page }) => {
 });
 
 for (const [path, label] of [
-  ['/', 'Faltam hoje'], ['/habitos', 'Hábitos feitos'], ['/foco', 'Foco na semana'],
+  ['/', 'Faltam hoje'], ['/habitos', 'Progresso de hoje'], ['/tarefas', 'Progresso de hoje'], ['/foco', 'Foco na semana'],
   ['/crm', 'Ações vencidas'], ['/revisao-semanal', 'Tarefas concluídas'],
 ]) {
   test(`${path} apresenta número principal com período no mesmo bloco`, async ({ page }) => {

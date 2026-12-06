@@ -19,7 +19,7 @@ import {
 import { buttonVariants } from '@/components/ui/button';
 import { Plus, CheckCircle2, Circle, Flame, Eraser, Archive, ListTodo, GripVertical, SlidersHorizontal, BarChart3 } from 'lucide-react';
 import { PageHero, StatGrid, StatTile, PraxisEmptyState, SectionHeader } from '@/components/layout/PraxisPage';
-import { SectionLoadError, SectionLoading, SectionRead } from '@/components/shared/SectionRead';
+import { SectionLoadError, SectionLoading } from '@/components/shared/SectionRead';
 import { buildSectionRead, isReadable } from '@/lib/readState';
 import { cn } from '@/lib/utils';
 import TaskForm from '@/components/habits-tasks/TaskForm';
@@ -106,8 +106,10 @@ import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 
 function DestinationHeader({ title, icon: Icon, count, summary, children }) {
   return (
-    <PageHero title={<><span>{title}</span> <span className="align-middle font-sans text-sm font-medium tabular-nums tracking-normal text-muted-foreground">{count}</span></>}
-      kicker="Rotina" kickerIcon={Icon} action={children}>{summary}</PageHero>
+    <div>
+      <SectionHeader title={title} icon={Icon} count={count} action={children} />
+      {summary}
+    </div>
   );
 }
 
@@ -134,6 +136,7 @@ export default function HabitsTasks({ destination = null }) {
   const [selectedTaskIds, setSelectedTaskIds] = useState(() => new Set());
   const [taskScope, setTaskScope] = useState(() => taskScopeFromSearchParams(searchParams));
   const [lensState, setLens] = useState(() => preferredTaskLens(searchParams));
+  const [groupByDeadline, setGroupByDeadline] = useState(false);
   const lens = destination === 'habits' ? 'list' : lensState;
   const [skipSheetHabit, setSkipSheetHabit] = useState(null);
   const [quantSheetHabit, setQuantSheetHabit] = useState(null);
@@ -749,7 +752,16 @@ export default function HabitsTasks({ destination = null }) {
     setHabitPendingDelete(habit);
   };
 
-  const todayRadarCount = filterTasksByScope(tasks, 'today', today).length;
+  const dayTasks = filterTasksByScope(tasks, 'today', today);
+  const dayTotal = activeHabitsDueToday.length + dayTasks.length;
+  const dayDone = completedHabits + dayTasks.filter(isTaskDone).length;
+  const deadlineGroup = (task) => {
+    const date = String(task.date || '').slice(0, 10);
+    if (!date) return 'Sem data';
+    if (date === today) return 'Hoje';
+    if (date === addDaysToDateKey(today, 1)) return 'Amanhã';
+    return formatDayLabel(date);
+  };
   const bulkArchivePool =
     selectedTaskIds.size > 0
       ? archivableTasks.filter((t) => selectedTaskIds.has(t.id))
@@ -826,38 +838,34 @@ export default function HabitsTasks({ destination = null }) {
 
   return (
     <div className={cn('praxis-page', destination && 'praxis-page--tight')}>
-      {!destination && lens !== 'board' && lens !== 'week' && (
-        <div className="hidden md:block">
+      {(
         <PageHero
         kicker="Rotina"
         kickerIcon={ListTodo}
-        title="Hábitos e tarefas"
-        description="Veja o que está previsto e escolha por onde começar."
+        title={destination === 'habits' ? 'Hábitos' : destination === 'tasks' ? 'Tarefas' : 'Hábitos e tarefas'}
         action={(
           <div className="flex flex-wrap gap-2">
-            <Button shape="pill" onClick={() => handleOpenCreateTask(null)} className="praxis-touch-target h-11 rounded-full px-4">
+            {destination === 'habits' && optionsToggle('Área', habitOptionsVisible)}
+            {destination === 'tasks' && optionsToggle('Planejar', taskOptionsVisible)}
+            {destination !== 'habits' && <Button shape="pill" onClick={() => handleOpenCreateTask(null)} className="praxis-touch-target h-11 rounded-full px-4">
               <Plus className="mr-1.5 h-4 w-4" /> Tarefa
-            </Button>
-            <Button shape="pill"
+            </Button>}
+            {destination !== 'tasks' && <Button shape="pill"
               onClick={() => { setEditingHabit(null); setShowHabitForm(true); }}
               className="praxis-touch-target h-11 rounded-full px-4"
               variant="outline"
             >
               <Plus className="mr-1.5 h-4 w-4" /> Hábito
-            </Button>
+            </Button>}
           </div>
         )}
       >
-        {isReadable(tasksRead) && isReadable(habitsRead) && <StatGrid className="grid-cols-2 sm:grid-cols-4">
-          <StatTile emphasis="hero" label="Hábitos feitos" value={activeHabitsDueToday.length ? `${completedHabits} de ${activeHabitsDueToday.length}` : 'Sem previsão'} period={`Hoje, ${today.slice(8, 10)}/${today.slice(5, 7)}`} />
-          <StatTile label="Tarefas hoje" value={todayRadarCount} tone="cyan" />
-          <StatTile
-            label="Área"
-            value={categoryFilter === 'all' ? 'Todas' : (CATEGORIES[categoryFilter]?.label || 'Outra')}
-          />
+        {isReadable(tasksRead) && isReadable(habitsRead) && <StatGrid className="grid-cols-1 sm:grid-cols-4">
+          <StatTile emphasis="hero" label="Progresso de hoje" value={dayTotal ? `${dayDone} de ${dayTotal}` : 'Sem previsão'} period={`${today.slice(8, 10)}/${today.slice(5, 7)} · hábitos e tarefas`} />
+          <StatTile label="Hábitos" value={activeHabitsDueToday.length ? `${completedHabits}/${activeHabitsDueToday.length}` : 'Sem previsão'} className="hidden sm:block" />
+          <StatTile label="Tarefas" value={dayTasks.length ? `${dayTasks.filter(isTaskDone).length}/${dayTasks.length}` : 'Sem previsão'} className="hidden sm:block" />
         </StatGrid>}
       </PageHero>
-        </div>
       )}
 
       {!destination && lens !== 'board' && lens !== 'week' && (
@@ -879,11 +887,11 @@ export default function HabitsTasks({ destination = null }) {
 
       {lens === 'board' ? (
         <section className="min-w-0 space-y-3 pt-1">
-          <DestinationHeader title="Tarefas" count={isReadable(tasksRead) ? boardTasksCount : null} icon={ListTodo}>
+          {!destination && <DestinationHeader title="Tarefas" count={isReadable(tasksRead) ? boardTasksCount : null} icon={ListTodo}>
             <Button shape="pill" onClick={() => handleOpenCreateTask(null)} className="rounded-full">
               <Plus className="size-4" aria-hidden /> Tarefa
             </Button>
-          </DestinationHeader>
+          </DestinationHeader>}
           <TaskLensSwitch value={lens} onChange={handleLensChange} className="w-fit" />
 
           <QuickTaskInput
@@ -915,7 +923,7 @@ export default function HabitsTasks({ destination = null }) {
         <div className={cn('grid gap-6', view === 'all' && lens === 'list' && 'xl:grid-cols-2 xl:items-start xl:gap-8')}>
         {(view === 'all' || view === 'tasks') && (
           <section className="min-w-0 space-y-3">
-            {destination || lens === 'week' ? (
+            {destination ? null : lens === 'week' ? (
               <DestinationHeader
                 title="Tarefas"
                 icon={ListTodo}
@@ -971,6 +979,14 @@ export default function HabitsTasks({ destination = null }) {
             />
 
             {destination || weekStripOnTop ? null : weekStrip}
+
+            {lens === 'list' && (
+              <Button type="button" shape="pill" variant={groupByDeadline ? 'secondary' : 'outline'}
+                aria-pressed={groupByDeadline} onClick={() => setGroupByDeadline(value => !value)}
+                className="rounded-full transition-transform active:scale-[0.97] motion-reduce:transition-none">
+                Agrupar por prazo
+              </Button>
+            )}
 
             {lens === 'list' && (
               <PillTabs label="Período das tarefas" value={listDay ? null : taskScope} onChange={handleTaskScopeChange}
@@ -1058,6 +1074,10 @@ export default function HabitsTasks({ destination = null }) {
                         const done = isTaskDone(task);
                         const selected = taskSelectionMode && selectedTaskIds.has(task.id);
                         return (
+                        <React.Fragment key={task.id}>
+                        {groupByDeadline && (index === 0 || deadlineGroup(filteredTasks[index - 1]) !== deadlineGroup(task)) && (
+                          <h3 className="pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{deadlineGroup(task)}</h3>
+                        )}
                         <Draggable key={task.id} draggableId={String(task.id)} index={index} isDragDisabled={taskSelectionMode || reorderTasks.isPending}>
                           {(dragProvided, dragSnapshot) => (
                             <div ref={dragProvided.innerRef} {...dragProvided.draggableProps} style={dragProvided.draggableProps.style} className={cn(dragSnapshot.isDragging && 'relative z-50')}>
@@ -1163,6 +1183,7 @@ export default function HabitsTasks({ destination = null }) {
                             </div>
                           )}
                         </Draggable>
+                        </React.Fragment>
                         );
                       })}
                       {dropProvided.placeholder}
@@ -1176,27 +1197,7 @@ export default function HabitsTasks({ destination = null }) {
 
         {(view === 'all' || view === 'habits') && lens === 'list' && (
           <section className="min-w-0 space-y-3">
-            {destination ? (
-              <>
-                <DestinationHeader
-                  title="Hábitos"
-                  icon={Flame}
-                  summary={<SectionRead read={habitsRead} what="os hábitos de hoje"><div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4"><StatTile emphasis="hero" label="Hábitos feitos" value={activeHabitsDueToday.length ? `${completedHabits} de ${activeHabitsDueToday.length}` : 'Sem previsão'} period={`Hoje, ${today.slice(8, 10)}/${today.slice(5, 7)}`} /></div></SectionRead>}
-                >
-                  {optionsToggle('Área', habitOptionsVisible)}
-                  <Button shape="pill"
-                    type="button"
-                    size="sm"
-                    onClick={() => { setEditingHabit(null); setShowHabitForm(true); }}
-                    className="h-10 rounded-full px-3.5"
-                  >
-                    <Plus className="mr-1 h-4 w-4" aria-hidden /> Novo
-                    <span className="sr-only"> hábito</span>
-                  </Button>
-                </DestinationHeader>
-                {habitOptionsVisible ? areaChips : null}
-              </>
-            ) : (
+            {destination ? (habitOptionsVisible ? areaChips : null) : (
               <SectionHeader
                 title="Hábitos"
                 icon={Flame}
