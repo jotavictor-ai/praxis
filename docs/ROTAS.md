@@ -54,13 +54,12 @@ O menu lateral junta as opções principais às ferramentas. O celular tem uma b
 | --- | --- | --- | --- |
 | Menu principal | Hoje | `/` |  |
 | Menu principal | Hábitos e tarefas | `/habitos-tarefas` |  |
+| Menu principal | Modo Foco | `/foco` |  |
 | Menu principal | Revisar | `/revisao-semanal` |  |
 | Barra do celular | Hoje | `/` |  |
 | Barra do celular | Hábitos | `/habitos` |  |
 | Barra do celular | Tarefas | `/tarefas` |  |
 | Barra do celular | Finanças | `/financas` |  |
-| Ferramentas | Praxis IA | `/praxis-ia` |  |
-| Ferramentas | Jota Fit | `/jota-fit` | `https://jota-fit.web.app` |
 | Ferramentas | Frentes | `/frentes` |  |
 | Ferramentas | Negócios | `/negocios` |  |
 | Ferramentas | CRM | `/crm` |  |
@@ -69,9 +68,10 @@ O menu lateral junta as opções principais às ferramentas. O celular tem uma b
 | Ferramentas | Metas | `/metas` |  |
 | Ferramentas | Finanças | `/financas` |  |
 | Ferramentas | Compras | `/compras` |  |
-| Ferramentas | Modo Foco | `/foco` |  |
-| Ferramentas | Conquistas | `/conquistas` | Com conquista desbloqueada |
 | Ferramentas | Histórico | `/historico` |  |
+| Ferramentas | Praxis IA | `/praxis-ia` |  |
+| Ferramentas | Jota Fit | `/jota-fit` | `https://jota-fit.web.app` |
+| Ferramentas | Conquistas | `/conquistas` | Com conquista desbloqueada |
 | Ferramentas | Configurações | `/configuracoes` |  |
 
 <!-- docs-gen:fim menu -->

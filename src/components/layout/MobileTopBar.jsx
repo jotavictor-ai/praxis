@@ -15,6 +15,7 @@ const ROUTE_TITLES = [
   { prefix: '/compras', title: 'Compras' },
   { prefix: '/financas', title: 'Finanças' },
   { prefix: '/negocios', title: 'Negócios' },
+  { prefix: '/crm', title: 'CRM' },
   { prefix: '/conteudo', title: 'Conteúdo' },
   { prefix: '/frentes', title: 'Frentes' },
   { prefix: '/projetos', title: 'Frentes' },
@@ -27,13 +28,13 @@ const ROUTE_TITLES = [
   { prefix: '/login', title: 'Entrar' },
 ];
 
-function titleForPath(pathname) {
+export function titleForPath(pathname) {
   if (pathname === '/') return 'Hoje';
   const match = ROUTE_TITLES.find((r) => pathname.startsWith(r.prefix));
   return match?.title ?? 'Praxis';
 }
 
-export default function MobileTopBar({ onOpenMenu, onSearch, menuOpen, streakQuery }) {
+export default function MobileTopBar({ onOpenMenu, onSearch, menuOpen, streakQuery, menuRef, searchRef }) {
   const { pathname } = useLocation();
   const title = titleForPath(pathname);
 
@@ -46,12 +47,13 @@ export default function MobileTopBar({ onOpenMenu, onSearch, menuOpen, streakQue
         aria-label="Menu"
         aria-expanded={menuOpen}
         aria-controls="praxis-menu"
+        ref={menuRef}
       >
         <Menu className="h-5 w-5" />
       </button>
       <PraxisBrand compact markClassName="h-8 w-8 rounded-lg" />
       <p className="praxis-title truncate text-lg font-semibold">{title}</p>
-      <button type="button" onClick={onSearch} aria-label="Buscar na Praxis"
+      <button type="button" onClick={onSearch} aria-label="Buscar na Praxis" ref={searchRef}
         className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
         <Search className="size-5" aria-hidden />
       </button>

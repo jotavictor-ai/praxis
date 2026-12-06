@@ -55,6 +55,7 @@ function SearchContents({ onChoose }) {
 export default function GlobalSearch({ open, onOpenChange }) {
   const navigate = useNavigate();
   const destination = useRef(null);
+  const origin = useRef(null);
   useEffect(() => {
     const shortcut = event => {
       if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k') {
@@ -67,11 +68,16 @@ export default function GlobalSearch({ open, onOpenChange }) {
   }, [onOpenChange]);
   return <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent aria-describedby={undefined} className="top-[max(1rem,env(safe-area-inset-top))] sm:top-[18vh] w-[calc(100%-2rem)] -translate-y-0 gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-xl sm:rounded-2xl"
+      onOpenAutoFocus={() => { origin.current = document.activeElement; }}
       onCloseAutoFocus={event => {
-        if (!destination.current) return;
         event.preventDefault();
-        navigate(destination.current);
-        destination.current = null;
+        if (destination.current) {
+          navigate(destination.current);
+          destination.current = null;
+        } else if (origin.current?.isConnected) {
+          origin.current.focus({ preventScroll: true });
+        }
+        origin.current = null;
       }}>
       <DialogTitle className="sr-only">Busca global</DialogTitle>
       <SearchContents onChoose={row => { destination.current = itemHref(row); onOpenChange(false); }} />

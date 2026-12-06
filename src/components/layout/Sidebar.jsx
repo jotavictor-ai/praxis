@@ -7,8 +7,9 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/AuthContext';
 import { primaryNavItems, secondaryNavItems, filterSecondaryNav } from '@/lib/praxisNav';
 import PraxisBrand from '@/components/brand/PraxisBrand';
-import DayStreakPill from './DayStreakPill';
 import { prefetchHandlers } from '@/lib/routePrefetch';
+
+const SECONDARY_GROUPS = ['Frentes', 'Organização', 'Ferramentas'];
 
 function AvatarRing({ progress, level }) {
   const size = 48;
@@ -95,7 +96,7 @@ function NavLinkRow({ item, isActive, onClose, density = 'primary' }) {
       {...linkProps}
       onClick={onClose}
       className={cn(
-        'praxis-interactive group relative flex min-h-11 items-center gap-3.5 rounded-xl border font-medium transition-[background-color,border-color,color,box-shadow,transform] active:scale-[0.98] motion-reduce:transform-none',
+        'praxis-interactive group relative flex min-h-11 items-center gap-3.5 rounded-xl border font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-200 active:scale-[0.98] motion-reduce:transform-none motion-reduce:transition-none',
         density === 'primary' ? 'px-3.5 py-2.5 text-[15px]' : 'px-3.5 py-2.5 text-[14px]',
         isActive
           ? 'border-domain-gold/20 bg-domain-gold/[0.10] text-foreground shadow-[inset_0_1px_0_hsl(0_0%_100%/0.035)]'
@@ -118,7 +119,7 @@ function NavLinkRow({ item, isActive, onClose, density = 'primary' }) {
   );
 }
 
-export default function Sidebar({ open, onClose, streakQuery }) {
+export default function Sidebar({ open, onClose }) {
   const location = useLocation();
   const { logout } = useAuth();
   const closeRef = useRef(null);
@@ -188,7 +189,7 @@ export default function Sidebar({ open, onClose, streakQuery }) {
         id="praxis-menu"
         onKeyDown={handleMenuKey}
         className={cn(
-          'fixed left-0 top-0 z-50 flex h-full w-72 flex-col border-r border-sidebar-border/80 bg-sidebar transition-transform duration-300 lg:translate-x-0',
+          'fixed left-0 top-0 z-50 flex h-full w-72 flex-col border-r border-sidebar-border/80 bg-sidebar transition-transform duration-300 motion-reduce:transition-none lg:translate-x-0',
           open ? 'translate-x-0' : 'hidden -translate-x-full lg:flex',
         )}
       >
@@ -199,7 +200,6 @@ export default function Sidebar({ open, onClose, streakQuery }) {
             nameClassName="text-sidebar-foreground"
             className="min-w-0"
           />
-          <DayStreakPill query={streakQuery} className="ml-2 hidden lg:inline-flex" />
           <button
             type="button"
             onClick={onClose}
@@ -212,7 +212,8 @@ export default function Sidebar({ open, onClose, streakQuery }) {
         </div>
 
         <div className="relative min-h-0 flex-1">
-          <nav className="praxis-sidebar-scroll h-full overflow-y-auto overscroll-contain px-4 py-4">
+          <nav aria-label="Navegação lateral" className="praxis-sidebar-scroll h-full overflow-y-auto overscroll-contain px-4 py-4">
+            <h2 className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-sidebar-foreground/60">Dia a dia</h2>
             <div className="space-y-1">
               {primaryNavItems.map((item) => (
                 <NavLinkRow
@@ -225,24 +226,26 @@ export default function Sidebar({ open, onClose, streakQuery }) {
               ))}
             </div>
 
-            {secondary.length > 0 ? (
-              <div className="mt-5">
-                <div className="mb-2 px-2">
-                  <p className="text-[11px] font-medium text-sidebar-foreground/32">Ferramentas</p>
-                </div>
-                <div className="space-y-0.5">
-                  {secondary.map((item) => (
-                    <NavLinkRow
-                      key={item.path}
-                      item={item}
-                      isActive={isNavActive(location, item)}
-                      onClose={onClose}
-                      density="secondary"
-                    />
-                  ))}
-                </div>
-              </div>
-            ) : null}
+            {SECONDARY_GROUPS.map((group) => {
+              const items = secondary.filter((item) => item.group === group);
+              if (!items.length) return null;
+              return (
+                <section key={group} aria-label={group} className="mt-5 border-t border-sidebar-border/60 pt-4">
+                  <h2 className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-sidebar-foreground/60">{group}</h2>
+                  <div className="space-y-0.5">
+                    {items.map((item) => (
+                      <NavLinkRow
+                        key={item.path}
+                        item={item}
+                        isActive={isNavActive(location, item)}
+                        onClose={onClose}
+                        density="secondary"
+                      />
+                    ))}
+                  </div>
+                </section>
+              );
+            })}
           </nav>
 
           <div className="pointer-events-none absolute inset-x-0 top-0 h-5 bg-gradient-to-b from-sidebar-background to-transparent" aria-hidden />
