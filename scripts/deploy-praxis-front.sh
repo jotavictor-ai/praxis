@@ -9,8 +9,11 @@ elif [[ -z "${HOME:-}" ]]; then
 fi
 cd "$(dirname "$0")/.."
 npm run prepush:check
-vercel --prod --yes
-DEP=$(vercel ls --yes 2>&1 | awk '/● Ready.*Production/ {print $3; exit}')
+# A URL do deploy sai da própria saída do `vercel --prod` (o `vercel ls` já abortou com
+# código 134 duas vezes depois de um deploy pronto, deixando o alias no deploy anterior).
+OUT=$(vercel --prod --yes | tee /dev/stderr)
+DEP=$(grep -oE 'praxis-[a-z0-9]+-jotaai\.vercel\.app' <<<"$OUT" | tail -1 || true)
+[[ -n "$DEP" ]] || DEP=$(vercel ls --yes 2>&1 | awk '/● Ready.*Production/ {print $3; exit}')
 [[ -n "$DEP" ]] || { echo "FAIL: não achei deploy Production" >&2; exit 1; }
 # Canônico único (custom domain só responde depois do DNS/compra)
 vercel alias set "$DEP" dopraxis.vercel.app || true
