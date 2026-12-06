@@ -1,6 +1,6 @@
 /**
  * Mission Control, fase 5A: quem pode gravar o quê. Matriz única para /api/business,
- * /api/business/money e /api/infra; as rotas (e o registro de evento, que precisa da categoria do
+ * /api/business/money, /api/infra e as integrações financeiras; as rotas (e o registro de evento, que precisa da categoria do
  * negócio) chamam `authorize` antes de gravar. Leitura não passa por aqui: é livre para quem entrou.
  *
  * Limite assumido (PRD 3.5): com chave única, o autor vem do cabeçalho declarado, não é provado. A
@@ -52,13 +52,15 @@ export const PERMISSIONS = deepFreeze({
   },
   'money.ingest': { area: 'dinheiro', label: 'enviar o lote de dinheiro', actors: ['joao', 'midas'] },
   'money.allocations': { area: 'dinheiro', label: 'trocar o rateio de custo', actors: ['joao', 'midas'] },
+  'finance.ingest': { area: 'dinheiro', label: 'enviar dados do Pluggy', actors: ['joao', 'midas'] },
+  'finance.sync': { area: 'dinheiro', label: 'sincronizar Pierre', actors: ['joao', 'pierre'] },
   'crm.write': { area: 'crm', label: 'editar contas e contatos', actors: OWNERS },
   'crm.import': { area: 'crm', label: 'importar a carteira', actors: ['ana'] },
   'infra.ingest': { area: 'infra', label: 'enviar o lote de infra', actors: ['joao', 'argos'] },
   'infra.monitor': { area: 'infra', label: 'ajustar monitor (ativo, ordem e negócios)', actors: OWNERS },
 });
 
-const NAMES = { joao: 'João', ana: 'A.N.A.', alfred: 'Alfred', midas: 'Midas', argos: 'Argos', seneca: 'Sêneca', athena: 'Athena' };
+const NAMES = { joao: 'João', ana: 'A.N.A.', alfred: 'Alfred', midas: 'Midas', argos: 'Argos', seneca: 'Sêneca', athena: 'Athena', pierre: 'Pierre' };
 const AREAS = { negocios: 'negócios', dinheiro: 'dinheiro do negócio', infra: 'infra', crm: 'CRM' };
 
 function eventLabel(rule) {

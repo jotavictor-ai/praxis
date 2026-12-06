@@ -60,13 +60,14 @@ async function ready(proc) {
   }
   throw new Error(`API não subiu:\n${proc.log.slice(-1500)}`);
 }
-async function call(proc, method, url, { cookie, key, body } = {}) {
+async function call(proc, method, url, { cookie, key, actor, body } = {}) {
   const res = await fetch(proc.base + url, {
     method,
     headers: {
       ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
       ...(cookie ? { cookie } : {}),
       ...(key ? { authorization: `Bearer ${key}` } : {}),
+      ...(actor ? { 'x-praxis-actor': actor } : {}),
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
@@ -434,7 +435,7 @@ test('revisões semanais pela camada nova: duas contas, agente, disco e desligam
     assert.equal(paidB.json.debt?.balance, 0, JSON.stringify(paidB));
     assert.deepEqual((await call(proc, 'GET', '/api/finance/transactions?from=2020-01-01&to=2030-01-01', { cookie: A })).json.filter((row) => row.debt_id === 'd1').map((row) => [row.payment_id, row.amount]), [[first.json.payment.id, -100]]);
     // sync do Argos: corpo do Midas com a chave do agente cai na conta do dono legado
-    const ingest = await call(proc, 'POST', '/api/finance/ingest/pluggy', { key: API_KEY, body: {
+    const ingest = await call(proc, 'POST', '/api/finance/ingest/pluggy', { key: API_KEY, actor: 'midas', body: {
       source: 'pluggy', institutions: [{ institution: 'inter', updated_at: '2026-12-31T12:00:00Z', status: 'UPDATED', bank: { balance: 800, reserved: [] }, card: null, statement: { from: '2026-11-01', to: '2026-11-14' } }],
       transactions: [{ external_id: 'EXT-SRV-1', institution: 'inter', account_type: 'BANK', date: '2026-11-13', amount: -42.5, description: 'PADARIA', category: 'Food' }],
     } });

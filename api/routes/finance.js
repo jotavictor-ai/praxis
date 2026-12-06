@@ -9,6 +9,8 @@ import { createFinanceIngestService } from '../services/finance/ingest.js';
 import { installFixedConfirmationRoutes } from '../finance.fixed-confirmation.candidate.mjs';
 import { lastSync } from '../finance.js';
 import { syncPierre } from '../pierreSync.js';
+import { resolveActor } from '../services/business/actor.js';
+import { authorize } from '../services/business/permissions.js';
 
 function sendError(res, err) {
   const status = err?.status || 500;
@@ -302,6 +304,7 @@ export function createFinanceRouter({ db, getLocalDateString, storage, now }) {
   // Midas manda o JSON normalizado do Pluggy de hora em hora
   router.post('/ingest/pluggy', asyncRoute(async (req, res) => {
     try {
+      authorize(resolveActor(req), 'finance.ingest');
       res.json(await ingest.ingestPluggy(req.body, { today: localToday() }));
     } catch (err) {
       sendError(res, err);
@@ -331,7 +334,8 @@ export function createFinanceRouter({ db, getLocalDateString, storage, now }) {
 
   router.post('/sync', async (req, res) => {
     try {
-      const actor = req.body?.actor || 'joao';
+      const actor = resolveActor(req);
+      authorize(actor, 'finance.sync');
       const result = await syncPierre(db, { actor, getLocalDateString });
       if (!result.configured) {
         return res.status(503).json({

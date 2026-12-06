@@ -82,6 +82,8 @@ Cada linha combina método e caminho registrados no Express. A coluna de acesso 
 
 A sessão de outra conta recebe uma lista vazia em `GET /api/calendar/today`. O webhook de captura usa a credencial própria. Todas as rotas de push exigem sessão e a configuração VAPID do servidor. [Agenda por dono](../api/server.js) · [Webhook](../api/routes/captures.js) · [Push](../api/routes/push.js)
 
+Nas integrações financeiras, `POST /api/finance/ingest/pluggy` aceita a sessão do titular ou a chave com `X-Praxis-Actor: midas`. `POST /api/finance/sync` aceita a sessão do titular ou a chave com `X-Praxis-Actor: pierre`; o corpo não define o autor.
+
 <!-- docs-gen:inicio api -->
 
 | Método | Caminho | Acesso com login web ativo | Arquivo |
@@ -178,7 +180,7 @@ A sessão de outra conta recebe uma lista vazia em `GET /api/calendar/today`. O 
 | GET | `/api/finance/goals` | Sessão ou chave de agente | [api/routes/finance.js](../api/routes/finance.js) |
 | POST | `/api/finance/goals` | Sessão ou chave de agente | [api/routes/finance.js](../api/routes/finance.js) |
 | PATCH | `/api/finance/goals/:id` | Sessão ou chave de agente | [api/routes/finance.js](../api/routes/finance.js) |
-| POST | `/api/finance/ingest/pluggy` | Sessão ou chave de agente | [api/routes/finance.js](../api/routes/finance.js) |
+| POST | `/api/finance/ingest/pluggy` | Sessão ou chave de agente (midas) | [api/routes/finance.js](../api/routes/finance.js) |
 | GET | `/api/finance/insights` | Sessão ou chave de agente | [api/routes/finance.js](../api/routes/finance.js) |
 | GET | `/api/finance/installments` | Sessão ou chave de agente | [api/routes/finance.js](../api/routes/finance.js) |
 | POST | `/api/finance/installments` | Sessão ou chave de agente | [api/routes/finance.js](../api/routes/finance.js) |

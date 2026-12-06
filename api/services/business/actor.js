@@ -1,5 +1,5 @@
 /**
- * Autor da gravação no Mission Control (só rotas de `/api/business`).
+ * Autor da gravação no Mission Control e nas integrações financeiras.
  *
  * - Sessão do navegador grava sempre como `joao`; o cabeçalho é ignorado.
  * - Chave dos agentes: o autor vem do cabeçalho `X-Praxis-Actor` e precisa ser um dos agentes
@@ -8,7 +8,7 @@
  * - Servidor com login desligado (só desenvolvimento local, sem `req.praxisAuth`) vale como sessão.
  */
 export const SESSION_ACTOR = 'joao';
-export const AGENT_ACTORS = Object.freeze(['ana', 'argos', 'midas', 'seneca', 'athena', 'alfred']);
+export const AGENT_ACTORS = Object.freeze(['ana', 'argos', 'midas', 'seneca', 'athena', 'alfred', 'pierre']);
 export const ACTOR_HEADER = 'x-praxis-actor';
 
 /** Nome do autor ou `null` quando a chave de agente não declarou um autor válido. */
