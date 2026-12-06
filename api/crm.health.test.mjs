@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { crmHttp } from './test-support/crmHttp.mjs';
 import { createDispatchClock, createDispatchRunner } from './services/crm/dispatchQueue.js';
+import { createDispatchHealth } from './services/crm/dispatchHealth.js';
 
 test('saúde dos disparos mostra estados, pendência mais antiga, relógio e falhas em 24 horas',async t => {
   let time = Date.parse('2026-12-07T11:00:00Z');
@@ -116,4 +117,13 @@ test('idade pendente conta desde a entrada na fila mesmo após retentativa',asyn
   await as('legacy',run);
   time += 60*60*1000;
   assert.equal((await call('GET','/dispatch/health')).oldest_pending_age_seconds,3600);
+});
+
+test('saúde calcula a pendência mais antiga sem falhar com fila grande',async () => {
+  const items = Array.from({length:200000},(_,id) => ({id:String(id),status:'pendente',next_attempt_at:'2026-12-07T10:59:00.000Z'}));
+  const storage = {transaction:run => run({crmCampaignItems:{list:async () => items},crmEvents:{list:async () => []}})};
+  const health = createDispatchHealth({storage,now:() => new Date('2026-12-07T11:00:00Z')});
+  const result = await health();
+  assert.equal(result.counts.pendente,items.length);
+  assert.equal(result.oldest_pending_age_seconds,60);
 });

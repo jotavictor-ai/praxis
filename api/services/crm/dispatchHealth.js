@@ -13,7 +13,7 @@ export function createDispatchHealth({storage,now = () => new Date(),getLastCloc
       .map(event => JSON.parse(event.payload_json));
     const failed = attempts.filter(attempt => ['falhou','incerto','repetir'].includes(attempt.status)).length;
     return {counts:countsFor(items),oldest_pending_age_seconds:pending.length
-      ? Math.max(0,Math.floor((+at-Math.min(...pending))/1000)) : null,
+      ? Math.max(0,Math.floor((+at-pending.reduce((oldest,time) => Math.min(oldest,time),Infinity))/1000)) : null,
     last_clock_run_at:getLastClockRun(),failure_rate_24h:{failed,total:attempts.length,rate:attempts.length ? failed/attempts.length : 0}};
   });
 }

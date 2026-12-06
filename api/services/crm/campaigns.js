@@ -71,7 +71,8 @@ async function completePreview(tx,at,c) {
   const result = {...visible,messages,counts_by_situation,duplicates,invalid_numbers,
     daily_limit:DAILY_LIMIT,sent_today:day?.sent_count ?? 0};
   const approved = [c.id,c.revision,c.mode,filters,c.template,preview.included,preview.excluded,
-    preview.missing_billing,duplicates,invalid_numbers,counts_by_situation,DAILY_LIMIT,day?.sent_count ?? 0,preview.backlog];
+    preview.missing_billing,duplicates,invalid_numbers,counts_by_situation,DAILY_LIMIT,day?.sent_count ?? 0,
+    day?.next_send_at ?? null,preview.backlog];
   return {...result,preview_hash:createHmac('sha256',c.preview_nonce).update(JSON.stringify(approved)).digest('hex')};
 }
 

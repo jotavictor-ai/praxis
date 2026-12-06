@@ -195,6 +195,24 @@ test('envio real exige o hash da prévia completa e rejeita contato alterado',as
   assert.equal((await call('POST',path+'/enqueue',{revision:c.revision,preview_hash:fresh.preview_hash},session)).status,'rodando');
 });
 
+test('envio real rejeita prévia quando o próximo horário do canal mudou',async t => {
+  const channel = createChannel({env:{PRAXIS_CRM_SEND_MODE:'real',PRAXIS_CRM_UAZAPI_URL:'http://127.0.0.1:19398',PRAXIS_CRM_UAZAPI_TOKEN:'apenas-no-teste'},sendReal:async () => { throw new Error('envio inesperado'); }});
+  const {call,session,storage,as} = await crmHttp('sqlite',t,{channel,now:() => new Date('2026-12-07T11:00:00Z')});
+  const a = await call('POST','/accounts',{name:'Conta real',in_portfolio:1},session,201);
+  await call('POST','/accounts/'+a.id+'/contacts',{phone:phone(10)},session,201);
+  const c = await call('POST','/campaigns',{...draft,mode:'real'},session,201);
+  const path = '/campaigns/'+c.id;
+  await as('legacy',() => storage.crmSendDays.create({id:'2026-12-07',local_date:'2026-12-07',sent_count:0,next_send_at:null}));
+  const preview = await call('GET',path+'/preview',undefined,session);
+  await call('POST',path+'/enqueue',{revision:c.revision,preview_hash:'0'.repeat(64)},session,409);
+  await as('legacy',() => storage.crmSendDays.patch('2026-12-07',{next_send_at:'2026-12-07T11:00:30.000Z'}));
+  const fresh = await call('GET',path+'/preview',undefined,session);
+  assert.equal(fresh.messages[0].scheduled_at,'2026-12-07T11:00:30.000Z');
+  assert.notEqual(fresh.preview_hash,preview.preview_hash);
+  await call('POST',path+'/enqueue',{revision:c.revision,preview_hash:preview.preview_hash},session,409);
+  assert.equal((await call('GET',path,undefined,session)).status,'rascunho');
+});
+
 test('horários e mensagens da prévia completa coincidem com execução simulada',async t => {
   const {call,account,prepare,run,set,advance} = await setup('sqlite',t);
   set('2026-12-07T11:00:00Z');
