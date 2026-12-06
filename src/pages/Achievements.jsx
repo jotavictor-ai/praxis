@@ -8,20 +8,10 @@ import { praxisApi } from '@/api/praxisClient';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Trophy, Calendar } from 'lucide-react';
-import { PageHero, PraxisEmptyState } from '@/components/layout/PraxisPage';
+import { PageHero, PraxisEmptyState, StatTile } from '@/components/layout/PraxisPage';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
-
-const levelEmojis = {
-  1: '🌱',
-  2: '📖',
-  3: '💪',
-  4: '🎯',
-  5: '🔥',
-  6: '🧠',
-  7: '👑',
-};
 
 function AchievementCard({ achievement }) {
   const { emoji, name, description, xp_reward, unlocked, unlocked_at } = achievement;
@@ -111,26 +101,12 @@ export default function Achievements() {
         kickerIcon={Trophy}
         kickerClassName="text-gold"
         title="Conquistas"
-        action={<Button asChild variant="outline" className="rounded-full"><Link to="/habitos-tarefas">Ver minha rotina</Link></Button>}
+        action={<Button asChild variant="outline" className="praxis-touch-target rounded-full"><Link to="/habitos-tarefas">Ver minha rotina</Link></Button>}
         description={unlockedCount ? `${unlockedCount} de ${achievements.length} conquistas desbloqueadas.` : 'Suas tarefas e hábitos somam XP e liberam medalhas.'}
       />
 
-      {data && (
-        <Card className="bg-card border-gold/20">
-          <CardContent className="p-4 flex items-center gap-4">
-            <span className="text-4xl">{levelEmojis[data.level] || '⭐'}</span>
-            <div>
-              <p className="praxis-stat-label">{data.level_name}</p>
-              <p className="praxis-stat-value text-gold">
-                Nível {data.level}
-              </p>
-              <p className="text-xs text-muted-foreground tabular-nums">
-                {data.xp_total} XP no total{data.next_level_xp > data.xp_total ? ` · Faltam ${data.next_level_xp - data.xp_total} XP para o próximo nível` : ''}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      {data ? <div className="max-w-md"><StatTile label={data.level_name || 'Nível atual'} value={`Nível ${data.level}`} period={`${data.xp_total} XP no total${data.next_level_xp > data.xp_total ? ` · Faltam ${data.next_level_xp - data.xp_total} XP para o próximo nível` : ''}`} emphasis="hero" tone="amber" /></div>
+        : read.status === 'loading' ? <Skeleton className="h-32 max-w-md rounded-2xl" aria-label="Carregando nível" /> : null}
 
       <SectionRead read={read} what="as conquistas" loading={(
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">

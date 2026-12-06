@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Loader2, Share2, Mic } from 'lucide-react';
-import { PageHero } from '@/components/layout/PraxisPage';
+import { PageHero, StatTile } from '@/components/layout/PraxisPage';
 
 function buildSharedText({ title, text, url }) {
   const parts = [];
@@ -57,6 +57,8 @@ export default function ShareCapture() {
         title="Compartilhamento"
         description="O Praxis organiza o que você mandou de outro app em tarefas e ideias."
       />
+
+      <div className="max-w-md"><StatTile label="Itens recebidos" value={payload ? 1 : 0} period="Neste compartilhamento" emphasis="hero" tone="amber" /></div>
 
       <Card className="mt-6 border-border/80 bg-card/60">
         <CardContent className="py-12 px-6 text-center space-y-5">

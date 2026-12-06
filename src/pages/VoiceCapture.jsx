@@ -21,7 +21,7 @@ import {
   validateVoiceBlob,
 } from '@/lib/voiceCaptureLimits';
 import { humanizeCaptureError } from '@/lib/captureErrorMessage';
-import { PageHero } from '@/components/layout/PraxisPage';
+import { PageHero, StatTile } from '@/components/layout/PraxisPage';
 
 const PHASE_COPY = {
   sending: { icon: Upload, title: 'Enviando áudio…', hint: 'Conexão com o servidor.' },
@@ -473,6 +473,10 @@ export default function VoiceCapture() {
           </Button>
         )}
       />
+
+      <div className="max-w-md">
+        <StatTile label="Capturas para revisar" value={pending ? inboxCount : null} period="Na sua fila agora" emphasis="hero" tone="amber" />
+      </div>
 
       <Link to="/" className="sr-only">Hoje</Link>
 

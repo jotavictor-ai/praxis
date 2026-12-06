@@ -87,6 +87,22 @@ const AuthenticatedApp = () => {
     if (authError.type === 'user_not_registered') {
       return <UserNotRegisteredError />;
     }
+    if (authError.type === 'network') {
+      return (
+        <PraxisCenteredShell>
+          <Card className="glass-surface border-white/10">
+            <CardContent role="alert" className="p-8 text-center space-y-4">
+              <p className="praxis-kicker text-destructive">Acesso interrompido</p>
+              <h1 className="praxis-title text-xl font-semibold">Não foi possível abrir a Praxis</h1>
+              <p className="text-sm text-muted-foreground">A verificação da conta falhou. Tente novamente em instantes.</p>
+              <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => window.location.reload()}>
+                Tentar de novo
+              </Button>
+            </CardContent>
+          </Card>
+        </PraxisCenteredShell>
+      );
+    }
     if (authError.type === 'auth_required' || !isAuthenticated) {
       if (webAuthEnabled) {
         return (
@@ -95,22 +111,6 @@ const AuthenticatedApp = () => {
           </PublicPage>
         );
       }
-    }
-    if (authError.type === 'network') {
-      return (
-        <PraxisCenteredShell>
-          <Card className="glass-surface border-white/10">
-            <CardContent className="p-8 text-center space-y-4">
-              <p className="praxis-kicker text-destructive">Sem conexão</p>
-              <h1 className="praxis-title text-xl font-semibold">API fora do ar</h1>
-              <p className="text-sm text-muted-foreground">{authError.message}</p>
-              <Button type="button" variant="outline" className="rounded-full" onClick={() => window.location.reload()}>
-                Tentar de novo
-              </Button>
-            </CardContent>
-          </Card>
-        </PraxisCenteredShell>
-      );
     }
   }
 

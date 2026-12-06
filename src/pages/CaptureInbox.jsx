@@ -7,7 +7,7 @@ import { praxisApi } from '@/api/praxisClient';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { PageHero, PraxisListSkeleton, PraxisEmptyState } from '@/components/layout/PraxisPage';
+import { PageHero, PraxisListSkeleton, PraxisEmptyState, StatTile } from '@/components/layout/PraxisPage';
 import { Inbox, Mic, RefreshCw } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -88,6 +88,8 @@ export default function CaptureInbox() {
           </Button>
         )}
       />
+
+      {capturesQuery.data ? <div className="max-w-md"><StatTile label="Capturas para revisar" value={captures.length} period="Na sua fila agora" emphasis="hero" tone="amber" /></div> : null}
 
       <SectionRead read={read} what="as capturas" loading={<PraxisListSkeleton rows={4} />}>
         {captures.length === 0 && (

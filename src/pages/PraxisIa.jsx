@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CalendarDays, CheckCheck, CircleHelp, ListTodo, Timer } from 'lucide-react';
+import { ArrowRight, CalendarDays, CheckCheck, CircleHelp, ListTodo, Mic, Timer } from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
 import { useFortalezaToday } from '@/hooks/useFortalezaToday';
-import { PageHero, PraxisEmptyState } from '@/components/layout/PraxisPage';
+import { PageHero, PraxisEmptyState, StatTile } from '@/components/layout/PraxisPage';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -46,18 +46,26 @@ export default function PraxisIa() {
   });
   const facts = answer.data?.facts;
   const empty = facts && ['habits', 'tasks', 'focus', 'streak_days'].every(key => facts[key] == null);
+  const mainFact = question.id === 'adiamentos'
+    ? { label: 'Tarefas em aberto', value: facts?.tasks?.open, unit: 'tarefas' }
+    : question.id === 'foco'
+      ? { label: 'Foco na semana', value: facts?.focus?.minutes, unit: 'min' }
+      : { label: question.id === 'semana' ? 'Hábitos feitos na semana' : 'Hábitos feitos hoje', value: facts?.habits ? `${facts.habits.done}/${facts.habits.due}` : null, unit: 'hábitos' };
   const action = <Button asChild variant="outline" className="min-h-11 rounded-full">
     <Link to={question.to}>{question.link} <ArrowRight aria-hidden className="ml-2 size-4" /></Link>
   </Button>;
 
   return (
     <div className="praxis-page">
-      <PageHero title="Praxis IA" description="Escolha uma pergunta sobre a sua rotina." />
+      <PageHero title="Praxis IA" description="Perguntas curtas, respostas ligadas aos seus registros."
+        action={<Button asChild variant="outline" className="min-h-11 rounded-full"><Link to="/captura"><Mic className="mr-2 size-4" aria-hidden />Captura por voz</Link></Button>} />
+      {facts ? <div className="max-w-md"><StatTile label={mainFact.label} value={mainFact.value == null ? null : `${mainFact.value} ${mainFact.unit}`} period={facts.week_start ? 'Desde segunda até hoje' : 'Hoje'} emphasis="hero" tone="amber" /></div>
+        : !answer.isError ? <Skeleton className="h-32 max-w-md rounded-2xl" aria-label="Lendo indicador da rotina" /> : null}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.6fr)]">
         <div className="flex flex-wrap gap-2 lg:flex-col lg:items-start" role="group" aria-label="Perguntas sobre a rotina">
           {questions.map(q => (
             <Button key={q.id} variant={q === question ? 'secondary' : 'outline'}
-              className={'min-h-11 max-w-full justify-start gap-2 rounded-full px-4 ' + (q === question ? 'border border-primary/45 bg-primary/10 text-primary' : '')}
+              className={'min-h-11 max-w-full justify-start gap-2 rounded-full px-4 transition-colors duration-200 motion-reduce:transition-none ' + (q === question ? 'border border-primary/45 bg-primary/10 text-primary' : '')}
               aria-pressed={q === question} onClick={() => q === question ? answer.refetch() : select(q)}>
               <q.icon className="size-4 shrink-0" aria-hidden />{q.title}
             </Button>

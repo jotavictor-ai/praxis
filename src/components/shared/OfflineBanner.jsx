@@ -55,12 +55,12 @@ export default function OfflineBanner() {
   return (
     <div
       role="status"
-      className="mb-4 flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-300"
+      className="mb-4 flex min-h-11 flex-wrap items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-300"
     >
       <WifiOff className="h-4 w-4 shrink-0" aria-hidden />
-      <span className="flex-1">{message}</span>
+      <span className="min-w-0 flex-1">{message}</span>
       {serverError && !stale.stale && getOfflineStatus().lastSyncAt && (
-        <button type="button" onClick={showServerCopy} className="shrink-0 underline">Ver cópia local</button>
+        <button type="button" onClick={showServerCopy} className="min-h-11 shrink-0 rounded-md px-2 underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">Ver cópia local</button>
       )}
       {lastSync && <span className="shrink-0 opacity-70">salvo {lastSync}</span>}
     </div>

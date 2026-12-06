@@ -7,7 +7,8 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Save, User, Timer, LogOut, Camera, Target, Settings as SettingsIcon } from 'lucide-react';
-import { PageHero } from '@/components/layout/PraxisPage';
+import { PageHero, StatTile } from '@/components/layout/PraxisPage';
+import { Skeleton } from '@/components/ui/skeleton';
 import { SectionRead } from '@/components/shared/SectionRead';
 import { buildSectionRead } from '@/lib/readState';
 import DataExportCard from '@/components/settings/DataExportCard';
@@ -156,9 +157,12 @@ export default function Settings() {
         kicker="Conta"
         kickerIcon={SettingsIcon}
         title="Configurações"
-        action={<Button variant="outline" className="rounded-full" onClick={openWhatsNew}>Últimas atualizações</Button>}
+        action={<Button variant="outline" className="praxis-touch-target rounded-full" onClick={openWhatsNew}>Últimas atualizações</Button>}
         description="Ajuste suas preferências e baixe uma cópia dos seus dados."
       />
+
+      {user ? <div aria-live="polite"><StatTile label="Ciclo de foco" value={`${user.pomodoro_focus} min`} period="Duração salva para cada sessão" emphasis="hero" tone="amber" /></div>
+        : userQuery.isLoading ? <Skeleton className="h-32 rounded-2xl" aria-label="Carregando duração de foco" /> : null}
 
       <SectionRead read={buildSectionRead([userQuery])} what="as preferências">
       <Card className="bg-card border-border">
