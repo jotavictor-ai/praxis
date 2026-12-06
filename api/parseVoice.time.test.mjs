@@ -6,6 +6,7 @@ import { registerParseVoiceRoutes } from './routes/parseVoice.js';
 const cases = [
   ['Estudar 10 minutos', 'Estudar 10 minutos', null],
   ['Beber 2 litros de água', 'Beber 2 litros de água', null],
+  ['Estudar por 2h', 'Estudar por 2h', null],
   ['Estudar às 14h', 'Estudar', '14:00'],
   ['Treinar 14h30', 'Treinar', '14:30'],
   ['Estudar às 14', 'Estudar', '14:00'],
