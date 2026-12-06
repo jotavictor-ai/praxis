@@ -1,6 +1,6 @@
 import { useDuplicateChoice } from '@/components/shared/DuplicateChoice';
 import { SectionRead } from '@/components/shared/SectionRead';
-import { buildSectionRead } from '@/lib/readState';
+import { buildSectionRead, isReadable } from '@/lib/readState';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { praxisApi } from '@/api/praxisClient';
@@ -29,7 +29,7 @@ const SCORE_OPTIONS = [
   { value: 5, emoji: '🤩', label: 'Excelente' },
 ];
 
-function mondayOf(date) {
+function mondayOf(date = `${fortalezaDateKey()}T12:00:00`) {
   const d = new Date(date);
   const day = d.getDay();
   const diff = day === 0 ? -6 : 1 - day;
@@ -76,14 +76,18 @@ function formatDateShort(ymd) {
 export default function WeeklyReview() {
   const queryClient = useQueryClient();
   const saveWithChoice = useDuplicateChoice();
-  const [weekDate, setWeekDate] = useState(() => mondayOf(new Date()));
+  const [weekDate, setWeekDate] = useState(() => mondayOf());
   const weekStart = format(weekDate, 'yyyy-MM-dd');
   const weekEnd = format(addDays(weekDate, 6), 'yyyy-MM-dd');
 
-  const { data: current } = useQuery({
+  const currentQuery = useQuery({
     queryKey: ['weeklyReviewCurrent', weekStart],
     queryFn: () => praxisApi.weeklyReviews.current(weekStart),
   });
+
+  const { data: current } = currentQuery;
+  const currentRead = buildSectionRead([currentQuery]);
+  const canReadReflection = isReadable(currentRead);
 
   const autoQuery = useQuery({
     queryKey: ['weeklyInsights', weekStart],
@@ -124,7 +128,7 @@ export default function WeeklyReview() {
   useEffect(() => {
     if (dirtyRef.current) return;
     setForm(savedForm);
-  }, [savedForm]);
+  }, [savedForm, weekStart]);
 
   const updateForm = (patch) => {
     dirtyRef.current = true;
@@ -207,10 +211,7 @@ export default function WeeklyReview() {
 
   const goPrev = () => setWeekDate((d) => mondayOf(addDays(d, -7)));
   const goNext = () => setWeekDate((d) => mondayOf(addDays(d, 7)));
-  const isCurrentWeek = useMemo(
-    () => format(mondayOf(new Date()), 'yyyy-MM-dd') === weekStart,
-    [weekStart],
-  );
+  const isCurrentWeek = format(mondayOf(), 'yyyy-MM-dd') === weekStart;
 
   const range = `${format(weekDate, 'dd MMM', { locale: ptBR })} – ${format(addDays(weekDate, 6), 'dd MMM yyyy', { locale: ptBR })}`;
 
@@ -227,7 +228,7 @@ export default function WeeklyReview() {
         action={(
           <div className="flex items-center gap-1">
             <Button variant="outline" size="icon" onClick={goPrev} aria-label="Semana anterior"><ChevronLeft className="h-4 w-4" /></Button>
-            <Button variant="outline" size="sm" onClick={() => setWeekDate(mondayOf(new Date()))} disabled={isCurrentWeek}>
+            <Button variant="outline" size="sm" onClick={() => setWeekDate(mondayOf())} disabled={isCurrentWeek}>
               Esta semana
             </Button>
             <Button variant="outline" size="icon" onClick={goNext} aria-label="Próxima semana"><ChevronRight className="h-4 w-4" /></Button>
@@ -296,7 +297,7 @@ export default function WeeklyReview() {
                     variant="default"
                     size="sm"
                     className={cn('h-9 rounded-full', PRESS)}
-                    disabled={createWeekTasksMutation.isPending || !auto}
+                    disabled={createWeekTasksMutation.isPending || !canReadReflection || !auto}
                     onClick={() => createWeekTasksMutation.mutate()}
                   >
                     <ListChecks className="mr-1.5 h-4 w-4" />
@@ -315,7 +316,7 @@ export default function WeeklyReview() {
                     ))}
                   </ol>
                 ) : (
-                  <PraxisEmptyState compact title="Nenhuma prioridade sugerida nesta semana" actionLabel="Escrever foco da semana" onAction={openReflection} />
+                  <PraxisEmptyState compact title="Nenhuma prioridade sugerida nesta semana" actionLabel={canReadReflection ? "Escrever foco da semana" : undefined} onAction={openReflection} />
                 )}
               </div>
             </>
@@ -324,6 +325,7 @@ export default function WeeklyReview() {
         </CardContent>
       </Card>
 
+      <SectionRead read={currentRead} what="a reflexão da semana">
       <Card className="border-border bg-card">
         <button
           type="button"
@@ -473,6 +475,7 @@ export default function WeeklyReview() {
           ) : null}
         </AnimatePresence>
       </Card>
+      </SectionRead>
       </div>
 
       <aside className="min-w-0 space-y-6">
@@ -566,7 +569,7 @@ export default function WeeklyReview() {
             })}
           </CardContent>
         </Card>
-      ) : <PraxisEmptyState compact title="Nenhuma revisão salva" actionLabel="Escrever revisão" onAction={openReflection} />}
+      ) : <PraxisEmptyState compact title="Nenhuma revisão salva" actionLabel={canReadReflection ? "Escrever revisão" : undefined} onAction={openReflection} />}
       </SectionRead>
       </aside>
       </div>

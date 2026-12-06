@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { lazy, Suspense, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Briefcase, Plus, Server, UserPlus, Wallet } from 'lucide-react';
@@ -12,12 +12,13 @@ import BusinessOverview, { INFRA_NO_READING, MONEY_NO_READING, OverviewReadings 
 import BusinessPortfolio from '@/components/business/BusinessPortfolio';
 import BusinessOpportunities from '@/components/business/BusinessOpportunities';
 import BusinessSheet from '@/components/business/BusinessSheet';
-import InfraTab from '@/components/business/infra/InfraTab';
-import BusinessMoneyTab from '@/components/business/money/BusinessMoneyTab';
 import { useHideMoney } from '@/hooks/useHideMoney';
 import { buildSectionRead, isReadable } from '@/lib/readState';
 import { DEFAULT_BUSINESS_TAB, clientsOutsidePortfolio, isBusinessEmpty, resolveBusinessTab } from '@/lib/business';
 import { fortalezaDateKey } from '@/lib/dates';
+
+const InfraTab = lazy(() => import('@/components/business/infra/InfraTab'));
+const BusinessMoneyTab = lazy(() => import('@/components/business/money/BusinessMoneyTab'));
 
 // Orientação para quem consulta, conforme as seções Midas e Argos do guia do Mission Control.
 function SourceGuide({ money = false }) {
@@ -190,7 +191,7 @@ export default function Negocios() {
         tabIndex={0}
         className="rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
       >
-        {content}
+        <Suspense fallback={<PanelSkeleton />}>{content}</Suspense>
         {tab === 'visao' && (!readable || empty) && <div className="mt-6">
           <OverviewReadings hidden={hide.hidden} onGoTab={goTab} onOpenDeal={openDeal} />
         </div>}

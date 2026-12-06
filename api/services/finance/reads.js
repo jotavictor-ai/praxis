@@ -17,7 +17,7 @@ import {
   buildNextStep, occurrencesInWindow, nextSalaryDate, cardSituation, billCycleStale,
 } from '../../finance.js';
 import { compareSqlite, maxSqlite } from '../../storage/sqliteOrder.js';
-import { createFinanceCoreService } from './core.js';
+import { accountView, createFinanceCoreService } from './core.js';
 import { createFinanceRecordsService } from './records.js';
 import { createFinanceLedgerService } from './ledger.js';
 import { createCoverageReader } from './coverage.js';
@@ -109,9 +109,9 @@ export function createFinanceReadsService({ storage, now = () => new Date() }) {
     return { count: rows.length, total: money(rows.reduce((s, r) => s - r.amount, 0)), seen_at: seen };
   }
 
-  async function getMonthSummary({ month, today, entity } = {}) {
+  async function getMonthSummary({ month, today, entity } = {}, preloaded = {}) {
     const ent = parseEntity(entity, 'pf');
-    const pj = await pjAccountIds();
+    const pj = preloaded.pj ?? await pjAccountIds();
     const day = isValidDateString(today) ? today : todayFortaleza(now());
     const ym = month === undefined || month === null || month === '' ? monthOf(day) : parseMonth(month);
     const [y, m] = ym.split('-').map(Number);
@@ -169,7 +169,7 @@ export function createFinanceReadsService({ storage, now = () => new Date() }) {
       manual_out: money(manualOut),
       manual_in: money(manualIn),
       manual_tx_count: manualCount,
-      coverage: await statementCoverage({ from, to, today: day, only: (id) => belongs(pj, id, ent) }),
+      coverage: await statementCoverage({ from, to, today: day, only: (id) => belongs(pj, id, ent) }, preloaded.bankBalances),
       budget_total: money([...budgets.values()].reduce((s, v) => s + v, 0)),
       categories,
       pending_card: await pendingCardSummary(from, to, pj, ent),
@@ -200,9 +200,9 @@ export function createFinanceReadsService({ storage, now = () => new Date() }) {
   }
 
   /** Estado dos cartões que o banco mandou, com o nome da conta e a situação da fatura. */
-  async function listCardStatus({ today } = {}) {
+  async function listCardStatus({ today } = {}, accountsById) {
     const day = isValidDateString(today) ? today : todayFortaleza(now());
-    const accounts = new Map((await allAccounts()).map((a) => [a.id, a]));
+    const accounts = accountsById ?? new Map((await allAccounts()).map((a) => [a.id, a]));
     return (await storage.financeCardStatus.list()).map((card) => {
       const account = accounts.get(card.account_id);
       const row = { ...card, account_name: account ? account.name : null, account_status: account ? account.status : null };
@@ -285,14 +285,10 @@ export function createFinanceReadsService({ storage, now = () => new Date() }) {
    * ou no mesmo dia e lançado depois dele. Sem conta, compara com o saldo mais novo do caixa. Conta que não
    * é do dia e cartão de crédito não mexem no caixa.
    */
-  async function manualPendingOut(accounts, today) {
+  async function manualPendingOut(accounts, latestByAccount, today) {
     const operational = accounts.filter((a) => a.is_operational && a.status === 'active' && a.kind !== 'credit');
-    const latest = new Map();
-    for (const acc of operational) {
-      const bal = (await storage.financeBalances.list({ accountId: acc.id, limit: null })).find((row) => row.amount_kind === 'available');
-      if (bal) latest.set(acc.id, bal);
-    }
-    const newest = [...latest.values()].sort((a, b) => `${a.as_of}${a.created_at}`.localeCompare(`${b.as_of}${b.created_at}`)).at(-1) || null;
+    const latest = new Map(operational.map((a) => [a.id, latestByAccount.get(a.id)?.available]));
+    const newest = [...latest.values()].filter(Boolean).sort((a, b) => `${a.as_of}${a.created_at}`.localeCompare(`${b.as_of}${b.created_at}`)).at(-1) || null;
     const rows = (await storage.financeTransactions.between({ from: addDays(today, -40), to: today }))
       .filter((tx) => MANUAL_SOURCES.includes(tx.source) && tx.direction === 'outflow' && tx.matched_tx_id === null);
 
@@ -300,7 +296,7 @@ export function createFinanceReadsService({ storage, now = () => new Date() }) {
     for (const tx of rows) {
       let bal;
       if (!tx.account_id) bal = newest;
-      else if (operational.some((a) => a.id === tx.account_id)) bal = latest.get(tx.account_id) || null;
+      else if (latest.has(tx.account_id)) bal = latest.get(tx.account_id);
       else continue;
       const pending = !bal
         || tx.posted_on > bal.as_of
@@ -314,7 +310,7 @@ export function createFinanceReadsService({ storage, now = () => new Date() }) {
    * Tudo que sai do caixa de hoje até a véspera do salário: fixas ativas não pagas no mês do vencimento,
    * assinaturas active/keep e mínimo em aberto dos cartões. Dívida com status waiting (pai) não entra.
    */
-  async function commitmentsUntilSalary({ today, salaryDate, cardsStatus, pj }) {
+  async function commitmentsUntilSalary({ today, salaryDate, cardsStatus, subscriptions }) {
     const until = addDays(salaryDate, -1);
     const items = [];
     const unknown = [];
@@ -331,9 +327,8 @@ export function createFinanceReadsService({ storage, now = () => new Date() }) {
       }
     }
 
-    for (const sub of await records.listSubscriptions()) {
+    for (const sub of subscriptions) {
       if (!['active', 'keep'].includes(sub.status) || !(sub.amount > 0)) continue;
-      if (!belongs(pj, sub.account_id, 'pf')) continue;
       if (sub.cadence === 'yearly') {
         if (sub.next_charge && sub.next_charge >= today && sub.next_charge <= until) {
           items.push({ kind: 'subscription', id: sub.id, name: sub.name, amount: sub.amount, due_date: sub.next_charge });
@@ -368,15 +363,25 @@ export function createFinanceReadsService({ storage, now = () => new Date() }) {
     const day = isValidDateString(today) ? today : todayFortaleza(now());
     const settings = await core.getSettings();
     // visão geral é sempre PF; a empresa tem a própria visão (month/insights/accounts com entity=pj)
-    const pj = await pjAccountIds();
-    const accounts = (await core.listAccounts()).filter((a) => a.entity !== 'pj');
+    const accountRows = await allAccounts();
+    const accountsById = new Map(accountRows.map((a) => [a.id, a]));
+    const pj = new Set(accountRows.filter((a) => a.entity === 'pj').map((a) => a.id));
+    const balances = await storage.financeBalances.list({ accountId: null, limit: null });
+    const latestByAccount = new Map();
+    // O repositório já ordena por data do saldo e da gravação, da mais recente para a mais antiga.
+    for (const balance of balances) {
+      if (!latestByAccount.has(balance.account_id)) latestByAccount.set(balance.account_id, Object.create(null));
+      latestByAccount.get(balance.account_id)[balance.amount_kind] ??= balance;
+    }
+    const accounts = accountRows.filter((a) => a.status === 'active' && a.entity !== 'pj')
+      .map((a) => accountView(a, latestByAccount.get(a.id) ?? {}));
     const debts = (await ledger.listDebts()).filter((d) => belongs(pj, d.account_id, 'pf'));
     const subscriptions = (await records.listSubscriptions()).filter((s) => belongs(pj, s.account_id, 'pf'));
     const lastSyncRow = await lastSync();
 
     const caixaBanco = money(accounts.filter((a) => a.is_operational && a.status === 'active').reduce((sum, a) => sum + Number(a.available || 0), 0));
     // gasto lançado hoje desconta na hora; some quando o banco mandar o saldo novo
-    const manualPending = await manualPendingOut(accounts, day);
+    const manualPending = await manualPendingOut(accounts, latestByAccount, day);
     const caixa = money(caixaBanco - manualPending);
     const invested = money(accounts.filter((a) => a.status === 'active').reduce((sum, a) => sum + Number(a.invested || 0), 0));
     const reservedCar = money(settings.reserved_car);
@@ -393,9 +398,9 @@ export function createFinanceReadsService({ storage, now = () => new Date() }) {
     const billsTo = addDays(day, 7);
     const billsDue7d = money(cardOpen.filter((d) => d.due_date && d.due_date >= billsFrom && d.due_date <= billsTo).reduce((s, d) => s + d.balance, 0));
 
-    const cardsStatus = (await listCardStatus({ today: day })).filter((c) => belongs(pj, c.account_id, 'pf'));
+    const cardsStatus = (await listCardStatus({ today: day }, accountsById)).filter((c) => belongs(pj, c.account_id, 'pf'));
     const salaryDate = nextSalaryDate(day, settings.salary_day);
-    const commitments = await commitmentsUntilSalary({ today: day, salaryDate, cardsStatus, pj });
+    const commitments = await commitmentsUntilSalary({ today: day, salaryDate, cardsStatus, subscriptions });
     const committedUntilSalary = money(commitments.items.reduce((s, c) => s + c.amount, 0));
     const safeToSpend = money(Math.max(0, livre - committedUntilSalary));
     const creditAvailableTotal = money(cardsStatus.filter((c) => c.account_status === 'active').reduce((s, c) => s + Number(c.limit_available || 0), 0));
@@ -412,8 +417,7 @@ export function createFinanceReadsService({ storage, now = () => new Date() }) {
     const nextDue = openDebts.filter((d) => d.due_date).sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)))[0] || null;
     const nextStep = buildNextStep({ livre, commitments: commitments.items, cardsStatus, today: day, salaryDate, safeToSpend });
 
-    const accountsById = new Map((await allAccounts()).map((a) => [a.id, a]));
-    const bankBalances = await storage.financeBalances.bank();
+    const bankBalances = balances.filter((b) => BANK_BALANCE_SOURCES.includes(b.source));
     return {
       today: day,
       snapshot_label: settings.snapshot_label || '',
@@ -434,7 +438,7 @@ export function createFinanceReadsService({ storage, now = () => new Date() }) {
       safe_to_spend: safeToSpend,
       // compatibilidade: faturas de cartão de hoje-3 a hoje+7 (o front usa os compromissos até o salário)
       bills_due_7d: billsDue7d,
-      month: await getMonthSummary({ today: day, entity: 'pf' }),
+      month: await getMonthSummary({ today: day, entity: 'pf' }, { pj, bankBalances }),
       entity: 'pf',
       pj_accounts_n: pj.size,
       debts_total: debtsTotal,

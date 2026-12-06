@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PURCHASE_HORIZON_LABELS } from '@/lib/purchases';
 
-export default function PurchaseForm({ initial = {}, onSubmit, onCancel }) {
+export default function PurchaseForm({ initial = {}, onSubmit, onCancel, isSaving, saveFailed }) {
   const [form, setForm] = useState({
     title: initial.title || '',
     notes: initial.notes || '',
@@ -18,7 +18,7 @@ export default function PurchaseForm({ initial = {}, onSubmit, onCancel }) {
   const handleSubmit = (e) => {
     e.preventDefault();
     const title = form.title.trim();
-    if (!title) return;
+    if (!title || isSaving) return;
     onSubmit?.({ ...form, title });
   };
 
@@ -35,9 +35,9 @@ export default function PurchaseForm({ initial = {}, onSubmit, onCancel }) {
         />
       </div>
       <div className="space-y-2">
-        <Label>Prazo</Label>
+        <Label htmlFor="purchase-horizon">Prazo</Label>
         <Select value={form.horizon} onValueChange={(v) => setForm({ ...form, horizon: v })}>
-          <SelectTrigger>
+          <SelectTrigger id="purchase-horizon">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -75,13 +75,14 @@ export default function PurchaseForm({ initial = {}, onSubmit, onCancel }) {
           placeholder="Por que quer, quando faz sentido…"
         />
       </div>
+      {saveFailed && <p role="alert" className="text-sm text-amber-200">Não deu para salvar o item. Tente novamente.</p>}
       <div className="flex justify-end gap-2">
         {onCancel ? (
           <Button type="button" variant="outline" onClick={onCancel}>
             Cancelar
           </Button>
         ) : null}
-        <Button type="submit">Salvar</Button>
+        <Button type="submit" disabled={isSaving}>Salvar</Button>
       </div>
     </form>
   );

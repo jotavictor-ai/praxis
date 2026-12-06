@@ -60,6 +60,9 @@ async function foldLine(page, size) {
   return bar.y;
 }
 
+// Com o extrato vazio, há outra ação de lançar um gasto no painel. O requisito mede o botão do topo.
+const lancarNoCabecalho = page => page.getByLabel('Lançar gasto', { exact: true });
+
 async function expectAboveFold(page, size, locator, what) {
   await expect(locator, what).toBeVisible();
   expect(await page.evaluate(() => window.scrollY), `${what}: sem rolar`).toBe(0);
@@ -116,7 +119,7 @@ for (const size of SIZES) {
     await expect(list.getByRole('tab')).toHaveText(['Resumo', 'Movimentações', 'Organização']);
     await expect(tab(page, 'Resumo')).toHaveAttribute('aria-selected', 'true');
     await expectAboveFold(page, size, list, 'seletor de abas');
-    await expectAboveFold(page, size, page.getByRole('button', { name: 'Lançar gasto' }), 'Lançar gasto');
+    await expectAboveFold(page, size, lancarNoCabecalho(page), 'Lançar gasto');
     await expectNoSidewaysScroll(page, 'Resumo');
 
     // o seletor continua à vista depois de rolar
@@ -131,7 +134,7 @@ for (const size of SIZES) {
     await expectNoSidewaysScroll(page, 'Movimentações');
 
     // gasto a um toque, de qualquer aba
-    await page.getByRole('button', { name: 'Lançar gasto' }).click();
+    await lancarNoCabecalho(page).click();
     const sheet = page.getByRole('dialog', { name: 'Lançar gasto' });
     await expect(sheet).toBeVisible();
     await page.keyboard.press('Escape');
@@ -166,7 +169,8 @@ test('aba e mês ficam na URL, voltam ao recarregar e o leitor de tela sabe qual
   // mês anterior vai para a URL e sobrevive ao recarregar
   const month = page.getByTestId('finance-month');
   const current = await month.innerText();
-  await panel(page).getByRole('button', { name: /anterior/i }).click();
+  // O mês e o cartão têm controles de navegação independentes no mesmo painel.
+  await panel(page).getByRole('button', { name: 'Mês anterior', exact: true }).click();
   await expect(page).toHaveURL(/[?&]mes=\d{4}-\d{2}/);
   await expect(month).not.toHaveText(current);
   const previous = await month.innerText();
@@ -250,9 +254,12 @@ test('erro de leitura: os totais ficam em branco e a lista diz que não chegou',
   await expect(totals).not.toContainText(MONEY);
 
   await tab(page, 'Movimentações').click();
-  await expect(panel(page)).toContainText('Não deu para ler as movimentações', { timeout: 20_000 });
+  // A guarda de leitura identifica o erro 500 e oferece nova tentativa. A frase genérica era da versão anterior.
+  await expect(panel(page).getByRole('alert')).toContainText('O servidor falhou ao carregar as movimentações', { timeout: 20_000 });
+  const cabecalho = panel(page).getByRole('heading', { name: 'Movimentações', exact: true }).locator('..');
+  await expect(cabecalho.getByText('0', { exact: true })).toHaveCount(0, { timeout: 1800 });
   failing = false;
-  await panel(page).getByRole('button', { name: 'Tentar de novo' }).click();
+  await panel(page).getByRole('alert').getByRole('button', { name: 'Tentar novamente' }).click();
   await expect(panel(page)).toContainText('Mercado E2E');
   await context.close();
 });
@@ -319,7 +326,7 @@ test('lançar gasto: a rede cai depois de gravar e o reenvio não lança duas ve
   const count = async () =>
     (await api(page, 'GET', `/api/finance/transactions?from=${dayKey(daysAgo(3))}&to=${TODAY}&limit=1000`)).filter((t) => t.merchant === 'Padaria E2E').length;
 
-  await page.getByRole('button', { name: 'Lançar gasto' }).click();
+  await lancarNoCabecalho(page).click();
   const sheet = page.getByRole('dialog', { name: 'Lançar gasto' });
   await sheet.getByPlaceholder('0,00').fill('18,90');
   await sheet.getByPlaceholder(/Padaria/).fill('Padaria E2E');
@@ -377,4 +384,39 @@ test('valores ocultos: nenhuma aba, lista ou diálogo mostra dinheiro', async ({
     await api(page, 'PATCH', '/api/finance/settings', { hide_values: false });
   }
   await context.close();
+});
+
+test('o saldo do Inter começa na conta certa e só grava um valor explícito', async ({ browser }) => {
+  const { context, page } = await openSession(browser, PHONE, { before: async page => {
+    await page.route('**/api/finance/overview', async route => {
+      const response = await route.fetch();
+      const data = await response.json();
+      data.caixa = 1500;
+      data.accounts = data.accounts.map(a => a.id === 'acc-inter'
+        ? { ...a, available: 250.75, available_as_of: TODAY } : a);
+      await route.fulfill({ response, json: data });
+    });
+  } });
+  try {
+    await page.getByRole('button', { name: 'Atualizar saldo', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Saldo do Inter agora' });
+    const value = dialog.getByLabel('Saldo do Inter', { exact: true });
+    const save = dialog.getByRole('button', { name: 'Salvar' });
+    await expect(value).toHaveValue('250.75', { timeout: 2500 });
+    for (const invalid of ['', 'abc', '12.34,56']) {
+      await value.fill(invalid);
+      await expect(save).toBeDisabled();
+    }
+    await value.fill('0');
+    await expect(save).toBeEnabled();
+    await value.fill('-1.234,50');
+    const posted = page.waitForResponse(r => r.url().endsWith('/api/finance/balances') && r.request().method() === 'POST');
+    await save.click();
+    const row = await (await posted).json();
+    expect(row.amount).toBe(-1234.5);
+    expect(row.account_id).toBe('acc-inter');
+    await expect(dialog).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
 });

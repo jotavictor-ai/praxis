@@ -196,7 +196,7 @@ export default function InfraTab({ empty, onOpenDeal }) {
           <section key={group.kind} className="mb-7 break-inside-avoid space-y-2.5" aria-labelledby={`infra-grupo-${group.kind}`} data-testid={`infra-grupo-${group.kind}`}>
             <h3 id={`infra-grupo-${group.kind}`} className="flex items-center gap-2 px-1 text-sm font-semibold text-stone-100">
               {kindLabel(group.kind)}
-              <span className="text-xs font-medium tabular-nums text-muted-foreground/70">{group.monitors.length}</span>
+              <span className="text-xs font-medium tabular-nums text-muted-foreground">{group.monitors.length}</span>
             </h3>
             <ul className="space-y-2.5">
               {sortGroupMonitors(group.monitors).map((card) => (

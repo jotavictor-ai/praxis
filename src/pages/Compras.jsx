@@ -32,6 +32,7 @@ export default function Compras() {
   const [showForm, setShowForm] = useState(false);
   const [formHorizon, setFormHorizon] = useState('medium');
   const openForm = (horizon) => {
+    if (createItem.isError) createItem.reset();
     setFormHorizon(horizon === 'all' ? 'medium' : horizon);
     setShowForm(true);
   };
@@ -126,7 +127,7 @@ export default function Compras() {
         trailing={(
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-10 w-full rounded-full border-white/10 bg-white/[0.03] sm:w-44">
+              <SelectTrigger aria-label="Filtrar por situação" className="h-10 w-full rounded-full border-white/10 bg-white/[0.03] sm:w-44">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -136,7 +137,7 @@ export default function Compras() {
               </SelectContent>
             </Select>
             <Select value={horizonView} onValueChange={setHorizonView}>
-              <SelectTrigger className="h-10 w-full rounded-full border-white/10 bg-white/[0.03] sm:w-44">
+              <SelectTrigger aria-label="Filtrar por prazo" className="h-10 w-full rounded-full border-white/10 bg-white/[0.03] sm:w-44">
                 <SelectValue placeholder="Prazo" />
               </SelectTrigger>
               <SelectContent>
@@ -204,7 +205,7 @@ export default function Compras() {
                               <div className="flex items-center flex-wrap gap-1.5 pt-1">
                                 {item.url ? (
                                   <Button asChild size="sm" variant="ghost" className="h-9 w-9 p-0">
-                                    <a href={item.url} target="_blank" rel="noreferrer">
+                                    <a aria-label={`Abrir link de ${item.title}`} href={item.url} target="_blank" rel="noreferrer">
                                       <ExternalLink className="h-3.5 w-3.5" />
                                     </a>
                                   </Button>
@@ -243,6 +244,7 @@ export default function Compras() {
                                   size="sm"
                                   variant="ghost"
                                   className="h-9 w-9 p-0 text-destructive/80"
+                                  aria-label={`Excluir ${item.title}`}
                                   onClick={() => deleteItem.mutate(item.id)}
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
@@ -266,7 +268,13 @@ export default function Compras() {
           <DialogHeader>
             <DialogTitle>Novo item</DialogTitle>
           </DialogHeader>
-          <PurchaseForm initial={{ horizon: formHorizon }} onSubmit={(data) => createItem.mutate(data)} onCancel={() => setShowForm(false)} />
+          <PurchaseForm
+            initial={{ horizon: formHorizon }}
+            isSaving={createItem.isPending}
+            saveFailed={createItem.isError}
+            onSubmit={(data) => createItem.mutate(data)}
+            onCancel={() => setShowForm(false)}
+          />
         </DialogContent>
       </Dialog>
     </div>

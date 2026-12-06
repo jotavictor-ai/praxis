@@ -33,7 +33,7 @@ export default function ContinuityPriorityPanel({
         aria-live="polite"
         className="rounded-2xl border border-white/[0.08] bg-card/25 p-4 sm:p-5"
       >
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           <Compass className="h-3.5 w-3.5 text-muted-foreground" />
           <span>O que vem primeiro</span>
         </div>
@@ -54,12 +54,12 @@ export default function ContinuityPriorityPanel({
         className="rounded-2xl border border-white/[0.08] bg-card/25 p-4 sm:p-5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             <Compass className="h-3.5 w-3.5 text-muted-foreground" />
             <span>O que vem primeiro</span>
           </div>
           {updateTime ? (
-            <span className="text-[11px] text-muted-foreground/70">{updateTime}</span>
+            <span className="text-[11px] text-muted-foreground">{updateTime}</span>
           ) : null}
         </div>
         {state.kind === 'empty' ? (
@@ -94,7 +94,7 @@ export default function ContinuityPriorityPanel({
           </h2>
         </div>
         {updateTimeText ? (
-          <span className="text-[11px] text-muted-foreground/70">
+          <span className="text-[11px] text-muted-foreground">
             {updateTimeText}
           </span>
         ) : null}
@@ -116,7 +116,7 @@ export default function ContinuityPriorityPanel({
               {p1.action}
             </p>
             {formatGuidanceReason(p1) ? (
-              <p className="mt-1.5 text-xs text-muted-foreground/80">
+              <p className="mt-1.5 text-xs text-muted-foreground">
                 {formatGuidanceReason(p1)}
               </p>
             ) : null}
@@ -163,7 +163,7 @@ export default function ContinuityPriorityPanel({
               </span>
               <div className="min-w-0 flex-1">
                 {item.project?.name || item.project_slug ? (
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/75">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                     {item.project?.name || item.project_slug}
                   </span>
                 ) : null}
@@ -171,7 +171,7 @@ export default function ContinuityPriorityPanel({
                   {item.action}
                 </p>
                 {formatGuidanceReason(item) ? (
-                  <p className="mt-1 text-[11px] text-muted-foreground/75">
+                  <p className="mt-1 text-[11px] text-muted-foreground">
                     {formatGuidanceReason(item)}
                   </p>
                 ) : null}

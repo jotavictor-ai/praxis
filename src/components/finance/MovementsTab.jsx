@@ -1,5 +1,5 @@
 import { SectionRead } from '@/components/shared/SectionRead';
-import { buildSectionRead } from '@/lib/readState';
+import { buildSectionRead, isReadable } from '@/lib/readState';
 import React, { useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, Search } from "lucide-react";
@@ -189,7 +189,7 @@ export default function MovementsTab({ overview, money, onSpend }) {
       <SectionHeader
         title="Movimentações"
         icon={ArrowLeftRight}
-        count={filtered.length}
+        count={isReadable(read) ? filtered.length : undefined}
         trailing={<p className="text-sm text-muted-foreground">Desde {formatDay(from)}</p>}
       />
 

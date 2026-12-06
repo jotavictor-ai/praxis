@@ -1,8 +1,10 @@
-/** Anchor weeks on Monday (ISO). Returns YYYY-MM-DD of that Monday. */
+import { fortalezaDay } from './dayStreak.js';
+
+/** Segunda-feira da data civil indicada, ou da semana atual de Fortaleza. */
 export function mondayOf(dateStr) {
-  const d = dateStr ? new Date(dateStr + 'T12:00:00') : new Date();
-  const day = d.getDay(); // 0 = Sunday
+  const d = new Date(`${dateStr || fortalezaDay(new Date())}T12:00:00Z`);
+  const day = d.getUTCDay();
   const diff = day === 0 ? -6 : 1 - day;
-  d.setDate(d.getDate() + diff);
+  d.setUTCDate(d.getUTCDate() + diff);
   return d.toISOString().split('T')[0];
 }

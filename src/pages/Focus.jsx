@@ -177,6 +177,7 @@ export default function Focus() {
   });
   const { data: focusStats = [] } = focusStatsQuery;
 
+  const daysRead = buildSectionRead([focusDaysQuery]);
   const statsRead = buildSectionRead([focusStatsQuery]);
   const tasksRead = buildSectionRead([tasksQuery]);
   // Meta semanal opcional: sem meta, nem a semana é buscada.
@@ -530,8 +531,14 @@ export default function Focus() {
       >
         {!inSession && (
           <StatGrid className="grid-cols-3">
-            <StatTile label="Minutos hoje" value={focusDaysQuery.data ? `${todayFocusMinutes} min` : '…'} tone="amber" valueClassName="tabular-nums" />
-            <StatTile label="Sessões hoje" value={focusDaysQuery.data ? String(todaySessionCount) : '…'} valueClassName="tabular-nums" />
+            <div className="col-span-2 min-w-0">
+              <SectionRead read={daysRead} what="as sessões de hoje">
+                <div className="grid h-full grid-cols-2 gap-3">
+                  <StatTile label="Minutos hoje" value={`${todayFocusMinutes} min`} tone="amber" valueClassName="tabular-nums" />
+                  <StatTile label="Sessões hoje" value={String(todaySessionCount)} valueClassName="tabular-nums" />
+                </div>
+              </SectionRead>
+            </div>
             <StatTile
               label="Tarefas (30 dias)"
               value={focusStatsQuery.data ? String(focusStats.filter((s) => s.task_id).length) : '…'}
@@ -849,7 +856,11 @@ export default function Focus() {
               tone="amber"
               valueClassName="tabular-nums"
             />
-            <StatTile label="Sessões hoje" value={focusDaysQuery.data ? String(todaySessionCount) : '…'} valueClassName="tabular-nums" />
+            <div className={daysRead.status === 'ready' ? 'min-w-0' : 'col-span-full'}>
+              <SectionRead read={daysRead} what="as sessões de hoje">
+                <StatTile label="Sessões hoje" value={String(todaySessionCount)} valueClassName="tabular-nums" />
+              </SectionRead>
+            </div>
           </StatGrid>
         </div>
       )}

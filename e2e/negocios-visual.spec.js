@@ -1,3 +1,4 @@
+import { verificarContrasteAA } from './contraste.js';
 import { test, expect } from '@playwright/test';
 import { latestRelease } from '../src/data/changelog.js';
 import { fortalezaDateKey } from '../src/lib/dates.js';
@@ -72,6 +73,12 @@ test('cinco abas com dados, gráficos identificados, valores visíveis e detalhe
     const figure = panel(page).locator('figure[aria-label]').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
     await expect(figure).toBeVisible();
     await expect(figure).toContainText(value);
+    if (tab === 'visao') await verificarContrasteAA(panel(page).locator('[data-testid^="visao-estagio-"] h3 .tabular-nums').first());
+    if (tab === 'dinheiro') await verificarContrasteAA(panel(page).locator('h3 .font-normal.tabular-nums').first());
+    if (tab === 'infra') {
+      await verificarContrasteAA(panel(page).locator('[data-testid^="infra-grupo-"] h3 .tabular-nums').first());
+      await verificarContrasteAA(panel(page).locator('[data-highlight="false"] dd').first(), 3);
+    }
     await withinWidth(page);
   }
   const history = panel(page).locator('figure').filter({ hasText: 'Histórico do monitor' });
@@ -143,4 +150,19 @@ test('erro em um resumo antigo permite reler a série sem perder o mês nem as m
   await retry.getByRole('button', { name: 'Tentar novamente' }).click();
   await expect(panel(page).getByRole('heading', { name: 'Dinheiro em seis meses' })).toBeVisible();
   await withinWidth(page);
+});
+
+test('Dinheiro e Infra só baixam o código próprio quando a aba é aberta', async ({ page }) => {
+  const scripts = [];
+  page.on('request', req => {
+    if (req.resourceType() === 'script') scripts.push(new URL(req.url()).pathname);
+  });
+  await page.goto('/negocios', { waitUntil: 'networkidle' });
+  for (const [nome, arquivo] of [['Dinheiro', 'BusinessMoneyTab'], ['Infra', 'InfraTab']]) {
+    const baixou = () => scripts.some(caminho => caminho.includes('/assets/' + arquivo + '-'));
+    expect(baixou()).toBe(false);
+    await page.getByRole('tab', { name: nome, exact: true }).click();
+    await expect.poll(baixou, { timeout: 3500 }).toBe(true);
+    await expect(page.getByRole('tab', { name: nome, exact: true })).toHaveAttribute('aria-selected', 'true');
+  }
 });

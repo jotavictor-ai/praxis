@@ -45,7 +45,7 @@ export default function FrontsList({
 
       {groups.map((group) => (
         <div key={group.id} className="space-y-2">
-          <h3 className="px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground/75">
+          <h3 className="px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             {group.title}
           </h3>
 

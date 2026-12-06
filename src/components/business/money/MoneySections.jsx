@@ -62,7 +62,7 @@ function ReceivableGroup({ id, title, items, total, tone, empty, today, hidden, 
         <span className="flex min-w-0 items-center gap-2">
           {tone === 'overdue' ? <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-domain-gold" /> : null}
           <span className={cn('truncate', tone === 'overdue' && 'text-domain-gold')}>{title}</span>
-          <span className="font-normal tabular-nums text-muted-foreground/80">{items.length}</span>
+          <span className="font-normal tabular-nums text-muted-foreground">{items.length}</span>
         </span>
         {items.length ? <Money cents={total} hidden={hidden} className="text-xs font-medium text-muted-foreground" unitClassName="text-[1em]" /> : null}
       </h3>

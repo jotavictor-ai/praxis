@@ -96,6 +96,11 @@ export default function Ideas() {
     },
   });
 
+  function changeIdeaForm(open) {
+    if (!open && createIdea.isError) createIdea.reset();
+    setShowIdeaForm(open);
+  }
+
   const updateIdea = useMutation({
     mutationFn: ({ id, data }) => praxisApi.tasks.update(id, data),
     onSuccess: invalidateIdeas,
@@ -155,7 +160,7 @@ export default function Ideas() {
           <Button variant="outline" className="min-h-11 rounded-full" onClick={() => setSearchParams(stripQueryParam(searchParams, 'idea'))}>Ver todas as ideias</Button>
         ) : (
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="h-10 w-full rounded-full border-white/10 bg-white/[0.03] sm:w-56">
+            <SelectTrigger aria-label="Filtrar ideias por situação" className="h-10 w-full rounded-full border-white/10 bg-white/[0.03] sm:w-56">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -306,10 +311,15 @@ export default function Ideas() {
         </SectionRead>
       </PraxisBand>
 
-      <Dialog open={showIdeaForm} onOpenChange={setShowIdeaForm}>
+      <Dialog open={showIdeaForm} onOpenChange={changeIdeaForm}>
         <DialogContent>
           <DialogHeader><DialogTitle>Nova ideia</DialogTitle></DialogHeader>
-          <IdeaForm onSubmit={(data) => createIdea.mutate(data)} onCancel={() => setShowIdeaForm(false)} />
+          <IdeaForm
+            isSaving={createIdea.isPending}
+            saveFailed={createIdea.isError}
+            onSubmit={(data) => createIdea.mutate(data)}
+            onCancel={() => changeIdeaForm(false)}
+          />
         </DialogContent>
       </Dialog>
     </div>

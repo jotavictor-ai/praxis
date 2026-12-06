@@ -12,7 +12,7 @@ const BANK_SOURCES = ['pierre', 'pluggy'];
 const MANUAL_SOURCES = ['joao', 'agent'];
 
 export function createCoverageReader({ storage, now = () => new Date() }) {
-  async function statementCoverage({ from, to, today, only } = {}) {
+  async function statementCoverage({ from, to, today, only } = {}, bankBalances) {
     const day = isYmd(today) ? today : todayFortaleza(now());
     const start = isYmd(from) ? from : addDays(day, -30);
     const end = isYmd(to) && to >= start ? to : (isYmd(to) ? start : day);
@@ -34,7 +34,7 @@ export function createCoverageReader({ storage, now = () => new Date() }) {
       windowsByAccount.get(window.account_id).push(window);
     }
     const balanceAt = new Map();
-    for (const row of await storage.financeBalances.bank()) {
+    for (const row of bankBalances ?? await storage.financeBalances.bank()) {
       balanceAt.set(row.account_id, maxSqlite([balanceAt.get(row.account_id) ?? null, row.created_at]));
     }
     const rows = daysTotal === 0 ? [] : await storage.financeTransactions.between({ from: start, to: measuredTo });

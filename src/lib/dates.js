@@ -1,10 +1,16 @@
+import { shiftDay as fortalezaAddDays } from './apiShared/dayStreak.js';
+
+export { fortalezaAddDays };
+
+const dayFormat = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Fortaleza',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
 export function fortalezaDateKey(date = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Fortaleza',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(date).reduce((acc, part) => {
+  const parts = dayFormat.formatToParts(date).reduce((acc, part) => {
     if (part.type !== 'literal') acc[part.type] = part.value;
     return acc;
   }, {});
@@ -15,13 +21,6 @@ export function fortalezaDateKey(date = new Date()) {
 export function fortalezaDisplayDate(date = new Date()) {
   const key = fortalezaDateKey(date);
   return new Date(`${key}T12:00:00-03:00`);
-}
-
-/** dateKey YYYY-MM-DD, days can be negative */
-export function fortalezaAddDays(dateKey, days) {
-  const base = new Date(`${dateKey}T12:00:00`);
-  base.setDate(base.getDate() + days);
-  return fortalezaDateKey(base);
 }
 
 export function fortalezaNowTimeHHMM(date = new Date()) {

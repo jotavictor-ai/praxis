@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { praxisApi } from '@/api/praxisClient';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -8,6 +8,8 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Save, User, Timer, LogOut, Camera, Database, Target, Settings as SettingsIcon } from 'lucide-react';
 import { PageHero } from '@/components/layout/PraxisPage';
+import { SectionRead } from '@/components/shared/SectionRead';
+import { buildSectionRead } from '@/lib/readState';
 import PushCard from '@/components/settings/PushCard';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
@@ -63,12 +65,14 @@ export default function Settings() {
   const queryClient = useQueryClient();
   const { logout } = useAuth();
 
-  const { data: user } = useQuery({ queryKey: ['me'], queryFn: () => praxisApi.user.getSettings() });
-  const { data: backupMeta } = useQuery({
+  const userQuery = useQuery({ queryKey: ['me'], queryFn: () => praxisApi.user.getSettings() });
+  const { data: user } = userQuery;
+  const backupQuery = useQuery({
     queryKey: ['ops', 'backup-meta'],
     queryFn: () => praxisApi.ops.backupMeta(),
     staleTime: 120_000,
   });
+  const { data: backupMeta } = backupQuery;
 
   const [pomodoroFocus, setPomodoroFocus] = useState('25');
   const [pomodoroBreak, setPomodoroBreak] = useState('5');
@@ -135,14 +139,16 @@ export default function Settings() {
     }
   };
 
-  const saveSettings = async () => {
-    await praxisApi.user.updateSettings({
+  const savePomodoro = useMutation({
+    mutationFn: () => praxisApi.user.updateSettings({
       pomodoro_focus: Number(pomodoroFocus),
       pomodoro_break: Number(pomodoroBreak),
-    });
-    queryClient.invalidateQueries({ queryKey: ['me'] });
-    toast.success('Configurações salvas!');
-  };
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['me'] });
+      toast.success('Configurações salvas!');
+    },
+  });
 
   const handleLogout = async () => {
     await logout();
@@ -159,6 +165,7 @@ export default function Settings() {
         description="Ajuste seu perfil e suas preferências de foco."
       />
 
+      <SectionRead read={buildSectionRead([userQuery])} what="as preferências">
       <Card className="bg-card border-border">
         <CardHeader className="pb-3">
           <CardTitle className="text-base flex items-center gap-2"><User className="w-4 h-4" />Perfil</CardTitle>
@@ -166,7 +173,7 @@ export default function Settings() {
         <CardContent className="space-y-4">
           {/* Avatar */}
           <div className="flex flex-col items-center gap-2">
-            <label className={`relative group ${uploadingAvatar ? 'cursor-wait opacity-80' : 'cursor-pointer'}`}>
+            <label className={`relative group rounded-full focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring ${uploadingAvatar ? 'cursor-wait opacity-80' : 'cursor-pointer'}`}>
               <div className="w-20 h-20 rounded-full bg-secondary border-2 border-border overflow-hidden flex items-center justify-center">
                 {avatarUrl
                   ? <img src={avatarUrl} alt="avatar" className="w-full h-full object-cover" />
@@ -176,7 +183,7 @@ export default function Settings() {
               <div className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                 <Camera className="w-5 h-5 text-white" />
               </div>
-              <input type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} disabled={uploadingAvatar} />
+              <input type="file" accept="image/*" aria-label="Alterar foto do perfil" className="sr-only" onChange={handleAvatarChange} disabled={uploadingAvatar} />
             </label>
             <p className="text-xs text-muted-foreground">{uploadingAvatar ? 'Enviando...' : 'Clique para alterar'}</p>
           </div>
@@ -197,24 +204,27 @@ export default function Settings() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div>
-            <Label className="text-sm text-muted-foreground">Duração do foco (minutos)</Label>
+            <Label htmlFor="pomodoro-focus" className="text-sm text-muted-foreground">Duração do foco (minutos)</Label>
             <Select value={pomodoroFocus} onValueChange={setPomodoroFocus}>
-              <SelectTrigger className="bg-secondary/50 mt-1"><SelectValue /></SelectTrigger>
+              <SelectTrigger id="pomodoro-focus" className="bg-secondary/50 mt-1"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {[15, 20, 25, 30, 45, 60].map(v => <SelectItem key={v} value={String(v)}>{v} min</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
           <div>
-            <Label className="text-sm text-muted-foreground">Duração da pausa (minutos)</Label>
+            <Label htmlFor="pomodoro-break" className="text-sm text-muted-foreground">Duração da pausa (minutos)</Label>
             <Select value={pomodoroBreak} onValueChange={setPomodoroBreak}>
-              <SelectTrigger className="bg-secondary/50 mt-1"><SelectValue /></SelectTrigger>
+              <SelectTrigger id="pomodoro-break" className="bg-secondary/50 mt-1"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {[3, 5, 10, 15].map(v => <SelectItem key={v} value={String(v)}>{v} min</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
-          <Button onClick={saveSettings} className="w-full bg-primary hover:bg-primary/90">
+          {savePomodoro.isError && (
+            <p role="alert" className="text-sm text-amber-200">Não deu para salvar as durações. Tente novamente.</p>
+          )}
+          <Button disabled={savePomodoro.isPending} onClick={() => savePomodoro.mutate()} className="w-full bg-primary hover:bg-primary/90">
             <Save className="w-4 h-4 mr-2" />Salvar Configurações
           </Button>
         </CardContent>
@@ -274,6 +284,8 @@ export default function Settings() {
         </CardContent>
       </Card>
 
+      </SectionRead>
+
       <PushCard />
 
       <Card className="bg-card border-border">
@@ -284,24 +296,26 @@ export default function Settings() {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
-          {backupMeta?.last ? (
-            <>
-              <p>
-                <span className="text-muted-foreground">Último snapshot: </span>
-                {new Date(backupMeta.last.at).toLocaleString('pt-BR')}
+          <SectionRead read={buildSectionRead([backupQuery])} what="o backup">
+            {backupMeta?.last ? (
+              <>
+                <p>
+                  <span className="text-muted-foreground">Último snapshot: </span>
+                  {new Date(backupMeta.last.at).toLocaleString('pt-BR')}
+                </p>
+                <p className="text-xs text-muted-foreground font-mono truncate">
+                  {backupMeta.last.daily} · {(backupMeta.last.bytes / 1024).toFixed(0)} KB
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Diários guardados: {backupMeta.daily_snapshots ?? 'não informado'}
+                </p>
+              </>
+            ) : (
+              <p className="text-muted-foreground text-sm">
+                Nenhum backup registrado ainda. Na VPS: <code className="text-xs">./scripts/praxis-backup.sh</code>
               </p>
-              <p className="text-xs text-muted-foreground font-mono truncate">
-                {backupMeta.last.daily} · {(backupMeta.last.bytes / 1024).toFixed(0)} KB
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Diários guardados: {backupMeta.daily_snapshots ?? 'não informado'}
-              </p>
-            </>
-          ) : (
-            <p className="text-muted-foreground text-sm">
-              Nenhum backup registrado ainda. Na VPS: <code className="text-xs">./scripts/praxis-backup.sh</code>
-            </p>
-          )}
+            )}
+          </SectionRead>
         </CardContent>
       </Card>
 

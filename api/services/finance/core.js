@@ -36,7 +36,7 @@ function settingsView(row) {
     salary_day: Number.isInteger(salaryDay) && salaryDay >= 1 && salaryDay <= 31 ? salaryDay : DEFAULT_SALARY_DAY,
   };
 }
-function accountView(acc, latest) {
+export function accountView(acc, latest) {
   const { available, invested, official_bill: official, projected_bill: projected } = latest;
   return {
     ...acc,

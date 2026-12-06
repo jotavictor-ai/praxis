@@ -1,4 +1,4 @@
-import { buildSectionRead } from '@/lib/readState';
+import { buildSectionRead, isReadable } from '@/lib/readState';
 import { SectionLoadError, SectionRead, StaleCopyNote } from '@/components/shared/SectionRead';
 import React, { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -99,6 +99,7 @@ export default function Financas() {
   const [payError, setPayError] = useState("");
   const [caixaOpen, setCaixaOpen] = useState(false);
   const [caixaAmount, setCaixaAmount] = useState("");
+  const caixaValue = parseMoneyInput(caixaAmount, { signed: true });
   const [spendOpen, setSpendOpen] = useState(false);
   const [allInstallments, setAllInstallments] = useState(false);
   const hide = useHideMoney();
@@ -263,7 +264,8 @@ export default function Financas() {
   }
 
   function openCaixaDialog() {
-    setCaixaAmount(String(overview?.caixa ?? ""));
+    const inter = overview.accounts.find((account) => account.id === "acc-inter");
+    setCaixaAmount(inter?.available_as_of ? String(inter.available) : "");
     setCaixaOpen(true);
   }
 
@@ -604,7 +606,7 @@ export default function Financas() {
         </div>
 
         <div id={sectionDomId("assinaturas")} className="scroll-mt-20 space-y-4">
-        <SectionHeading title="Assinaturas" kicker={`${liveSubs.length} ativas`} />
+        <SectionHeading title="Assinaturas" kicker={isReadable(subscriptionsRead) ? `${liveSubs.length} ativas` : undefined} />
         {subscriptionsRead.status === "error" ? <SectionLoadError what="as assinaturas" read={subscriptionsRead} /> : subscriptionsRead.status === "loading" ? <PraxisListSkeleton rows={2} /> : (
         <div className="grid gap-6 lg:grid-cols-2">
           {[
@@ -736,8 +738,8 @@ export default function Financas() {
             <Button
               type="button"
               className="rounded-full"
-              disabled={caixaMutation.isPending}
-              onClick={() => caixaMutation.mutate(Number(String(caixaAmount).replace(",", ".")))}
+              disabled={caixaMutation.isPending || !Number.isFinite(caixaValue)}
+              onClick={() => caixaMutation.mutate(caixaValue)}
             >
               Salvar
             </Button>

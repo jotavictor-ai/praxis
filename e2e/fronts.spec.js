@@ -1,6 +1,7 @@
 // @ts-check
 import { test, expect } from '@playwright/test';
 import { latestRelease } from '../src/data/changelog.js';
+import { verificarContrasteAA } from './contraste.js';
 
 function json(route, body, status = 200) {
   return route.fulfill({
@@ -213,6 +214,9 @@ async function setupMocks(page, {
     if (path === '/api/auth/config') {
       return json(route, { webAuthEnabled: false, loginAvailable: true });
     }
+    // O layout lê a sequência. Um 401 nessa consulta encerra a sessão antes de qualquer gravação.
+    if (path === '/api/insights/day-streak') return json(route, { current: 0, milestones: [], today_left: 0, today_closed: false });
+    if (path === '/api/health') return json(route, { ok: true });
 
     if (path === '/api/projects/guidance/today') {
       if (guidanceStatus !== 200) {
@@ -836,4 +840,14 @@ test.describe('Frentes - Fase 3 E2E (Detalhe simples e execução protegida)', (
     await expect(dialog.locator('#project-parent')).toBeDisabled();
     await expect(dialog.getByText('Tem frentes dentro, então fica solta')).toBeVisible();
   });
+});
+
+test('grupos, situação e quantidade de subfrentes mantêm contraste AA', async ({ page }) => {
+  await setupMocks(page);
+  await page.goto('/frentes');
+  const lista = page.getByRole('heading', { name: 'Suas frentes' }).locator('..');
+  await verificarContrasteAA(lista.getByRole('heading', { level: 3 }).first());
+  const frente = lista.getByRole('button', { name: 'Mostrar frentes de GoFluxo' });
+  await verificarContrasteAA(frente.getByText(/^\d+ frentes?/));
+  await verificarContrasteAA(frente.locator('span.text-xs').last());
 });

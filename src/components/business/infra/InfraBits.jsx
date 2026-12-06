@@ -104,7 +104,7 @@ export function InfraCounts({ counts }) {
             <dd
               className={cn(
                 'praxis-stat-value mt-1.5',
-                item.highlight ? (item.state === 'sem_leitura' ? 'text-stone-100' : tone.text) : 'text-muted-foreground/50',
+                item.highlight ? (item.state === 'sem_leitura' ? 'text-stone-100' : tone.text) : 'text-muted-foreground',
               )}
             >
               {item.value}

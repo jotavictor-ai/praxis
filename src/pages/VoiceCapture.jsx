@@ -534,13 +534,14 @@ export default function VoiceCapture() {
                   type="button"
                   whileHover={reduceMotion ? undefined : { scale: 1.04 }}
                   whileTap={reduceMotion ? undefined : { scale: 0.96 }}
+                  aria-labelledby="voice-record-label"
                   onClick={startRecording}
                   disabled={busy}
                   className="praxis-touch-target w-24 h-24 rounded-full bg-primary/20 flex items-center justify-center hover:bg-primary/30 transition-colors disabled:opacity-50"
                 >
                   <Mic className="w-10 h-10 text-primary" />
                 </motion.button>
-                <p className="text-sm text-muted-foreground">Toque para gravar</p>
+                <p id="voice-record-label" className="text-sm text-muted-foreground">Toque para gravar</p>
                 <p className="text-xs text-muted-foreground">Se o STT falhar, o áudio fica em Revisar capturas.</p>
               </motion.div>
             )}

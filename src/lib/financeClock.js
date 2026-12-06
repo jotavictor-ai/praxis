@@ -4,6 +4,7 @@ const STAMP_FORMAT = new Intl.DateTimeFormat('pt-BR', {
   timeZone: 'America/Fortaleza',
   day: '2-digit',
   month: '2-digit',
+  year: 'numeric',
   hour: '2-digit',
   minute: '2-digit',
   hourCycle: 'h23',
@@ -34,7 +35,7 @@ export function midasLabel(sync, now = new Date()) {
   const p = parts(iso);
   if (!p) return 'Midas ainda não atualizou';
   const today = parts(now);
-  const sameDay = today && today.day === p.day && today.month === p.month;
+  const sameDay = today && today.year === p.year && today.month === p.month && today.day === p.day;
   return sameDay
     ? `Atualizado pelo Midas às ${p.hour}:${p.minute}`
     : `Atualizado pelo Midas em ${p.day}/${p.month} às ${p.hour}:${p.minute}`;

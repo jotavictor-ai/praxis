@@ -82,12 +82,14 @@ export function addDaysYmd(ymd, days) {
 }
 
 /** Valor digitado em pt-BR ("1.234,56", "12,5", "12.50") → número; inválido vira NaN. */
-export function parseMoneyInput(raw) {
-  const s = String(raw ?? '').replace(/[R$\s]/g, '');
-  if (!s) return NaN;
-  const normalized = s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s;
-  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return NaN;
-  return Number(normalized);
+export function parseMoneyInput(raw, { signed = false } = {}) {
+  const text = String(raw ?? '').trim().replace(/^R\$\s*/, '');
+  const negative = signed && text.startsWith('-');
+  const s = negative ? text.slice(1) : text;
+  if (!/^(?:\d+(?:[.,]\d{1,2})?|\d{1,3}(?:\.\d{3})+,\d{1,2})$/.test(s)) return NaN;
+  const value = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s);
+  if (!Number.isFinite(value)) return NaN;
+  return negative ? -value : value;
 }
 
 const MONTH_NAMES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];

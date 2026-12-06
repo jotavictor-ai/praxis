@@ -1,5 +1,6 @@
 // @ts-check
 import { test, expect } from '@playwright/test';
+import { latestRelease } from '../src/data/changelog.js';
 
 /** Sem scroll horizontal no viewport mobile (DESIGN.md). */
 async function expectNoHorizontalOverflow(page) {
@@ -55,14 +56,14 @@ test.describe('rotas autenticadas @390px', () => {
       process.env.FORJA_APP_PASSWORD;
     test.skip(!pass, 'Defina PRAXIS_E2E_PASSWORD para testes logados');
 
+    // O diálogo de novidades cobre o Hoje no primeiro acesso. Este cenário mede as rotas após o login.
+    await page.addInitScript(id => localStorage.setItem('praxis:last-seen-release', id), latestRelease.id);
     await page.goto('/entrar');
     await page.getByLabel('Senha').waitFor({ timeout: 30_000 });
     await page.getByLabel('Senha').fill(pass);
     await page.getByRole('button', { name: /Entrar/i }).click();
-    await page
-      .getByText(/Agora|Missão do dia|Vitórias/i)
-      .first()
-      .waitFor({ timeout: 45_000 });
+    // A seção de ferramentas está presente mesmo quando o dia está vazio e os títulos das ações variam.
+    await expect(page.getByTestId('day-tools')).toBeVisible({ timeout: 45_000 });
   });
 
   for (const route of AUTH_ROUTES) {

@@ -105,7 +105,7 @@ function OpportunitiesPreview({ overview, today, hidden, onOpenDeal, onNewDeal }
         <div key={column.stage} className="min-w-0 space-y-2" data-testid={`visao-estagio-${column.stage}`}>
           <h3 className="flex items-center gap-2 px-1 text-xs font-medium text-muted-foreground">
             <StageLabel stage={column.stage} />
-            <span className="tabular-nums text-muted-foreground/70">{column.items.length}</span>
+            <span className="tabular-nums text-muted-foreground">{column.items.length}</span>
           </h3>
           {column.items.length ? (
             <div className="space-y-2">

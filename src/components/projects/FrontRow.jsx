@@ -65,7 +65,7 @@ export default function FrontRow({
             <span className="block truncate praxis-card-title text-sm text-stone-100 group-hover:text-white">
               {project.name}
             </span>
-            <span className="block truncate text-[11px] text-muted-foreground/70">
+            <span className="block truncate text-[11px] text-muted-foreground">
               {countText}
               {project.childSummary ? ` · ${project.childSummary}` : ''}
             </span>
@@ -73,7 +73,7 @@ export default function FrontRow({
           <span className="flex shrink-0 items-center gap-2">
             {blocked ? <BlockedBadge note={project.blocked_note} /> : null}
             {rank != null ? <RankBadge rank={rank} /> : null}
-            <span className="text-xs text-muted-foreground/75">{statusLabel}</span>
+            <span className="text-xs text-muted-foreground">{statusLabel}</span>
           </span>
         </button>
         <button
@@ -111,7 +111,7 @@ export default function FrontRow({
       <span className="flex shrink-0 items-center gap-2 sm:gap-2.5">
         {blocked ? <BlockedBadge note={project.blocked_note} /> : null}
         {project.recommendedRank != null ? <RankBadge rank={project.recommendedRank} /> : null}
-        <span className="text-xs text-muted-foreground/75">{statusLabel}</span>
+        <span className="text-xs text-muted-foreground">{statusLabel}</span>
         <ChevronRight className="h-4 w-4 text-muted-foreground/40 transition-transform group-hover:translate-x-0.5 group-hover:text-stone-300 motion-reduce:transition-none" />
       </span>
     </button>
