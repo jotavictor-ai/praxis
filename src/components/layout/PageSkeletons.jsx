@@ -176,15 +176,20 @@ export function ConteudoSkeleton() {
   </SkeletonPage>;
 }
 
-/** Foco: coluna estreita, cabeçalho com números e o cartão do timer. */
+/** Foco: cabeçalho, timer em destaque, ajuste recolhido, números, barras e mapa. */
 export function FocusSkeleton() {
   return (
-    <SkeletonPage className="max-w-2xl">
-      <HeroSkeleton tiles={3} tileCols="sm:grid-cols-3 lg:grid-cols-4" />
-      <div className="space-y-3">
-        <Bone className="h-7 w-40 rounded-lg" />
-        <Bone className="h-[488px] sm:h-[386px]" />
+    <SkeletonPage className="max-w-5xl" testId="focus-route-skeleton">
+      <HeroSkeleton />
+      <Bone className="h-[390px] sm:h-[430px]" />
+      <Bone className="h-11 w-44 rounded-full" />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <Bone className="col-span-2 h-28 sm:col-span-1" />
+        <Bone className="h-24" />
+        <Bone className="h-24" />
       </div>
+      <Bone className="h-[212px]" />
+      <Bone className="h-[220px]" />
     </SkeletonPage>
   );
 }
