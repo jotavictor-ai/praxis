@@ -8,6 +8,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Lightbulb, Plus, Trash2, Sparkles, Archive, ArrowRightCircle, Star } from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -140,17 +141,21 @@ export default function Ideas() {
         title="Ideias"
         description="Guarde sem prazo. Quando fizer sentido, vira tarefa."
         action={(
-          <Button onClick={() => setShowIdeaForm(true)} className="h-10 rounded-full px-4">
+          <Button onClick={() => setShowIdeaForm(true)} className="min-h-11 rounded-full px-4 transition-transform motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none">
             <Plus className="mr-1.5 h-4 w-4" /> Nova ideia
           </Button>
         )}
       >
-        {ideasQuery.data && <StatGrid>
+        {ideasQuery.data && <StatGrid className="sm:grid-cols-2">
+          <StatTile emphasis="hero" label="Ideias ativas" value={counts.capturada + counts.promissora} period="Capturadas e promissoras" />
           <StatTile label="Capturadas" value={counts.capturada} tone="cyan" />
           <StatTile label="Promissoras" value={counts.promissora} tone="amber" />
           <StatTile label="Viraram tarefa" value={counts.virou_tarefa} />
           <StatTile label="Arquivadas" value={counts.arquivada} />
         </StatGrid>}
+        {ideasQuery.isPending && <div data-testid="ideias-hero-skeleton" role="status" aria-label="Carregando ideias ativas" className="mt-4 space-y-3 rounded-2xl border border-border bg-background/40 p-4">
+          <Skeleton className="h-4 w-28" /><Skeleton className="h-11 w-16" /><Skeleton className="h-3 w-40" />
+        </div>}
       </PageHero>
 
       <PraxisBand
@@ -160,7 +165,7 @@ export default function Ideas() {
           <Button variant="outline" className="min-h-11 rounded-full" onClick={() => setSearchParams(stripQueryParam(searchParams, 'idea'))}>Ver todas as ideias</Button>
         ) : (
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger aria-label="Filtrar ideias por situação" className="h-10 w-full rounded-full border-white/10 bg-white/[0.03] sm:w-56">
+            <SelectTrigger aria-label="Filtrar ideias por situação" className="min-h-11 w-full rounded-full border-white/10 bg-white/[0.03] sm:w-56">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -217,7 +222,7 @@ export default function Ideas() {
                           ))}
                         </ul>
                       )}
-                      <Button asChild variant="outline" size="sm" className="w-full rounded-full">
+                      <Button asChild variant="outline" size="sm" className="min-h-11 w-full rounded-full">
                         <Link to="/revisao-semanal">Abrir revisão semanal</Link>
                       </Button>
                     </CardContent>
@@ -258,7 +263,7 @@ export default function Ideas() {
                             onClick={() => {
                               if (window.confirm('Excluir esta ideia?')) deleteIdea.mutate(idea.id);
                             }}
-                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                             aria-label="Excluir"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -272,7 +277,7 @@ export default function Ideas() {
                                 type="button"
                                 size="sm"
                                 variant="outline"
-                                className="rounded-full"
+                                className="min-h-11 rounded-full"
                                 onClick={() => updateIdea.mutate({ id: idea.id, data: { idea_status: 'promissora' } })}
                               >
                                 <Star className="mr-1 h-3.5 w-3.5" /> Promissora
@@ -281,7 +286,7 @@ export default function Ideas() {
                             <Button
                               type="button"
                               size="sm"
-                              className="rounded-full"
+                              className="min-h-11 rounded-full"
                               disabled={promoteIdea.isPending}
                               onClick={() => promoteIdea.mutate(idea.id)}
                             >
@@ -291,7 +296,7 @@ export default function Ideas() {
                               type="button"
                               size="sm"
                               variant="ghost"
-                              className="rounded-full text-muted-foreground"
+                              className="min-h-11 rounded-full text-muted-foreground"
                               onClick={() => updateIdea.mutate({ id: idea.id, data: { idea_status: 'arquivada' } })}
                             >
                               <Archive className="mr-1 h-3.5 w-3.5" /> Arquivar

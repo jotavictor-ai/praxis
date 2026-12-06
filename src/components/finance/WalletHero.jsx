@@ -20,7 +20,7 @@ export function HideMoneyButton({ hide, className }) {
       aria-label={hide.hidden ? "Mostrar valores" : "Ocultar valores"}
       title={hide.hidden ? "Mostrar valores" : "Ocultar valores"}
       className={cn(
-        "h-10 w-10 shrink-0 rounded-full text-muted-foreground transition-transform duration-150 ease-out hover:bg-white/[0.06] hover:text-foreground active:scale-[0.96] motion-reduce:transition-none",
+        "h-11 w-11 shrink-0 rounded-full text-muted-foreground transition-transform duration-150 ease-out hover:bg-white/[0.06] hover:text-foreground active:scale-[0.96] motion-reduce:transition-none",
         className,
       )}
     >
@@ -83,27 +83,24 @@ function CommitmentsList({ overview, money, onOrganize }) {
   );
 }
 
-/** Topo da carteira: pode gastar até o salário em destaque; embaixo, compromissos, livre, caixa, reservado e faturas. */
+/** Caixa livre é o número principal; o valor seguro e a reserva dão contexto sem competir. */
 export function WalletHero({ overview, hide, onOrganize }) {
   const { money } = hide;
   const bankStamp = fortalezaStamp(overview.bank_data_as_of);
   const hasSalary = Boolean(overview.next_salary_date);
   const safe = overview.safe_to_spend ?? overview.livre;
   const stats = [
-    { label: "Caixa livre", value: overview.livre, warn: Number(overview.livre) < 0 },
-    { label: "Caixa", value: overview.caixa },
+    { label: hasSalary ? `Pode gastar até ${formatShortDay(overview.next_salary_date)}` : "Pode gastar", value: safe },
     { label: "Reservado", value: overview.reserved },
-    { label: "Faturas abertas", value: overview.cards_total },
   ];
   return (
-    <Card className="min-w-0">
-      <CardContent className="flex h-full flex-col justify-between gap-6 p-5 sm:p-6">
+    <Card data-testid="finance-free-hero" className="min-w-0 border-primary/25 bg-primary/[0.045]">
+      <CardContent className="flex h-full flex-col justify-between gap-5 p-5 sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="praxis-stat-label">
-                {hasSalary ? `Pode gastar até ${formatShortDay(overview.next_salary_date)}` : "Pode gastar"}
-              </h2>
+              <h2 className="praxis-stat-label text-primary">Caixa livre</h2>
+              <span className="text-xs tabular-nums text-muted-foreground">Em {formatShortDay(overview.today)}</span>
               {bankStamp ? (
                 <span
                   className="rounded-full border border-white/10 px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground"
@@ -113,15 +110,15 @@ export function WalletHero({ overview, hide, onOrganize }) {
                 </span>
               ) : null}
             </div>
-            <p className="praxis-stat-value">
-              {money(safe)}
+            <p className={cn("break-words text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl", Number(overview.livre) < 0 && "text-amber-200")}>
+              {money(overview.livre)}
             </p>
             {hasSalary ? (
               <Popover>
                 <PopoverTrigger asChild>
                   <button
                     type="button"
-                    className="-ml-2 mt-1 inline-flex min-h-10 flex-wrap items-center gap-x-1 rounded-2xl px-2 text-left text-sm text-muted-foreground transition-colors hover:bg-white/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="-ml-2 mt-1 inline-flex min-h-11 flex-wrap items-center gap-x-1 rounded-2xl px-2 text-left text-sm text-muted-foreground transition-colors duration-150 hover:bg-white/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
                   >
                     Compromissos até o salário
                     <span className="font-semibold tabular-nums text-foreground">{money(overview.committed_until_salary)}</span>
@@ -144,7 +141,7 @@ export function WalletHero({ overview, hide, onOrganize }) {
           {stats.map((stat) => (
             <div key={stat.label} className="min-w-0 space-y-0.5">
               <dt className="text-xs text-muted-foreground">{stat.label}</dt>
-              <dd className={cn("truncate text-base font-semibold tabular-nums sm:text-lg", stat.warn && "text-amber-200")}>
+              <dd className="break-words text-sm font-semibold tabular-nums sm:text-base">
                 {money(stat.value)}
               </dd>
             </div>
@@ -156,7 +153,7 @@ export function WalletHero({ overview, hide, onOrganize }) {
 }
 
 const pillClass =
-  "h-10 rounded-full border-white/10 bg-white/[0.03] px-4 text-sm font-medium transition-transform duration-150 ease-out hover:bg-white/[0.07] active:scale-[0.96] motion-reduce:transition-none";
+  "min-h-11 rounded-full border-white/10 bg-white/[0.03] px-4 text-sm font-medium transition-transform duration-150 ease-out hover:bg-white/[0.07] active:scale-[0.96] motion-reduce:transition-none";
 
 /** Ações rápidas abaixo da pilha de cartões; "Lançar gasto" é a primária. */
 export function WalletActions({ hide, midasSync, onUpdateBalance, onDues, onSpend }) {

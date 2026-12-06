@@ -11,16 +11,16 @@ function Bone({ className }) {
   return <div className={cn('praxis-skel rounded-2xl', className)} />;
 }
 
-function SkeletonPage({ className, children, testId }) {
+function SkeletonPage({ className, children, testId, label = 'Carregando' }) {
   return (
-    <div className={cn('praxis-page', className)} role="status" aria-busy="true" aria-label="Carregando" data-testid={testId}>
+    <div className={cn('praxis-page', className)} role="status" aria-busy="true" aria-label={label} data-testid={testId}>
       {children}
     </div>
   );
 }
 
 /** Cabeçalho padrão (PageHero): kicker, título, descrição; opcionalmente ações e blocos de números. */
-function HeroSkeleton({ tiles = 0, tileCols = 'sm:grid-cols-3', actions = false }) {
+function HeroSkeleton({ tiles = 0, tileCols = 'sm:grid-cols-3', actions = false, contentHero = false }) {
   return (
     <section className="praxis-page-hero">
       <div className="flex flex-col gap-4 sm:gap-5 lg:flex-row lg:items-start lg:justify-between">
@@ -43,6 +43,7 @@ function HeroSkeleton({ tiles = 0, tileCols = 'sm:grid-cols-3', actions = false 
           ))}
         </div>
       ) : null}
+      {contentHero && <div data-testid="conteudo-skeleton-hero" className="praxis-skel mt-4 h-28 w-full rounded-2xl" />}
     </section>
   );
 }
@@ -107,17 +108,23 @@ export function HabitsTasksSkeleton() {
 export function FinancasSkeleton() {
   return (
     <SkeletonPage className="space-y-8" testId="financas-skeleton">
-      <HeroSkeleton />
-      <Bone className="h-[164px] sm:h-[87px]" />
-      <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-6">
-        <Bone className="h-[290px] lg:h-[348px]" />
-        <Bone className="h-[388px] lg:h-[348px]" />
-      </section>
+      <HeroSkeleton actions />
+      <div data-testid="finance-skeleton-hero" className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6">
+        <Bone className="h-4 w-36 rounded-md" />
+        <Bone className="h-12 w-56 max-w-full rounded-lg" />
+        <Bone className="h-11 w-64 max-w-full rounded-lg" />
+        <div className="grid grid-cols-2 gap-4 border-t border-border pt-4">
+          <Bone className="h-12 rounded-lg" />
+          <Bone className="h-12 rounded-lg" />
+        </div>
+      </div>
       <div className="flex gap-2 overflow-hidden py-1">
-        {[0, 1, 2, 3, 4].map((i) => (
-          <Bone key={i} className="h-11 w-28 shrink-0 rounded-full" />
+        {[0, 1, 2].map((i) => (
+          <Bone key={i} className="h-11 min-w-0 flex-1 rounded-full" />
         ))}
       </div>
+      <Bone className="h-[124px] rounded-2xl" />
+      <Bone className="h-[260px] rounded-2xl" />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
         <Bone className="h-[116px] lg:h-[132px]" />
         <Bone className="h-[116px] lg:h-[132px]" />
@@ -150,8 +157,25 @@ export function HistorySkeleton() {
 /** CRM: hero com indicadores, abas, busca e linhas da carteira. */
 export function CrmSkeleton() {
   return <SkeletonPage testId="crm-skeleton">
-    <HeroSkeleton tiles={5} tileCols="grid-cols-2 sm:grid-cols-3 xl:grid-cols-5" actions />
+    <section className="praxis-page-hero space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Bone className="h-9 w-32 rounded-lg" />
+        <Bone className="h-11 w-36 rounded-full" />
+      </div>
+      <Bone className="h-4 w-full max-w-md rounded-md" />
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div data-testid="crm-skeleton-hero" className="col-span-2"><Bone className="h-36 w-full rounded-2xl" /></div>
+        <Bone className="h-20 rounded-xl" />
+        <Bone className="h-20 rounded-xl" />
+      </div>
+      <Bone className="h-4 w-full max-w-lg rounded-md" />
+    </section>
     <Bone className="h-11 w-full max-w-lg rounded-full" />
+    <Bone className="h-8 w-32 rounded-lg" />
+    <div className="grid gap-2 md:grid-cols-2">
+      <Bone className="h-20 rounded-2xl" />
+      <Bone className="h-20 rounded-2xl" />
+    </div>
     <Bone className="h-8 w-44 rounded-lg" />
     <Bone className="h-11 w-full rounded-lg" />
     <ListColumnSkeleton rows={4} />
@@ -160,8 +184,8 @@ export function CrmSkeleton() {
 
 /** Conteúdo: filtros, etapas e cartões do quadro. */
 export function ConteudoSkeleton() {
-  return <SkeletonPage testId="conteudo-skeleton" className="min-w-0">
-    <HeroSkeleton actions />
+  return <SkeletonPage testId="conteudo-skeleton" label="Carregando o quadro de conteúdo" className="min-w-0">
+    <HeroSkeleton actions contentHero />
     <div className="flex flex-wrap items-center justify-between gap-3">
       <Bone className="h-8 w-44 rounded-lg" />
       <Bone className="h-11 w-44 rounded-lg" />

@@ -7,6 +7,25 @@ import { PraxisEmptyState, SectionHeading } from '@/components/layout/PraxisPage
 import { ActionsDue, FreshTag, Read, SmallButton, coverageNotice, money, monthName, place, states } from './CrmBits';
 
 const actions = {vencida:'Vencida',hoje:'Hoje',semana:'Em até 7 dias',sem:'Sem ação'};
+export function TodayQueue({open,newLead}) {
+  const query = useQuery({queryKey:['crm','accounts',{}],queryFn:() => praxisApi.crm.accounts({})});
+  const due = (query.data ?? []).filter(a => ['vencida','hoje'].includes(a.action_status))
+    .sort((a,b) => a.next_action_due.localeCompare(b.next_action_due) || a.name.localeCompare(b.name,'pt-BR'));
+  return <section data-testid="crm-day-queue" className="space-y-3" aria-label="Fila do dia">
+    <SectionHeading title="Fila do dia" count={query.data && due.length}/>
+    <Read query={query} what="a fila do dia">
+      {due.length ? <ol className="grid gap-2 md:grid-cols-2">{due.map(a => <li key={a.id}>
+        <button type="button" onClick={() => open(a.id)} className="praxis-panel flex min-h-14 w-full min-w-0 items-center justify-between gap-3 rounded-2xl p-4 text-left transition-colors duration-150 hover:border-primary/35 hover:bg-primary/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none">
+          <span className="min-w-0"><strong className="block break-words text-sm font-semibold">{a.name}</strong>
+            <span className="block break-words text-xs text-muted-foreground">{a.next_action_title} · {a.next_action_due.split('-').reverse().join('/')}</span></span>
+          <span className={a.action_status === 'vencida' ? 'shrink-0 text-xs font-medium text-amber-200' : 'shrink-0 text-xs font-medium text-primary'}>{a.action_status === 'vencida' ? 'Vencida' : 'Hoje'}</span>
+        </button>
+      </li>)}</ol> : <PraxisEmptyState compact icon={CalendarPlus} title="Nenhum retorno pendente hoje"
+        description="Quando você marcar um retorno, ele aparece nesta fila na data combinada."
+        actionLabel="Novo lead" onAction={newLead}/>}
+    </Read>
+  </section>;
+}
 function FilterRow({label,options,value,onChange}) {
   return <fieldset className="min-w-0"><legend className="mb-1 text-xs text-muted-foreground">{label}</legend>
     <div className="flex flex-wrap gap-1">{Object.entries({'':'Todas',...options}).map(([key,text]) =>
@@ -19,7 +38,8 @@ export function ClientList({open,newLead,summary}) {
   const [expanded,setExpanded] = useState(false);
   const field = (key,value) => setFilters(old => ({...old,[key]:value}));
   const any = Object.values(filters).some(Boolean), n = [filters.state,filters.action,filters.tag].filter(Boolean).length;
-  const {state,...queryFilters} = filters;
+  const {state,...rest} = filters;
+  const queryFilters = Object.fromEntries(Object.entries(rest).filter(([,value]) => Boolean(value)));
   const query = useQuery({queryKey:['crm','accounts',queryFilters],queryFn:() => praxisApi.crm.accounts(queryFilters)});
   const accounts = query.data ?? [];
   const list = state ? accounts.filter(a => a.freshness.state === state) : accounts;
@@ -31,7 +51,7 @@ export function ClientList({open,newLead,summary}) {
     <SectionHeading title="Clientes e leads" count={query.data && list.length}/>
     <div className="flex items-center gap-2">
       <div className="relative min-w-0 flex-1"><Search aria-hidden className="absolute left-3 top-3.5 size-4 text-muted-foreground"/>
-        <Input aria-label="Buscar por nome, cidade ou CNPJ" placeholder="Nome, cidade ou CNPJ" value={filters.q} onChange={e => field('q',e.target.value)} className="h-11 pl-9"/></div>
+        <Input id="crm-busca" aria-label="Buscar por nome, cidade ou CNPJ" placeholder="Nome, cidade ou CNPJ" value={filters.q} onChange={e => field('q',e.target.value)} className="h-11 pl-9"/></div>
       <SmallButton aria-expanded={expanded} aria-controls="crm-filtros" onClick={() => setExpanded(!expanded)}><ListFilter aria-hidden/>Filtros{n ? ' ('+n+')' : ''}</SmallButton>
     </div>
     {expanded && <div id="crm-filtros" className="praxis-panel grid gap-3 rounded-2xl p-4 lg:grid-cols-[1fr_1.1fr_minmax(140px,0.55fr)]">
