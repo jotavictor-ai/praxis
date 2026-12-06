@@ -99,16 +99,32 @@ export function registerParseVoiceRoutes(app, {
     return explicit ? explicit[1] : null;
   }
 
-  function inferVoiceTime(text) {
+  function explicitVoiceTime(text) {
     const lower = text.toLowerCase();
-    const match = lower.match(/\b(?:[àa]s?\s*)?(\d{1,2})(?:[:h](\d{2}))?\b/);
-    if (match) {
+    const patterns = [
+      /(?:^|\s)(?:[àa]s?\s+)?(\d{1,2})(?::(\d{2})|h(\d{2})?)(?=\s|$|[,.!?])/i,
+      /(?:^|\s)[àa]s?\s+(\d{1,2})(?=\s|$|[,.!?])/i,
+    ];
+    for (const pattern of patterns) {
+      const match = pattern.exec(lower);
+      if (!match) continue;
       const hour = Number(match[1]);
-      const minute = Number(match[2] || 0);
+      const minute = Number(match[2] || match[3] || 0);
       if (hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59) {
-        return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+        return {
+          time: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`,
+          index: match.index,
+          length: match[0].length,
+        };
       }
     }
+    return null;
+  }
+
+  function inferVoiceTime(text) {
+    const explicit = explicitVoiceTime(text);
+    if (explicit) return explicit.time;
+    const lower = text.toLowerCase();
     if (/noite/.test(lower)) return '19:00';
     if (/de tarde/.test(lower)) return '14:00';
     if (/pela manh[aã]/.test(lower)) return '08:00';
@@ -128,10 +144,10 @@ export function registerParseVoiceRoutes(app, {
     const items = sourceParts.map((part) => {
       const lower = part.toLowerCase();
       const type = /h[áa]bito|todo dia|diariamente|sempre|todos os dias/.test(lower) ? 'habit' : 'task';
-      let title = part
+      const explicitTime = type === 'task' ? explicitVoiceTime(part) : null;
+      let title = (explicitTime ? part.slice(0, explicitTime.index) + ' ' + part.slice(explicitTime.index + explicitTime.length) : part)
         .replace(/^(hoje|amanh[aã]|preciso|tenho que|lembrar de|criar|fazer|marcar|agendar)[,\s]+/i, '')
         .replace(/^(preciso|tenho que|lembrar de|criar|fazer|marcar|agendar)[,\s]+/i, '')
-        .replace(/\b([àa]s?\s*)?\d{1,2}([:h]\d{2})?\b/g, '')
         .replace(/(^|\s)[àa]s?(\s|$)/gi, ' ')
         .replace(/\b(hoje|amanh[aã]|[àa\s-]*noite|de tarde|pela manh[aã])\b/gi, '')
         .replace(/^(,|\.|\s)+|(,|\.|\s)+$/g, '')
