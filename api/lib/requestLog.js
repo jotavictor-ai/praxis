@@ -6,13 +6,22 @@ import { randomBytes } from 'crypto';
 import { execFileSync } from 'child_process';
 
 const SAFE_ID = /^[A-Za-z0-9_.:-]{6,64}$/;
+const ROUTE_WORDS = new Set([
+  'api', 'auth', 'login', 'logout', 'me', 'config', 'health', 'export', 'ops', 'backup-meta',
+  'search', 'categories', 'purchases', 'projects', 'business', 'money', 'content', 'crm',
+  'infra', 'finance', 'captures', 'transcribe', 'webhooks', 'capture-text', 'tasks', 'ideas',
+  'habits', 'habit-logs', 'wellness', 'focus', 'goals', 'user', 'push', 'parse-voice',
+  'calendar', 'rituals', 'praxia', 'insights', 'weekly-reviews', 'reorder', 'checklist',
+  'to-task', 'pending-count', 'retry', 'preview', 'sync', 'ingest', 'accounts', 'clients',
+  'deals', 'cards', 'campaigns', 'contacts', 'events', 'monitors', 'transactions',
+]);
 
 /** Troca identificadores por ":id" para a rota não carregar dado de registro. */
 export function routeShape(path) {
   return String(path || '')
     .split('?')[0]
     .split('/')
-    .map((segment) => (/\d/.test(segment) || segment.length > 24 ? ':id' : segment))
+    .map((segment) => (!segment || ROUTE_WORDS.has(segment) ? segment : ':id'))
     .join('/');
 }
 

@@ -102,6 +102,19 @@ test('correlação inválida é trocada; health saudável não polui o registro'
   assert.equal(entries().length, 1);
 });
 
+test('registro não inclui identificador curto e textual da rota', async t => {
+  const { call, entries } = await setup(t);
+  const result = await call('PUT', '/api/tasks/ana', { cookie: 'token-valido' });
+  assert.equal(result.status, 200);
+  assert.equal(entries()[0].route, '/api/tasks/:id');
+});
+
+test('registro de requisição barrada antes da rota também oculta identificador curto', async t => {
+  const { call, entries } = await setup(t);
+  assert.equal((await call('PUT', '/api/tasks/ana')).status, 401);
+  assert.equal(entries()[0].route, '/api/tasks/:id');
+});
+
 test('classes e formato de rota', () => {
   assert.deepEqual([200, 401, 403, 404, 409, 500].map(classifyStatus), ['ok', 'sessao', 'permissao', 'nao_encontrado', 'cliente', 'servidor']);
   assert.equal(routeShape('/api/tasks/abc-123/checklist/9f?x=1'), '/api/tasks/:id/checklist/:id');
