@@ -63,8 +63,8 @@ test('adaptador real só no servidor falso local: contrato, recibos, 4xx, 5xx e 
     const a = await f.storage.crmAccounts.create(newAccount({name:'Conta de teste',in_portfolio:1},now().toISOString()));
     await f.storage.crmContacts.create(newContact(a.id,{phone:item.phone},now().toISOString()));
     const c = await campaigns.create({name:'Conferência local',audience:['carteira'],mode:'real',template:item.rendered_text},'joao');
-    const seen = await campaigns.preview({id:c.id,revision:c.revision});
-    await campaigns.enqueue(c.id,{revision:c.revision,preview_token:seen.preview_token});
+    const seen = await campaigns.previewFull(c.id);
+    await campaigns.enqueue(c.id,{revision:c.revision,preview_hash:seen.preview_hash});
     code = 503; body = {};
     await Promise.all([run(),run()]);
     let detail = await campaigns.get(c.id);

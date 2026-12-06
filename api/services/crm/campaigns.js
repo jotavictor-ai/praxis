@@ -1,5 +1,5 @@
 import { createHmac, randomBytes } from 'node:crypto';
-import { DAILY_LIMIT, estimateDispatch, isWindowOpen, normalizeAudience, planNext, resolveAudience } from '../../lib/crmDispatch.js';
+import { DAILY_LIMIT, estimateDispatch, estimateDispatchSchedule, isWindowOpen, normalizeAudience, planNext, resolveAudience } from '../../lib/crmDispatch.js';
 import { localDay } from '../../lib/crmFreshness.js';
 import { messageError, renderMessage } from '../../lib/crmMessage.js';
 import { BusinessError, invalid, plainBody, rejectUnknown, requiredText } from '../business/rules.js';
@@ -42,14 +42,37 @@ async function audiencePreview(tx,now,filters,template,stored) {
     catch (err) { throw invalid('invalid_template',err.message); }
   });
   const active = new Set(campaigns.filter(c => ['rodando','na_fila'].includes(c.status)).map(c => c.id));
-  const estimate = estimateDispatch({now,count:included.length,sentToday:day?.sent_count,notBefore:day?.next_send_at,
-    backlog:open.filter(i => active.has(i.campaign_id)).length});
+  const backlog = open.filter(i => active.has(i.campaign_id)).length;
+  const estimate = estimateDispatch({now,count:included.length,sentToday:day?.sent_count,notBefore:day?.next_send_at,backlog});
   // Recibo sem escrita: liga a revisão também aos contatos, telefones e textos realmente vistos.
   const token = stored && createHmac('sha256',stored.preview_nonce).update(JSON.stringify([
     stored.id,stored.revision,stored.mode,filters,template,included,resolved.excluded,
   ])).digest('hex');
   return {...resolved,included,count:included.length,excluded_count:resolved.excluded.length,estimate,
-    preview_token:token ?? null,revision:stored?.revision ?? null,now:now.toISOString(),active:active.size};
+    preview_token:token ?? null,revision:stored?.revision ?? null,now:now.toISOString(),active:active.size,backlog};
+}
+
+async function completePreview(tx,at,c) {
+  const filters = JSON.parse(c.audience_json);
+  const preview = await audiencePreview(tx,at,filters,c.template,c);
+  const duplicatePhones = Map.groupBy(preview.included,entry => entry.phone);
+  const duplicates = [...duplicatePhones].filter(([,entries]) => entries.length > 1)
+    .map(([phone,entries]) => ({phone,account_ids:entries.map(entry => entry.account_id)}));
+  const invalidAccounts = new Set(preview.excluded.filter(entry => entry.reason === 'telefone_invalido').map(entry => entry.account_id));
+  const invalid_numbers = (await tx.crmContacts.list()).filter(contact => invalidAccounts.has(contact.account_id))
+    .map(contact => ({account_id:contact.account_id,contact_id:contact.id,phone:contact.phone}));
+  const counts_by_situation = {incluido:preview.count};
+  for (const entry of preview.excluded) counts_by_situation[entry.reason] = (counts_by_situation[entry.reason] ?? 0)+1;
+  const day = await tx.crmSendDays.get(localDay(at));
+  const slots = estimateDispatchSchedule({now:at,count:preview.included.length,sentToday:day?.sent_count,
+    notBefore:day?.next_send_at,backlog:preview.backlog});
+  const messages = preview.included.map((entry,index) => ({...entry,scheduled_at:slots[index]}));
+  const {backlog:_backlog,...visible} = preview;
+  const result = {...visible,messages,counts_by_situation,duplicates,invalid_numbers,
+    daily_limit:DAILY_LIMIT,sent_today:day?.sent_count ?? 0};
+  const approved = [c.id,c.revision,c.mode,filters,c.template,preview.included,preview.excluded,
+    preview.missing_billing,duplicates,invalid_numbers,counts_by_situation,DAILY_LIMIT,day?.sent_count ?? 0,preview.backlog];
+  return {...result,preview_hash:createHmac('sha256',c.preview_nonce).update(JSON.stringify(approved)).digest('hex')};
 }
 
 export function countsFor(items) {
@@ -102,19 +125,28 @@ export function createCampaignService({storage,now = () => new Date(),channel = 
       const text = c ? c.template : template === undefined ? '{loja}' : template;
       const error = messageError(text);
       if (error) throw invalid('invalid_template',error);
-      const {active:_active,...result} = await audiencePreview(tx,now(),c ? JSON.parse(c.audience_json) : audience,text,c);
+      const {active:_active,backlog:_backlog,...result} = await audiencePreview(tx,now(),c ? JSON.parse(c.audience_json) : audience,text,c);
+      return result;
+    });
+  }
+  function previewFull(id) {
+    return storage.transaction(async tx => {
+      const c = await campaign(tx,id);
+      assertDraft(c,c.revision);
+      const {active:_active,...result} = await completePreview(tx,now(),c);
       return result;
     });
   }
   function enqueue(id,body) {
-    rejectUnknown(plainBody(body),['revision','preview_token']);
+    rejectUnknown(plainBody(body),['revision','preview_token','preview_hash']);
     return storage.transaction(async tx => {
       const c = await campaign(tx,id);
       assertDraft(c,body.revision);
       channel.check(c.mode);
       const at = now();
-      const result = await audiencePreview(tx,at,JSON.parse(c.audience_json),c.template,c);
-      if (result.preview_token !== body.preview_token) throw previewAgain();
+      const result = c.mode === 'real' ? await completePreview(tx,at,c)
+        : await audiencePreview(tx,at,JSON.parse(c.audience_json),c.template,c);
+      if (c.mode === 'real' ? result.preview_hash !== body.preview_hash : result.preview_token !== body.preview_token) throw previewAgain();
       if (!result.count) throw conflict('empty_audience','Nenhuma conta disponível para esta campanha.');
       const run = isWindowOpen(at) && !result.active;
       for (const item of result.included) {
@@ -205,7 +237,7 @@ export function createCampaignService({storage,now = () => new Date(),channel = 
       return {...describe(c,summarizeItems(items),day,at,[...running,...queued],channel),items:items.map(({send_slot:_send,open_account_id:_open,...item}) => item)};
     });
   }
-  return {create,edit,preview,enqueue,control,reconcile,list:query => read(null,query),get:read};
+  return {create,edit,preview,previewFull,enqueue,control,reconcile,list:query => read(null,query),get:read};
 }
 function publicDraftInput(c) {
   return {name:c.name,audience:JSON.parse(c.audience_json),template:c.template,mode:c.mode};

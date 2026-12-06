@@ -45,7 +45,8 @@ export function createDispatchRunner({storage,now = () => new Date(),random = Ma
     }
     const items = await tx.crmCampaignItems.list({campaign_id:c.id});
     const item = items.filter(i => i.status === 'pendente').sort((a,b) =>
-      (a.next_attempt_at ?? '').localeCompare(b.next_attempt_at ?? '') || a.id.localeCompare(b.id))[0];
+      (a.next_attempt_at ?? '').localeCompare(b.next_attempt_at ?? '') || a.account_name.localeCompare(b.account_name,'pt-BR',{sensitivity:'base'})
+      || a.account_id.localeCompare(b.account_id) || a.id.localeCompare(b.id))[0];
     if (!item) {
       await finishCampaign(tx,c,items,null,stamp);
       return {at:stamp};

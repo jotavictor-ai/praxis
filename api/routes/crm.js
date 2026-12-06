@@ -43,6 +43,7 @@ export function createCrmRouter({storage,now = () => new Date(),channel,onQueueC
     next();
   });
   router.get('/campaigns',send(req => campaigns.list(req.query)));
+  router.get('/campaigns/:id/preview',send(req => campaigns.previewFull(req.params.id)));
   router.get('/campaigns/:id',send(async req => {
     const result = await campaigns.get(req.params.id);
     if (!result) throw new BusinessError(404,'not_found','Campanha não encontrada.');

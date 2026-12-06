@@ -26,8 +26,8 @@ for (const [cause, answer] of [
       const account = await fixture.storage.crmAccounts.create(newAccount({ name: 'Conta de teste', in_portfolio: 1 }, at));
       await fixture.storage.crmContacts.create(newContact(account.id, { phone: '+5511900000000' }, at));
       const campaign = await campaigns.create({ name: 'Conferência', audience: ['carteira'], mode: 'real', template: 'Teste.' }, 'joao');
-      const preview = await campaigns.preview({ id: campaign.id, revision: campaign.revision });
-      await campaigns.enqueue(campaign.id, { revision: campaign.revision, preview_token: preview.preview_token });
+      const preview = await campaigns.previewFull(campaign.id);
+      await campaigns.enqueue(campaign.id, { revision: campaign.revision, preview_hash: preview.preview_hash });
       await run();
       for (let tick = 0; tick < 5; tick++) { time += 60_000; await run(); }
       const detail = await campaigns.get(campaign.id);

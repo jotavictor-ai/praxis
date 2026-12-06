@@ -81,9 +81,10 @@ export function planNext({now,lastSentAt,sentToday = 0,notBefore,hasPending = tr
 }
 
 // A prévia usa o meio do intervalo. A fila sorteia o intervalo real uma vez por tentativa.
-export function estimateDispatch({now,count,sentToday = 0,notBefore,backlog = 0}) {
+function calculateEstimate({now,count,sentToday = 0,notBefore,backlog = 0}) {
   let cursor = now, previous, day = localDay(now), used = sentToday;
   let first_at = null, finish_at = null, continues_at = null, reason = null;
+  const slots = [];
   for (let i = 0; count && i < backlog + count; i++) {
     const plan = planNext({now:cursor,lastSentAt:previous,sentToday:used,notBefore,random:() => 0.5});
     cursor = new Date(plan.at);
@@ -95,10 +96,12 @@ export function estimateDispatch({now,count,sentToday = 0,notBefore,backlog = 0}
     }
     previous = cursor;
     used++;
-    if (i >= backlog) { first_at ??= plan.at; finish_at = plan.at; }
+    if (i >= backlog) { first_at ??= plan.at; finish_at = plan.at; slots.push(plan.at); }
   }
-  return {first_at,finish_at,continues_at,reason};
+  return {estimate:{first_at,finish_at,continues_at,reason},slots};
 }
+export const estimateDispatch = input => calculateEstimate(input).estimate;
+export const estimateDispatchSchedule = input => calculateEstimate(input).slots;
 
 export function wantsToStop(text) {
   return /(?<![\p{L}\p{N}_])(?:parar|sair|pare|nao\s+quero|descadastrar)(?![\p{L}\p{N}_])/u.test(fold(text));
