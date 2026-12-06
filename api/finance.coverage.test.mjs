@@ -262,6 +262,7 @@ test('Pluggy: carga só de saldo (como o Midas manda hoje) não registra extrato
 test('Pluggy: statement sem lista explícita de transações aceita o saldo sem declarar cobertura', async (t) => {
   const { db, server } = await mountFinance(t);
   const body = pluggyBody({ statement: { from: '2026-10-15', to: TODAY } });
+  delete body.transactions;
   const result = await requestJson(server.base, '/api/finance/ingest/pluggy', { method: 'POST', body });
   assert.equal(result.ok, true);
   assert.deepEqual(result.applied[0].statement_accounts, []);
