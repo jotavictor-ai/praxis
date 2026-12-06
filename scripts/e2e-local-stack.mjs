@@ -38,6 +38,7 @@ if (!fs.existsSync(path.join(dist, 'index.html'))) {
 }
 
 const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'praxis-e2e-'));
+const safeRuntimeEnv = { PATH: '/usr/bin:/bin', HOME: sandbox, TZ: 'UTC' };
 const apiDir = copySandboxApi(sandbox);
 const testDispatch = command.some(arg => arg.endsWith('crm-disparos.spec.js'));
 const clockFile = path.join(sandbox, 'hora-disparos');
@@ -48,7 +49,7 @@ const api = spawn(process.env.PRAXIS_API_NODE || process.execPath, ['server.js']
   cwd: apiDir,
   stdio: ['ignore', 'pipe', 'pipe'],
   env: {
-    ...process.env,
+    ...safeRuntimeEnv,
     ...disposableVapidEnv(),
     PRAXIS_ENV_ONLY: '1',
     PRAXIS_CRM_SEND_MODE: 'simulado',
@@ -65,9 +66,10 @@ const api = spawn(process.env.PRAXIS_API_NODE || process.execPath, ['server.js']
     FORJA_CALENDAR_SYNC_ENABLED: '0',
     PRAXIS_API_VERSION: 'e2e',
     // Sem isto o server.js da cópia carregaria a chave real da OpenAI da pasta de segredos.
-    OPENAI_API_KEY: 'teste-sem-chave',
+    OPENAI_API_KEY: '',
+    FORJA_CALENDAR_ID: 'e2e-local',
     PRAXIS_DATA_DIR: path.join(apiDir, 'data'),
-    FORJA_TRANSCRIBE_PYTHON: process.env.PRAXIS_E2E_TRANSCRIBE_PYTHON || '/bin/false',
+    FORJA_TRANSCRIBE_PYTHON: '/bin/false',
   },
 });
 const apiLogPath = path.join(sandbox, 'api.log');
@@ -164,7 +166,7 @@ web.listen(webPort, '127.0.0.1', async () => {
   }
   const made = spawnSync(process.env.PRAXIS_API_NODE || process.execPath, ['scripts/create-user.mjs', secondUser, 'Visita'], {
     cwd: apiDir,
-    env: { ...process.env, PRAXIS_NEW_USER_PASSWORD: secondPassword },
+    env: { ...safeRuntimeEnv, PRAXIS_NEW_USER_PASSWORD: secondPassword },
     encoding: 'utf8',
   });
   if (made.status !== 0) {
@@ -181,7 +183,11 @@ web.listen(webPort, '127.0.0.1', async () => {
     cwd: root,
     stdio: 'inherit',
     env: {
-      ...process.env,
+      PATH: process.env.PATH || '/usr/bin:/bin',
+      HOME: process.env.HOME || sandbox,
+      ...(process.env.CI ? { CI: process.env.CI } : {}),
+      ...(process.env.PLAYWRIGHT_BROWSERS_PATH ? { PLAYWRIGHT_BROWSERS_PATH: process.env.PLAYWRIGHT_BROWSERS_PATH } : {}),
+      ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}),
       PRAXIS_E2E_BASE: base,
       PRAXIS_E2E_PASSWORD: password,
       PRAXIS_E2E_API_KEY: agentKey,

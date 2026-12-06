@@ -39,3 +39,19 @@ jobs:
         working-directory: api
       - run: npm test
         working-directory: api
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: api
+      - run: npm run build
+      - run: npx playwright install chromium --only-shell
+      - run: node scripts/e2e-local-stack.mjs -- ./node_modules/.bin/playwright test e2e/critical-local.spec.js
