@@ -81,6 +81,13 @@
     --stage-pausado: 225 8% 69%;
     --stage-encerrado: 218 7% 60%;
     --stage-perdido: 335 14% 64%;
+    --stage-ideia: 210 22% 71%;
+    --stage-pauta: 204 63% 70%;
+    --stage-roteiro: 254 42% 77%;
+    --stage-aprovacao: 39 83% 68%;
+    --stage-produzido: 176 37% 66%;
+    --stage-publicado: 146 42% 68%;
+    --stage-medido: 80 37% 72%;
     --gold: 38 85% 52%;
     --radius: 0.75rem;
     --sidebar-background: 240 7% 8%;

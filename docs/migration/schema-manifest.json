@@ -9273,6 +9273,288 @@
       "firestoreIndexDesign": "derive from complete query matrix; SQL index metadata is not deployable Firestore index config"
     },
     {
+      "table": "content_cards",
+      "group": "content",
+      "presentAtCapture": false,
+      "optionalLazy": false,
+      "target": "users/{uid}/contentCards/{stableId}",
+      "columns": [
+        {
+          "name": "id",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 1,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "title",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "profile",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "format",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "origin",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "reference_url",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "stage",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "owner",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "target_date",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "script_text",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "script_url",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "produced_url",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "published_url",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "published_at",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "result",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "learning",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "revision",
+          "sqlType": "INTEGER",
+          "nullable": false,
+          "defaultSql": "0",
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "created_at",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "updated_at",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_content_cards_profile_stage",
+          "unique": false,
+          "partial": false,
+          "columns": [
+            "profile",
+            "stage"
+          ],
+          "sql": "CREATE INDEX idx_content_cards_profile_stage ON content_cards(profile, stage)"
+        },
+        {
+          "name": "sqlite_autoindex_content_cards_1",
+          "unique": true,
+          "partial": false,
+          "columns": [
+            "id"
+          ],
+          "sql": null
+        }
+      ],
+      "foreignKeys": [],
+      "cutoverPolicy": "preserve IDs, values, dates, links and receipts; reconcile before enabling writes",
+      "firestoreIndexDesign": "derive from complete query matrix; SQL index metadata is not deployable Firestore index config"
+    },
+    {
+      "table": "content_events",
+      "group": "content",
+      "presentAtCapture": false,
+      "optionalLazy": false,
+      "target": "users/{uid}/contentEvents/{stableId}",
+      "columns": [
+        {
+          "name": "id",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 1,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "card_id",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "actor",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "kind",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "from_stage",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "to_stage",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "comment",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "created_at",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_content_events_card",
+          "unique": false,
+          "partial": false,
+          "columns": [
+            "card_id",
+            "created_at"
+          ],
+          "sql": "CREATE INDEX idx_content_events_card ON content_events(card_id, created_at)"
+        },
+        {
+          "name": "sqlite_autoindex_content_events_1",
+          "unique": true,
+          "partial": false,
+          "columns": [
+            "id"
+          ],
+          "sql": null
+        }
+      ],
+      "foreignKeys": [],
+      "cutoverPolicy": "preserve IDs, values, dates, links and receipts; reconcile before enabling writes",
+      "firestoreIndexDesign": "derive from complete query matrix; SQL index metadata is not deployable Firestore index config"
+    },
+    {
       "table": "ops_monitors",
       "group": "infra",
       "presentAtCapture": false,

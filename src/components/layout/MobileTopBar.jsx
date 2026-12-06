@@ -15,6 +15,7 @@ const ROUTE_TITLES = [
   { prefix: '/compras', title: 'Compras' },
   { prefix: '/financas', title: 'Finanças' },
   { prefix: '/negocios', title: 'Negócios' },
+  { prefix: '/conteudo', title: 'Conteúdo' },
   { prefix: '/frentes', title: 'Frentes' },
   { prefix: '/projetos', title: 'Frentes' },
   { prefix: '/foco', title: 'Modo Foco' },

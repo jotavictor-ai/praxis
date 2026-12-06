@@ -14,6 +14,7 @@ import {
   Layers,
   Flame,
   Briefcase,
+  Clapperboard,
   UsersRound,
   MessagesSquare,
 } from "lucide-react";
@@ -44,6 +45,7 @@ export const secondaryNavItems = [
   { path: "/frentes", label: "Frentes", icon: Layers },
   { path: "/negocios", label: "Negócios", icon: Briefcase },
   { path: "/crm", label: "CRM", icon: UsersRound },
+  { path: "/conteudo", label: "Conteúdo", icon: Clapperboard },
   { path: "/ideias", label: "Ideias", icon: Lightbulb },
   { path: "/metas", label: "Metas", icon: Target },
   { path: "/financas", label: "Finanças", icon: Wallet },

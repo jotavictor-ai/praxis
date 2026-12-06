@@ -7,11 +7,25 @@ import { BUSINESS_MONEY_TABLES } from '../storage/sqlite/businessMoneyTables.js'
 const manifest=()=>JSON.parse(fs.readFileSync(new URL('../../docs/migration/schema-manifest.json',import.meta.url),'utf8'));
 test('all captured tables, three lazy tables and the Mission Control tables have explicit destination',()=>{
  const rows=manifest().tables;
- assert.equal(rows.length,81);assert.equal(new Set(rows.map(r=>r.table)).size,81);
+ assert.equal(rows.length,83);assert.equal(new Set(rows.map(r=>r.table)).size,83);
  assert.equal(rows.filter(r=>r.presentAtCapture).length,56);
  assert.deepEqual(rows.filter(r=>r.optionalLazy).map(r=>r.table).sort(),['alfred_payment_receipts','finance_obligation_confirmations','finance_obligation_requests']);
- assert.deepEqual(rows.filter(r=>!r.presentAtCapture&&!r.optionalLazy).map(r=>r.table).sort(),['biz_clients','biz_cost_allocations','biz_costs','biz_deals','biz_events','biz_receivables','crm_accounts','crm_campaign_items','crm_campaigns','crm_contacts','crm_events','crm_goals','crm_imports','crm_inbound','crm_purchases','crm_send_days','ops_monitor_links','ops_monitors','ops_readings','push_deliveries','push_preferences','push_subscriptions']);
+ assert.deepEqual(rows.filter(r=>!r.presentAtCapture&&!r.optionalLazy).map(r=>r.table).sort(),['biz_clients','biz_cost_allocations','biz_costs','biz_deals','biz_events','biz_receivables','content_cards','content_events','crm_accounts','crm_campaign_items','crm_campaigns','crm_contacts','crm_events','crm_goals','crm_imports','crm_inbound','crm_purchases','crm_send_days','ops_monitor_links','ops_monitors','ops_readings','push_deliveries','push_preferences','push_subscriptions']);
  for(const r of rows){assert.ok(r.target);assert.ok(r.columns.length);assert.ok(r.cutoverPolicy);}
+});
+test('conteúdo tem os campos, índices e destinos dos dois motores', async t => {
+ const { createTestDb } = await import('../test-support/helpers.mjs');
+ const db = createTestDb();
+ t.after(() => db.close());
+ for (const [table, collection] of [['content_cards', 'contentCards'], ['content_events', 'contentEvents']]) {
+  const row = manifest().tables.find(item => item.table === table);
+  assert.equal(row?.group, 'content');
+  assert.equal(row.target, 'users/{uid}/' + collection + '/{stableId}');
+  assert.deepEqual(row.columns.map(c => [c.name, c.sqlType, c.nullable, c.defaultSql, c.pkPosition]),
+   db.pragma('table_info(' + table + ')').map(c => [c.name, c.type, !c.notnull, c.dflt_value, c.pk]));
+  assert.deepEqual(row.indexes.map(i => [i.name, i.unique, i.columns]), db.pragma('index_list(' + table + ')')
+   .map(i => [i.name, Boolean(i.unique), db.pragma('index_info(' + i.name + ')').map(c => c.name)]));
+ }
 });
 test('as três tabelas de push preservam colunas, padrões e unicidade no manifesto', async () => {
  const { createTestDb } = await import('../test-support/helpers.mjs');

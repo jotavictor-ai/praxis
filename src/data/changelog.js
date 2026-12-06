@@ -8,6 +8,16 @@
  */
 export const changelog = [
   {
+    id: '2026-12-praxis-conteudo',
+    date: '2026-12-06',
+    title: 'Um quadro para acompanhar suas peças de conteúdo',
+    items: [
+      'Abra Conteúdo no menu para ver as peças de @jotav.fit e @jotav.sg, da ideia ao resultado.',
+      'Na ficha, leia o roteiro, aprove a peça, peça ajuste ou registre o motivo da reprovação.',
+      'Você pode criar uma tarefa de revisão com horário e registrar o link e o resultado depois que publicar.',
+    ],
+  },
+  {
     id: '2026-12-praxis-crm-disparos',
     date: '2026-12-06',
     title: 'Campanhas do CRM em simulação',

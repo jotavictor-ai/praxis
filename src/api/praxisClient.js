@@ -3,6 +3,7 @@ import { tasksApiModule } from './tasksApi';
 import { financeApiModule } from './financeApi';
 import { projectsApiModule } from './projectsApi';
 import { crmApiModule } from './crmApi';
+import { contentApiModule } from './contentApi';
 import { businessApiModule } from './businessApi';
 import { infraApiModule } from './infraApi';
 import { businessMoneyApiModule } from './businessMoneyApi';
@@ -242,6 +243,7 @@ export const praxisApi = {
   ...projectsApiModule(request),
   ...businessApiModule(request),
   ...crmApiModule(request),
+  ...contentApiModule(request),
   ...infraApiModule(request),
   ...businessMoneyApiModule(request),
 

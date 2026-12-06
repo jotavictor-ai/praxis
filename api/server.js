@@ -60,6 +60,7 @@ import { createDispatchClock, createDispatchRunner } from './services/crm/dispat
 import { createChannel } from './services/crm/dispatchChannel.js';
 import { dispatchTime } from './services/crm/dispatchTime.js';
 import { createCrmRouter, crmImportParser, crmBodyError } from './routes/crm.js';
+import { createContentRouter } from './routes/content.js';
 import { createInfraRouter } from './routes/infra.js';
 import { createInfraService } from './services/infra/index.js';
 import { createProjectsService } from './services/personal/projects.js';
@@ -310,6 +311,7 @@ app.use('/api/projects', createProjectsRouter({ projects: createProjectsService(
 // Mission Control (negócios): clientes, negócios e histórico; autor da gravação só nestas rotas.
 app.use('/api/business/money', createBusinessMoneyRouter({ money: createBusinessMoneyService({ storage: storageRuntime.storage, today: () => getLocalDateString() }) }));
 app.use('/api/business', createBusinessRouter({ business: createBusinessService({ storage: storageRuntime.storage, today: () => getLocalDateString() }) }));
+app.use('/api/content', createContentRouter({ storage: storageRuntime.storage, tasks }));
 const crmRuntime = {storage:storageRuntime.storage,channel:createChannel({ownsChannel:isLegacyScope}),...dispatchTime()};
 const dispatchClock = createDispatchClock({...crmRuntime,forEachOwnerAsync,run:createDispatchRunner(crmRuntime)});
 app.use('/api/crm', createCrmRouter({...crmRuntime,onQueueChange:dispatchClock.wake}));

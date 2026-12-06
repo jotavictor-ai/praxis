@@ -5,6 +5,7 @@ import path from 'path';
 import { randomUUID } from 'crypto';
 import { initXpEventsSchema } from './xpEvents.js';
 import { initPushSchema } from './pushSchema.js';
+import { initContentSchema } from './contentSchema.js';
 import { repairOrphanGoalLinks } from './goalLinks.js';
 
 /**
@@ -149,6 +150,7 @@ export function migrateActiveRitualsToCompoundHabits(db) {
  */
 export function initializeDatabase(db) {
   initPushSchema(db);
+  initContentSchema(db);
   // Create tables
   db.exec(`
   CREATE TABLE IF NOT EXISTS tasks (

@@ -24,6 +24,7 @@ const Compras = lazy(routeLoaders['/compras']);
 const Financas = lazy(routeLoaders['/financas']);
 const Projects = lazy(routeLoaders['/frentes']);
 const Crm = lazy(routeLoaders['/crm']);
+const Conteudo = lazy(routeLoaders['/conteudo']);
 const Negocios = lazy(routeLoaders['/negocios']);
 const Focus = lazy(routeLoaders['/foco']);
 const Goals = lazy(routeLoaders['/metas']);
@@ -142,6 +143,7 @@ const AuthenticatedApp = () => {
           <Route path="/frentes" element={<Projects />} />
           <Route path="/projetos" element={<Navigate to="/frentes" replace />} />
           <Route path="/crm" element={<Crm />} />
+          <Route path="/conteudo" element={<Conteudo />} />
           <Route path="/negocios" element={<Negocios />} />
           <Route path="/jota-fit/*" element={<JotaFitRedirect />} />
           <Route path="/treinos" element={<JotaFitRedirect />} />

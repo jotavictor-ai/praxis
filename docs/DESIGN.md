@@ -109,3 +109,17 @@ Em Negócios, use o mapa de `src/lib/businessStageColors.js`. Cada estágio tem 
 | Potencial, Prospecção, Negociação | Azul acinzentado, azul e âmbar |
 | Piloto, Implantação, Operação | Verde suave, dourado e verde |
 | Pausado, Encerrado, Perdido | Cinza neutro, ardósia e rosa apagado |
+
+### Etapas de Conteúdo
+
+No quadro e na ficha, cada etapa usa uma marca de cor junto ao nome. As abas do celular mostram também a contagem. Os tokens seguem o padrão `--stage-<etapa>` do módulo de Negócios.
+
+| Etapa | Token | Cor |
+| --- | --- | --- |
+| Ideia | `--stage-ideia` | Azul acinzentado |
+| Pauta | `--stage-pauta` | Azul |
+| Roteiro | `--stage-roteiro` | Lavanda |
+| Aprovação | `--stage-aprovacao` | Âmbar |
+| Produzido | `--stage-produzido` | Turquesa |
+| Publicado | `--stage-publicado` | Verde |
+| Medido | `--stage-medido` | Sálvia |
