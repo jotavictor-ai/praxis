@@ -6,8 +6,9 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Save, User, Timer, LogOut, Bell, Camera, Database, Target, Settings as SettingsIcon } from 'lucide-react';
+import { Save, User, Timer, LogOut, Camera, Database, Target, Settings as SettingsIcon } from 'lucide-react';
 import { PageHero } from '@/components/layout/PraxisPage';
+import PushCard from '@/components/settings/PushCard';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/AuthContext';
@@ -71,8 +72,6 @@ export default function Settings() {
 
   const [pomodoroFocus, setPomodoroFocus] = useState('25');
   const [pomodoroBreak, setPomodoroBreak] = useState('5');
-  const [notifHabits, setNotifHabits] = useState(true);
-  const [notifGoals, setNotifGoals] = useState(true);
   const [avatarUrl, setAvatarUrl] = useState(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [focusGoalOn, setFocusGoalOn] = useState(false);
@@ -275,28 +274,7 @@ export default function Settings() {
         </CardContent>
       </Card>
 
-      {/* Notificações */}
-      <Card className="bg-card border-border">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base flex items-center gap-2"><Bell className="w-4 h-4" />Notificações</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium">Hábitos</p>
-              <p className="text-xs text-muted-foreground">Lembretes diários</p>
-            </div>
-            <Switch aria-label="Lembretes de hábitos" checked={notifHabits} onCheckedChange={setNotifHabits} />
-          </div>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium">Metas</p>
-              <p className="text-xs text-muted-foreground">Atualizações de progresso</p>
-            </div>
-            <Switch aria-label="Atualizações de metas" checked={notifGoals} onCheckedChange={setNotifGoals} />
-          </div>
-        </CardContent>
-      </Card>
+      <PushCard />
 
       <Card className="bg-card border-border">
         <CardHeader className="pb-3">

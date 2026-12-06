@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { randomUUID } from 'crypto';
 import { initXpEventsSchema } from './xpEvents.js';
+import { initPushSchema } from './pushSchema.js';
 import { repairOrphanGoalLinks } from './goalLinks.js';
 
 /**
@@ -147,6 +148,7 @@ export function migrateActiveRitualsToCompoundHabits(db) {
  * Does not open the DB or change journal mode — caller owns that.
  */
 export function initializeDatabase(db) {
+  initPushSchema(db);
   // Create tables
   db.exec(`
   CREATE TABLE IF NOT EXISTS tasks (

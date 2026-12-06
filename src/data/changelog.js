@@ -8,6 +8,16 @@
  */
 export const changelog = [
   {
+    id: '2026-12-praxis-push',
+    date: '2026-12-06',
+    title: 'Lembretes da Praxis no seu aparelho',
+    items: [
+      'Em Configurações, ative os avisos de tarefas e hábitos com horário.',
+      'Escolha quando receber os lembretes e em quais horários prefere silêncio.',
+      'Se quiser, receba um resumo no fim do dia quando ainda houver algo em aberto.',
+    ],
+  },
+  {
     id: '2026-12-praxis-negocios-visual',
     date: '2026-12-06',
     title: 'Gráficos nas cinco abas de Negócios',

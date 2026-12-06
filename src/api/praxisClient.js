@@ -214,6 +214,15 @@ export const praxisApi = {
   // Health
   health: () => request('/api/health'),
 
+  push: {
+    publicKey: () => request('/api/push/public-key', { fresh: true }),
+    status: endpoint => request('/api/push/status', { fresh: true, headers: endpoint ? { 'X-Praxis-Push-Endpoint': endpoint } : {} }),
+    subscribe: subscription => request('/api/push/subscriptions', { method: 'POST', body: JSON.stringify(subscription) }),
+    unsubscribe: endpoint => request('/api/push/subscriptions', { method: 'DELETE', body: JSON.stringify({ endpoint }) }),
+    preferences: fields => request('/api/push/preferences', { method: 'PUT', body: JSON.stringify(fields) }),
+    test: () => request('/api/push/test', { method: 'POST' }),
+  },
+
   auth: {
     config: () => request('/api/auth/config'),
     me: () => request('/api/auth/me'),

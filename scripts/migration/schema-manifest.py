@@ -12,6 +12,7 @@ ROOT=Path(__file__).resolve().parents[2]
 SOURCE=Path('/root/.hermes/workspaces/apps/praxis/api/praxis.db')
 CONNECTOR=Path('/root/.hermes/workspaces/labs/hermes-gpt/extensions/apps_access')
 GROUPS={
+ 'push': 'push_subscriptions push_deliveries push_preferences',
  'routine': 'tasks habits habit_logs wellness_checks focus_sessions goals rituals gamification achievements weekly_reviews task_checklist_items xp_events task_calendar_queue goal_link_repairs day_rollover_runs',
  'personal': 'user_settings purchase_items projects project_updates continuity_guidance',
  'capture': 'transcriptions capture_queue',

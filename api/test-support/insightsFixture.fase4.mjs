@@ -89,7 +89,8 @@ export function seedInsights(db) {
   for (const row of shuffled(rows)) put(row);
 
   // Hábitos: ativos em várias frequências (ids fora da ordem de inserção), rotina com passo, pausado e contador.
-  const habit = db.prepare('INSERT INTO habits (id, title, frequency, status, kind, parent_id, tracking_mode, recurrence_days) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+  const habit = db.prepare(`INSERT INTO habits (id, title, frequency, status, kind, parent_id, tracking_mode, recurrence_days, created_date)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, '2026-09-01 09:00:00')`);
   const habits = [
     ['h-zeta', 'P1 - Beber água', 'daily', 'active', 'simple', null, 'check', '[]'], ['h-alfa', 'Ler 10 páginas', 'weekdays', 'active', 'simple', null, 'check', '[]'],
     ['h-mid', 'Caminhar', 'weekends', 'active', 'simple', null, 'check', '[]'], ['h-weekly', 'Revisão', 'weekly', 'active', 'simple', null, 'check', '[1,3]'],

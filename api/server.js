@@ -18,6 +18,7 @@ import { initTaskCalendarQueueSchema } from './lib/taskCalendarQueue.js';
 import { createAsyncTaskCalendarQueue, createCoordinatedCalendarSync } from './services/routine/calendarQueue.js';
 import { initDayRolloverSchema } from './lib/dayRollover.js';
 import { createDayRollover } from './services/routine/dayRollover.js';
+import { createPushClock, createReminderRunner } from './services/routine/pushClock.js';
 import { createRequestLog, resolveApiVersion } from './lib/requestLog.js';
 import { createTenantDb } from './lib/tenantDb.js';
 import { createUserDbs } from './lib/userDbs.js';
@@ -30,6 +31,9 @@ import { createRitualsRouter } from './routes/rituals.js';
 import { createPurchasesRouter } from './routes/purchases.js';
 import { createSettingsRouter } from './routes/settings.js';
 import { createSettingsService } from './services/personal/settings.js';
+import { readVapidConfig } from './lib/webPush.js';
+import { createPushService } from './services/push.js';
+import { createPushRouter } from './routes/push.js';
 import { createGamificationRouter } from './routes/gamification.js';
 import { createSearchRouter } from './routes/search.js';
 import { createInsightsRouter, registerPraxiaRoutes } from './routes/insights.js';
@@ -66,7 +70,10 @@ import { createHabitsService, createHabitLogsService } from './services/routine/
 import { createTasksService } from './services/routine/tasks.js';
 import { installGracefulShutdown } from './lib/shutdown.js';
 
+// As pilhas de teste têm ambiente próprio e não abrem os arquivos de configuração da VPS.
+const envOnly = process.env.PRAXIS_ENV_ONLY === '1' || Boolean(process.env.NODE_TEST_CONTEXT);
 function loadEnvFile(filePath, allowedPrefixes = []) {
+  if (envOnly) return;
   try {
     const content = fs.readFileSync(filePath, 'utf-8');
     for (const rawLine of content.split(/\r?\n/)) {
@@ -92,7 +99,7 @@ loadEnvFile('/root/.hermes/secrets/gog.env', ['GOG_']);
 loadEnvFile('/root/.hermes/secrets/forja-api.env', ['PRAXIS_', 'FORJA_']);
 
 let OPENAI_API_KEY = process.env.OPENAI_API_KEY;
-if (!OPENAI_API_KEY) {
+if (!OPENAI_API_KEY && !envOnly) {
   try {
     const envFile = fs.readFileSync('/root/.hermes/secrets/api_keys.env', 'utf-8');
     const match = envFile.match(/OPENAI_API_KEY\s*=\s*(.+)/);
@@ -102,7 +109,7 @@ if (!OPENAI_API_KEY) {
 
 // Load Forja API key. Server/automation only — never VITE_*.
 let FORJA_API_KEY = process.env.FORJA_API_KEY;
-if (!FORJA_API_KEY) {
+if (!FORJA_API_KEY && !envOnly) {
   try {
     const envFile = fs.readFileSync('/root/.hermes/secrets/api_keys.env', 'utf-8');
     const match = envFile.match(/FORJA_API_KEY\s*=\s*(.+)/);
@@ -124,6 +131,8 @@ if (!FORJA_API_KEY && process.env.FORJA_API_KEY) FORJA_API_KEY = process.env.FOR
 
 // Motor da camada nova escolhido antes de abrir qualquer banco: valor desconhecido não sobe o servidor.
 const STORAGE_ENGINE = storageEngineFromEnv();
+const vapid = readVapidConfig(process.env);
+if (!vapid) console.warn('[push] Notificações desligadas. Confira a configuração VAPID do servidor.');
 
 const app = express();
 const PORT = process.env.PORT || 18556;
@@ -212,6 +221,7 @@ const storageRuntime = createStorageRuntime({
   },
 });
 const weeklyReviews = createWeeklyReviewsService({ storage: storageRuntime.storage });
+const push = createPushService({ storage: storageRuntime.storage, config: vapid });
 const purchases = createPurchasesService({ storage: storageRuntime.storage });
 const focus = createFocusService({ storage: storageRuntime.storage });
 const wellness = createWellnessService({ storage: storageRuntime.storage });
@@ -306,6 +316,7 @@ app.use('/api/wellness', createWellnessRouter({ wellness }));
 app.use('/api/focus', createFocusRouter({ focus }));
 app.use('/api/goals', createGoalsRouter({ goals }));
 app.use('/api/user', createSettingsRouter({ settings: createSettingsService({ storage: storageRuntime.storage }) }));
+app.use('/api/push', createPushRouter(push));
 registerParseVoiceRoutes(app, {
   getLocalDateString,
   addDaysLocal,
@@ -332,7 +343,9 @@ await forEachOwnerAsync('virada do dia', () => dayRollover.run('subida'));
 tenant.seal();
 
 const clocks = [];
+const pushClock = createPushClock({ forEachOwnerAsync, runOwner: createReminderRunner({ storage: storageRuntime.storage, push }) });
 const server = app.listen(PORT, HOST, () => {
+  if (vapid) pushClock.start();
   console.log(`🔥 Praxis API running on ${HOST}:${PORT}`);
   console.log(`   Health: http://localhost:${PORT}/api/health`);
   setImmediate(() => {
@@ -354,6 +367,7 @@ installGracefulShutdown({
   server,
   steps: [
     ['relógios', () => { for (const clock of clocks) clearInterval(clock); }],
+    ['lembretes em andamento', () => pushClock.stop()],
     ['fila da agenda em andamento', () => legacyCalendarQueue.idle()],
     ['camada de persistência', () => storageRuntime.close()],
     ['bancos das contas', () => tenant.closeAll()],

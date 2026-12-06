@@ -6,11 +6,26 @@ import { BUSINESS_MONEY_TABLES } from '../storage/sqlite/businessMoneyTables.js'
 const manifest=()=>JSON.parse(fs.readFileSync(new URL('../../docs/migration/schema-manifest.json',import.meta.url),'utf8'));
 test('all captured tables, three lazy tables and the Mission Control tables have explicit destination',()=>{
  const rows=manifest().tables;
- assert.equal(rows.length,68);assert.equal(new Set(rows.map(r=>r.table)).size,68);
+ assert.equal(rows.length,71);assert.equal(new Set(rows.map(r=>r.table)).size,71);
  assert.equal(rows.filter(r=>r.presentAtCapture).length,56);
  assert.deepEqual(rows.filter(r=>r.optionalLazy).map(r=>r.table).sort(),['alfred_payment_receipts','finance_obligation_confirmations','finance_obligation_requests']);
- assert.deepEqual(rows.filter(r=>!r.presentAtCapture&&!r.optionalLazy).map(r=>r.table).sort(),['biz_clients','biz_cost_allocations','biz_costs','biz_deals','biz_events','biz_receivables','ops_monitor_links','ops_monitors','ops_readings']);
+ assert.deepEqual(rows.filter(r=>!r.presentAtCapture&&!r.optionalLazy).map(r=>r.table).sort(),['biz_clients','biz_cost_allocations','biz_costs','biz_deals','biz_events','biz_receivables','ops_monitor_links','ops_monitors','ops_readings','push_deliveries','push_preferences','push_subscriptions']);
  for(const r of rows){assert.ok(r.target);assert.ok(r.columns.length);assert.ok(r.cutoverPolicy);}
+});
+test('as três tabelas de push preservam colunas, padrões e unicidade no manifesto', async () => {
+ const { createTestDb } = await import('../test-support/helpers.mjs');
+ const db = createTestDb();
+ try {
+  const rows = manifest().tables.filter(row => row.group === 'push');
+  assert.equal(rows.length, 3);
+  for (const row of rows) {
+   assert.equal(row.target, 'users/{uid}/' + row.table.replace(/_([a-z])/g, (_, c) => c.toUpperCase()) + '/{stableId}');
+   assert.deepEqual(db.pragma('table_info(' + row.table + ')').map(c => [c.name, c.type, !c.notnull, c.dflt_value]),
+    row.columns.map(c => [c.name, c.sqlType, c.nullable, c.defaultSql]));
+   assert.deepEqual(db.pragma('index_list(' + row.table + ')').filter(i => i.unique)
+    .map(i => db.pragma('index_info(' + i.name + ')').map(c => c.name)), row.indexes.filter(i => i.unique).map(i => i.columns));
+  }
+ } finally { db.close(); }
 });
 test('Mission Control tables match the storage contract: columns, integer cents and Firestore path',()=>{
  const camel=(name)=>name.replace(/_([a-z])/g,(_,c)=>c.toUpperCase());

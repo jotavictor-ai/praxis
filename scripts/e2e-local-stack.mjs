@@ -16,6 +16,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { disposableVapidEnv } from '../api/test-support/webPush.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
@@ -52,6 +53,8 @@ const api = spawn(process.env.PRAXIS_API_NODE || process.execPath, ['server.js']
   stdio: ['ignore', 'pipe', 'pipe'],
   env: {
     ...process.env,
+    ...disposableVapidEnv(),
+    PRAXIS_ENV_ONLY: '1',
     PORT: String(apiPort),
     HOST: '127.0.0.1',
     PRAXIS_WEB_AUTH: '1',
