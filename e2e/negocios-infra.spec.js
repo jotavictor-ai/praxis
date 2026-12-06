@@ -219,6 +219,11 @@ test('lote do Argos: servidor em falha mostra o pior item com agente, negócio e
     await expect(cell.locator('dd')).toHaveText(String(value));
     await expect(cell).toHaveAttribute('data-highlight', value > 0 ? 'true' : 'false');
   }
+  // O estado crítico e a hora da leitura devem aparecer no painel principal, antes dos detalhes.
+  await expect(page.getByTestId('infra-saude')).toContainText('Falha');
+  await expect(page.getByTestId('infra-saude')).toContainText(/lido há \d+ min/);
+  await expect(page.getByTestId('infra-saude')).toContainText('monitores com tudo certo');
+  await expect(page.getByTestId('infra-historico-barras')).toBeVisible();
 
   const worst = page.getByTestId('infra-pior');
   await expect(worst).toHaveAttribute('data-state', 'falha');
@@ -417,6 +422,11 @@ for (const size of SIZES) {
     const { context, page, consoleErrors } = await openSession(browser, size, { path: '/negocios?aba=infra' });
     const shoot = size.name !== '360';
     await expect(page.getByTestId('infra-pior')).toBeVisible();
+    if (size.name === '390') {
+      await expect(page.getByTestId('infra-pior')).toBeInViewport();
+      const tag = await page.getByTestId('infra-negocio').first().boundingBox();
+      expect(tag.height).toBeGreaterThanOrEqual(44);
+    }
     await page.evaluate(() => document.fonts.ready);
     await expectNoSidewaysScroll(page, `${size.name} aba Infra`);
     await expectTextInset(page, '[data-testid="infra-monitor"]', `${size.name} monitores`);

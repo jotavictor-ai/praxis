@@ -1,8 +1,9 @@
 import React, { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PraxisEmptyState } from '@/components/layout/PraxisPage';
 import { SectionLoadError, SectionLoading, StaleCopyNote } from '@/components/shared/SectionRead';
+import { Card } from '@/components/ui/card';
 import { buildSectionRead } from '@/lib/readState';
-import { dependentsText, freshness, indexMonitors, kindLabel, parentName, sortGroupMonitors, whereText } from '@/lib/infra';
+import { dependentsText, freshness, indexMonitors, kindLabel, parentName, readingStamp, sortGroupMonitors, whereText } from '@/lib/infra';
 import { cn } from '@/lib/utils';
 import { FOCUS_RING, PRESS, ROW_SURFACE } from '../BusinessBits';
 import { currentInfra, infraBlockState } from '@/lib/businessInfraSeries';
@@ -61,7 +62,7 @@ function ClampedSummary({ text }) {
           aria-expanded={open}
           aria-controls={id}
           onClick={() => setOpen((value) => !value)}
-          className={cn('-ml-1 inline-flex min-h-9 items-center rounded-md px-1 text-xs font-medium text-stone-300 underline decoration-white/25 underline-offset-4 hover:text-white', FOCUS_RING)}
+          className={cn('-ml-1 inline-flex min-h-11 items-center rounded-md px-1 text-xs font-medium text-stone-300 underline decoration-white/25 underline-offset-4 hover:text-white', FOCUS_RING)}
         >
           {open ? 'ver menos' : 'ver tudo'}
         </button>
@@ -92,13 +93,15 @@ function WorstItem({ card, parent, now, onOpenMonitor, onOpenDeal }) {
       <button
         type="button"
         onClick={() => onOpenMonitor(card)}
-        className={cn('praxis-card-title block max-w-full rounded-md text-left text-lg leading-snug text-stone-50 [overflow-wrap:anywhere] hover:text-white', FOCUS_RING)}
+        className={cn('praxis-card-title block min-h-11 max-w-full rounded-md text-left text-lg leading-snug text-stone-50 [overflow-wrap:anywhere] hover:text-white', FOCUS_RING)}
       >
         {card.name}
       </button>
       {where ? <p className="text-xs text-muted-foreground">{where}</p> : null}
       {fresh.kind === 'fresh' && summary ? <ClampedSummary key={card.key} text={summary} /> : null}
-      <p className={cn('text-xs', fresh.kind === 'fresh' ? 'text-muted-foreground' : 'text-stone-300')}>{fresh.text}</p>
+      <p className={cn('text-xs', fresh.kind === 'fresh' ? 'text-muted-foreground' : 'text-stone-300')}>
+        Última verificação: {card.checked_at ? `${readingStamp(card.checked_at)} · ${fresh.text}` : fresh.text}
+      </p>
       <div className="space-y-1 border-t border-white/[0.06] pt-2.5">
         <ImpactLine impact={card.impact} onOpenDeal={onOpenDeal} />
         {dependents ? <p className="text-sm text-stone-300" data-testid="infra-dependentes">{dependents}</p> : null}
@@ -170,24 +173,35 @@ export default function InfraTab({ empty, onOpenDeal }) {
   const openMonitor = (card) => setOpenKey(card.key);
 
   return (
-    <div className="space-y-8" data-testid="infra-aba">
-      <div className="space-y-2">
+    <div className="space-y-7" data-testid="infra-aba">
+      <div className="space-y-3">
         <StaleCopyNote read={read} />
-        <InfraCounts counts={overview.counts} />
+        <Card data-testid="infra-saude" className="min-w-0 space-y-5 overflow-hidden border-white/[0.09] p-4 sm:p-6">
+          <div className="grid items-stretch gap-5 lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)]">
+            <div className="flex min-w-0 flex-col justify-between gap-5 px-1 py-1">
+              <div>
+                <p className="praxis-stat-label text-domain-gold">Saúde da operação</p>
+                <h2 className="mt-3 text-[clamp(2.8rem,6vw,5rem)] font-semibold leading-none tracking-tight text-stone-50">
+                  {overview.counts.ok}<span className="text-[0.5em] text-muted-foreground">/{overview.groups.reduce((sum, group) => sum + group.monitors.length, 0)}</span>
+                </h2>
+                <p className="mt-2 text-sm text-stone-300">monitores com tudo certo</p>
+              </div>
+              <p className="text-sm text-stone-300">{overview.counts.falha} em falha · {overview.counts.sem_leitura} sem leitura</p>
+            </div>
+            {worst ? <WorstItem card={worst} parent={parentOf(worst)} now={now} onOpenMonitor={openMonitor} onOpenDeal={onOpenDeal} /> : null}
+          </div>
+          <InfraCounts counts={overview.counts} />
+        </Card>
       </div>
 
       {state === 'noReading' ? (
         <PraxisEmptyState compact title="Sem leitura atual" description="O Argos ainda não enviou uma leitura atual dos monitores." actionLabel="Ver detalhe do monitor" onAction={() => openMonitor(worst || overview.groups[0].monitors[0])} />
       ) : (
         <div className="grid items-start gap-4 xl:grid-cols-2">
-          <InfraGroupChart groups={overview.groups} />
           <MonitorTrends groups={overview.groups} now={now} />
+          <InfraGroupChart groups={overview.groups} />
         </div>
       )}
-
-      {worst ? (
-        <WorstItem card={worst} parent={parentOf(worst)} now={now} onOpenMonitor={openMonitor} onOpenDeal={onOpenDeal} />
-      ) : null}
 
       {/* Grupos em colunas que se equilibram sozinhas (cada grupo inteiro numa coluna): com poucos
           monitores por tipo, uma grade por grupo deixava dois terços da largura vazios no computador. */}

@@ -1,12 +1,13 @@
 import React from 'react';
 import { useQueries } from '@tanstack/react-query';
-import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, XAxis, YAxis } from 'recharts';
+import { BarChart3 } from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
+import { PraxisEmptyState } from '@/components/layout/PraxisPage';
 import { SectionRead } from '@/components/shared/SectionRead';
 import { buildSectionRead } from '@/lib/readState';
 import { chartMoney, monthName, shareLabel } from '@/lib/businessMoney';
 import { monthlyMoneySeries, revenueShares, sixMonthsEnding, unallocatedSeries } from '@/lib/businessMoneySeries';
-import { AXIS_TICK, BarTrack, CHART_COLORS, ChartFigure, ColorKey, Donut, GRID_STROKE, Plot } from '../BusinessChart';
+import { BarTrack, CHART_COLORS, ChartFigure, ColorKey, DataDetails, Donut } from '../BusinessChart';
 import { summaryKey } from './useBusinessMoney';
 import { Money } from './MoneyBits';
 
@@ -16,32 +17,55 @@ const SERIES = [
   { key: 'result', label: 'Resultado', color: 'hsl(var(--chart-3))' },
 ];
 const monthShort = (month) => monthName(month).slice(0, 3);
-const tickMoney = (cents) => chartMoney(Math.round(cents), { compact: true }).replaceAll(' ', '\u00a0');
+
+/** Seis meses em SVG leve, com barras de entrada e saída e o resultado sobreposto. Lacunas não se ligam. */
+function FlowSvg({ rows }) {
+  const measured = rows.flatMap((row) => SERIES.map(({ key }) => row[key]).filter((value) => value !== null));
+  const high = Math.max(1, ...measured, 0);
+  const low = Math.min(0, ...measured);
+  const y = (value) => 14 + ((high - value) / (high - low)) * 118;
+  const zero = y(0);
+  const x = (index) => 50 + index * 92;
+  const points = rows.map((row, index) => row.result === null ? null : { x: x(index) + 11, y: y(row.result) });
+  return (
+    <svg data-testid="dinheiro-fluxo-svg" viewBox="0 0 560 168" className="h-auto w-full overflow-visible" aria-hidden="true" focusable="false">
+      {[0, 0.5, 1].map((step) => <line key={step} x1="25" x2="555" y1={14 + step * 118} y2={14 + step * 118} stroke="hsl(var(--border))" strokeDasharray={step === 1 ? undefined : '3 5'} />)}
+      <line x1="25" x2="555" y1={zero} y2={zero} stroke="hsl(var(--muted-foreground))" strokeOpacity="0.6" />
+      {rows.map((row, index) => <g key={row.month}>
+        {SERIES.slice(0, 2).map((item, barIndex) => row[item.key] === null ? null : <rect key={item.key}
+          x={x(index) + barIndex * 18} y={Math.min(zero, y(row[item.key]))}
+          width="15" height={Math.max(1, Math.abs(zero - y(row[item.key])))} rx="3" fill={item.color} />)}
+        <text x={x(index) + 12} y="158" textAnchor="middle" fill="hsl(var(--muted-foreground))" fontSize="12">{monthShort(row.month)}</text>
+      </g>)}
+      {points.slice(1).map((point, index) => point && points[index] ? <line key={index} x1={points[index].x} y1={points[index].y} x2={point.x} y2={point.y} stroke={SERIES[2].color} strokeWidth="2.5" /> : null)}
+      {points.map((point, index) => point ? <circle key={rows[index].month} cx={point.x} cy={point.y} r="3.5" fill={SERIES[2].color} stroke="hsl(var(--card))" strokeWidth="1.5" /> : null)}
+    </svg>
+  );
+}
 
 export function MoneyHistory({ month, counts, hidden }) {
   const months = sixMonthsEnding(month);
   const queries = useQueries({ queries: months.map((m) => ({ queryKey: summaryKey(m), queryFn: () => praxisApi.businessMoney.summary(m) })) });
   const rows = monthlyMoneySeries(month, queries.map((q) => q.data), counts);
   const hasData = rows.some((r) => SERIES.some((item) => r[item.key] !== null));
+  const previousSummary = queries.at(-2)?.data;
+  const previousReceived = previousSummary?.received_count > 0
+    ? chartMoney(rows.at(-2)?.received ?? null, { hidden }) : 'sem recebimento registrado';
 
   return (
     <SectionRead read={buildSectionRead(queries)} what="o histórico dos seis meses">
       {hasData ? (
-        <ChartFigure title="Dinheiro em seis meses" summary={`Recebido, custos e resultado mensal de ${months[0]} a ${month}, com lacunas onde falta dado.`}>
+        <ChartFigure title="Fluxo em seis meses" summary={`Recebido, custos e resultado mensal de ${months[0]} a ${month}, com lacunas onde falta dado.`} className="flex min-h-full flex-col justify-between">
           <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-stone-300">
             {SERIES.map((s) => <li key={s.key}><ColorKey color={s.color}>{s.label}</ColorKey></li>)}
           </ul>
-          {!hidden && <Plot className="h-48">
-            <ComposedChart data={rows} margin={{ top: 6, right: 8, left: 0, bottom: 0 }} accessibilityLayer={false}>
-              <CartesianGrid stroke={GRID_STROKE} strokeDasharray="3 5" vertical={false} />
-              <XAxis dataKey="month" tickFormatter={monthShort} tick={AXIS_TICK} axisLine={false} tickLine={false} />
-              <YAxis tickFormatter={tickMoney} width={77} tick={AXIS_TICK} tickCount={4} axisLine={false} tickLine={false} />
-              <ReferenceLine y={0} stroke="hsl(var(--muted-foreground))" />
-              {SERIES.slice(0, 2).map((s) => <Bar key={s.key} dataKey={s.key} fill={s.color} maxBarSize={22} radius={[3, 3, 0, 0]} isAnimationActive={false} />)}
-              <Line dataKey="result" type="linear" stroke={SERIES[2].color} strokeWidth={2} dot={{ r: 3 }} connectNulls={false} isAnimationActive={false} />
-            </ComposedChart>
-          </Plot>}
-          <table className="w-full table-fixed text-right text-xs tabular-nums">
+          {!hidden ? <FlowSvg rows={rows} /> : <div className="flex min-h-32 items-center justify-center text-sm text-muted-foreground">Valores ocultos</div>}
+          <p data-testid="dinheiro-comparativo" className="border-t border-white/[0.07] pt-3 text-xs text-stone-300">
+            Mês anterior: <strong className="font-semibold text-stone-100">{previousReceived}</strong>
+            <span className="mx-2 text-muted-foreground" aria-hidden="true">·</span>
+            Mês escolhido: <strong className="font-semibold text-stone-100">{chartMoney(rows.at(-1)?.received ?? null, { hidden })}</strong>
+          </p>
+          <DataDetails label="Ver valores dos seis meses"><table className="w-full table-fixed text-right text-xs tabular-nums">
             <caption className="sr-only">Valores por mês em reais</caption>
             <thead className="text-muted-foreground"><tr>
               <th scope="col" className="w-[19%] text-left font-medium">Mês</th>
@@ -54,9 +78,10 @@ export function MoneyHistory({ month, counts, hidden }) {
               </tr>)}
             </tbody>
           </table>
-          {rows.some((r) => SERIES.some((s) => r[s.key] === null)) && <p className="text-xs text-muted-foreground">Sem dado onde faltam lançamentos ou o valor de um custo.</p>}
+          {rows.some((r) => SERIES.some((s) => r[s.key] === null)) && <p className="mt-2 text-xs text-muted-foreground">Sem dado onde faltam lançamentos ou o valor de um custo.</p>}
+          </DataDetails>
         </ChartFigure>
-      ) : <p className="rounded-xl border border-border p-4 text-sm text-muted-foreground">O Midas ainda não mandou recebimentos ou custos com valor para esses seis meses.</p>}
+      ) : <PraxisEmptyState compact icon={BarChart3} title="Fluxo ainda sem lançamentos" description="O Midas ainda não mandou recebimentos ou custos com valor para esses seis meses." className="flex min-h-[15rem] items-center" data-testid="dinheiro-fluxo-vazio" />}
     </SectionRead>
   );
 }

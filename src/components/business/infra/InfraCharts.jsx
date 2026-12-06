@@ -1,12 +1,11 @@
 import React, { useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
 import { praxisApi } from '@/api/praxisClient';
 import { SectionRead } from '@/components/shared/SectionRead';
 import { buildSectionRead } from '@/lib/readState';
 import { INFRA_STATES, freshness, kindLabel, readingStamp, stateLabel } from '@/lib/infra';
 import { infraGroupSeries, monitorSeries } from '@/lib/businessInfraSeries';
-import { AXIS_TICK, ChartFigure, ColorKey, DataDetails, GRID_STROKE, Plot } from '../BusinessChart';
+import { ChartFigure, ColorKey, DataDetails } from '../BusinessChart';
 import { INFRA_COLORS } from './InfraBits';
 
 export function InfraGroupChart({ groups }) {
@@ -37,31 +36,22 @@ export const monitorReadingsQuery = (key) => ({
   queryFn: () => praxisApi.infra.monitors.readings(key, { limit: 30 }),
 });
 
-const statusColor = 'hsl(var(--chart-3))';
-const latencyColor = 'hsl(var(--chart-4))';
 const tickDate = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Fortaleza', day: '2-digit', month: '2-digit' });
 const tickTime = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Fortaleza', hour: '2-digit', minute: '2-digit' });
 
 function TrendPlot({ rows }) {
-  const hasLatency = rows.some((r) => r.latency !== null);
   const sameDay = tickDate.format(rows[0].time) === tickDate.format(rows.at(-1).time);
+  const stamp = (time) => (sameDay ? tickTime : tickDate).format(time);
   return (
     <>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-stone-300">
-        <ColorKey color={statusColor}>Estado na leitura</ColorKey>
-        {hasLatency && <ColorKey color={latencyColor}>Latência (ms)</ColorKey>}
+        {INFRA_STATES.map((state) => <ColorKey key={state} color={INFRA_COLORS[state]}>{stateLabel(state)}</ColorKey>)}
       </div>
-      <Plot className="h-40">
-        <LineChart data={rows} margin={{ top: 9, right: 9, bottom: 3, left: 2 }} accessibilityLayer={false}>
-          <CartesianGrid vertical={false} stroke={GRID_STROKE} strokeDasharray="3 5" />
-          <XAxis type="number" dataKey="time" domain={['dataMin', 'dataMax']} ticks={rows.length === 1 ? [rows[0].time] : [rows[0].time, rows.at(-1).time]}
-            tickFormatter={(t) => (sameDay ? tickTime : tickDate).format(t)} padding={{ left: 14, right: 16 }} tick={AXIS_TICK} tickLine={false} axisLine={false} />
-          <YAxis yAxisId="state" domain={[0, 2]} ticks={[0, 1, 2]} tickFormatter={(level) => stateLabel(INFRA_STATES[level])} width={64} tick={AXIS_TICK} tickLine={false} axisLine={false} />
-          {hasLatency && <YAxis yAxisId="latency" orientation="right" width={40} tickCount={3} tick={AXIS_TICK} tickLine={false} axisLine={false} />}
-          <Line yAxisId="state" type="stepAfter" dataKey="level" stroke={statusColor} strokeWidth={2} dot={{ r: 2.5 }} isAnimationActive={false} />
-          {hasLatency && <Line yAxisId="latency" type="linear" dataKey="latency" stroke={latencyColor} strokeWidth={2} dot={{ r: 2.5 }} connectNulls={false} isAnimationActive={false} />}
-        </LineChart>
-      </Plot>
+      <div data-testid="infra-historico-barras" aria-hidden="true" className="flex h-28 items-end gap-1.5 border-b border-white/15 pb-1">
+        {rows.map((row, index) => <span key={`${row.time}-${index}`} className="min-w-1 flex-1 rounded-t-sm"
+          style={{ height: `${row.status === 'falha' ? 92 : row.status === 'atencao' ? 66 : row.status === 'ok' ? 40 : 18}%`, backgroundColor: INFRA_COLORS[row.status] }} />)}
+      </div>
+      <div className="flex justify-between text-xs tabular-nums text-muted-foreground"><span>{stamp(rows[0].time)}</span><span>{stamp(rows.at(-1).time)}</span></div>
     </>
   );
 }
