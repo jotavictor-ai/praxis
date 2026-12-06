@@ -11,16 +11,16 @@ function Bone({ className }) {
   return <div className={cn('praxis-skel rounded-2xl', className)} />;
 }
 
-function SkeletonPage({ className, children, testId }) {
+function SkeletonPage({ className, children, testId, label = 'Carregando' }) {
   return (
-    <div className={cn('praxis-page', className)} role="status" aria-busy="true" aria-label="Carregando" data-testid={testId}>
+    <div className={cn('praxis-page', className)} role="status" aria-busy="true" aria-label={label} data-testid={testId}>
       {children}
     </div>
   );
 }
 
 /** Cabeçalho padrão (PageHero): kicker, título, descrição; opcionalmente ações e blocos de números. */
-function HeroSkeleton({ tiles = 0, tileCols = 'sm:grid-cols-3', actions = false }) {
+function HeroSkeleton({ tiles = 0, tileCols = 'sm:grid-cols-3', actions = false, contentHero = false }) {
   return (
     <section className="praxis-page-hero">
       <div className="flex flex-col gap-4 sm:gap-5 lg:flex-row lg:items-start lg:justify-between">
@@ -43,6 +43,7 @@ function HeroSkeleton({ tiles = 0, tileCols = 'sm:grid-cols-3', actions = false 
           ))}
         </div>
       ) : null}
+      {contentHero && <div data-testid="conteudo-skeleton-hero" className="praxis-skel mt-4 h-28 w-full rounded-2xl" />}
     </section>
   );
 }
@@ -185,8 +186,8 @@ export function CrmSkeleton() {
 
 /** Conteúdo: filtros, etapas e cartões do quadro. */
 export function ConteudoSkeleton() {
-  return <SkeletonPage testId="conteudo-skeleton" className="min-w-0">
-    <HeroSkeleton actions />
+  return <SkeletonPage testId="conteudo-skeleton" label="Carregando o quadro de conteúdo" className="min-w-0">
+    <HeroSkeleton actions contentHero />
     <div className="flex flex-wrap items-center justify-between gap-3">
       <Bone className="h-8 w-44 rounded-lg" />
       <Bone className="h-11 w-44 rounded-lg" />
