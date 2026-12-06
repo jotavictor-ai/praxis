@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { praxisApi } from '@/api/praxisClient';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -81,6 +82,8 @@ export default function Compras() {
     }
     return c;
   }, [items]);
+  const heroLabel = statusFilter === 'ativas' ? 'Itens para decidir' : 'Itens neste filtro';
+  const heroPeriod = filterOptions.find(option => option.value === statusFilter)?.label || 'Sua lista';
 
   const visible = useMemo(() => {
     let list = items;
@@ -104,21 +107,20 @@ export default function Compras() {
         title="Compras"
         description="Organize as compras pelo prazo que faz sentido para você."
         action={(
-          <Button onClick={() => openForm(horizonView)} className="h-10 rounded-full px-4">
+          <Button onClick={() => openForm(horizonView)} className="min-h-11 rounded-full px-4 transition-transform motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none">
             <Plus className="mr-1.5 h-4 w-4" /> Novo item
           </Button>
         )}
       >
-        {itemsQuery.data && <StatGrid>
+        {itemsQuery.data && <StatGrid className="sm:grid-cols-3">
+          <StatTile emphasis="hero" label={heroLabel} value={String(items.length)} period={heroPeriod} className="sm:col-span-3" />
           <StatTile label="Curto prazo" value={String(counts.short)} tone="cyan" valueClassName="tabular-nums" />
           <StatTile label="Médio prazo" value={String(counts.medium)} valueClassName="tabular-nums" />
-          <StatTile label="Longo prazo" value={String(counts.long)} tone="amber" valueClassName="tabular-nums" />
-          <StatTile
-            label="Total na lista"
-            value={String(counts.short + counts.medium + counts.long)}
-            valueClassName="tabular-nums"
-          />
+          <StatTile label="Longo prazo" value={String(counts.long)} tone="amber" valueClassName="tabular-nums" className="col-span-2 sm:col-span-1" />
         </StatGrid>}
+        {itemsQuery.isPending && <div data-testid="compras-hero-skeleton" role="status" aria-label="Carregando itens de compras" className="mt-4 space-y-3 rounded-2xl border border-border bg-background/40 p-4">
+          <Skeleton className="h-4 w-28" /><Skeleton className="h-11 w-16" /><Skeleton className="h-3 w-40" />
+        </div>}
       </PageHero>
 
       <PraxisBand
@@ -127,7 +129,7 @@ export default function Compras() {
         trailing={(
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger aria-label="Filtrar por situação" className="h-10 w-full rounded-full border-white/10 bg-white/[0.03] sm:w-44">
+              <SelectTrigger aria-label="Filtrar por situação" className="min-h-11 w-full rounded-full border-white/10 bg-white/[0.03] sm:w-44">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -137,7 +139,7 @@ export default function Compras() {
               </SelectContent>
             </Select>
             <Select value={horizonView} onValueChange={setHorizonView}>
-              <SelectTrigger aria-label="Filtrar por prazo" className="h-10 w-full rounded-full border-white/10 bg-white/[0.03] sm:w-44">
+              <SelectTrigger aria-label="Filtrar por prazo" className="min-h-11 w-full rounded-full border-white/10 bg-white/[0.03] sm:w-44">
                 <SelectValue placeholder="Prazo" />
               </SelectTrigger>
               <SelectContent>
@@ -204,7 +206,7 @@ export default function Compras() {
                               </div>
                               <div className="flex items-center flex-wrap gap-1.5 pt-1">
                                 {item.url ? (
-                                  <Button asChild size="sm" variant="ghost" className="h-9 w-9 p-0">
+                                  <Button asChild size="sm" variant="ghost" className="min-h-11 min-w-11 p-0">
                                     <a aria-label={`Abrir link de ${item.title}`} href={item.url} target="_blank" rel="noreferrer">
                                       <ExternalLink className="h-3.5 w-3.5" />
                                     </a>
@@ -215,7 +217,7 @@ export default function Compras() {
                                     <Button
                                       size="sm"
                                       variant="secondary"
-                                      className="h-9 rounded-full px-3 text-xs"
+                                      className="min-h-11 rounded-full px-3 text-xs"
                                       onClick={() => updateItem.mutate({ id: item.id, data: { status: 'bought' } })}
                                     >
                                       <Check className="h-3.5 w-3.5 mr-1" /> Comprei
@@ -223,7 +225,7 @@ export default function Compras() {
                                     <Button
                                       size="sm"
                                       variant="outline"
-                                      className="h-9 rounded-full px-3 text-xs"
+                                      className="min-h-11 rounded-full px-3 text-xs"
                                       onClick={() => updateItem.mutate({ id: item.id, data: { status: 'paused' } })}
                                     >
                                       <Pause className="h-3.5 w-3.5 mr-1" /> Pausar
@@ -234,7 +236,7 @@ export default function Compras() {
                                   <Button
                                     size="sm"
                                     variant="outline"
-                                    className="h-9 rounded-full px-3 text-xs"
+                                    className="min-h-11 rounded-full px-3 text-xs"
                                     onClick={() => updateItem.mutate({ id: item.id, data: { status: 'want' } })}
                                   >
                                     Voltar à lista
@@ -243,7 +245,7 @@ export default function Compras() {
                                 <Button
                                   size="sm"
                                   variant="ghost"
-                                  className="h-9 w-9 p-0 text-destructive/80"
+                                  className="min-h-11 min-w-11 p-0 text-destructive/80"
                                   aria-label={`Excluir ${item.title}`}
                                   onClick={() => deleteItem.mutate(item.id)}
                                 >
