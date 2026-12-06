@@ -6,10 +6,12 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Save, User, Timer, LogOut, Camera, Database, Target, Settings as SettingsIcon } from 'lucide-react';
+import { Save, User, Timer, LogOut, Camera, Target, Settings as SettingsIcon } from 'lucide-react';
 import { PageHero } from '@/components/layout/PraxisPage';
 import { SectionRead } from '@/components/shared/SectionRead';
 import { buildSectionRead } from '@/lib/readState';
+import DataExportCard from '@/components/settings/DataExportCard';
+import BackupCard from '@/components/settings/BackupCard';
 import PushCard from '@/components/settings/PushCard';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
@@ -67,13 +69,6 @@ export default function Settings() {
 
   const userQuery = useQuery({ queryKey: ['me'], queryFn: () => praxisApi.user.getSettings() });
   const { data: user } = userQuery;
-  const backupQuery = useQuery({
-    queryKey: ['ops', 'backup-meta'],
-    queryFn: () => praxisApi.ops.backupMeta(),
-    staleTime: 120_000,
-  });
-  const { data: backupMeta } = backupQuery;
-
   const [pomodoroFocus, setPomodoroFocus] = useState('25');
   const [pomodoroBreak, setPomodoroBreak] = useState('5');
   const [avatarUrl, setAvatarUrl] = useState(null);
@@ -162,7 +157,7 @@ export default function Settings() {
         kickerIcon={SettingsIcon}
         title="Configurações"
         action={<Button variant="outline" className="rounded-full" onClick={openWhatsNew}>Últimas atualizações</Button>}
-        description="Ajuste seu perfil e suas preferências de foco."
+        description="Ajuste suas preferências e baixe uma cópia dos seus dados."
       />
 
       <SectionRead read={buildSectionRead([userQuery])} what="as preferências">
@@ -288,36 +283,8 @@ export default function Settings() {
 
       <PushCard />
 
-      <Card className="bg-card border-border">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base flex items-center gap-2">
-            <Database className="w-4 h-4" />
-            Backup (servidor)
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2 text-sm">
-          <SectionRead read={buildSectionRead([backupQuery])} what="o backup">
-            {backupMeta?.last ? (
-              <>
-                <p>
-                  <span className="text-muted-foreground">Último snapshot: </span>
-                  {new Date(backupMeta.last.at).toLocaleString('pt-BR')}
-                </p>
-                <p className="text-xs text-muted-foreground font-mono truncate">
-                  {backupMeta.last.daily} · {(backupMeta.last.bytes / 1024).toFixed(0)} KB
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  Diários guardados: {backupMeta.daily_snapshots ?? 'não informado'}
-                </p>
-              </>
-            ) : (
-              <p className="text-muted-foreground text-sm">
-                Nenhum backup registrado ainda. Na VPS: <code className="text-xs">./scripts/praxis-backup.sh</code>
-              </p>
-            )}
-          </SectionRead>
-        </CardContent>
-      </Card>
+      <BackupCard />
+      <DataExportCard />
 
       <Card className="bg-card border-border">
         <CardContent className="py-4">
