@@ -25,7 +25,6 @@ import {
   LANE_LABELS,
   SUB_STATUS_LABELS,
   debtTone,
-  financeSummaryPhrase,
   formatBrl,
   formatDay,
   parseMoneyInput,
@@ -322,6 +321,7 @@ export default function Financas() {
       )} />
 
       <StaleCopyNote read={read} />
+      <WalletHero onOrganize={() => goTo({ aba: "orcamento" })} overview={overview} hide={hide} />
       <FinanceTabs tab={tab} onChange={(id) => goTo({ aba: id })} />
 
       <div
@@ -333,10 +333,6 @@ export default function Financas() {
       >
       {tab === "resumo" ? (
       <>
-      <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-        {text(financeSummaryPhrase(overview.caixa, overview.invested))}
-      </p>
-
       <Card className="border-primary/25 bg-primary/[0.07]">
         <CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
@@ -357,8 +353,7 @@ export default function Financas() {
         </CardContent>
       </Card>
 
-        <section aria-label="Carteira" className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-6">
-          <WalletHero onOrganize={() => goTo({ aba: "orcamento" })} overview={overview} hide={hide} />
+        <section aria-label="Carteira" className="space-y-4">
           <div className="flex min-w-0 flex-col justify-between gap-4">
             {walletCards.length ? (
               <WalletCards cards={walletCards} money={money} />

@@ -109,17 +109,23 @@ export function HabitsTasksSkeleton() {
 export function FinancasSkeleton() {
   return (
     <SkeletonPage className="space-y-8" testId="financas-skeleton">
-      <HeroSkeleton />
-      <Bone className="h-[164px] sm:h-[87px]" />
-      <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-6">
-        <Bone className="h-[290px] lg:h-[348px]" />
-        <Bone className="h-[388px] lg:h-[348px]" />
-      </section>
+      <HeroSkeleton actions />
+      <div data-testid="finance-skeleton-hero" className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6">
+        <Bone className="h-4 w-36 rounded-md" />
+        <Bone className="h-12 w-56 max-w-full rounded-lg" />
+        <Bone className="h-11 w-64 max-w-full rounded-lg" />
+        <div className="grid grid-cols-2 gap-4 border-t border-border pt-4">
+          <Bone className="h-12 rounded-lg" />
+          <Bone className="h-12 rounded-lg" />
+        </div>
+      </div>
       <div className="flex gap-2 overflow-hidden py-1">
-        {[0, 1, 2, 3, 4].map((i) => (
-          <Bone key={i} className="h-11 w-28 shrink-0 rounded-full" />
+        {[0, 1, 2].map((i) => (
+          <Bone key={i} className="h-11 min-w-0 flex-1 rounded-full" />
         ))}
       </div>
+      <Bone className="h-[124px] rounded-2xl" />
+      <Bone className="h-[260px] rounded-2xl" />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
         <Bone className="h-[116px] lg:h-[132px]" />
         <Bone className="h-[116px] lg:h-[132px]" />
