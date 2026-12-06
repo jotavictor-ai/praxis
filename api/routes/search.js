@@ -8,8 +8,10 @@ export function createSearchRouter(storage) {
     const { q } = req.query;
     if (!validSearch(q)) return res.status(400).json({ error: 'Digite pelo menos 2 caracteres para buscar.' });
     const results = await storage.transaction(async tx => {
-      const [tasks, habits, projects] = await Promise.all([tx.tasks.all(), tx.habits.list(), tx.insightsRead.projectNames()]);
-      return searchItems(q, { tasks, habits, projects });
+      const [tasks, habits, projects, accounts, cards] = await Promise.all([
+        tx.tasks.all(), tx.habits.list(), tx.insightsRead.projectNames(), tx.crmAccounts.list(), tx.contentCards.list(),
+      ]);
+      return searchItems(q, { tasks, habits, projects, accounts, cards });
     });
     res.json({ results });
   }));

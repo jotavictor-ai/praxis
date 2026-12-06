@@ -98,8 +98,10 @@ export function weekDayHref(day) {
 }
 
 /** Cada resultado abre o próprio item, inclusive quando está fora do filtro atual da tela. */
-export function itemHref({ type, id }) {
+export function itemHref({ type, id, target }) {
   const key = encodeURIComponent(id);
+  if (target === 'crm_account') return '/crm?conta=' + key;
+  if (target === 'content_card') return '/conteudo?peca=' + key;
   switch (type) {
     case 'task': return '/tarefas?task=' + key;
     case 'habit': return '/habitos?habit=' + key;

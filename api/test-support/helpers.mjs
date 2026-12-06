@@ -12,9 +12,10 @@ import { initProjectsSchema } from '../projects.js';
 import { initContinuityGuidanceSchema } from '../continuityGuidance.js';
 import { initTaskCalendarQueueSchema } from '../lib/taskCalendarQueue.js';
 import { initDayRolloverSchema } from '../lib/dayRollover.js';
+import { initCrmSchema } from '../lib/crmSchema.js';
 
 /**
- * @param {{ withCaptureQueue?: boolean, withPurchases?: boolean, withFinance?: boolean, withProjects?: boolean, withContinuityGuidance?: boolean, withTaskRoutine?: boolean }} [options]
+ * @param {{ withCaptureQueue?: boolean, withPurchases?: boolean, withFinance?: boolean, withProjects?: boolean, withContinuityGuidance?: boolean, withTaskRoutine?: boolean, withCrm?: boolean }} [options]
  * `withTaskRoutine`: tabelas da fila da agenda e da virada do dia (o servidor as cria ao preparar cada banco).
  */
 export function createTestDb(options = {}) {
@@ -24,6 +25,7 @@ export function createTestDb(options = {}) {
   if (options.withTaskRoutine) { initTaskCalendarQueueSchema(db); initDayRolloverSchema(db); }
   if (options.withPurchases) initPurchaseSchema(db);
   if (options.withFinance) initFinanceSchema(db);
+  if (options.withCrm) initCrmSchema(db);
   if (options.withProjects) {
     initProjectsSchema(db);
     initContinuityGuidanceSchema(db);
