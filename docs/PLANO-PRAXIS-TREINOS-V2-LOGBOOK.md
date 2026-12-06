@@ -1,5 +1,7 @@
 # Praxis Treinos V2 — logbook + elástico (plano)
 
+> **Histórico.** Referência atual de 06/12/2026, base `275f043`. Este plano descreve treino ou nutrição dentro da Praxis. Hoje os endereços antigos abrem o Jota Fit, que tem app próprio. [Telas e destinos atuais](ROTAS.md#telas)
+
 **Direção:** A (tabela logbook) + chips de elástico do C · freio visual B (quieto)  
 **North-star:** `docs/design-direction/treinos-v2/dir-A-logbook.png` (+ C ref elástico)  
 **Base:** V1 shipped `WorkoutSessionView` + `api/workouts.js` — **evoluir, não reescrever**  

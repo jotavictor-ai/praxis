@@ -1,41 +1,7 @@
-# Deploy Praxis (Vercel)
+# Alias de publicação da Praxis
 
-**Projeto Vercel:** `jotaai/praxis`  
-**Repo GitHub:** `joaovsgoncalves1-jpg/praxis`  
-**Domínio canônico (produto):** `https://dopraxis.app`  
-**URL que funciona hoje (sem DNS ainda):** `https://dopraxis.vercel.app`  
-**Legado (ainda aponta pro mesmo deploy):** `praxis-jota.vercel.app`, `forja-do-jota.vercel.app`
+Conferido em 06/12/2026 na base `275f043`. O alias usado pelo app e pelo smoke é `dopraxis.vercel.app`. O script prevê `dopraxis.app` como domínio de marca após a configuração de DNS. [Publicação do front](../scripts/deploy-praxis-front.sh) · [Smoke](../scripts/smoke-praxis-prod.sh)
 
-Após `vercel --prod`, **sempre** atualizar aliases:
+O comando `npm run deploy:prod` procura primeiro o host imutável `praxis-…-jotaai.vercel.app` na saída do próprio deploy. Se não o encontrar, consulta a listagem de deploys de produção prontos. Sem host, o script encerra com erro. Com host, tenta atribuir o alias e tolera uma falha nessa etapa.
 
-```bash
-export HOME=/root/.hermes/home
-cd /root/.hermes/workspaces/apps/praxis
-DEP=$(vercel ls --yes 2>&1 | awk '/● Ready.*Production/ {print $3; exit}')
-vercel alias set "$DEP" dopraxis.vercel.app
-vercel alias set "$DEP" praxis-jota.vercel.app
-vercel alias set "$DEP" forja-do-jota.vercel.app
-```
-
-Ou: `npm run deploy:prod` / `scripts/deploy-praxis-front.sh`.
-
-## Custom domain `dopraxis.app`
-
-Já está **adicionado no projeto** Vercel (`dopraxis.app` + `www` → apex).  
-Enquanto o domínio **não estiver comprado + DNS apontando pra Vercel**, o browser em `https://dopraxis.app` **não** abre o app.
-
-Quando comprar (Cloudflare / Porkbun / etc.):
-
-1. Na Vercel: Domain → `dopraxis.app` → copiar registros pedidos (A/CNAME).
-2. No registrar: colar DNS.
-3. Esperar propagar; validar:
-   ```bash
-   curl -sS "https://dopraxis.app/" | grep -oE 'assets/index-[^"]+\.js' | head -1
-   ```
-
-## Verificação rápida (hoje)
-
-```bash
-curl -sS "https://dopraxis.vercel.app/" | grep -oE 'assets/index-[^"]+\.js' | head -1
-# no JS minificado deve existir texto do Agora, ex.: urgente
-```
+Depois da publicação, confira na Vercel qual revisão o alias atende e rode o smoke pelo alias. Para restaurar o front anterior, atribua o mesmo alias ao host imutável da última revisão funcional e confira o resultado. [Como publicar e conferir o alias](COMO-RODAR.md#publicação-alias-e-smoke)

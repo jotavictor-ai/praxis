@@ -1,0 +1,994 @@
+{
+  "tasks": {
+    "finalidade": "Execução do dia, ideias e ocorrências de tarefas recorrentes.",
+    "gravacao": "Serviço de tarefas, também chamado por integrações como o lembrete de Conteúdo.",
+    "principais": [
+      "id",
+      "title",
+      "date",
+      "status",
+      "recurrence",
+      "goal_id",
+      "day_outcome"
+    ],
+    "fonte": "api/services/routine/tasks.js"
+  },
+  "task_checklist_items": {
+    "finalidade": "Passos marcáveis dentro de uma tarefa.",
+    "gravacao": "Serviço de tarefas ao editar o checklist.",
+    "principais": [
+      "id",
+      "task_id",
+      "title",
+      "done",
+      "sort_order"
+    ],
+    "fonte": "api/services/routine/tasks.js"
+  },
+  "task_calendar_queue": {
+    "finalidade": "Intenções pendentes de sincronizar tarefas com a agenda.",
+    "gravacao": "Serviço de tarefas e processador da fila da agenda.",
+    "principais": [
+      "task_id",
+      "status",
+      "attempts",
+      "next_attempt_at"
+    ],
+    "fonte": "api/services/routine/calendarQueue.js"
+  },
+  "day_rollover_runs": {
+    "finalidade": "Execuções da virada do dia e quantidade de itens fechados.",
+    "gravacao": "Rotina de virada do dia da API.",
+    "principais": [
+      "day",
+      "closed",
+      "first_run_at",
+      "last_change_at"
+    ],
+    "fonte": "api/services/routine/dayRollover.js"
+  },
+  "habits": {
+    "finalidade": "Cadastro de hábitos simples, compostos e seus passos.",
+    "gravacao": "Serviço de hábitos.",
+    "principais": [
+      "id",
+      "title",
+      "kind",
+      "parent_id",
+      "frequency",
+      "target_value",
+      "preferred_time"
+    ],
+    "fonte": "api/services/routine/habits.js"
+  },
+  "habit_logs": {
+    "finalidade": "Marca diária, quantidade ou motivo de pular um hábito.",
+    "gravacao": "Serviço de registros de hábitos.",
+    "principais": [
+      "habit_id",
+      "date",
+      "outcome",
+      "value",
+      "skip_reason"
+    ],
+    "fonte": "api/services/routine/habits.js"
+  },
+  "rituals": {
+    "finalidade": "Metadados dos rituais legados convertidos em hábitos compostos.",
+    "gravacao": "Migração de rituais e serviço de hábitos ao ajustar a lista antiga.",
+    "principais": [
+      "id",
+      "name",
+      "habits_order",
+      "status"
+    ],
+    "fonte": "api/services/routine/habits.js"
+  },
+  "focus_sessions": {
+    "finalidade": "Sessões de foco e duração associada à tarefa.",
+    "gravacao": "Serviço de foco.",
+    "principais": [
+      "id",
+      "task_id",
+      "date",
+      "duration_seconds"
+    ],
+    "fonte": "api/services/routine/focusWellness.js"
+  },
+  "wellness_checks": {
+    "finalidade": "Registro diário de sono, humor, produtividade e água.",
+    "gravacao": "Serviço de bem-estar.",
+    "principais": [
+      "date",
+      "sleep_hours",
+      "mood",
+      "productivity",
+      "water_ml"
+    ],
+    "fonte": "api/services/routine/focusWellness.js"
+  },
+  "goals": {
+    "finalidade": "Metas pessoais com prazo, situação e progresso manual.",
+    "gravacao": "Serviço de metas.",
+    "principais": [
+      "id",
+      "title",
+      "deadline",
+      "status",
+      "manual_progress"
+    ],
+    "fonte": "api/services/routine/goals.js"
+  },
+  "goal_link_repairs": {
+    "finalidade": "Memória de vínculos reparados após uma meta desaparecer.",
+    "gravacao": "Reparo de vínculos na inicialização do SQLite.",
+    "principais": [
+      "item_type",
+      "item_id",
+      "missing_goal_id",
+      "repaired_at"
+    ],
+    "fonte": "api/lib/goalLinks.js",
+    "repositorio": null
+  },
+  "weekly_reviews": {
+    "finalidade": "Anotações da revisão semanal que a pessoa salvou.",
+    "gravacao": "Serviço de revisões semanais.",
+    "principais": [
+      "week_start",
+      "highlights",
+      "blockers",
+      "learnings",
+      "next_week_focus"
+    ],
+    "fonte": "api/services/weeklyReviews.js"
+  },
+  "xp_events": {
+    "finalidade": "Créditos e estornos de XP por origem.",
+    "gravacao": "Serviço de XP ao premiar ou reverter um evento.",
+    "principais": [
+      "source_type",
+      "source_id",
+      "amount",
+      "created_date",
+      "reversed_date"
+    ],
+    "fonte": "api/services/routine/xp.js"
+  },
+  "gamification": {
+    "finalidade": "Saldo de XP e nível da conta.",
+    "gravacao": "Inicialização do banco e serviço de XP ao recalcular o saldo.",
+    "principais": [
+      "id",
+      "xp_total",
+      "level",
+      "updated_date"
+    ],
+    "fonte": "api/services/routine/xp.js"
+  },
+  "achievements": {
+    "finalidade": "Catálogo de conquistas e data de desbloqueio na conta.",
+    "gravacao": "Inicialização do catálogo e serviço de gamificação ao desbloquear.",
+    "principais": [
+      "id",
+      "name",
+      "xp_reward",
+      "unlocked_date"
+    ],
+    "fonte": "api/services/routine/gamification.js"
+  },
+  "projects": {
+    "finalidade": "Frentes, etapa de trabalho, bloqueio e próximo passo.",
+    "gravacao": "Serviço de frentes pelas rotas de projetos.",
+    "principais": [
+      "id",
+      "slug",
+      "column",
+      "next_step",
+      "parent_slug",
+      "revision"
+    ],
+    "fonte": "api/services/personal/projects.js"
+  },
+  "project_updates": {
+    "finalidade": "Linha do tempo de uma frente.",
+    "gravacao": "Serviço de frentes ao registrar atualização, movimento ou conclusão de passo.",
+    "principais": [
+      "project_id",
+      "date",
+      "summary",
+      "source",
+      "created_by"
+    ],
+    "fonte": "api/services/personal/projects.js"
+  },
+  "continuity_guidance": {
+    "finalidade": "Orientação e prioridades datadas para retomar as frentes.",
+    "gravacao": "Serviço de orientação diária das frentes.",
+    "principais": [
+      "date",
+      "summary",
+      "priorities_json",
+      "source",
+      "generated_at"
+    ],
+    "fonte": "api/services/personal/guidance.js"
+  },
+  "purchase_items": {
+    "finalidade": "Lista pessoal de compras por horizonte e situação.",
+    "gravacao": "Serviço de compras.",
+    "principais": [
+      "id",
+      "title",
+      "horizon",
+      "status",
+      "price_estimate"
+    ],
+    "fonte": "api/services/purchases.js",
+    "repositorio": "purchases"
+  },
+  "user_settings": {
+    "finalidade": "Preferências da conta para o app e para sessões de foco.",
+    "gravacao": "Serviço de configurações pessoais.",
+    "principais": [
+      "id",
+      "full_name",
+      "list_density",
+      "pomodoro_focus",
+      "focus_weekly_goal_minutes"
+    ],
+    "fonte": "api/services/personal/settings.js"
+  },
+  "capture_queue": {
+    "finalidade": "Entradas de voz e texto, tentativas e itens aguardando revisão.",
+    "gravacao": "Fluxo de captura ao receber, processar e revisar uma entrada.",
+    "principais": [
+      "id",
+      "status",
+      "source",
+      "attempt_count",
+      "transcription_id"
+    ],
+    "fonte": "api/captureQueue.js"
+  },
+  "transcriptions": {
+    "finalidade": "Texto reconhecido e referência ao áudio da captura.",
+    "gravacao": "Transcrição da API e processamento da fila.",
+    "principais": [
+      "id",
+      "audio_path",
+      "text",
+      "language",
+      "duration_ms"
+    ],
+    "fonte": "api/captureQueue.js"
+  },
+  "praxis_users": {
+    "finalidade": "Identidade, nome de entrada e vínculo com o titular legado.",
+    "gravacao": "Inicialização do titular e criação administrativa de contas.",
+    "principais": [
+      "id",
+      "username",
+      "display_name",
+      "legacy_owner"
+    ],
+    "fonte": "api/praxisAuth.js"
+  },
+  "praxis_sessions": {
+    "finalidade": "Associação das sessões do navegador a uma conta e a uma validade.",
+    "gravacao": "Autenticação ao abrir ou revogar a sessão.",
+    "principais": [
+      "id",
+      "user_id",
+      "expires_at",
+      "created_date"
+    ],
+    "fonte": "api/praxisAuth.js"
+  },
+  "finance_accounts": {
+    "finalidade": "Contas, instituição e classificação pessoal ou empresarial.",
+    "gravacao": "Serviço de contas financeiras.",
+    "principais": [
+      "id",
+      "name",
+      "kind",
+      "institution",
+      "entity"
+    ],
+    "fonte": "api/services/finance/core.js"
+  },
+  "finance_balances": {
+    "finalidade": "Saldos observados por conta, data e origem.",
+    "gravacao": "Serviço de contas e ingestão bancária.",
+    "principais": [
+      "account_id",
+      "as_of",
+      "amount",
+      "amount_kind",
+      "source"
+    ],
+    "fonte": "api/services/finance/core.js"
+  },
+  "finance_settings": {
+    "finalidade": "Reservas, dia do salário e preferências financeiras.",
+    "gravacao": "Serviço financeiro de configurações e ingestão bancária.",
+    "principais": [
+      "id",
+      "reserved_car",
+      "reserved_live",
+      "salary_day",
+      "hide_values"
+    ],
+    "fonte": "api/services/finance/core.js"
+  },
+  "finance_transactions": {
+    "finalidade": "Lançamentos do extrato e vínculos com baixa ou conciliação.",
+    "gravacao": "Serviço de lançamentos e ingestão bancária.",
+    "principais": [
+      "id",
+      "account_id",
+      "posted_on",
+      "amount",
+      "direction",
+      "source",
+      "payment_id"
+    ],
+    "fonte": "api/services/finance/ledger.js"
+  },
+  "finance_pending_transactions": {
+    "finalidade": "Lançamentos bancários que aguardam conciliação.",
+    "gravacao": "Ingestão bancária ao guardar ou resolver a pendência.",
+    "principais": [
+      "external_id",
+      "account_id",
+      "posted_on",
+      "amount",
+      "seen_at"
+    ],
+    "fonte": "api/services/finance/ingest.js"
+  },
+  "finance_statement_coverage": {
+    "finalidade": "Intervalos para os quais existe cobertura de extrato.",
+    "gravacao": "Ingestão bancária.",
+    "principais": [
+      "account_id",
+      "source",
+      "covered_from",
+      "covered_to"
+    ],
+    "fonte": "api/services/finance/ingest.js"
+  },
+  "finance_card_status": {
+    "finalidade": "Posição da fatura, limite e datas do cartão.",
+    "gravacao": "Ingestão bancária informada pelo Midas.",
+    "principais": [
+      "account_id",
+      "bill_total",
+      "bill_paid",
+      "bill_due",
+      "limit_available",
+      "bank_updated_at"
+    ],
+    "fonte": "api/services/finance/ingest.js"
+  },
+  "finance_sync_log": {
+    "finalidade": "Histórico de sincronizações bancárias.",
+    "gravacao": "Ingestão bancária e sincronização legada.",
+    "principais": [
+      "id",
+      "started_at",
+      "finished_at",
+      "ok",
+      "tx_n",
+      "actor"
+    ],
+    "fonte": "api/services/finance/ingest.js"
+  },
+  "finance_debts": {
+    "finalidade": "Dívidas, saldo devido e situação.",
+    "gravacao": "Serviço de dívidas e baixas, com atualizações da ingestão.",
+    "principais": [
+      "id",
+      "account_id",
+      "title",
+      "balance",
+      "due_date",
+      "status"
+    ],
+    "fonte": "api/services/finance/ledger.js"
+  },
+  "finance_payments": {
+    "finalidade": "Baixas de dívidas com a data e a conta usadas.",
+    "gravacao": "Serviço de baixas ao confirmar o pagamento.",
+    "principais": [
+      "id",
+      "debt_id",
+      "account_id",
+      "amount",
+      "paid_on",
+      "intent_key"
+    ],
+    "fonte": "api/services/finance/ledger.js"
+  },
+  "finance_fixed_expenses": {
+    "finalidade": "Contas fixas e último mês marcado como pago.",
+    "gravacao": "Serviço de despesas fixas e confirmação por período.",
+    "principais": [
+      "id",
+      "name",
+      "amount",
+      "due_day",
+      "last_paid_month"
+    ],
+    "fonte": "api/services/finance/records.js"
+  },
+  "finance_fixed_confirmation_requests": {
+    "finalidade": "Recibo de confirmação de uma despesa fixa em um mês.",
+    "gravacao": "Tratador de confirmação de despesas fixas.",
+    "principais": [
+      "request_id",
+      "fixed_id",
+      "period",
+      "reported_at"
+    ],
+    "fonte": "api/finance.fixed-confirmation.candidate.mjs",
+    "repositorio": null
+  },
+  "finance_obligation_confirmations": {
+    "finalidade": "Confirmações de obrigação por dívida e período.",
+    "gravacao": "Helper de confirmação de obrigações, exercitado em teste de HTTP.",
+    "principais": [
+      "debt_id",
+      "period",
+      "reported_at",
+      "request_id"
+    ],
+    "fonte": "api/finance.obligation-confirmations.candidate.mjs",
+    "repositorio": null
+  },
+  "finance_obligation_requests": {
+    "finalidade": "Pedidos de confirmação que permitem reconhecer uma repetição.",
+    "gravacao": "Helper de confirmação de obrigações.",
+    "principais": [
+      "request_id",
+      "debt_id",
+      "period"
+    ],
+    "fonte": "api/finance.obligation-confirmations.candidate.mjs",
+    "repositorio": null
+  },
+  "alfred_payment_receipts": {
+    "finalidade": "Recibos usados para preservar um pagamento ainda ausente do retorno bancário.",
+    "gravacao": "Conector do Alfred. A ingestão consulta o piso pago.",
+    "principais": [
+      "request_hash",
+      "payment_id",
+      "transaction_id",
+      "expected_paid_floor"
+    ],
+    "fonte": "api/storage/sqlite/financeReceipts.js",
+    "repositorio": "financeReceipts"
+  },
+  "finance_budgets": {
+    "finalidade": "Teto mensal de gastos por categoria.",
+    "gravacao": "Serviço de cadastros financeiros.",
+    "principais": [
+      "category",
+      "monthly_limit",
+      "updated_at"
+    ],
+    "fonte": "api/services/finance/records.js"
+  },
+  "finance_subscriptions": {
+    "finalidade": "Assinaturas, periodicidade e próxima cobrança.",
+    "gravacao": "Serviço de cadastros financeiros.",
+    "principais": [
+      "id",
+      "name",
+      "amount",
+      "cadence",
+      "next_charge",
+      "account_id"
+    ],
+    "fonte": "api/services/finance/records.js"
+  },
+  "finance_installments": {
+    "finalidade": "Parcelamentos, valor mensal e prestações restantes.",
+    "gravacao": "Serviço de cadastros financeiros.",
+    "principais": [
+      "id",
+      "account_id",
+      "monthly",
+      "remaining",
+      "paid_n",
+      "total_n"
+    ],
+    "fonte": "api/services/finance/records.js"
+  },
+  "finance_goals": {
+    "finalidade": "Metas financeiras e progresso, inclusive o ligado a uma dívida.",
+    "gravacao": "Serviço de metas financeiras e serviço de baixas.",
+    "principais": [
+      "id",
+      "target_amount",
+      "current_amount",
+      "due_date",
+      "debt_id"
+    ],
+    "fonte": "api/services/finance/records.js"
+  },
+  "biz_clients": {
+    "finalidade": "Cadastro de clientes de Negócios e canais de contato.",
+    "gravacao": "João, A.N.A. ou Alfred pela API de Negócios.",
+    "principais": [
+      "id",
+      "slug",
+      "name",
+      "kind",
+      "status",
+      "revision"
+    ],
+    "fonte": "api/services/business/index.js"
+  },
+  "biz_deals": {
+    "finalidade": "Negócios, estágio, condições comerciais e vínculo com uma frente.",
+    "gravacao": "API de Negócios conforme os campos e lote financeiro do Midas.",
+    "principais": [
+      "id",
+      "slug",
+      "client_id",
+      "stage",
+      "frente_slug",
+      "money_confirmed",
+      "revision"
+    ],
+    "fonte": "api/services/business/permissions.js"
+  },
+  "biz_events": {
+    "finalidade": "Histórico de ações em clientes e negócios com o autor.",
+    "gravacao": "Serviços de Negócios, dinheiro e infra, conforme o tipo de evento.",
+    "principais": [
+      "entity_type",
+      "entity_id",
+      "kind",
+      "actor",
+      "date"
+    ],
+    "fonte": "api/services/business/index.js"
+  },
+  "biz_receivables": {
+    "finalidade": "Parcelas a receber ou recebidas de um negócio.",
+    "gravacao": "Lote de dinheiro do Midas ou da sessão.",
+    "principais": [
+      "deal_id",
+      "amount_cents",
+      "due_on",
+      "status",
+      "received_on"
+    ],
+    "fonte": "api/services/business/money.js"
+  },
+  "biz_costs": {
+    "finalidade": "Custos próprios e de estrutura, recorrentes ou avulsos.",
+    "gravacao": "Lote de dinheiro do Midas ou da sessão.",
+    "principais": [
+      "id",
+      "key",
+      "amount_cents",
+      "cadence",
+      "active"
+    ],
+    "fonte": "api/services/business/money.js"
+  },
+  "biz_cost_allocations": {
+    "finalidade": "Rateio de um custo entre negócios em pontos-base.",
+    "gravacao": "Lote financeiro e operação de rateio do Midas ou da sessão.",
+    "principais": [
+      "cost_id",
+      "deal_id",
+      "share_bps"
+    ],
+    "fonte": "api/services/business/money.js"
+  },
+  "ops_monitors": {
+    "finalidade": "Monitores de infraestrutura e intervalo esperado de leitura.",
+    "gravacao": "Lote do Argos ou da sessão e edição autorizada de monitor.",
+    "principais": [
+      "id",
+      "key",
+      "kind",
+      "expected_every_minutes",
+      "active"
+    ],
+    "fonte": "api/services/infra/index.js"
+  },
+  "ops_monitor_links": {
+    "finalidade": "Vínculos entre monitores e negócios.",
+    "gravacao": "Importação de infra e edição dos vínculos do monitor.",
+    "principais": [
+      "monitor_id",
+      "deal_id",
+      "created_at"
+    ],
+    "fonte": "api/services/infra/index.js"
+  },
+  "ops_readings": {
+    "finalidade": "Leituras datadas de estado e métricas de um monitor.",
+    "gravacao": "Lote de infra do Argos ou da sessão.",
+    "principais": [
+      "monitor_id",
+      "status",
+      "checked_at",
+      "received_at",
+      "metrics_json"
+    ],
+    "fonte": "api/services/infra/ingest.js"
+  },
+  "crm_accounts": {
+    "finalidade": "Contas da carteira e leads com a próxima ação comercial.",
+    "gravacao": "Edição pelo CRM e importação da A.N.A.",
+    "principais": [
+      "id",
+      "name",
+      "in_portfolio",
+      "next_action_due",
+      "biz_client_id",
+      "revision"
+    ],
+    "fonte": "api/services/crm/write.js"
+  },
+  "crm_contacts": {
+    "finalidade": "Contatos de uma conta, preferência e bloqueio de telefone.",
+    "gravacao": "Edição e importação do CRM, além de bloqueios por resposta.",
+    "principais": [
+      "id",
+      "account_id",
+      "phone",
+      "is_primary",
+      "blocked"
+    ],
+    "fonte": "api/services/crm/write.js"
+  },
+  "crm_purchases": {
+    "finalidade": "Demanda ou faturamento por conta e mês.",
+    "gravacao": "Importação de carteira pela A.N.A.",
+    "principais": [
+      "account_id",
+      "period",
+      "amount_cents",
+      "source"
+    ],
+    "fonte": "api/services/crm/import.js"
+  },
+  "crm_goals": {
+    "finalidade": "Meta, supermeta e realizado do setor em cada mês.",
+    "gravacao": "Importação de carteira pela A.N.A.",
+    "principais": [
+      "period",
+      "target_cents",
+      "stretch_cents",
+      "achieved_cents"
+    ],
+    "fonte": "api/services/crm/import.js"
+  },
+  "crm_events": {
+    "finalidade": "Histórico da ficha da conta, com ação, nota ou retorno.",
+    "gravacao": "Serviços do CRM ao alterar a ficha ou registrar uma resposta.",
+    "principais": [
+      "account_id",
+      "kind",
+      "summary",
+      "actor",
+      "created_at"
+    ],
+    "fonte": "api/services/crm/write.js"
+  },
+  "crm_imports": {
+    "finalidade": "Recibo e cursor para retomar a importação de um arquivo.",
+    "gravacao": "Importador do CRM ao aplicar a carga.",
+    "principais": [
+      "source",
+      "file_hash",
+      "counts_json",
+      "cursor",
+      "applied_at"
+    ],
+    "fonte": "api/services/crm/import.js"
+  },
+  "crm_campaigns": {
+    "finalidade": "Rascunho, público, modo e estado de uma campanha.",
+    "gravacao": "Serviço de campanhas e processador da fila.",
+    "principais": [
+      "id",
+      "name",
+      "mode",
+      "status",
+      "audience_json",
+      "revision"
+    ],
+    "fonte": "api/services/crm/campaigns.js"
+  },
+  "crm_campaign_items": {
+    "finalidade": "Texto e destinatário congelados, tentativas e resultado por conta.",
+    "gravacao": "Serviço de campanhas ao enfileirar e processador de disparos.",
+    "principais": [
+      "campaign_id",
+      "account_id",
+      "contact_id",
+      "status",
+      "attempts",
+      "sent_at"
+    ],
+    "fonte": "api/services/crm/dispatchQueue.js"
+  },
+  "crm_send_days": {
+    "finalidade": "Consumo do teto diário e próximo horário de disparo por dono.",
+    "gravacao": "Processador da fila ao registrar o envio ou simulação.",
+    "principais": [
+      "local_date",
+      "sent_count",
+      "next_send_at"
+    ],
+    "fonte": "api/services/crm/dispatchQueue.js"
+  },
+  "crm_inbound": {
+    "finalidade": "Recibo de resposta, bloqueio ou retorno sem conta correspondente.",
+    "gravacao": "Rota de retorno com o autor whatsapp-control.",
+    "principais": [
+      "external_id",
+      "received_at",
+      "account_id",
+      "campaign_item_id",
+      "outcome"
+    ],
+    "fonte": "api/services/crm/inbound.js"
+  },
+  "content_cards": {
+    "finalidade": "Peça editorial no quadro, com material, etapa e resultado.",
+    "gravacao": "Serviço de Conteúdo conforme o autor e a etapa.",
+    "principais": [
+      "id",
+      "title",
+      "profile",
+      "stage",
+      "owner",
+      "revision",
+      "published_at",
+      "result"
+    ],
+    "fonte": "api/services/content/index.js"
+  },
+  "content_events": {
+    "finalidade": "Histórico de mudanças, decisões e comentários da peça.",
+    "gravacao": "Serviço de Conteúdo na mesma transação que muda o card.",
+    "principais": [
+      "card_id",
+      "actor",
+      "kind",
+      "from_stage",
+      "to_stage",
+      "created_at"
+    ],
+    "fonte": "api/services/content/index.js"
+  },
+  "push_subscriptions": {
+    "finalidade": "Inscrições dos aparelhos e estado de cada destino Web Push.",
+    "gravacao": "Serviço de push ao inscrever, desinscrever ou tratar uma entrega.",
+    "principais": [
+      "id",
+      "device_label",
+      "generation",
+      "last_success_at",
+      "disabled_at"
+    ],
+    "fonte": "api/services/push.js"
+  },
+  "push_preferences": {
+    "finalidade": "Avisos habilitados, antecedência e intervalo de silêncio da conta.",
+    "gravacao": "Serviço de push nas configurações e no teste de aviso.",
+    "principais": [
+      "tasks_enabled",
+      "lead_minutes",
+      "habits_enabled",
+      "closing_time",
+      "quiet_start",
+      "quiet_end"
+    ],
+    "fonte": "api/services/push.js"
+  },
+  "push_deliveries": {
+    "finalidade": "Recibos de lembretes por item, dia e horário.",
+    "gravacao": "Relógio de lembretes ao reservar e concluir entregas.",
+    "principais": [
+      "kind",
+      "item_id",
+      "local_date",
+      "item_time",
+      "sent_at",
+      "result"
+    ],
+    "fonte": "api/services/routine/pushClock.js"
+  },
+  "body_weight_logs": {
+    "finalidade": "Peso corporal por data.",
+    "gravacao": "Acervo do antigo módulo da Praxis, sem gravação pelas telas atuais.",
+    "principais": [
+      "date",
+      "weight_kg",
+      "note"
+    ],
+    "fonte": "src/components/jota-fit/JotaFitRedirect.jsx"
+  },
+  "food_items": {
+    "finalidade": "Catálogo de alimentos e nutrientes por porção.",
+    "gravacao": "Acervo do antigo módulo da Praxis, sem gravação pelas telas atuais.",
+    "principais": [
+      "id",
+      "name",
+      "serving_grams",
+      "kcal"
+    ],
+    "fonte": "src/components/jota-fit/JotaFitRedirect.jsx"
+  },
+  "food_logs": {
+    "finalidade": "Consumo alimentar registrado por dia e refeição.",
+    "gravacao": "Acervo do antigo módulo da Praxis, sem gravação pelas telas atuais.",
+    "principais": [
+      "date",
+      "meal_slot",
+      "food_item_id",
+      "servings",
+      "kcal"
+    ],
+    "fonte": "src/components/jota-fit/JotaFitRedirect.jsx"
+  },
+  "food_meal_items": {
+    "finalidade": "Alimentos, porções e ordem de uma refeição.",
+    "gravacao": "Acervo do antigo módulo da Praxis, sem gravação pelas telas atuais.",
+    "principais": [
+      "meal_id",
+      "food_item_id",
+      "servings",
+      "sort_order"
+    ],
+    "fonte": "src/components/jota-fit/JotaFitRedirect.jsx"
+  },
+  "food_meals": {
+    "finalidade": "Refeições salvas no catálogo pessoal.",
+    "gravacao": "Acervo do antigo módulo da Praxis, sem gravação pelas telas atuais.",
+    "principais": [
+      "id",
+      "name",
+      "is_favorite",
+      "status"
+    ],
+    "fonte": "src/components/jota-fit/JotaFitRedirect.jsx"
+  },
+  "nutrition_profile": {
+    "finalidade": "Perfil nutricional e metas diárias de ingestão.",
+    "gravacao": "Acervo do antigo módulo da Praxis, sem gravação pelas telas atuais.",
+    "principais": [
+      "id",
+      "weight_kg",
+      "activity",
+      "goal",
+      "target_kcal"
+    ],
+    "fonte": "src/components/jota-fit/JotaFitRedirect.jsx"
+  },
+  "nutrition_regimen_items": {
+    "finalidade": "Itens e horários da rotina de suplementos ou medicamentos.",
+    "gravacao": "Acervo do antigo módulo da Praxis, sem gravação pelas telas atuais.",
+    "principais": [
+      "id",
+      "kind",
+      "name",
+      "dose_label",
+      "timing"
+    ],
+    "fonte": "src/components/jota-fit/JotaFitRedirect.jsx"
+  },
+  "nutrition_regimen_logs": {
+    "finalidade": "Tomadas de cada item por dia.",
+    "gravacao": "Acervo do antigo módulo da Praxis, sem gravação pelas telas atuais.",
+    "principais": [
+      "item_id",
+      "date",
+      "taken",
+      "note"
+    ],
+    "fonte": "src/components/jota-fit/JotaFitRedirect.jsx"
+  },
+  "nutrition_water_logs": {
+    "finalidade": "Água registrada por data no módulo de nutrição.",
+    "gravacao": "Acervo do antigo módulo da Praxis, sem gravação pelas telas atuais.",
+    "principais": [
+      "date",
+      "amount_ml",
+      "revision"
+    ],
+    "fonte": "src/components/jota-fit/JotaFitRedirect.jsx"
+  },
+  "workout_day_exercises": {
+    "finalidade": "Prescrição dos exercícios que compõem um dia do programa.",
+    "gravacao": "Acervo do antigo módulo da Praxis, sem gravação pelas telas atuais.",
+    "principais": [
+      "workout_day_id",
+      "exercise_id",
+      "position",
+      "target_sets"
+    ],
+    "fonte": "src/components/jota-fit/JotaFitRedirect.jsx"
+  },
+  "workout_days": {
+    "finalidade": "Dias de treino e sua ordem no programa.",
+    "gravacao": "Acervo do antigo módulo da Praxis, sem gravação pelas telas atuais.",
+    "principais": [
+      "id",
+      "program_id",
+      "name",
+      "day_type",
+      "position"
+    ],
+    "fonte": "src/components/jota-fit/JotaFitRedirect.jsx"
+  },
+  "workout_exercises": {
+    "finalidade": "Catálogo de exercícios e sua forma de medição.",
+    "gravacao": "Acervo do antigo módulo da Praxis, sem gravação pelas telas atuais.",
+    "principais": [
+      "id",
+      "name",
+      "muscle_group",
+      "equipment",
+      "tracking_type"
+    ],
+    "fonte": "src/components/jota-fit/JotaFitRedirect.jsx"
+  },
+  "workout_programs": {
+    "finalidade": "Programas de treino e dia selecionado.",
+    "gravacao": "Acervo do antigo módulo da Praxis, sem gravação pelas telas atuais.",
+    "principais": [
+      "id",
+      "name",
+      "is_active",
+      "current_day_id"
+    ],
+    "fonte": "src/components/jota-fit/JotaFitRedirect.jsx"
+  },
+  "workout_session_exercises": {
+    "finalidade": "Exercícios efetivamente incluídos em uma sessão.",
+    "gravacao": "Acervo do antigo módulo da Praxis, sem gravação pelas telas atuais.",
+    "principais": [
+      "id",
+      "session_id",
+      "exercise_id",
+      "position",
+      "target_sets"
+    ],
+    "fonte": "src/components/jota-fit/JotaFitRedirect.jsx"
+  },
+  "workout_session_sets": {
+    "finalidade": "Séries realizadas, repetições, peso e duração.",
+    "gravacao": "Acervo do antigo módulo da Praxis, sem gravação pelas telas atuais.",
+    "principais": [
+      "session_id",
+      "session_exercise_id",
+      "set_number",
+      "reps",
+      "weight_kg"
+    ],
+    "fonte": "src/components/jota-fit/JotaFitRedirect.jsx"
+  },
+  "workout_sessions": {
+    "finalidade": "Sessões de treino com início, término e estado.",
+    "gravacao": "Acervo do antigo módulo da Praxis, sem gravação pelas telas atuais.",
+    "principais": [
+      "id",
+      "workout_program_id",
+      "status",
+      "started_at",
+      "completed_at"
+    ],
+    "fonte": "src/components/jota-fit/JotaFitRedirect.jsx"
+  }
+}

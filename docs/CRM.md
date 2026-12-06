@@ -1,5 +1,7 @@
 # CRM da Praxis
 
+Conferido em 06/12/2026 na base `275f043`. [Rotas e permissões](ROTAS.md) · [Tabelas do CRM](MODELO-DE-DADOS.md#crm)
+
 Em **CRM**, João acompanha as farmácias da carteira e os leads. Clientes permite buscar nome, cidade ou CNPJ e filtrar por frescor, etiqueta e próxima ação. Radar ordena os retornos comerciais. Metas acompanha o setor e a positivação. Uma conta abre por `/crm?conta=<id>`. As abas usam `?aba=clientes|radar|metas|disparos`.
 
 ## Modelo
@@ -33,7 +35,7 @@ Etiquetas aceitam até 30 caracteres cada e 12 valores distintos por conta. A AP
 
 ## API
 
-Todas as rotas abaixo usam `/api/crm`. Leituras exigem sessão ou chave de agente. A sessão escreve como `joao`. Escritas com chave exigem `X-Praxis-Actor`. A matriz permite operações de cadastro a João, A.N.A. e Alfred. Só A.N.A. importa. O contrato do conector Alfred segue na versão anterior.
+Todas as rotas abaixo usam `/api/crm`. Leituras exigem sessão ou chave de agente. A sessão escreve como `joao`. Escritas com chave exigem `X-Praxis-Actor`. A matriz permite operações de cadastro a João, A.N.A. e Alfred. Só A.N.A. importa. O catálogo do conector do Alfred não expõe operações `crm.*`. [Matriz da API](../api/services/business/permissions.js) · [Contrato do conector](../api/contracts/alfred.json)
 
 | Método e caminho | Entrada | Saída |
 | --- | --- | --- |
@@ -49,11 +51,11 @@ Todas as rotas abaixo usam `/api/crm`. Leituras exigem sessão ou chave de agent
 
 ## Carga e conferência
 
-Com uma API local apontada para a cópia e uma chave descartável em `FORJA_API_KEY`, rode primeiro a simulação. O script lê a chave do ambiente. A saída contém apenas contagens.
+Com uma API local de teste e uma chave descartável em `FORJA_API_KEY`, defina `PRAXIS_LOCAL_API` com a origem dessa API e `ARQUIVO_DA_CARGA` com o caminho do JSON de entrada. Simule e confira as contagens antes de aplicar. [Script de importação](../api/scripts/crm-import.mjs)
 
 ```bash
-/usr/bin/node api/scripts/crm-import.mjs --base http://127.0.0.1:19299 --file .agent-context/data/carteira-export.json
-/usr/bin/node api/scripts/crm-import.mjs --base http://127.0.0.1:19299 --file .agent-context/data/carteira-export.json --apply
+/usr/bin/node api/scripts/crm-import.mjs --base "$PRAXIS_LOCAL_API" --file "$ARQUIVO_DA_CARGA"
+/usr/bin/node api/scripts/crm-import.mjs --base "$PRAXIS_LOCAL_API" --file "$ARQUIVO_DA_CARGA" --apply
 ```
 
 O arquivo contém listas de empresas, contatos, demanda mensal, faturado mensal e metas do setor. As empresas entram como clientes da carteira RCA, com participação atual indicada por `na_carteira`. O telefone inválido é recusado, e o bloqueio da origem acompanha o contato. A carga preserva registros ausentes de um novo arquivo.
@@ -64,7 +66,7 @@ Cada bloco grava dados e cursor juntos. Após interrupção, o mesmo arquivo ret
 
 ## Disparos
 
-Em **CRM › Disparos**, dê um nome à campanha, combine os filtros e escreva a mensagem. A prévia mostra o texto de cada conta, quem ficou de fora e a previsão de término. Enfileirar congela esses textos e destinos. **Nesta fase tudo roda em simulação.** O resultado aparece na ficha da conta. Os links de telefone e WhatsApp que já existiam na ficha continuam sendo ações manuais do dispositivo.
+Em **CRM › Disparos**, dê um nome à campanha, combine os filtros e escreva a mensagem. A prévia mostra o texto de cada conta, quem ficou de fora e a previsão de término. Enfileirar congela esses textos e destinos. **Toda campanha nasce em simulação por padrão.** O envio real exige a habilitação do canal da conta e um rascunho em modo real. O resultado aparece na ficha da conta. Os links de telefone e WhatsApp na ficha abrem ações manuais do dispositivo. [Campanhas](../api/services/crm/campaigns.js) · [Travas do canal](../api/services/crm/dispatchChannel.js)
 
 ### Público e mensagem
 
@@ -103,7 +105,7 @@ Os caminhos abaixo usam o prefixo `/api/crm`. A sessão ou chave autoriza leitur
 | POST `/inbound` | Bearer da API, `X-Praxis-Actor: whatsapp-control` e `external_id, phone, text, received_at` (ISO com fuso) | `id, outcome, account_id, campaign_item_id`. Repetição devolve `duplicado` e preserva o recibo original. |
 | GET `/accounts/:id` | Identificador | A ficha inclui até 20 disparos com resultado e 20 respostas, dos mais recentes para os mais antigos. |
 
-O retorno normal cria uma tarefa **Responder** para hoje, ligada à conta pela descrição e pelo evento. Uma próxima ação existente é preservada. Pedidos com as palavras inteiras *parar*, *sair*, *pare*, *não quero* ou *descadastrar* bloqueiam o telefone nas contas correspondentes, sem criar tarefa. A comparação ignora caixa e acentos. Sem conta correspondente, o recibo fica como `sem_conta`. Para um telefone compartilhado, a resposta fica com a conta do último disparo anterior à resposta ou, na ausência dele, com o contato principal disponível na ordenação. O WhatsApp Control continua desligado desta rota.
+O retorno normal cria uma tarefa **Responder** para hoje, ligada à conta pela descrição e pelo evento. Uma próxima ação existente é preservada. Pedidos com as palavras inteiras *parar*, *sair*, *pare*, *não quero* ou *descadastrar* bloqueiam o telefone nas contas correspondentes, sem criar tarefa. A comparação ignora caixa e acentos. Sem conta correspondente, o recibo fica como `sem_conta`. Para um telefone compartilhado, a resposta fica com a conta do último disparo anterior à resposta ou, na ausência dele, com o contato principal disponível na ordenação. A Praxis expõe o receptor. O encaminhamento de mensagens depende da configuração externa do WhatsApp Control.
 
 ### Ativação do envio real, só com a palavra do João
 
@@ -112,4 +114,4 @@ O retorno normal cria uma tarefa **Responder** para hoje, ligada à conta pela d
 3. Reinicie a API na janela autorizada e confira o modo na aba. Uma campanha simulada conserva seu modo. Prepare um rascunho pequeno em modo real, confira destinatários e textos e só então enfileire.
 4. Acompanhe os recibos e as respostas antes de ampliar o público. A ligação do WhatsApp Control ao retorno é uma etapa separada da ativação.
 
-O E2E usa um relógio e um sorteio controlados apenas com `NODE_ENV=test`. Na pilha descartável da N4, use `PRAXIS_E2E_API_PORT=19398` e `PRAXIS_E2E_WEB_PORT=4978` ao rodar `scripts/e2e-local-stack.mjs -- ./node_modules/.bin/playwright test e2e/crm-disparos.spec.js`. Em produção, contador e janela usam o relógio do servidor.
+O E2E usa um relógio e um sorteio controlados em `NODE_ENV=test`. Na pilha descartável, use as portas de teste reservadas para a execução e a especificação `e2e/crm-disparos.spec.js`. Em produção, contador e janela usam o relógio do servidor. [Como rodar os testes](COMO-RODAR.md#testes-e-build)

@@ -1,5 +1,7 @@
 # Praxis — Frentes e Prioridade Diária
 
+> **Histórico.** Referência atual de 06/12/2026, base `275f043`. O planejamento precede a tela Frentes já entregue. Consulte o guia do João para localizar o próximo passo e o histórico. [Uso de Frentes](COMO-JOAO-USA.md#o-dia-a-dia)
+
 > **Execução:** implementar uma fase por vez com uma CLI de código em nível `high`; A.N.A. faz QA de especificação, código, navegador e produção antes de autorizar a fase seguinte.
 
 **Status:** aprovado para planejamento em 2026-09-09  

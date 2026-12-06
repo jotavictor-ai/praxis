@@ -132,7 +132,11 @@ test('revisões semanais pela camada nova: duas contas, agente, disco e desligam
   await t.test('erro assíncrono responde 500 em vez de pendurar', async () => {
     const res = await fetch(`${proc.base}/api/weekly-reviews/current?date=lixo`, { headers: { cookie: A }, signal: AbortSignal.timeout(3000) });
     assert.equal(res.status, 500);
-    assert.match(await res.text(), /RangeError: Invalid time value/);
+    // Antes o corpo era a página HTML do Express com a pilha ("RangeError: Invalid time value" e caminhos
+    // do servidor). Desde o tratador final (ERR-02), sai JSON só com a mensagem antiga reconhecida.
+    const corpo = await res.text();
+    assert.deepEqual(JSON.parse(corpo), { error: 'Invalid time value' });
+    assert.doesNotMatch(corpo, /RangeError|<pre>|at /);
   });
 
   await t.test('compras pela camada nova: contas separadas e fluxo purchases.* do Alfred', async () => {

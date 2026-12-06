@@ -1,54 +1,50 @@
-# Checklist Praxis 10/10
+# Checklist de operação da Praxis
 
-**Objetivo:** app diário confiável para o João — não só UI bonita.
+Conferido em 06/12/2026 na base `275f043`. João usa esta lista para acompanhar a rotina e conferir se consegue recuperar os dados do app. [Guia de operação](COMO-RODAR.md)
 
-## Automático (VPS / CI)
+## Conferência automática
 
-```bash
-./scripts/checklist-praxis-10.sh
-npm run smoke:prod   # com PRAXIS_APP_PASSWORD no ambiente
-npm run prepush:check
-```
+O comando `npm run prepush:check` roda o lint, a checagem da documentação e o build. Na VPS, `npm run checklist:10` consulta o ambiente de operação. O comando `npm run smoke:prod` verifica o host configurado. Com as credenciais de teste, também exercita a sessão. [Scripts do projeto](../package.json) · [Verificações do smoke](../scripts/smoke-praxis-prod.sh)
 
-## Diário (2–5 min)
+## No dia
 
-- [ ] Abrir **Hoje** — bloco **Agora** faz sentido
-- [ ] **Hábitos essenciais** — check ou consciente skip
-- [ ] **O que estou evitando?** — pelo menos 1 ação ou “nada”
-- [ ] Captura voz **ou** 1 tarefa criada/concluída
+- [ ] Abrir **Hoje** e conferir se o bloco **Agora** faz sentido.
+- [ ] Marcar os hábitos essenciais ou registrar os que ficaram para outro dia.
+- [ ] Rever **O que estou evitando?** e registrar a decisão.
+- [ ] Fazer uma captura por voz ou criar e concluir uma tarefa.
 
-## Semanal
+## Na semana
 
-- [ ] **Revisão semanal** (`/revisao-semanal`) — fechar o wizard
-- [ ] **Smoke prod** verde (`npm run smoke:prod`)
-- [ ] Olhar **Configurações → Backup** — `last.at` recente (≤ 48h após cron)
+- [ ] Abrir **Revisar**, consultar os números da semana e salvar a reflexão.
+- [ ] Conferir o resultado do smoke no alias `dopraxis.vercel.app`.
+- [ ] Abrir **Configurações**, conferir **Backup verificado** e a data da cópia. Em caso de falha, conferir a última cópia bem-sucedida. O cron previsto é diário às 03h15. [Painel de backup](../src/components/settings/BackupCard.jsx) · [Rotina de cópia](../scripts/install-praxis-backup-cron.sh)
 
-## Operação (VPS)
+## Operação na VPS
 
-| Item | Comando / verificação |
-|------|------------------------|
-| Backup manual | `./scripts/praxis-backup.sh` |
-| Cron 03:15 | `./scripts/install-praxis-backup-cron.sh` |
-| Health | `./scripts/praxis-health-watchdog.sh` (cron */5 opcional) |
-| Sync API | `./scripts/sync-forja-api-production.sh` |
-| Alias | `praxis-jota.vercel.app` |
+| Item | Comando ou referência |
+| --- | --- |
+| Backup manual | `npm run backup:local` |
+| Ensaio de restauração | [Conferir o gzip e as contagens](COMO-RODAR.md#backup-e-restauração-na-cópia) |
+| Saúde da API | O cron chama `scripts/praxis-health-watchdog.sh` a cada cinco minutos. [Instalador](../scripts/install-praxis-health-cron.sh) |
+| Publicação de API e front | [Guia de operação](COMO-RODAR.md#publicação-alias-e-smoke) |
+| Conferência do alias após publicar | [Alias de publicação](PRAXIS-DEPLOY-ALIASES.md) |
 
-## Critérios “10/10” (produto)
+## Critérios do checklist 10/10
 
-| # | Critério | Onda |
-|---|----------|------|
-| 1 | Login + sessão + API 401 anônima | 1 |
-| 2 | Cockpit Agora + tarefas/hábitos hoje | 8–12 |
-| 3 | Recorrência de tarefas | 14 |
-| 4 | Voz fila + retry + `/capturas` | 15 |
-| 5 | Evitando + PraxIA | 16 |
-| 6 | Nav mobile + PWA | 17 |
-| 7 | Backup SQLite + meta API | 18 |
-| 8 | Smoke + prepush antes de push | 13–18 |
+| Critério | Onda de origem |
+| --- | --- |
+| Login, sessão e resposta 401 para o acesso anônimo à API privada | 1 |
+| Bloco Agora com tarefas e hábitos do dia | 8 a 12 |
+| Recorrência de tarefas | 14 |
+| Captura por voz, fila e nova tentativa em `/capturas` | 15 |
+| O que estou evitando e Praxis IA | 16 |
+| Navegação no celular e PWA | 17 |
+| Backup do SQLite e consulta aos metadados pela API | 18 |
+| Smoke e conferência antes da publicação | 13 a 18 |
 
-## Uso real (humano)
+## Uso pelo João
 
-- [ ] **14 dias** usando no celular (PWA ou browser) — marcar no calendário
-- [ ] STT falhou pelo menos 1× e recuperou via **Revisar capturas**
+- [ ] Registrar 14 dias de uso no celular.
+- [ ] Conferir se uma captura cuja transcrição falhou pode ser retomada na fila de capturas.
 
-Quando automático + semanal + 14 dias estiverem OK → **nota operacional 10/10**.
+A nota operacional 10/10 exige as conferências automáticas, a revisão semanal e os 14 dias de uso.

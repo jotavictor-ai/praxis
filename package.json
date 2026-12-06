@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "docs:check": "node --test docs/tests/docs-gen.test.mjs api/contracts/schema-manifest.test.mjs",
+    "prelint": "npm run docs:check",
     "lint": "eslint . --quiet",
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc -p ./jsconfig.json",

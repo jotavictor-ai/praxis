@@ -1,5 +1,7 @@
 # Treinos V4 — Agent Read API (A.N.A. Coaching Reference)
 
+> **Histórico.** Referência atual de 06/12/2026, base `275f043`. Estas rotas pertenciam ao antigo módulo de treino. As operações montadas hoje pela Praxis estão no [inventário da API](ROTAS.md#api).
+
 **Data:** 2026-08-22  
 **Referência / PRD:** [PLANO-PRAXIS-TREINOS-V4-OPENGYM.md](./PLANO-PRAXIS-TREINOS-V4-OPENGYM.md)  
 **Módulo:** Treinos V4 — Fase 13 (Agent Read API)

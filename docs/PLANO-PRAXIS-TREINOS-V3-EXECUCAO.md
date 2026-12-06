@@ -1,5 +1,7 @@
 # Praxis Treinos V3 — modo execução (visibilidade + simplicidade)
 
+> **Histórico.** Referência atual de 06/12/2026, base `275f043`. Este plano descreve treino ou nutrição dentro da Praxis. Hoje os endereços antigos abrem o Jota Fit, que tem app próprio. [Telas e destinos atuais](ROTAS.md#telas)
+
 **Status:** PRD (sem código até `arrocha fase N` / “faz tudo”)  
 **Data:** 2026-07-29  
 **Pedido João:** evoluir design da parte de treino — **visibilidade** e **simplicidade**; opinião A.N.A. + browser ao vivo → este plano → implement via Codex (high) com A.N.A. QA/ship.  

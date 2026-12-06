@@ -1,5 +1,7 @@
 # Praxis · Treinos V1
 
+> **Histórico.** Referência atual de 06/12/2026, base `275f043`. A V1 e seus testes descrevem o antigo módulo da Praxis. Os endereços de treino agora abrem o Jota Fit. [Telas e destinos](ROTAS.md#telas)
+
 ## Objetivo
 
 Transformar a aba `/treinos` de placeholder em uma experiência utilizável de ponta a ponta para:

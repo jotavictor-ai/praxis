@@ -1,5 +1,7 @@
 # Praxis — Hábitos compostos (substituir “Rituais”)
 
+> **Histórico.** Referência atual de 06/12/2026, base `275f043`. O plano antecede os hábitos compostos. A entrada antiga de Rituais abre Hábitos e tarefas. [Rotas atuais](ROTAS.md#telas) · [Dados de rotina](MODELO-DE-DADOS.md#rotina)
+
 **Status:** plano só — **não implementar** até João aprovar fases.  
 **Data:** 2026-07-24  
 **Motivo:** área Rituais estranha; hábitos “dentro” de ritual na aba Hábitos; modelo mental do João = rotina matinal/noturna com **sub-hábitos**.

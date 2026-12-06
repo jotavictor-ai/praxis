@@ -1,5 +1,7 @@
 # Praxis — autenticação web (onda 1)
 
+> **Histórico.** Referência atual de 06/12/2026, base `275f043`. Este desenho registra a primeira onda de login. A separação por conta e o acesso exigido por cada rota estão nos guias atuais. [Arquitetura](ARQUITETURA.md) · [Permissões por rota](ROTAS.md#api)
+
 **Atualizado:** 2026-07-02
 
 ## Problema

@@ -1,5 +1,7 @@
 # Plano / PRD — Treinos V4 (absorção openGym → Praxis)
 
+> **Histórico.** Referência atual de 06/12/2026, base `275f043`. Este plano descreve treino ou nutrição dentro da Praxis. Hoje os endereços antigos abrem o Jota Fit, que tem app próprio. [Telas e destinos atuais](ROTAS.md#telas)
+
 **Data:** 2026-08-22  
 **Status:** fases 0–15 no `main`. Prod `dopraxis.vercel.app/treinos`. Heatmap: API viva; UI com fallback do histórico.  
 **Produto:** módulo **Treinos** na Praxis (`/treinos`) — evolução V1–V3, não app paralelo  

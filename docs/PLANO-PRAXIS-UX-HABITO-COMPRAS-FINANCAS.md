@@ -1,5 +1,7 @@
 # Plano / PRD — Quantidade, Não rolou, Compras, Finanças humana
 
+> **Histórico.** Referência atual de 06/12/2026, base `275f043`. O diagnóstico e a sequência de implementação são de setembro. Consulte as [rotas atuais](ROTAS.md) e o [modelo entregue](MODELO-DE-DADOS.md).
+
 **Data:** 2026-09-01
 **Status:** plano. João autorizou: escrever o PRD e em seguida implementar fase a fase até `main`.
 **Produto:** quatro frentes de uso diário. Não é onda nova 1–24. Não reabre operação limpa (chrome da Lista, `PraxisBand`, first fold de Finanças, Pierre no servidor).
