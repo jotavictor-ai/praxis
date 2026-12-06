@@ -60,14 +60,17 @@ export function countsFor(items) {
 function channelInfo(at,day,channel) {
   return {now:at.toISOString(),server_mode:channel.mode,sent_today:day?.sent_count ?? 0,daily_limit:DAILY_LIMIT,window_open:isWindowOpen(at)};
 }
-function describe(c,items,day,at,campaigns,channel) {
-  const counts = countsFor(items);
+function summarizeItems(items) {
+  const pendingItems = items.filter(i => i.status === 'pendente').sort((a,b) => (a.next_attempt_at ?? '').localeCompare(b.next_attempt_at ?? ''));
+  return { counts: countsFor(items), total: items.length, next_attempt_at: pendingItems[0]?.next_attempt_at ?? null };
+}
+function describe(c,summary,day,at,campaigns,channel) {
+  const {counts,total,next_attempt_at} = summary;
   const active = ['rodando','na_fila'].includes(c.status);
-  const first = items.filter(i => i.status === 'pendente').sort((a,b) => (a.next_attempt_at ?? '').localeCompare(b.next_attempt_at ?? ''))[0];
-  const due = [day?.next_send_at,first?.next_attempt_at].filter(Boolean).sort().at(-1);
-  const plan = planNext({now:at,hasPending:active && Boolean(first),sentToday:day?.sent_count,notBefore:due});
+  const due = [day?.next_send_at,next_attempt_at].filter(Boolean).sort().at(-1);
+  const plan = planNext({now:at,hasPending:active && counts.pendente > 0,sentToday:day?.sent_count,notBefore:due});
   const ahead = c.status === 'na_fila' && campaigns.some(r => r.status === 'rodando' || (r.status === 'na_fila' && waitingOrder(r,c) < 0));
-  return {...publicDraft(c),...channelInfo(at,day,channel),counts,total:items.length,
+  return {...publicDraft(c),...channelInfo(at,day,channel),counts,total,
     next_send_at:ahead ? null : plan.at,wait_reason:ahead ? 'outra_campanha' : plan.action === 'esperar' ? plan.reason : null};
 }
 
@@ -176,20 +179,33 @@ export function createCampaignService({storage,now = () => new Date(),channel = 
     });
     return read(id);
   }
-  async function read(id) {
+  async function read(id, query = {}) {
     return storage.transaction(async tx => {
       const at = now();
-      const [campaigns,items,day] = await Promise.all([tx.crmCampaigns.list(),tx.crmCampaignItems.list(id ? {campaign_id:id} : {}),tx.crmSendDays.get(localDay(at))]);
       if (!id) {
-        const groups = Map.groupBy(items,i => i.campaign_id);
-        return {...channelInfo(at,day,channel),campaigns:campaigns.sort((a,b) => waitingOrder(b,a)).map(c => describe(c,groups.get(c.id) ?? [],day,at,campaigns,channel))};
+        rejectUnknown(query,['limit','offset']);
+        if (query.offset !== undefined && query.limit === undefined) throw invalid('invalid_page','Informe limit para paginar.');
+        if (query.limit !== undefined && (!/^(?:[1-9]|[1-9]\d|100)$/.test(query.limit) || typeof query.limit !== 'string')) throw invalid('invalid_page','Use limit de 1 a 100.');
+        if (query.offset !== undefined && (!/^(?:0|[1-9]\d*)$/.test(query.offset) || typeof query.offset !== 'string' || !Number.isSafeInteger(Number(query.offset)))) throw invalid('invalid_page','Use offset não negativo.');
       }
-      const c = campaigns.find(row => row.id === id);
+      const day = await tx.crmSendDays.get(localDay(at));
+      if (!id) {
+        const page = query.limit ? await tx.crmCampaigns.page(Number(query.limit), Number(query.offset ?? 0)) : null;
+        const rows = page?.rows ?? await tx.crmCampaigns.list();
+        const active = page ? [...await tx.crmCampaigns.list({status:'rodando'}),...await tx.crmCampaigns.list({status:'na_fila'})] : rows;
+        const summaries = new Map((await tx.crmCampaignItems.summaries(page ? rows.map(c => c.id) : undefined)).map(row => [row.campaign_id,row]));
+        const empty = {counts:countsFor([]),total:0,next_attempt_at:null};
+        if (!page) rows.sort((a,b) => waitingOrder(b,a));
+        return {...channelInfo(at,day,channel),campaigns:rows.map(c => describe(c,summaries.get(c.id) ?? empty,day,at,active,channel)),
+          ...(page ? {total:page.total,next_offset:Number(query.offset ?? 0)+rows.length < page.total ? Number(query.offset ?? 0)+rows.length : null} : {})};
+      }
+      const c = await tx.crmCampaigns.get(id);
       if (!c) return null;
-      return {...describe(c,items,day,at,campaigns,channel),items:items.map(({send_slot:_send,open_account_id:_open,...item}) => item)};
+      const [items,running,queued] = await Promise.all([tx.crmCampaignItems.list({campaign_id:id}),tx.crmCampaigns.list({status:'rodando'}),tx.crmCampaigns.list({status:'na_fila'})]);
+      return {...describe(c,summarizeItems(items),day,at,[...running,...queued],channel),items:items.map(({send_slot:_send,open_account_id:_open,...item}) => item)};
     });
   }
-  return {create,edit,preview,enqueue,control,reconcile,list:() => read(),get:read};
+  return {create,edit,preview,enqueue,control,reconcile,list:query => read(null,query),get:read};
 }
 function publicDraftInput(c) {
   return {name:c.name,audience:JSON.parse(c.audience_json),template:c.template,mode:c.mode};

@@ -42,7 +42,7 @@ export function createCrmRouter({storage,now = () => new Date(),channel,onQueueC
     if (!req.crmActor) return res.status(400).json({error:'ACTOR_REQUIRED',message:'Informe o agente em X-Praxis-Actor.'});
     next();
   });
-  router.get('/campaigns',send(() => campaigns.list()));
+  router.get('/campaigns',send(req => campaigns.list(req.query)));
   router.get('/campaigns/:id',send(async req => {
     const result = await campaigns.get(req.params.id);
     if (!result) throw new BusinessError(404,'not_found','Campanha não encontrada.');
