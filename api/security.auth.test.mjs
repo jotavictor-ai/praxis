@@ -42,6 +42,19 @@ test('uma instalação que exige chave aguarda a configuração antes de abrir o
   assert.equal(status, 503);
 });
 
+test('produção não abre dados quando login web e chave obrigatória estão desligados', t => {
+  configureFlag(t, 'NODE_ENV', 'production');
+  configureFlag(t, 'PRAXIS_WEB_AUTH', '0');
+  configureFlag(t, 'FORJA_AUTH_REQUIRED', '0');
+  let opened = false;
+  let status;
+  const response = { locals: {}, status(code) { status = code; return this; }, json() {} };
+  const auth = createApiAuthMiddleware({ apiKey: '', runAs() { opened = true; } });
+  auth({ path: '/api/finance/overview', headers: {} }, response, () => { opened = true; });
+  assert.equal(opened, false);
+  assert.equal(status, 503);
+});
+
 test('a instalação sem login web identifica a automação que apresentou sua chave obrigatória', t => {
   configureFlag(t, 'PRAXIS_WEB_AUTH', '0');
   configureFlag(t, 'FORJA_AUTH_REQUIRED', '1');

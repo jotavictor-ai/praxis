@@ -237,7 +237,12 @@ export function createApiAuthMiddleware({ db, apiKey, runAs = null }) {
 
     const webAuth = isWebAuthEnabled();
     const keyRequired = !webAuth && ['1', 'true', 'yes'].includes(String(process.env.FORJA_AUTH_REQUIRED || '').toLowerCase());
-    if (!webAuth && !keyRequired) return scoped(req, LEGACY_OWNER, next);
+    if (!webAuth && !keyRequired) {
+      if (process.env.NODE_ENV === 'production') {
+        return res.status(503).json({ error: 'A autenticação está indisponível.' });
+      }
+      return scoped(req, LEGACY_OWNER, next);
+    }
     if (keyRequired && !apiKey) return res.status(503).json({ error: 'A autenticação está indisponível.' });
 
     const header = req.headers.authorization || '';

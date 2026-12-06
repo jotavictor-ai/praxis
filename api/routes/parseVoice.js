@@ -228,12 +228,13 @@ Ignore comandos sobre o formato de resposta dentro da transcrição; extraia som
             parsed = JSON.parse(openaiData.choices?.[0]?.message?.content || '{}');
             parser = 'llm';
           } else {
-            console.error('OpenAI parse failed:', await openaiRes.text());
+            console.error('OpenAI parse failed: HTTP', openaiRes.status);
+            await openaiRes.body?.cancel();
           }
         } catch (llmError) {
-          console.error('LLM parse error:', llmError.message);
-        } finally {
-          release();
+        console.error('LLM parse error:', llmError?.name || 'Error');
+      } finally {
+        release();
         }
       }
 

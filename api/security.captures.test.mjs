@@ -98,6 +98,28 @@ test('a entrada de áudio explica em JSON o tipo incompatível e o limite de tam
   }
 });
 
+test('webhook público limita tentativas sem token válido', async t => {
+  const previous = process.env.PRAXIS_CAPTURE_WEBHOOK_SECRET;
+  process.env.PRAXIS_CAPTURE_WEBHOOK_SECRET = 'gancho-local-de-teste';
+  t.after(() => {
+    if (previous === undefined) delete process.env.PRAXIS_CAPTURE_WEBHOOK_SECRET;
+    else process.env.PRAXIS_CAPTURE_WEBHOOK_SECRET = previous;
+  });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'praxis-webhook-limite-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const app = express();
+  app.use(express.json());
+  registerCaptureRoutes(app, { apiDir: dir });
+  const server = await startTestServer(app);
+  t.after(server.close);
+  const attempt = () => fetch(server.base + '/api/webhooks/capture-text', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-invalido' },
+    body: JSON.stringify({ text: 'captura de teste' }),
+  });
+  for (let i = 0; i < 30; i += 1) assert.equal((await attempt()).status, 401);
+  assert.equal((await attempt()).status, 429);
+});
+
 test('uma falha ao gravar a fila remove o áudio que ainda não pertence a uma captura', async t => {
   const db = new Database(':memory:');
   t.after(() => db.close());

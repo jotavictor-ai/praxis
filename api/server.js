@@ -168,7 +168,27 @@ function addDaysLocal(dateString, days) {
 const HABIT_OUTCOMES = new Set(['done', 'skipped']);
 const SKIP_REASONS = new Set(['time', 'energy', 'context', 'other']);
 
-app.use(cors({ origin: true, credentials: true, exposedHeaders: ['X-Praxis-Account', 'X-Request-Id', 'X-Praxis-Api-Version'] }));
+const allowedBrowserOrigins = new Set([
+  'https://dopraxis.vercel.app',
+  'https://dopraxis.app',
+  'https://www.dopraxis.app',
+  'https://praxis-jota.vercel.app',
+  'https://forja-do-jota.vercel.app',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+]);
+app.use((req, res, next) => {
+  const origin = req.get('Origin');
+  if (origin && !allowedBrowserOrigins.has(origin) && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+    return res.status(403).json({ error: 'Origem não autorizada.' });
+  }
+  return next();
+});
+app.use(cors({
+  origin: (origin, done) => done(null, !origin || allowedBrowserOrigins.has(origin)),
+  credentials: true,
+  exposedHeaders: ['X-Praxis-Account', 'X-Request-Id', 'X-Praxis-Api-Version'],
+}));
 app.use(createRequestLog({ version: resolveApiVersion(__dirname) }));
 // Envios em lote dos agentes (Midas e Argos) passam do limite padrão de 100 KB: corpo maior só nessas duas rotas.
 app.use(['/api/business/money/ingest', '/api/infra/ingest'], express.json({ limit: '2mb' }));
