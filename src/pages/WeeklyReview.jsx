@@ -7,7 +7,7 @@ import { praxisApi } from '@/api/praxisClient';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Sparkles, ChevronLeft, ChevronRight, Save, Trash2, BarChart3, Wand2, ListChecks, History, CheckCircle2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Save, Trash2, BarChart3, Wand2, ListChecks, History, CheckCircle2 } from 'lucide-react';
 import { format, addDays } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { toast } from 'sonner';
@@ -19,24 +19,16 @@ import { tweenFast } from '@/lib/motion';
 import { ChevronDown, Lightbulb, Mountain, Target, ThumbsUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import FocusWeeklyGoal from '@/components/focus/FocusWeeklyGoal';
-import { fortalezaDateKey } from '@/lib/dates';
+import { fortalezaAddDays, fortalezaDateKey } from '@/lib/dates';
+import { reviewRange } from '@/lib/apiShared/week';
+import { useSearchParams } from 'react-router-dom';
+import PillTabs from '@/components/layout/PillTabs';
+import ReviewBlocks from '@/components/review/ReviewBlocks';
 
-const SCORE_OPTIONS = [
-  { value: 1, emoji: '😞', label: 'Difícil' },
-  { value: 2, emoji: '😕', label: 'Abaixo' },
-  { value: 3, emoji: '😐', label: 'Mediano' },
-  { value: 4, emoji: '🙂', label: 'Bom' },
-  { value: 5, emoji: '🤩', label: 'Excelente' },
-];
-
-function mondayOf(date = `${fortalezaDateKey()}T12:00:00`) {
-  const d = new Date(date);
-  const day = d.getDay();
-  const diff = day === 0 ? -6 : 1 - day;
-  d.setDate(d.getDate() + diff);
-  d.setHours(12, 0, 0, 0);
-  return d;
-}
+const SCORE_OPTIONS = ['Difícil', 'Abaixo', 'Mediano', 'Bom', 'Excelente'].map((label, index) => ({ label, value: index + 1 }));
+const PERIODS = [{ id: 'week', label: 'Semana' }, { id: 'month', label: 'Mês' }];
+const tabId = id => 'revisao-' + id;
+const insightText = text => text?.replaceAll(' — ', ', ');
 
 const empty = {
   highlights: '',
@@ -76,12 +68,32 @@ function formatDateShort(ymd) {
 export default function WeeklyReview() {
   const queryClient = useQueryClient();
   const saveWithChoice = useDuplicateChoice();
-  const [weekDate, setWeekDate] = useState(() => mondayOf());
-  const weekStart = format(weekDate, 'yyyy-MM-dd');
-  const weekEnd = format(addDays(weekDate, 6), 'yyyy-MM-dd');
+  const today = fortalezaDateKey();
+  const [params, setParams] = useSearchParams();
+  const period = params.get('aba') === 'mes' ? 'month' : 'week';
+  const isWeek = period === 'week';
+  const [weekStart, setWeekStart] = useState(() => reviewRange('week', today).start);
+  const [monthStart, setMonthStart] = useState(() => reviewRange('month', today).start);
+  const weekDate = new Date(weekStart + 'T12:00:00');
+  const weekEnd = fortalezaAddDays(weekStart, 6);
+  const selected = reviewRange(period, isWeek ? weekStart : monthStart);
+  const latest = reviewRange(period, today).start;
+
+  function changePeriod(value) {
+    const next = new URLSearchParams(params);
+    if (value === 'month') next.set('aba', 'mes');
+    else next.delete('aba');
+    setParams(next, { replace: true, preventScrollReset: true });
+  }
+
+  function goTo(date) {
+    const start = reviewRange(period, date).start;
+    if (start <= latest) (isWeek ? setWeekStart : setMonthStart)(start);
+  }
 
   const currentQuery = useQuery({
     queryKey: ['weeklyReviewCurrent', weekStart],
+    enabled: isWeek,
     queryFn: () => praxisApi.weeklyReviews.current(weekStart),
   });
 
@@ -91,15 +103,17 @@ export default function WeeklyReview() {
 
   const autoQuery = useQuery({
     queryKey: ['weeklyInsights', weekStart],
+    enabled: isWeek,
     queryFn: () => praxisApi.insights.weekly(weekStart),
   });
   const { data: auto } = autoQuery;
   const autoRead = buildSectionRead([autoQuery]);
 
-  const { data: me } = useQuery({ queryKey: ['me'], queryFn: () => praxisApi.user.getSettings() });
+  const { data: me } = useQuery({ queryKey: ['me'], queryFn: () => praxisApi.user.getSettings(), enabled: isWeek });
 
   const historyQuery = useQuery({
     queryKey: ['weeklyReviewHistory'],
+    enabled: isWeek,
     queryFn: () => praxisApi.weeklyReviews.list(8),
   });
   const { data: history = [] } = historyQuery;
@@ -162,7 +176,7 @@ export default function WeeklyReview() {
 
   const createWeekTasksMutation = useMutation({
     mutationFn: async () => {
-      const suggested = auto?.suggested_priorities || [];
+      const suggested = (auto?.suggested_priorities || []).map(insightText);
       const titles = pickWeeklyTaskTitles({
         suggestedPriorities: suggested,
         nextWeekFocus: form.next_week_focus,
@@ -196,10 +210,10 @@ export default function WeeklyReview() {
     setReflectionOpen(true);
     setForm((f) => ({
       ...f,
-      highlights: f.highlights.trim() ? f.highlights : auto.drafts.highlights || f.highlights,
-      blockers: f.blockers.trim() ? f.blockers : auto.drafts.blockers || f.blockers,
-      learnings: f.learnings.trim() ? f.learnings : auto.drafts.learnings || f.learnings,
-      next_week_focus: f.next_week_focus.trim() ? f.next_week_focus : auto.drafts.next_week_focus || f.next_week_focus,
+      highlights: f.highlights.trim() ? f.highlights : insightText(auto.drafts.highlights) || f.highlights,
+      blockers: f.blockers.trim() ? f.blockers : insightText(auto.drafts.blockers) || f.blockers,
+      learnings: f.learnings.trim() ? f.learnings : insightText(auto.drafts.learnings) || f.learnings,
+      next_week_focus: f.next_week_focus.trim() ? f.next_week_focus : insightText(auto.drafts.next_week_focus) || f.next_week_focus,
     }));
     toast.success('Rascunho automático aplicado nos campos vazios');
   };
@@ -209,33 +223,44 @@ export default function WeeklyReview() {
     requestAnimationFrame(() => document.getElementById('review-next-focus')?.focus());
   };
 
-  const goPrev = () => setWeekDate((d) => mondayOf(addDays(d, -7)));
-  const goNext = () => setWeekDate((d) => mondayOf(addDays(d, 7)));
-  const isCurrentWeek = format(mondayOf(), 'yyyy-MM-dd') === weekStart;
-
-  const range = `${format(weekDate, 'dd MMM', { locale: ptBR })} – ${format(addDays(weekDate, 6), 'dd MMM yyyy', { locale: ptBR })}`;
+  const range = `${format(weekDate, 'dd MMM', { locale: ptBR })} a ${format(addDays(weekDate, 6), 'dd MMM yyyy', { locale: ptBR })}`;
+  const monthName = format(new Date(monthStart + 'T12:00:00'), "MMMM 'de' yyyy", { locale: ptBR });
+  const periodLabel = isWeek ? range : monthName.charAt(0).toUpperCase() + monthName.slice(1);
 
   const v = auto?.victories;
-  const priorities = auto?.suggested_priorities || [];
+  const sessionUnit = v?.focus_sessions === 1 ? 'sessão' : 'sessões';
+  const priorities = (auto?.suggested_priorities || []).map(insightText);
 
   return (
     <div className="praxis-page max-w-5xl">
       <PageHero
-        kicker="Semana"
-        kickerIcon={Sparkles}
-        title="Revisão semanal"
-        description="Confira o que aconteceu e escolha o foco da próxima semana."
-        action={(
+        title={isWeek ? 'Revisão semanal' : 'Revisão mensal'}
+        action={<PillTabs label="Período da revisão" items={PERIODS} value={period} onChange={changePeriod}
+          tabId={tabId} panelId="revisao-periodo" />}
+      >
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border pt-3">
+          <p className="text-sm font-medium tabular-nums" aria-live="polite">{periodLabel}</p>
           <div className="flex items-center gap-1">
-            <Button variant="outline" size="icon" onClick={goPrev} aria-label="Semana anterior"><ChevronLeft className="h-4 w-4" /></Button>
-            <Button variant="outline" size="sm" onClick={() => setWeekDate(mondayOf())} disabled={isCurrentWeek}>
-              Esta semana
+            <Button variant="ghost" size="icon" className="praxis-touch-target rounded-full"
+              onClick={() => goTo(fortalezaAddDays(selected.start, -1))} aria-label={isWeek ? 'Semana anterior' : 'Mês anterior'}>
+              <ChevronLeft className="size-4" />
             </Button>
-            <Button variant="outline" size="icon" onClick={goNext} aria-label="Próxima semana"><ChevronRight className="h-4 w-4" /></Button>
+            <Button variant="outline" size="sm" className="praxis-touch-target rounded-full" disabled={selected.start >= latest}
+              onClick={() => goTo(today)}>{isWeek ? 'Esta semana' : 'Este mês'}</Button>
+            <Button variant="ghost" size="icon" className="praxis-touch-target rounded-full" disabled={selected.start >= latest}
+              onClick={() => goTo(fortalezaAddDays(selected.end, 1))} aria-label={isWeek ? 'Próxima semana' : 'Próximo mês'}>
+              <ChevronRight className="size-4" />
+            </Button>
           </div>
-        )}
-      />
+        </div>
+      </PageHero>
 
+      <section id="revisao-periodo" role="tabpanel" aria-labelledby={tabId(period)} className="space-y-6">
+        <ReviewBlocks period={period} date={selected.start} previous={reviewRange(period, fortalezaAddDays(selected.start, -1))}
+          action={isWeek && canReadReflection ? (
+            <Button variant="ghost" size="sm" className="praxis-touch-target rounded-full" onClick={openReflection}>Ir para a reflexão</Button>
+          ) : undefined} />
+      {isWeek && <>
       {/* Desktop: resumo, prioridades e reflexão na coluna larga; andamento e histórico no trilho. */}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="min-w-0 space-y-6">
@@ -257,13 +282,14 @@ export default function WeeklyReview() {
             {auto && (
             <>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl bg-black/15 px-4 py-3.5 sm:grid-cols-4">
-                <WeekNumber label="Tarefas feitas" value={v?.tasks_completed_count ?? 0} />
+                <WeekNumber label="Tarefas feitas" value={v?.tasks_completed_count || (auto.days?.some(day => day.tasks_total > 0) ? 0 : 'Sem registro')} />
                 <WeekNumber
                   label="Hábitos"
-                  value={`${v?.habits_done ?? 0}/${v?.habits_target ?? 0}`}
+                  value={v?.habits_target ? `${v.habits_done}/${v.habits_target}` : 'Sem previsão'}
                   detail={v?.habits_completion_pct != null ? `${v.habits_completion_pct}%` : null}
                 />
-                <WeekNumber label="Foco" value={v?.focus_minutes ?? 0} detail="min" />
+                <WeekNumber label="Foco" value={v?.focus_minutes || v?.focus_sessions || 'Sem registro'}
+                  detail={v?.focus_sessions ? (v.focus_minutes ? 'min' : sessionUnit) : null} />
                 <WeekNumber label="Ideias viraram tarefa" value={v?.ideas_promoted ?? 0} />
               </dl>
 
@@ -277,10 +303,10 @@ export default function WeeklyReview() {
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <InsightBlock title="Padrões">
-                  <p className="text-muted-foreground leading-relaxed">{auto.patterns?.summary}</p>
+                  <p className="text-muted-foreground leading-relaxed">{insightText(auto.patterns?.summary)}</p>
                 </InsightBlock>
                 <InsightBlock title="Gargalos">
-                  <p className="text-muted-foreground leading-relaxed">{auto.bottlenecks?.summary}</p>
+                  <p className="text-muted-foreground leading-relaxed">{insightText(auto.bottlenecks?.summary)}</p>
                 </InsightBlock>
                 <InsightBlock title="Ideias na semana" className="sm:col-span-2">
                   <p className="text-muted-foreground">
@@ -442,7 +468,7 @@ export default function WeeklyReview() {
                               transition={reduceMotion ? { duration: 0 } : tweenFast}
                             />
                           ) : null}
-                          <span className="relative block text-lg leading-none" aria-hidden>{opt.emoji}</span>
+                          <span className="relative block text-lg leading-none" aria-hidden>{opt.value}</span>
                           <span className="relative mt-1.5 block text-[11px] font-medium">{opt.label}</span>
                         </button>
                       );
@@ -557,13 +583,14 @@ export default function WeeklyReview() {
                 <button
                   key={r.id}
                   type="button"
-                  onClick={() => setWeekDate(mondayOf(start))}
+                  disabled={r.week_start > today}
+                  onClick={() => goTo(r.week_start)}
                   className="flex w-full items-center justify-between rounded-md bg-secondary/40 p-2.5 text-left hover:bg-secondary"
                 >
                   <span className="text-sm">
                     {format(start, 'dd MMM', { locale: ptBR })} – {format(addDays(start, 6), 'dd MMM yyyy', { locale: ptBR })}
                   </span>
-                  <span className="text-base">{opt?.emoji || '📝'}</span>
+                  <span className="text-base">{opt ? opt.label + ' · ' + opt.value + '/5' : 'Sem nota'}</span>
                 </button>
               );
             })}
@@ -573,6 +600,8 @@ export default function WeeklyReview() {
       </SectionRead>
       </aside>
       </div>
+      </>}
+      </section>
     </div>
   );
 }

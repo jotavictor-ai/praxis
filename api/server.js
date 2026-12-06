@@ -37,7 +37,7 @@ import { createPushRouter } from './routes/push.js';
 import { createGamificationRouter } from './routes/gamification.js';
 import { createSearchRouter } from './routes/search.js';
 import { createInsightsRouter, registerPraxiaRoutes } from './routes/insights.js';
-import { createWeeklyReviewsRouter } from './routes/weeklyReviews.js';
+import { createReviewSummaryRouter, createWeeklyReviewsRouter } from './routes/weeklyReviews.js';
 import { registerParseVoiceRoutes } from './routes/parseVoice.js';
 import { registerOpsRoutes, createCategoriesRouter } from './routes/ops.js';
 import { registerCaptureRoutes } from './routes/captures.js';
@@ -344,6 +344,7 @@ app.use('/api/insights', createInsightsRouter({ insights: insightsService, getLo
 registerPraxiaRoutes(app, { insights: insightsService, getLocalDateString, openaiApiKey: OPENAI_API_KEY });
 app.use('/api/gamification', createGamificationRouter({ gamification }));
 app.use('/api/weekly-reviews', createWeeklyReviewsRouter({ weeklyReviews }));
+app.use('/api/review', createReviewSummaryRouter({ storage: storageRuntime.storage }));
 
 const HOST = process.env.HOST || '127.0.0.1';
 

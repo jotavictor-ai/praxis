@@ -224,7 +224,8 @@ test.describe('semana de Fortaleza em aparelho a UTC', () => {
     expect(new URL((await pedido).url()).searchParams.get('date')).toBe('2026-11-09');
     const atual = page.getByRole('button', { name: 'Esta semana' });
     await expect(atual).toBeDisabled();
-    await page.getByRole('button', { name: 'Próxima semana' }).click();
+    await expect(page.getByRole('button', { name: 'Próxima semana' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Semana anterior' }).click();
     await expect(atual).toBeEnabled();
     await atual.click();
     await expect(atual).toBeDisabled();
@@ -239,7 +240,7 @@ test('um rascunho de reflexão não pode ser enviado pela semana errada', async 
   const campo = page.getByLabel('O que foi bem?');
   await campo.fill('Entrega da semana anterior.');
   const mudou = page.waitForResponse(res => res.url().includes('/api/weekly-reviews/current?'));
-  await page.getByRole('button', { name: 'Próxima semana' }).click();
+  await page.getByRole('button', { name: 'Semana anterior' }).click();
   await mudou;
   await expect(campo).toHaveValue('', { timeout: 2000 });
 });

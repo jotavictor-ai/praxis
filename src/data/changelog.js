@@ -8,6 +8,15 @@
  */
 export const changelog = [
   {
+    id: '2026-12-revisao-do-periodo',
+    date: '2026-12-06',
+    title: 'Sua semana e seu mês em revisão',
+    items: [
+      'Em Revisar, escolha Semana ou Mês para comparar sua rotina e seu trabalho com o período anterior.',
+      'Abra cada área para ver de onde vêm os números. Sua reflexão continua na aba Semana.',
+    ],
+  },
+  {
     id: '2026-12-praxis-conteudo',
     date: '2026-12-06',
     title: 'Um quadro para acompanhar suas peças de conteúdo',
