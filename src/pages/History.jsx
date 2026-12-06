@@ -9,12 +9,12 @@ import { SectionRead } from '@/components/shared/SectionRead';
 import { buildSectionRead } from '@/lib/readState';
 import PillTabs from '@/components/layout/PillTabs';
 import { format, subDays } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
 import { Timer, Flame, Smile, Zap } from 'lucide-react';
 import { PageHero, StatGrid, StatTile } from '@/components/layout/PraxisPage';
 import YearHeatmap from '@/components/dashboard/YearHeatmap';
 import { HistorySkeleton } from '@/components/layout/PageSkeletons';
+import { buildHistorySeries } from '@/lib/historyByDate';
 import CorrelationWidget from '@/components/dashboard/CorrelationWidget';
 import UpcomingPosts from '@/components/dashboard/UpcomingPosts';
 import WeeklyProgress from '@/components/dashboard/WeeklyProgress';
@@ -44,25 +44,8 @@ export default function History() {
     return format(d, 'yyyy-MM-dd');
   });
 
-  const wellnessData = dateRange.map(date => {
-    const check = wellnessChecks.find(w => w.date === date);
-    return {
-      date: format(new Date(date + 'T12:00:00'), 'dd/MM', { locale: ptBR }),
-      mood: check?.mood || null,
-      sleep: check?.sleep_quality || null,
-      productivity: check?.productivity || null,
-    };
-  });
-
-  const habitData = dateRange.map(date => {
-    const logsForDay = habitLogs.filter(l => l.date === date && l.completed);
-    const rate = habits.length > 0 ? Math.round((logsForDay.length / habits.length) * 100) : 0;
-    return { date: format(new Date(date + 'T12:00:00'), 'dd/MM', { locale: ptBR }), rate };
-  });
-
-  const focusData = dateRange.map(date => {
-    const seconds = focusDays.find(day => day.date === date)?.total_seconds || 0;
-    return { date: format(new Date(date + 'T12:00:00'), 'dd/MM', { locale: ptBR }), minutes: Math.round(seconds / 60) };
+  const { wellnessData, habitData, focusData, totalCompletedHabits } = buildHistorySeries({
+    dateRange, wellnessChecks, habitLogs, habits, focusDays,
   });
 
   const totalFocusMinutes = focusDays.reduce((sum, day) => sum + day.total_seconds, 0) / 60;
@@ -99,7 +82,7 @@ export default function History() {
         <StatTile
           icon={Flame}
           label="Hábitos concluídos"
-          value={habitLogsQuery.data ? String(habitLogs.filter((l) => l.completed).length) : '…'}
+          value={habitLogsQuery.data ? String(totalCompletedHabits) : '…'}
           valueClassName="tabular-nums"
         />
       </StatGrid>
