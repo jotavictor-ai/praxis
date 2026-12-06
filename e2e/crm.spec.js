@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './crm-local.js';
 import { latestRelease } from '../src/data/changelog.js';
 import { localDay, monthWindow } from '../src/lib/apiShared/crmFreshness.js';
 

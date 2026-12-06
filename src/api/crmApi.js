@@ -3,7 +3,12 @@ export function crmApiModule(request) {
   const base = '/api/crm';
   const write = (method,path,data) => request(base+path,{method,body:JSON.stringify(data)});
   const account = id => '/accounts/'+enc(id);
+  const campaign = id => '/campaigns/'+enc(id);
   return {crm:{
+    campaigns:() => request(base+'/campaigns'), campaign:id => request(base+campaign(id)),
+    createCampaign:data => write('POST','/campaigns',data), editCampaign:(id,data) => write('PATCH',campaign(id),data),
+    previewCampaign:data => write('POST','/campaigns/preview',data),
+    campaignAction:(id,action,data) => write('POST',campaign(id)+'/'+action,data),
     accounts(filters = {}) {
       const query = new URLSearchParams(Object.entries(filters).filter(([,v]) => v !== '' && v != null));
       return request(base+'/accounts'+(query.size ? '?'+query : ''));

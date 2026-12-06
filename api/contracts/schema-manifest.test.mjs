@@ -1,16 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { CRM_TABLES } from '../lib/crmSchema.js';
+import { CRM_TABLES, DISPATCH_TABLES } from '../lib/crmSchema.js';
 import { BUSINESS_TABLES } from '../storage/sqlite/businessTables.js';
 import { BUSINESS_MONEY_TABLES } from '../storage/sqlite/businessMoneyTables.js';
 const manifest=()=>JSON.parse(fs.readFileSync(new URL('../../docs/migration/schema-manifest.json',import.meta.url),'utf8'));
 test('all captured tables, three lazy tables and the Mission Control tables have explicit destination',()=>{
  const rows=manifest().tables;
- assert.equal(rows.length,77);assert.equal(new Set(rows.map(r=>r.table)).size,77);
+ assert.equal(rows.length,81);assert.equal(new Set(rows.map(r=>r.table)).size,81);
  assert.equal(rows.filter(r=>r.presentAtCapture).length,56);
  assert.deepEqual(rows.filter(r=>r.optionalLazy).map(r=>r.table).sort(),['alfred_payment_receipts','finance_obligation_confirmations','finance_obligation_requests']);
- assert.deepEqual(rows.filter(r=>!r.presentAtCapture&&!r.optionalLazy).map(r=>r.table).sort(),['biz_clients','biz_cost_allocations','biz_costs','biz_deals','biz_events','biz_receivables','crm_accounts','crm_contacts','crm_events','crm_goals','crm_imports','crm_purchases','ops_monitor_links','ops_monitors','ops_readings','push_deliveries','push_preferences','push_subscriptions']);
+ assert.deepEqual(rows.filter(r=>!r.presentAtCapture&&!r.optionalLazy).map(r=>r.table).sort(),['biz_clients','biz_cost_allocations','biz_costs','biz_deals','biz_events','biz_receivables','crm_accounts','crm_campaign_items','crm_campaigns','crm_contacts','crm_events','crm_goals','crm_imports','crm_inbound','crm_purchases','crm_send_days','ops_monitor_links','ops_monitors','ops_readings','push_deliveries','push_preferences','push_subscriptions']);
  for(const r of rows){assert.ok(r.target);assert.ok(r.columns.length);assert.ok(r.cutoverPolicy);}
 });
 test('as três tabelas de push preservam colunas, padrões e unicidade no manifesto', async () => {
@@ -94,8 +94,8 @@ test('o histórico de decisões entra na tarefa existente e sobrevive a uma segu
   } finally { db.close(); }
 });
 
-test('as seis tabelas do CRM preservam colunas, centavos, índices únicos e destino', () => {
-  for (const [name,def] of Object.entries(CRM_TABLES)) {
+test('as dez tabelas do CRM preservam colunas, centavos, índices únicos e destino', () => {
+  for (const [name,def] of Object.entries({...CRM_TABLES,...DISPATCH_TABLES})) {
     const row = manifest().tables.find(t => t.table === def.table);
     assert.equal(row.group,'crm');
     assert.equal(row.target,'users/{uid}/'+name+'/{stableId}');

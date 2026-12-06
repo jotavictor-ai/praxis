@@ -8,6 +8,16 @@
  */
 export const changelog = [
   {
+    id: '2026-12-praxis-crm-disparos',
+    date: '2026-12-06',
+    title: 'Campanhas do CRM em simulação',
+    items: [
+      'Em Disparos, escolha o público e confira o texto de cada conta antes de colocar a campanha na fila.',
+      'A fila simula o ritmo e o limite de 200 por dia. Nenhuma mensagem sai pelo WhatsApp.',
+      'A ficha reúne os disparos simulados e as respostas registradas.',
+    ],
+  },
+  {
     id: '2026-12-praxis-crm',
     date: '2026-12-06',
     title: 'A carteira de clientes chegou à Praxis',

@@ -1,39 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
-import express from 'express';
-import { createApiAuthMiddleware, initAuthSchema, createSession } from './praxisAuth.js';
-import { createTestDb, startTestServer } from './test-support/helpers.mjs';
-import { crmImporter } from './services/crm/import.js';
 import { crmFixture } from './test-support/crmFixture.mjs';
-import { createCrmRouter, crmImportParser, crmBodyError } from './routes/crm.js';
+import { crmImporter } from './services/crm/import.js';
+import { crmHttp as http } from './test-support/crmHttp.mjs';
 
-async function http(kind,t) {
-  const f = crmFixture(kind), auth = createTestDb(), key = randomUUID();
-  initAuthSchema(auth);
-  const cookie = (name,legacy) => {
-    auth.prepare('INSERT INTO praxis_users(id,username,password_hash,legacy_owner) VALUES(?,?,?,?)').run(name,name,'teste',legacy);
-    let value; createSession(auth,name,{setHeader:(_k,v) => { value = v.split(';')[0]; }},{secureCookie:false});
-    return {cookie:value};
-  };
-  const session = cookie('titular',1), other = cookie('visita',0);
-  const agent = actor => ({authorization:'Bearer '+key,...(actor ? {'x-praxis-actor':actor} : {})});
-  const app = express();
-  app.use('/api/crm/import',crmImportParser,crmBodyError);
-  app.use(express.json());
-  app.use(createApiAuthMiddleware({db:auth,apiKey:key,runAs:f.as}));
-  app.use('/api/crm',createCrmRouter({storage:f.storage,now:() => new Date('2026-12-10T12:00:00Z')}));
-  const server = await startTestServer(app);
-  t.after(async () => { await server.close(); auth.close(); await f.close(); });
-  async function call(method,path,body,headers = session,expected = 200) {
-    const res = await fetch(server.base+'/api/crm'+path,{method,headers:{'content-type':'application/json',...headers},
-      body:body === undefined ? undefined : JSON.stringify(body)});
-    const json = await res.json();
-    assert.equal(res.status,expected,method+' '+path+' '+JSON.stringify(json));
-    return json;
-  }
-  return {...f,call,session,other,agent};
-}
 const companies = ['origem-a','origem-b'].map((id,i) => ({id,trade_name:'Conta fictícia '+i,city:'Cidade inicial',na_carteira:true}));
 const synthetic = {
   empresas:companies,

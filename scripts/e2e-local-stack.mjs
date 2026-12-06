@@ -38,6 +38,10 @@ if (!fs.existsSync(path.join(dist, 'index.html'))) {
 
 const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'praxis-e2e-'));
 const apiDir = path.join(sandbox, 'api');
+const testDispatch = command.some(arg => arg.endsWith('crm-disparos.spec.js'));
+const clockFile = path.join(sandbox, 'hora-disparos');
+const testTime = '2026-12-05T20:59:59.500Z';
+if (testDispatch) fs.writeFileSync(clockFile,testTime);
 fs.cpSync(path.join(root, 'api'), apiDir, {
   recursive: true,
   filter: (src) => {
@@ -55,6 +59,10 @@ const api = spawn(process.env.PRAXIS_API_NODE || process.execPath, ['server.js']
     ...process.env,
     ...disposableVapidEnv(),
     PRAXIS_ENV_ONLY: '1',
+    PRAXIS_CRM_SEND_MODE: 'simulado',
+    PRAXIS_CRM_UAZAPI_URL: '',
+    PRAXIS_CRM_UAZAPI_TOKEN: '',
+    ...(testDispatch ? {NODE_ENV:'test',PRAXIS_TEST_NOW:testTime,PRAXIS_TEST_CLOCK_FILE:clockFile,PRAXIS_TEST_RANDOM:'0.5'} : {}),
     PORT: String(apiPort),
     HOST: '127.0.0.1',
     PRAXIS_WEB_AUTH: '1',
@@ -188,6 +196,7 @@ web.listen(webPort, '127.0.0.1', async () => {
       PRAXIS_E2E_USER2: secondUser,
       PRAXIS_E2E_PASSWORD2: secondPassword,
       PRAXIS_E2E_LOCAL_STACK: '1',
+      ...(testDispatch ? {PRAXIS_TEST_CLOCK_FILE:clockFile} : {}),
     },
   });
   child.on('exit', (code) => stopStack(code ?? 1));

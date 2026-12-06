@@ -44,7 +44,7 @@ function cached(reader, writer, inTransaction) {
   };
 }
 
-function makeDomain(name, def) {
+export function makeCrmDomain(name, def) {
   const methods = {
     get: ['read', id => [recordId(id)]],
     list: ['read', (query = {}) => [businessQuery(def, query)]],
@@ -93,4 +93,4 @@ function makeDomain(name, def) {
   };
 }
 
-export const DOMAINS = Object.entries(CRM_TABLES).map(([name, def]) => makeDomain(name, def));
+export const DOMAINS = Object.entries(CRM_TABLES).map(([name, def]) => makeCrmDomain(name, def));

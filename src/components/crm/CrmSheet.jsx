@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { stamp } from '@/lib/crmCampaignView';
 import { Link } from 'react-router-dom';
 import { ExternalLink, Pencil, Plus } from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
@@ -46,6 +47,7 @@ export default function CrmSheet({id,close,edit}) {
   const q = useQuery({queryKey:['crm','account',id],queryFn:() => praxisApi.crm.account(id),enabled:Boolean(id)});
   const a = q.data, qc = useQueryClient();
   const done = useMutation({mutationFn:() => praxisApi.crm.done(id,{revision:a.revision}),onSuccess:() => qc.invalidateQueries({queryKey:['crm']})});
+  const dispatches = a?.dispatches ?? [], responses = a?.responses ?? [];
   const open = (type,contact) => edit({type,account:a,contact});
   const support = a ? [['Apoio',a.support_name],['Status do apoio',a.support_status],['Comprador',a.buyer_name],['Situação Opella',a.opella_status],['Cautela',a.caution_note]] : [];
   return <Sheet open={Boolean(id)} onOpenChange={v => { if (!v) close(); }}>
@@ -67,6 +69,16 @@ export default function CrmSheet({id,close,edit}) {
               {!c.blocked && <a className="inline-flex min-h-11 items-center gap-1 text-primary" href={'https://wa.me/'+c.phone.slice(1)} target="_blank" rel="noreferrer">WhatsApp <ExternalLink className="size-3"/></a>}
               <SmallButton onClick={() => open('contato',c)}>Editar contato</SmallButton></div></div>)
             : <p className="text-sm text-muted-foreground">Nenhum contato cadastrado.</p>}</Section>
+        <Section title="Disparos e respostas">
+          {dispatches.length + responses.length > 0 ? <ol className="divide-y divide-border">
+            {[...dispatches.map(i => ({id:i.id,at:i.sent_at,label:i.status === 'simulado' ? 'Disparo simulado' : 'Disparo enviado',text:i.rendered_text})),
+              ...responses.map(i => ({id:i.id,at:i.received_at,label:i.outcome === 'parar' ? 'Pedido para parar' : 'Resposta recebida',text:i.text}))]
+              .sort((x,y) => y.at.localeCompare(x.at)).map(i => <li key={i.id} className="space-y-1 py-2">
+                <div className="flex flex-wrap items-baseline justify-between gap-2"><strong className="text-sm">{i.label}</strong>
+                  <time dateTime={i.at} className="text-xs text-muted-foreground">{stamp(i.at)}</time></div>
+                <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{i.text}</p></li>)}
+          </ol> : <p className="text-sm text-muted-foreground">Esta conta ainda não tem disparos ou respostas.</p>}
+        </Section>
         <History key={a.id} account={a}/>
         <Section title="Etiquetas" action={<SmallButton onClick={() => open('etiquetas')}>Editar etiquetas</SmallButton>}><div className="flex flex-wrap gap-2">
           {a.tags.length ? a.tags.map(tag => <span key={tag} className="rounded-full bg-muted px-3 py-1 text-sm">{tag}</span>) : <span className="text-sm text-muted-foreground">Sem etiquetas.</span>}</div></Section>

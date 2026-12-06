@@ -6,6 +6,8 @@ import { authorize } from '../services/business/permissions.js';
 import { BusinessError, invalid } from '../services/business/rules.js';
 import { crmReads } from '../services/crm/read.js';
 import { crmWrites } from '../services/crm/write.js';
+import { createCampaignService } from '../services/crm/campaigns.js';
+import { crmInbound } from '../services/crm/inbound.js';
 import { crmImporter } from '../services/crm/import.js';
 
 // O script envia os bytes do arquivo e o modo na query. O JSON direto também aceita dry_run no corpo.
@@ -16,13 +18,11 @@ export function crmBodyError(err,_req,res,_next) {
   return res.status(err.status || 400).json({error:'invalid_import',message:err.status === 413 ? 'O arquivo excede 2 MB.' : 'Confira o formato do arquivo JSON.'});
 }
 
-export function createCrmRouter({storage,now = () => new Date()}) {
+export function createCrmRouter({storage,now = () => new Date(),channel,onQueueChange = () => {}}) {
   const router = Router(), reads = crmReads(storage,now), writes = crmWrites(storage,now), importFile = crmImporter(storage,now);
+  const campaigns = createCampaignService({storage,now,channel}), inbound = crmInbound(storage,now);
   router.use((req,res,next) => {
     if (!req.praxisAuth) return res.status(401).json({error:'auth_required',message:'Entre na Praxis para abrir o CRM.'});
-    if (['GET','HEAD','OPTIONS'].includes(req.method)) return next();
-    req.crmActor = resolveActor(req);
-    if (!req.crmActor) return res.status(400).json({error:'ACTOR_REQUIRED',message:'Informe o agente em X-Praxis-Actor.'});
     next();
   });
   const send = (run,status = 200) => asyncRoute(async (req,res) => {
@@ -30,6 +30,24 @@ export function createCrmRouter({storage,now = () => new Date()}) {
     if (result === null) return res.status(404).json({error:'not_found',message:'Conta não encontrada.'});
     return res.status(status).json(result);
   });
+  router.post('/inbound',send(req => {
+    if (req.praxisAuth.type !== 'api_key' || !req.get('authorization')?.startsWith('Bearer ') || req.get('x-praxis-actor') !== 'whatsapp-control') {
+      throw new BusinessError(403,'inbound_forbidden','O retorno exige a chave de API e o ator whatsapp-control.');
+    }
+    return inbound(req.body);
+  }));
+  router.use((req,res,next) => {
+    if (['GET','HEAD','OPTIONS'].includes(req.method)) return next();
+    req.crmActor = resolveActor(req);
+    if (!req.crmActor) return res.status(400).json({error:'ACTOR_REQUIRED',message:'Informe o agente em X-Praxis-Actor.'});
+    next();
+  });
+  router.get('/campaigns',send(() => campaigns.list()));
+  router.get('/campaigns/:id',send(async req => {
+    const result = await campaigns.get(req.params.id);
+    if (!result) throw new BusinessError(404,'not_found','Campanha não encontrada.');
+    return result;
+  }));
   router.get('/counts',send(() => reads.counts()));
   router.get('/accounts',send(req => reads.accounts(req.query)));
   router.get('/accounts/:id',send(req => reads.get(req.params.id)));
@@ -43,6 +61,16 @@ export function createCrmRouter({storage,now = () => new Date()}) {
     return importFile(req.body,mode === undefined ? undefined : mode === 'true',req.crmFileHash);
   }));
   router.use((req,_res,next) => { authorize(req.crmActor,'crm.write'); next(); });
+  router.post('/campaigns',send(req => campaigns.create(req.body,req.crmActor),201));
+  router.patch('/campaigns/:id',send(req => campaigns.edit(req.params.id,req.body)));
+  router.post('/campaigns/preview',send(req => campaigns.preview(req.body)));
+  for (const action of ['enqueue','pause','resume','cancel']) {
+    router.post('/campaigns/:id/'+action,send(async req => {
+      const result = action === 'enqueue' ? await campaigns.enqueue(req.params.id,req.body) : await campaigns.control(req.params.id,action);
+      onQueueChange();
+      return result;
+    }));
+  }
   router.post('/accounts',send(req => writes.create(req.body,req.crmActor),201));
   const account = method => send(req => writes[method](req.params.id,req.body ?? {},req.crmActor));
   router.patch('/accounts/:id',account('patch'));

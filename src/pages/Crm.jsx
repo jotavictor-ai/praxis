@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Radar as RadarIcon, Target, UserPlus, UsersRound } from 'lucide-react';
+import { ListChecks, Radar as RadarIcon, Target, UserPlus, UsersRound } from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
 import { Button } from '@/components/ui/button';
 import { PageHero, StatTile } from '@/components/layout/PraxisPage';
@@ -9,10 +9,11 @@ import PillTabs from '@/components/layout/PillTabs';
 import { Read, missingMonthNames, money, percent } from '@/components/crm/CrmBits';
 import { ClientList, Radar } from '@/components/crm/CrmLists';
 import CrmGoals from '@/components/crm/CrmGoals';
+import CrmCampaigns from '@/components/crm/CrmCampaigns';
 import CrmSheet from '@/components/crm/CrmSheet';
 import CrmDialog from '@/components/crm/CrmDialog';
 
-const tabs = [{id:'clientes',label:'Clientes',icon:UsersRound},{id:'radar',label:'Radar',icon:RadarIcon},{id:'metas',label:'Metas',icon:Target}];
+const tabs = [{id:'clientes',label:'Clientes',icon:UsersRound},{id:'radar',label:'Radar',icon:RadarIcon},{id:'metas',label:'Metas',icon:Target},{id:'disparos',label:'Disparos',icon:ListChecks}];
 const tabId = id => 'aba-crm-'+id;
 function Summary({query:q}) {
   const s = q.data;
@@ -39,17 +40,18 @@ export default function Crm() {
       return next;
     });
   }
-  const open = value => navigate({conta:value}), go = value => navigate({aba:value,conta:null});
+  const open = value => navigate({conta:value}), go = value => navigate({aba:value,conta:null,campanha:null});
   const newLead = () => setDialog({type:'novo'});
   return <div className="praxis-page space-y-6">
-    <PageHero title="CRM" description="Sua carteira e seus leads, com quem esfriou e o que fazer hoje." action={
+    <PageHero title="CRM" description={tab === 'disparos' ? 'Prepare mensagens para sua carteira e acompanhe a fila.' : 'Sua carteira e seus leads, com quem esfriou e o que fazer hoje.'} action={tab !== 'disparos' &&
       <Button onClick={newLead} className="praxis-touch-target min-h-11 rounded-full px-4"><UserPlus aria-hidden/>Novo lead</Button>
-    }><Summary query={summary}/></PageHero>
+    }>{tab !== 'disparos' && <Summary query={summary}/>}</PageHero>
     <PillTabs label="Abas do CRM" items={tabs} value={tab} onChange={go} tabId={tabId} panelId="crm-painel"/>
     <section role="tabpanel" id="crm-painel" aria-labelledby={tabId(tab)}>
       {tab === 'clientes' && <ClientList open={open} newLead={newLead} summary={summary}/>}
       {tab === 'radar' && <Radar open={open} mark={account => setDialog({type:'acao',account})} goClients={() => go('clientes')}/>}
       {tab === 'metas' && <CrmGoals/>}
+      {tab === 'disparos' && <CrmCampaigns id={params.get('campanha')} select={value => navigate({campanha:value,conta:null})} openAccount={open}/>}
     </section>
     {id && <CrmSheet key={id} id={id} close={() => open(null)} edit={setDialog}/>}
     {dialog && <CrmDialog dialog={dialog} onClose={() => setDialog(null)} onCreated={open}/>}

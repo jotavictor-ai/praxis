@@ -1,6 +1,6 @@
 # CRM da Praxis
 
-Em **CRM**, João acompanha as farmácias da carteira e os leads. Clientes permite buscar nome, cidade ou CNPJ e filtrar por frescor, etiqueta e próxima ação. Radar ordena os retornos comerciais. Metas acompanha o setor e a positivação. Uma conta abre por `/crm?conta=<id>`. As abas usam `?aba=clientes|radar|metas`.
+Em **CRM**, João acompanha as farmácias da carteira e os leads. Clientes permite buscar nome, cidade ou CNPJ e filtrar por frescor, etiqueta e próxima ação. Radar ordena os retornos comerciais. Metas acompanha o setor e a positivação. Uma conta abre por `/crm?conta=<id>`. As abas usam `?aba=clientes|radar|metas|disparos`.
 
 ## Modelo
 
@@ -62,6 +62,54 @@ O script envia os bytes do arquivo e pede um plano independente antes de cada ap
 
 Cada bloco grava dados e cursor juntos. Após interrupção, o mesmo arquivo retoma o trecho pendente. As contagens da resposta refletem o trabalho dessa chamada. O recibo guarda o total da carga. O script compara antes e depois em cada tabela, usando `depois = antes + criados` na aplicação e igualdade na simulação. Divergência de contagens encerra com código 1.
 
-## Próxima frente
+## Disparos
 
-Disparos, fila, envio de mensagens e recebimento pelo WhatsApp ficam para a N4. A ficha abre telefone e WhatsApp por links do dispositivo. O bloqueio da origem fica visível na ficha e suprime o atalho de WhatsApp.
+Em **CRM › Disparos**, dê um nome à campanha, combine os filtros e escreva a mensagem. A prévia mostra o texto de cada conta, quem ficou de fora e a previsão de término. Enfileirar congela esses textos e destinos. **Nesta fase tudo roda em simulação.** O resultado aparece na ficha da conta. Os links de telefone e WhatsApp que já existiam na ficha continuam sendo ações manuais do dispositivo.
+
+### Público e mensagem
+
+- Os filtros se combinam por E. `carteira` seleciona a carteira atual. `nao_positivou` seleciona contas da carteira sem faturado positivo no mês. Se a base ainda não recebeu o faturado do mês, a prévia avisa e aguarda os dados. `esfriou` usa o mesmo estado de frescor da ficha. `etiqueta:<valor>` usa a etiqueta normalizada.
+- Cada conta recebe um item. O contato principal tem preferência. Na falta de um principal disponível, entra o primeiro contato válido e desbloqueado na ordem de identificador. A prévia distingue falta de contato, bloqueio, telefone inválido e conta com item pendente ou em andamento em outra fila, inclusive pausada.
+- `{nome}` usa o primeiro nome do contato, com o nome da loja como alternativa. `{loja}` usa o nome da conta. Texto vazio, chaves incompletas, variável desconhecida e mensagem renderizada acima de 1000 caracteres precisam de correção.
+- A fila confere novamente o contato antes de reservar o item. Se o telefone mudou, foi removido ou foi bloqueado desde a prévia, o item fica pulado.
+
+### Fila e histórico
+
+A campanha percorre `rascunho → na_fila → rodando → concluida`. Pode ficar `pausada` e retomar. Cancelar marca `cancelada`, pula os itens pendentes e preserva o histórico. Uma tentativa já reservada pode terminar. Os itens passam de `pendente` para `enviando`, depois para `simulado`, `enviado`, `falhou` ou `pulado`. A tela informa contagens, próximo envio, motivo da espera e consumo do dia.
+
+Há uma campanha rodando por dono. O canal de trabalho configurado no servidor pertence à conta do João. As outras contas usam a própria simulação. O relógio usa o fuso de Fortaleza, de segunda a sábado, das 08h até antes das 18h. Sorteia uma espera de 1 a 2 segundos e guarda o próximo horário. O limite é de 200 sucessos por data local somando as campanhas da carteira, inclusive os simulados. A fila volta na próxima abertura. Depois das 18h de sábado, volta segunda às 08h. A previsão usa 1,5 segundo por item e considera as campanhas à frente, a janela e o limite.
+
+| Tabela | O que guarda |
+| --- | --- |
+| `crm_campaigns` | Rascunho, modo, revisão, estado e datas. A reserva única do canal impede duas campanhas rodando na mesma carteira. |
+| `crm_campaign_items` | Uma linha por campanha e conta, com contato, texto, tentativas e resultado. As reservas impedem repetição na fila e durante uma tentativa. |
+| `crm_send_days` | Contador e próximo instante permitido, por dia local da carteira. |
+| `crm_inbound` | Recibo único por identificador externo, resposta, conta e item associado. |
+
+A reserva do item é confirmada antes de chamar o adaptador. A simulação usa apenas o banco. Uma reserva simulada vencida volta à fila com a tentativa contada, respeitando o máximo de três. No protocolo do canal real, 2xx guarda o recibo quando disponível, 4xx encerra o item e 5xx ou timeout de 10 segundos agenda nova tentativa, até três no total. O intervalo de retentativa cresce de 30 para 60 segundos. O contrato do canal não garante idempotência após um timeout. Se o processo cair durante uma tentativa real sem recibo, ela fica com falha para conferência, sem reenvio automático.
+
+### Rotas de disparos
+
+Os caminhos abaixo usam o prefixo `/api/crm`. A sessão ou chave autoriza leitura. As escritas de campanha seguem a matriz de edição do CRM. O retorno tem autenticação própria.
+
+| Método e caminho | Entrada | Resposta |
+| --- | --- | --- |
+| POST `/campaigns` | `name, audience: string[], template, mode?` | 201 com rascunho e revisão. O padrão é `simulado`. |
+| PATCH `/campaigns/:id` | `revision` e campos do rascunho | Rascunho com nova revisão. |
+| POST `/campaigns/preview` | `audience, template?` para consultar o público, ou `id, revision` para conferir um rascunho | `included, excluded, count, excluded_count, estimate, now, revision, preview_token`. A consulta não grava. Só a prévia do rascunho emite o recibo. |
+| POST `/campaigns/:id/enqueue` | `revision, preview_token` | Campanha na fila ou rodando. Revisão, seleção ou texto divergente exige nova prévia (409). |
+| POST `/campaigns/:id/pause`, `/resume`, `/cancel` | Corpo vazio | Campanha no novo estado. Transição indisponível retorna 409. |
+| GET `/campaigns`, GET `/campaigns/:id` | Sem corpo | Lista em `campaigns` ou campanha com `items`. Inclui modo do canal e da campanha, contagens por estado, próximo horário, motivo da espera, consumo do dia e janela. |
+| POST `/inbound` | Bearer da API, `X-Praxis-Actor: whatsapp-control` e `external_id, phone, text, received_at` (ISO com fuso) | `id, outcome, account_id, campaign_item_id`. Repetição devolve `duplicado` e preserva o recibo original. |
+| GET `/accounts/:id` | Identificador | A ficha inclui até 20 disparos com resultado e 20 respostas, dos mais recentes para os mais antigos. |
+
+O retorno normal cria uma tarefa **Responder** para hoje, ligada à conta pela descrição e pelo evento. Uma próxima ação existente é preservada. Pedidos com as palavras inteiras *parar*, *sair*, *pare*, *não quero* ou *descadastrar* bloqueiam o telefone nas contas correspondentes, sem criar tarefa. A comparação ignora caixa e acentos. Sem conta correspondente, o recibo fica como `sem_conta`. Para um telefone compartilhado, a resposta fica com a conta do último disparo anterior à resposta ou, na ausência dele, com o contato principal disponível na ordenação. O WhatsApp Control continua desligado desta rota.
+
+### Ativação do envio real, só com a palavra do João
+
+1. João confere a campanha pequena e sua prévia na tela. A decisão de ativar é dele.
+2. Só após a autorização, o responsável configura **no ambiente do servidor** `PRAXIS_CRM_SEND_MODE=real` e o par `PRAXIS_CRM_UAZAPI_URL`, `PRAXIS_CRM_UAZAPI_TOKEN` do canal de trabalho. As duas travas precisam estar abertas. Modo real com a trava fechada devolve 409 e “Envio real travado nesta versão.”
+3. Reinicie a API na janela autorizada e confira o modo na aba. Uma campanha simulada conserva seu modo. Prepare um rascunho pequeno em modo real, confira destinatários e textos e só então enfileire.
+4. Acompanhe os recibos e as respostas antes de ampliar o público. A ligação do WhatsApp Control ao retorno é uma etapa separada da ativação.
+
+O E2E usa um relógio e um sorteio controlados apenas com `NODE_ENV=test`. Na pilha descartável da N4, use `PRAXIS_E2E_API_PORT=19398` e `PRAXIS_E2E_WEB_PORT=4978` ao rodar `scripts/e2e-local-stack.mjs -- ./node_modules/.bin/playwright test e2e/crm-disparos.spec.js`. Em produção, contador e janela usam o relógio do servidor.

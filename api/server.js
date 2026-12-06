@@ -56,6 +56,9 @@ import { createBusinessRouter } from './routes/business.js';
 import { createBusinessService } from './services/business/index.js';
 import { createBusinessMoneyRouter } from './routes/businessMoney.js';
 import { createBusinessMoneyService } from './services/business/money.js';
+import { createDispatchClock, createDispatchRunner } from './services/crm/dispatchQueue.js';
+import { createChannel } from './services/crm/dispatchChannel.js';
+import { dispatchTime } from './services/crm/dispatchTime.js';
 import { createCrmRouter, crmImportParser, crmBodyError } from './routes/crm.js';
 import { createInfraRouter } from './routes/infra.js';
 import { createInfraService } from './services/infra/index.js';
@@ -307,7 +310,9 @@ app.use('/api/projects', createProjectsRouter({ projects: createProjectsService(
 // Mission Control (negócios): clientes, negócios e histórico; autor da gravação só nestas rotas.
 app.use('/api/business/money', createBusinessMoneyRouter({ money: createBusinessMoneyService({ storage: storageRuntime.storage, today: () => getLocalDateString() }) }));
 app.use('/api/business', createBusinessRouter({ business: createBusinessService({ storage: storageRuntime.storage, today: () => getLocalDateString() }) }));
-app.use('/api/crm', createCrmRouter({ storage: storageRuntime.storage }));
+const crmRuntime = {storage:storageRuntime.storage,channel:createChannel({ownsChannel:isLegacyScope}),...dispatchTime()};
+const dispatchClock = createDispatchClock({...crmRuntime,forEachOwnerAsync,run:createDispatchRunner(crmRuntime)});
+app.use('/api/crm', createCrmRouter({...crmRuntime,onQueueChange:dispatchClock.wake}));
 app.use('/api/infra', createInfraRouter({ infra: createInfraService({ storage: storageRuntime.storage }) }));
 app.post('/api/finance/seed', legacyOnly('personal_seed', 'Dados de partida não existem para esta conta'));
 app.post('/api/finance/sync', legacyOnly('bank_not_linked', 'Banco não ligado a esta conta'));
@@ -351,6 +356,7 @@ const clocks = [];
 const pushClock = createPushClock({ forEachOwnerAsync, runOwner: createReminderRunner({ storage: storageRuntime.storage, push }) });
 const server = app.listen(PORT, HOST, () => {
   if (vapid) pushClock.start();
+  dispatchClock.start();
   console.log(`🔥 Praxis API running on ${HOST}:${PORT}`);
   console.log(`   Health: http://localhost:${PORT}/api/health`);
   setImmediate(() => {
@@ -372,6 +378,7 @@ installGracefulShutdown({
   server,
   steps: [
     ['relógios', () => { for (const clock of clocks) clearInterval(clock); }],
+    ['disparos em andamento', () => dispatchClock.stop()],
     ['lembretes em andamento', () => pushClock.stop()],
     ['fila da agenda em andamento', () => legacyCalendarQueue.idle()],
     ['camada de persistência', () => storageRuntime.close()],
