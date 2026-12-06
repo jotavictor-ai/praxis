@@ -68,6 +68,12 @@ for (const width of [390, 1440]) {
         await page.getByRole('button', { name: title, exact: true }).click();
         await expect(answer.getByRole('heading', { name: title })).toBeVisible();
         await expect(answer).toContainText([/marcações|desde segunda/, /Leitura diária/, /Agendar a revisão/, /25 minutos/][index]);
+        const { facts } = await post(page.request, 'praxia/ask', { question_id: names[index] });
+        const evidence = answer.getByTestId('praxia-evidence');
+        await expect(evidence.getByTestId('praxia-period')).toContainText(facts.week_start ? `${facts.week_start.slice(8, 10)}/${facts.week_start.slice(5, 7)} a ` : 'Hoje, ');
+        if (facts.habits) await expect(evidence.getByTestId('fact-habits')).toHaveText(`${facts.habits.done} de ${facts.habits.due} hábitos previstos`);
+        if (facts.tasks) await expect(evidence.getByTestId('fact-tasks')).toContainText(`${facts.tasks.open} ${facts.tasks.open === 1 ? 'tarefa' : 'tarefas'} em aberto`);
+        if (facts.focus) await expect(evidence.getByTestId('fact-focus')).toContainText(`${facts.focus.sessions} ${facts.focus.sessions === 1 ? 'sessão' : 'sessões'} de foco`);
         await shot(page, 'ia-' + names[index]);
       }
       const openSearch = async () => {
@@ -164,6 +170,20 @@ for (const width of [390, 1440]) {
     });
   });
 }
+
+test('resposta sem registros ainda mostra período e não inventa contagens', async ({ page }) => {
+  await signedIn(page);
+  await page.route('**/api/praxia/ask', route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ answer_lines: ['Ainda não tenho dado de foco nesta semana.'], facts: { week_start: today, through: today, focus: null }, generated_by: 'regra' }),
+  }));
+  await page.goto('/praxis-ia');
+  await page.getByRole('button', { name: 'Como está meu foco?' }).click();
+  const evidence = page.getByTestId('praxia-evidence');
+  await expect(evidence.getByTestId('praxia-period')).toContainText(`${today.slice(8, 10)}/${today.slice(5, 7)}`);
+  await expect(evidence).toContainText('Sem registros para esta resposta');
+  await expect(evidence.getByTestId('fact-focus')).toHaveCount(0);
+});
 
 test('sessão perdida ao mover para Feito guarda a intenção sem concluir sozinha', async ({ page, context }) => {
   await signedIn(page);
