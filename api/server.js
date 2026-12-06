@@ -340,7 +340,7 @@ app.use('/api/business', createBusinessRouter({ business: createBusinessService(
 app.use('/api/content', createContentRouter({ storage: storageRuntime.storage, tasks }));
 const crmRuntime = {storage:storageRuntime.storage,channel:createChannel({ownsChannel:isLegacyScope}),...dispatchTime()};
 const dispatchClock = createDispatchClock({...crmRuntime,forEachOwnerAsync,run:createDispatchRunner(crmRuntime)});
-app.use('/api/crm', createCrmRouter({...crmRuntime,onQueueChange:dispatchClock.wake}));
+app.use('/api/crm', createCrmRouter({...crmRuntime,onQueueChange:dispatchClock.wake,getLastClockRun:dispatchClock.lastRunAt}));
 app.use('/api/infra', createInfraRouter({ infra: createInfraService({ storage: storageRuntime.storage }) }));
 app.post('/api/finance/sync', legacyOnly('bank_not_linked', 'Banco não ligado a esta conta'));
 app.use('/api/finance', createFinanceRouter({ db, getLocalDateString, storage: storageRuntime.storage }));

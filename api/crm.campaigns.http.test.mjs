@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { crmHttp } from './test-support/crmHttp.mjs';
 import { createChannel } from './services/crm/dispatchChannel.js';
 import { createDispatchRunner } from './services/crm/dispatchQueue.js';
+import { newContact } from './services/crm/fields.js';
 
 const phone = n => ['55','11','9',String(n).padStart(8,'0')].join('');
 const draft = {name:'Campanha de teste',audience:['carteira'],template:'Olá, {nome}. Tudo bem na {loja}?'};
@@ -153,8 +154,8 @@ test('envio real: agente com chave não inicia nem retoma campanha real; a sess�
   const a = await call('POST','/accounts',{name:'Conta real',in_portfolio:1},undefined,201);
   await call('POST','/accounts/'+a.id+'/contacts',{name:'Contato',phone:phone(7)},undefined,201);
   const c = await call('POST','/campaigns',{...draft,mode:'real'},agent('ana'),201);
-  const preview = await call('POST','/campaigns/preview',{id:c.id,revision:c.revision},agent('ana'));
-  const receipt = {revision:c.revision,preview_token:preview.preview_token};
+  const preview = await call('GET','/campaigns/'+c.id+'/preview',undefined,agent('ana'));
+  const receipt = {revision:c.revision,preview_hash:preview.preview_hash};
   const denied = await call('POST','/campaigns/'+c.id+'/enqueue',receipt,agent('ana'),403);
   assert.equal(denied.error,'real_needs_session');
   assert.equal((await call('GET','/campaigns/'+c.id)).status,'rascunho');
@@ -172,4 +173,76 @@ test('campanha simulada continua liberada para agente com chave',async t => {
   const {path,receipt} = await prepare();
   await call('POST',path+'/enqueue',receipt,agent('ana'));
   assert.ok(session);
+});
+
+test('envio real exige o hash da prévia completa e rejeita contato alterado',async t => {
+  const channel = createChannel({env:{PRAXIS_CRM_SEND_MODE:'real',PRAXIS_CRM_UAZAPI_URL:'http://127.0.0.1:19398',PRAXIS_CRM_UAZAPI_TOKEN:'apenas-no-teste'},sendReal:async () => { throw new Error('envio inesperado'); }});
+  const {call,session} = await crmHttp('sqlite',t,{channel,now:() => new Date('2026-12-07T11:00:00Z')});
+  const a = await call('POST','/accounts',{name:'Conta real',in_portfolio:1},session,201);
+  const contact = await call('POST','/accounts/'+a.id+'/contacts',{name:'Maria',phone:phone(8)},session,201);
+  const c = await call('POST','/campaigns',{...draft,mode:'real'},session,201);
+  const path = '/campaigns/'+c.id;
+  const preview = await call('GET',path+'/preview');
+  assert.equal(preview.messages.length,1);
+  assert.equal(preview.messages[0].rendered_text,'Olá, Maria. Tudo bem na Conta real?');
+  assert.equal(preview.messages[0].phone,'+'+phone(8));
+  assert.match(preview.preview_hash,/^[a-f0-9]{64}$/);
+  await call('POST',path+'/enqueue',{revision:c.revision,preview_token:preview.preview_token},session,409);
+  await call('PATCH','/contacts/'+contact.id,{name:'Mariana'},session);
+  await call('POST',path+'/enqueue',{revision:c.revision,preview_hash:preview.preview_hash},session,409);
+  const fresh = await call('GET',path+'/preview');
+  assert.notEqual(fresh.preview_hash,preview.preview_hash);
+  assert.equal((await call('POST',path+'/enqueue',{revision:c.revision,preview_hash:fresh.preview_hash},session)).status,'rodando');
+});
+
+test('horários e mensagens da prévia completa coincidem com execução simulada',async t => {
+  const {call,account,prepare,run,set,advance} = await setup('sqlite',t);
+  set('2026-12-07T11:00:00Z');
+  await account(1); await account(2); await account(3);
+  const {c,path,receipt} = await prepare();
+  const preview = await call('GET',path+'/preview');
+  assert.equal(preview.messages.length,3);
+  assert.deepEqual(preview.messages.map(m => m.scheduled_at),[
+    '2026-12-07T11:00:00.000Z','2026-12-07T11:00:01.500Z','2026-12-07T11:00:03.000Z',
+  ]);
+  assert.deepEqual(preview.counts_by_situation,{incluido:3});
+  assert.equal(preview.daily_limit,200);
+  await call('POST',path+'/enqueue',{revision:c.revision,preview_token:receipt.preview_token});
+  for (let i = 0; i < 3; i++) { await run(); advance(1500); }
+  const actual = (await call('GET',path)).items;
+  assert.deepEqual(actual.map(item => ({phone:item.phone,text:item.rendered_text,at:item.sent_at})).sort((a,b) => a.phone.localeCompare(b.phone)),
+    preview.messages.map(m => ({phone:m.phone,text:m.rendered_text,at:m.scheduled_at})).sort((a,b) => a.phone.localeCompare(b.phone)));
+});
+
+test('prévia completa explicita telefone duplicado e inválido sem alterar a fila',async t => {
+  const {call,storage,as} = await crmHttp('sqlite',t,{now:() => new Date('2026-12-07T11:00:00Z')});
+  const first = await call('POST','/accounts',{name:'A',in_portfolio:1},undefined,201);
+  const second = await call('POST','/accounts',{name:'B',in_portfolio:1},undefined,201);
+  const third = await call('POST','/accounts',{name:'C',in_portfolio:1},undefined,201);
+  await call('POST','/accounts/'+first.id+'/contacts',{phone:phone(9)},undefined,201);
+  await call('POST','/accounts/'+second.id+'/contacts',{phone:phone(9)},undefined,201);
+  await as('legacy',() => storage.crmContacts.create(newContact(third.id,{phone:'sem-ddd'},'2026-12-07T11:00:00.000Z')));
+  const c = await call('POST','/campaigns',draft,undefined,201);
+  const path = '/campaigns/'+c.id;
+  const preview = await call('GET',path+'/preview');
+  assert.equal(preview.count,2);
+  assert.deepEqual(preview.counts_by_situation,{incluido:2,telefone_invalido:1});
+  assert.deepEqual(preview.duplicates,[{phone:'+'+phone(9),account_ids:[first.id,second.id]}]);
+  assert.equal(preview.invalid_numbers[0].phone,'sem-ddd');
+  assert.equal((await call('GET',path)).total,0);
+  assert.equal((await call('GET',path+'/preview')).preview_hash,preview.preview_hash);
+});
+
+test('horário por destinatário respeita fila anterior e limite diário',async t => {
+  const {call,storage,as,account,prepare,set} = await setup('sqlite',t);
+  set('2026-12-07T11:00:00Z');
+  await account(1); await account(2);
+  const first = await prepare(['etiqueta:grupo1']);
+  await call('POST',first.path+'/enqueue',first.receipt);
+  await as('legacy',() => storage.crmSendDays.create({id:'2026-12-07',local_date:'2026-12-07',sent_count:198,next_send_at:null}));
+  const second = await prepare(['etiqueta:grupo2']);
+  const preview = await call('GET',second.path+'/preview');
+  assert.equal(preview.sent_today,198);
+  assert.equal(preview.messages[0].scheduled_at,preview.estimate.first_at);
+  assert.equal(preview.messages[0].scheduled_at,'2026-12-07T11:00:01.500Z');
 });

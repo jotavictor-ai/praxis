@@ -146,11 +146,13 @@ Nas integrações financeiras, `POST /api/finance/ingest/pluggy` aceita a sessã
 | POST | `/api/crm/campaigns/:id/enqueue` | Sessão ou chave de agente (ana, alfred) | [api/routes/crm.js](../api/routes/crm.js) |
 | POST | `/api/crm/campaigns/:id/items/:itemId/reconcile` | Sessão obrigatória | [api/routes/crm.js](../api/routes/crm.js) |
 | POST | `/api/crm/campaigns/:id/pause` | Sessão ou chave de agente (ana, alfred) | [api/routes/crm.js](../api/routes/crm.js) |
+| GET | `/api/crm/campaigns/:id/preview` | Sessão ou chave de agente | [api/routes/crm.js](../api/routes/crm.js) |
 | POST | `/api/crm/campaigns/:id/resume` | Sessão ou chave de agente (ana, alfred) | [api/routes/crm.js](../api/routes/crm.js) |
 | POST | `/api/crm/campaigns/preview` | Sessão ou chave de agente (ana, alfred) | [api/routes/crm.js](../api/routes/crm.js) |
 | DELETE | `/api/crm/contacts/:id` | Sessão ou chave de agente (ana, alfred) | [api/routes/crm.js](../api/routes/crm.js) |
 | PATCH | `/api/crm/contacts/:id` | Sessão ou chave de agente (ana, alfred) | [api/routes/crm.js](../api/routes/crm.js) |
 | GET | `/api/crm/counts` | Sessão ou chave de agente | [api/routes/crm.js](../api/routes/crm.js) |
+| GET | `/api/crm/dispatch/health` | Sessão ou chave de agente | [api/routes/crm.js](../api/routes/crm.js) |
 | GET | `/api/crm/goals` | Sessão ou chave de agente | [api/routes/crm.js](../api/routes/crm.js) |
 | POST | `/api/crm/import` | Chave de agente (ana) | [api/routes/crm.js](../api/routes/crm.js) |
 | POST | `/api/crm/inbound` | Chave Bearer de agente (whatsapp-control) | [api/routes/crm.js](../api/routes/crm.js) |

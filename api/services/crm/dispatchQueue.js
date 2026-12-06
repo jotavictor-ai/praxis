@@ -2,11 +2,14 @@ import { localDay } from '../../lib/crmFreshness.js';
 import { isWindowOpen, paceMs, planNext } from '../../lib/crmDispatch.js';
 import { waitingOrder } from './campaigns.js';
 import { phoneNumber } from './fields.js';
+import { eventRow } from './fields.js';
 
 const LEASE_MS = 30000;
 const MAX_ATTEMPTS = 3;
 const timestamp = n => new Date(n).toISOString();
 const live = i => ['pendente','enviando'].includes(i.status);
+const maskPhone = phone => phone.slice(0,3)+'*'.repeat(Math.max(0,phone.length-5))+phone.slice(-2);
+const safeCode = code => typeof code === 'string' && /^(?:http_[1-5]\d\d|canal_sem_resposta|simulacao_local|telefone_invalido)$/.test(code) ? code : 'outro';
 
 async function finishCampaign(tx,c,items,id,at) {
   if (c.status !== 'cancelada' && !items.some(i => i.id !== id && live(i))) {
@@ -28,7 +31,8 @@ async function recover(tx,item,at) {
   else if (!retry) await finishCampaign(tx,c,items,item.id,at);
 }
 
-export function createDispatchRunner({storage,now = () => new Date(),random = Math.random,channel}) {
+export function createDispatchRunner({storage,now = () => new Date(),random = Math.random,channel,
+  logAttempt = row => console.info(JSON.stringify(row))}) {
   async function reserve(tx) {
     const at = now(), stamp = at.toISOString();
     const [sending] = await tx.crmCampaignItems.list({status:'enviando'});
@@ -45,7 +49,8 @@ export function createDispatchRunner({storage,now = () => new Date(),random = Ma
     }
     const items = await tx.crmCampaignItems.list({campaign_id:c.id});
     const item = items.filter(i => i.status === 'pendente').sort((a,b) =>
-      (a.next_attempt_at ?? '').localeCompare(b.next_attempt_at ?? '') || a.id.localeCompare(b.id))[0];
+      (a.next_attempt_at ?? '').localeCompare(b.next_attempt_at ?? '') || a.account_name.localeCompare(b.account_name,'pt-BR',{sensitivity:'base'})
+      || a.account_id.localeCompare(b.account_id) || a.id.localeCompare(b.id))[0];
     if (!item) {
       await finishCampaign(tx,c,items,null,stamp);
       return {at:stamp};
@@ -91,7 +96,7 @@ export function createDispatchRunner({storage,now = () => new Date(),random = Ma
       const [c,items,day] = await Promise.all([tx.crmCampaigns.get(claim.item.campaign_id),
         tx.crmCampaignItems.list({campaign_id:claim.item.campaign_id}),tx.crmSendDays.get(claim.day)]);
       const i = items.find(row => row.id === claim.item.id);
-      if (i.status !== 'enviando' || i.attempts !== claim.item.attempts) return;
+      if (i.status !== 'enviando' || i.attempts !== claim.item.attempts) return null;
       const at = now(), stamp = at.toISOString(), delivered = ['enviado','simulado'].includes(answer.status);
       const uncertain = c.mode === 'real' && ['repetir','incerto'].includes(answer.status);
       const retry = c.mode === 'simulado' && answer.status === 'repetir' && i.attempts < MAX_ATTEMPTS && c.status !== 'cancelada';
@@ -102,8 +107,14 @@ export function createDispatchRunner({storage,now = () => new Date(),random = Ma
       await tx.crmCampaignItems.patch(i.id,{status,send_slot:null,open_account_id:retry ? i.account_id : null,
         sent_at:delivered ? stamp : null,result_code:uncertain ? 'resultado_incerto' : answer.code,external_id:answer.external_id ?? null,
         next_attempt_at:retry ? timestamp(+at+30000*i.attempts) : null});
+      const attempt = {event:'crm_dispatch_attempt',at:stamp,campaign_id:c.id,item_id:i.id,mode:c.mode,
+        phone_masked:maskPhone(i.phone),attempt:i.attempts,status:answer.status,item_status:status,
+        code:safeCode(answer.code)};
+      await tx.crmEvents.create(eventRow(i.account_id,'disparo_tentativa',`Tentativa de disparo: ${status}.`,
+        'sistema',stamp,attempt));
       if (uncertain) await tx.crmCampaigns.patch(c.id,{status:'incerta',run_slot:null,updated_date:stamp,revision:c.revision+1});
       else if (!retry) await finishCampaign(tx,c,items,i.id,stamp);
+      return attempt;
     });
   }
 
@@ -119,19 +130,23 @@ export function createDispatchRunner({storage,now = () => new Date(),random = Ma
       return planNext({now:instant}).at;
     }
     const answer = await channel.send(claim.mode,claim.item,signal);
-    await record(claim,answer);
+    const attempt = await record(claim,answer);
+    if (attempt) {
+      try { logAttempt(attempt); } catch { /* o log externo não muda o resultado já gravado */ }
+    }
     return now().toISOString();
   };
 }
 
 export function createDispatchClock({forEachOwnerAsync,run,now,maxSleep = 60000}) {
-  let timer, busy, controller, wakeRequested;
+  let timer, busy, controller, wakeRequested, lastRun = null;
   function schedule(ms) {
     clearTimeout(timer);
     if (controller && !controller.signal.aborted) timer = setTimeout(tick,ms).unref();
   }
   function tick() {
     if (busy || !controller || controller.signal.aborted) return;
+    lastRun = now().toISOString();
     let delay = maxSleep;
     busy = forEachOwnerAsync('disparos',async () => {
       const at = await run(controller.signal);
@@ -143,6 +158,7 @@ export function createDispatchClock({forEachOwnerAsync,run,now,maxSleep = 60000}
     });
   }
   return {
+    lastRunAt() { return lastRun; },
     start() { if (!controller) { controller = new AbortController(); schedule(0); } },
     wake() { if (busy) wakeRequested = true; else schedule(0); },
     async stop() { clearTimeout(timer); controller?.abort(); await busy; controller = null; },

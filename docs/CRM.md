@@ -71,7 +71,7 @@ Em **CRM › Disparos**, dê um nome à campanha, combine os filtros e escreva a
 ### Público e mensagem
 
 - Os filtros se combinam por E. `carteira` seleciona a carteira atual. `nao_positivou` seleciona contas da carteira sem faturado positivo no mês. Se a base ainda não recebeu o faturado do mês, a prévia avisa e aguarda os dados. `esfriou` usa o mesmo estado de frescor da ficha. `etiqueta:<valor>` usa a etiqueta normalizada.
-- Cada conta recebe um item. O contato principal tem preferência. Na falta de um principal disponível, entra o primeiro contato válido e desbloqueado na ordem de identificador. A prévia distingue falta de contato, bloqueio, telefone inválido e conta com item pendente ou em andamento em outra fila, inclusive pausada.
+- Cada conta recebe um item. O contato principal tem preferência. Na falta de um principal disponível, entra o primeiro contato válido e desbloqueado na ordem de identificador. A prévia distingue falta de contato, bloqueio, telefone inválido e conta com item pendente ou em andamento em outra fila, inclusive pausada. A prévia completa identifica também telefones repetidos entre contas incluídas.
 - `{nome}` usa o primeiro nome do contato, com o nome da loja como alternativa. `{loja}` usa o nome da conta. Texto vazio, chaves incompletas, variável desconhecida e mensagem renderizada acima de 1000 caracteres precisam de correção.
 - A fila confere novamente o contato antes de reservar o item. Se o telefone mudou, foi removido ou foi bloqueado desde a prévia, o item fica pulado.
 
@@ -99,14 +99,20 @@ Os caminhos abaixo usam o prefixo `/api/crm`. A sessão ou chave autoriza leitur
 | POST `/campaigns` | `name, audience: string[], template, mode?` | 201 com rascunho e revisão. O padrão é `simulado`. |
 | PATCH `/campaigns/:id` | `revision` e campos do rascunho | Rascunho com nova revisão. |
 | POST `/campaigns/preview` | `audience, template?` para consultar o público, ou `id, revision` para conferir um rascunho | `included, excluded, count, excluded_count, estimate, now, revision, preview_token`. A consulta não grava. Só a prévia do rascunho emite o recibo. |
-| POST `/campaigns/:id/enqueue` | `revision, preview_token` | Campanha na fila ou rodando. Revisão, seleção ou texto divergente exige nova prévia (409). |
+| GET `/campaigns/:id/preview` | Identificador de rascunho | Prévia completa sem escrita: `messages` com todos os destinatários, telefones, textos renderizados e `scheduled_at`; `included`, `excluded`, `counts_by_situation`, `duplicates`, `invalid_numbers`, `estimate`, `daily_limit`, `sent_today`, `preview_hash` e `preview_token`. |
+| POST `/campaigns/:id/enqueue` | `revision` e `preview_token` para simulação; `revision` e `preview_hash` da prévia completa para envio real | Campanha na fila ou rodando. Revisão, seleção, contato, texto, consumo diário ou fila divergentes exigem nova prévia (409). Envio real sem `preview_hash` também retorna 409. |
 | POST `/campaigns/:id/pause`, `/resume`, `/cancel` | Corpo vazio | Campanha no novo estado. Transição indisponível retorna 409. |
 | POST `/campaigns/:id/items/:itemId/reconcile` | `revision, resolution: sent\|not_sent, note` | Só a sessão do João confirma o resultado após conferir no canal. `not_sent` reenfileira; revisão ou estado divergente retorna 409. |
 | GET `/campaigns`, GET `/campaigns/:id` | Sem corpo | Lista em `campaigns` ou campanha com `items`. Inclui modo do canal e da campanha, contagens por estado, próximo horário, motivo da espera, consumo do dia e janela. |
+| GET `/dispatch/health` | Sem corpo | `counts` por estado, inclusive `incerto`; `oldest_pending_age_seconds`; `last_clock_run_at`; `failure_rate_24h` com `failed`, `total` e `rate`. |
 | POST `/inbound` | Bearer da API, `X-Praxis-Actor: whatsapp-control` e `external_id, phone, text, received_at` (ISO com fuso) | `id, outcome, account_id, campaign_item_id`. Repetição devolve `duplicado` e preserva o recibo original. |
 | GET `/accounts/:id` | Identificador | A ficha inclui até 20 disparos com resultado e 20 respostas, dos mais recentes para os mais antigos. |
 
 O retorno normal cria uma tarefa **Responder** para hoje, ligada à conta pela descrição e pelo evento. Uma próxima ação existente é preservada. Pedidos com as palavras inteiras *parar*, *sair*, *pare*, *não quero* ou *descadastrar* bloqueiam o telefone nas contas correspondentes, sem criar tarefa. A comparação ignora caixa e acentos. Sem conta correspondente, o recibo fica como `sem_conta`. Para um telefone compartilhado, a resposta fica com a conta do último disparo anterior à resposta ou, na ausência dele, com o contato principal disponível na ordenação. A Praxis expõe o receptor. O encaminhamento de mensagens depende da configuração externa do WhatsApp Control.
+
+Os horários de `messages` são estimativas por destinatário com intervalo médio de 1,5 segundo, considerando fila anterior, janela e limite diário. O relógio sorteia o intervalo real de cada tentativa. O hash vincula o rascunho e a lista completa de inclusões, exclusões e diagnósticos ao estado da fila e ao consumo diário. O horário previsto muda com o relógio, mesmo quando o hash permanece igual. Uma alteração de contato invalida o hash. A interface atual ainda precisa enviar `preview_hash` para aprovar campanhas reais; a API rejeita a aprovação antiga baseada apenas em `preview_token`.
+
+Em `/dispatch/health`, a idade mede o tempo desde a entrada do item pendente na fila. Para itens antigos sem esse registro, usa o próximo horário de tentativa como referência. A taxa considera tentativas registradas nas últimas 24 horas; `falhou`, `incerto` e `repetir` contam como falha. Sem tentativas, a taxa é zero. `last_clock_run_at` é o último ciclo do relógio neste processo e fica nulo antes do primeiro ciclo. Cada tentativa gera um evento persistido e uma linha JSON com campanha, item, modo, tentativa, resultado, código permitido e telefone mascarado, sem nome, mensagem ou telefone completo.
 
 ### Estado do envio real (ativado em 06/12/2026)
 
