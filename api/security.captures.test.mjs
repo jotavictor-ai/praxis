@@ -6,6 +6,7 @@ import test from 'node:test';
 import Database from 'better-sqlite3';
 import express from 'express';
 import { initCaptureQueueSchema } from './captureQueue.js';
+import { initializeDatabase } from './lib/dbInit.js';
 import { registerCaptureRoutes } from './routes/captures.js';
 import { dataExportDomain } from './storage/domains/dataExport.js';
 import { startTestServer } from './test-support/helpers.mjs';
@@ -96,6 +97,35 @@ test('a entrada de áudio explica em JSON o tipo incompatível e o limite de tam
     assert.deepEqual(Object.keys(body), ['error']);
     assert.doesNotMatch(body.error, /node_modules|Error:|\n/);
   }
+});
+
+test('capturas autenticadas pelo webhook não esgotam o limite de tentativas inválidas', async t => {
+  const previous = process.env.PRAXIS_CAPTURE_WEBHOOK_SECRET;
+  process.env.PRAXIS_CAPTURE_WEBHOOK_SECRET = 'gancho-valido-local';
+  t.after(() => {
+    if (previous === undefined) delete process.env.PRAXIS_CAPTURE_WEBHOOK_SECRET;
+    else process.env.PRAXIS_CAPTURE_WEBHOOK_SECRET = previous;
+  });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'praxis-webhook-valido-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const db = new Database(':memory:');
+  t.after(() => db.close());
+  initializeDatabase(db);
+  initCaptureQueueSchema(db);
+  const app = express();
+  app.use(express.json());
+  registerCaptureRoutes(app, { apiDir: dir, db });
+  const server = await startTestServer(app);
+  t.after(server.close);
+
+  for (let i = 0; i < 31; i += 1) {
+    const response = await fetch(server.base + '/api/webhooks/capture-text', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer gancho-valido-local' },
+      body: JSON.stringify({ text: `captura válida ${i}` }),
+    });
+    assert.equal(response.status, 201, `captura autenticada ${i + 1}`);
+  }
+  assert.equal(db.prepare('SELECT COUNT(*) FROM capture_queue').pluck().get(), 31);
 });
 
 test('webhook público limita tentativas sem token válido', async t => {

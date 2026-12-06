@@ -34,7 +34,7 @@ npm run lint
 npm run build
 ```
 
-**API com SQLite e Firestore.** O Firebase CLI inicia e encerra o emulador para esta execução. O projeto de demonstração usa as regras locais. O exemplo lê a porta do arquivo escolhido. Nesta frente, ela é 19941. A configuração versionada usa 18741 e serve para um checkout sem configuração de sprint. [Configuração versionada](../api/storage/emulator.json) · [Regras locais](../api/storage/storage-deny.rules)
+**API com SQLite.** Rode `cd api && node --test` para a suíte local do servidor; os casos de Firestore ficam inativos sem emulador. Para exercitar também o driver Firestore nos testes, o Firebase CLI inicia e encerra o emulador. O projeto de demonstração usa as regras locais. O exemplo lê a porta do arquivo escolhido. A configuração versionada usa 18741 e serve para um checkout sem configuração de sprint. O runtime do servidor continua restrito a SQLite. [Configuração versionada](../api/storage/emulator.json) · [Regras locais](../api/storage/storage-deny.rules)
 
 ```bash
 config_emulador=api/storage/emulator.json

@@ -15,7 +15,7 @@ Em **CRM**, João acompanha as farmácias da carteira e os leads. Clientes permi
 | `crm_events` | Histórico da conta com autor, instante, tipo e detalhes. A substituição de uma ação guarda o retorno anterior e o novo. |
 | `crm_imports` | Recibo por SHA-256, com contagens e autor. O cursor permite retomar uma carga interrompida. O recibo entra na conferência de contagens quando concluído. |
 
-Os dois motores usam a mesma definição de colunas. O SQLite tem índices únicos e o Firestore reserva cada chave natural em uma sentinela por dono, na mesma transação da linha. Os testes exercitam o Firestore no emulador. A seleção do motor no servidor segue a política de migração existente.
+As implementações SQLite e Firestore usam a mesma definição de colunas. O SQLite tem índices únicos e o Firestore reserva cada chave natural em uma sentinela por dono, na mesma transação da linha. Os testes exercitam o Firestore no emulador. O servidor aceita somente `PRAXIS_STORAGE=sqlite`; Firestore entra apenas por injeção nos testes.
 
 A conta do CRM representa a farmácia ou o lead. Um cliente em Negócios representa quem paga ao negócio do João. A ficha pode apontar para um cliente existente por `biz_client_id` e abri-lo em Negócios. A escolha, troca e remoção do vínculo só gravam no CRM.
 
@@ -123,16 +123,16 @@ Decisão do João (delegada à Íris em 06/12/2026): a trava que nasceu como pol
 - **Nenhum reenvio antes da reconciliação.** Nenhum item da campanha volta ao canal enquanto houver incerteza; falhas definitivas (4xx, telefone inválido) seguem encerradas sem retentativa.
 - Mudar esta política exige nova decisão do João e teste que prove o comportamento novo.
 
-### Estado do envio real (ativado em 06/12/2026)
+### Registro do envio real em 06/12/2026
 
 - Timeout, 5xx ou reserva real interrompida marcam o item e a campanha como resultado incerto, sem retentativa automática; o resumo e o histórico mostram a incerteza.
 - João confere o resultado no canal e registra a evidência pela sessão: confirma enviado ou confirma não enviado e reenfileira. A decisão fica no histórico da conta.
 - Nenhum item dessa campanha volta ao canal antes da reconciliação; falhas definitivas como 4xx e telefone inválido continuam encerradas.
 
-- **O envio real está ligado em produção** (`server_mode: real`), por ordem do João, pelo WhatsApp de trabalho (instância `trabalho_rca` da Uazapi). As três variáveis `PRAXIS_CRM_*` estão no ambiente da `praxis-api` (`forja-api.env`, permissão 600).
+- O registro operacional de 06/12/2026 informa que o envio real estava ligado (`server_mode: real`) para o canal de trabalho. Esta revisão do código não verificou a configuração em execução agora.
 - **Nenhuma campanha para clientes sai sem a aprovação do João da campanha específica.** Só a sessão dele (a tela, com a prévia na tela) coloca um envio real na fila ou o retoma: chave de agente recebe 403 `real_needs_session`. Rascunho e prévia continuam liberados para os agentes.
 - **Proteções que continuam valendo:** prévia por cliente, ritmo sorteado de 1 a 2 s, janela de segunda a sábado das 8h às 18h (horário de Fortaleza), teto de 200 por dia somando as campanhas e uma campanha por vez.
-- **Validação feita:** um único envio de teste, fora de campanha, para o número do próprio João (o dono da instância pessoal dele), pelo mesmo adaptador de produção. Resposta `enviado`, `http_200`, e a mensagem chegou.
+- **Validação registrada em 06/12/2026:** um único envio de teste, fora de campanha, para o número do próprio João, pelo mesmo adaptador de produção. O registro informa `enviado`, `http_200` e recebimento da mensagem.
 - **Para voltar à simulação:** apague as três linhas `PRAXIS_CRM_*` de `forja-api.env` e reinicie a `praxis-api`.
 
 ### Ativação do envio real (histórico do roteiro)

@@ -22,6 +22,7 @@ const publicCaptureErrors = new Set(['Transcrição vazia', 'Arquivo de áudio a
 const captureWebhookLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 30,
+  skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Muitas tentativas. Tente novamente mais tarde.' },

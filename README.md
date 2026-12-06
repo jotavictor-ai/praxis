@@ -1,6 +1,6 @@
 # Praxis
 
-João usa a Praxis para organizar o dia, acompanhar hábitos, tarefas, foco e finanças e revisar a semana ou o mês. Os agentes da casa trabalham com ele em Negócios, na carteira do CRM e no quadro de Conteúdo. O navegador abre o front React na Vercel. A API Express guarda os dados de cada conta em SQLite na VPS. [Estado do sprint de 06/12/2026, base `275f043`](docs/ONDE-ESTAMOS.md)
+João usa a Praxis para organizar o dia, acompanhar hábitos, tarefas, foco e finanças e revisar a semana ou o mês. Os agentes da casa trabalham com ele em Negócios, na carteira do CRM e no quadro de Conteúdo. O navegador abre o front React na Vercel. A API Express guarda os dados de cada conta em SQLite na VPS. [Histórico das entregas de 06/12/2026](docs/ONDE-ESTAMOS.md)
 
 ## Abrir uma cópia local
 
@@ -12,6 +12,17 @@ read -rs -p 'Senha local da cópia: ' PRAXIS_E2E_PASSWORD
 export PRAXIS_E2E_PASSWORD PRAXIS_E2E_API_PORT=19998 PRAXIS_E2E_WEB_PORT=5498
 npm run build
 node scripts/e2e-local-stack.mjs
+```
+
+## Verificar a API
+
+Com Node 22 e as dependências já disponíveis, rode os testes da API, o lint e a checagem de tipos na cópia local. Os testes do Firestore usam um emulador separado; o servidor aceita somente SQLite. [Roteiro completo](docs/COMO-RODAR.md#testes-e-build)
+
+```bash
+export PATH=/usr/bin:$PATH
+(cd api && node --test)
+npm run lint
+npm run typecheck
 ```
 
 ## Guias
