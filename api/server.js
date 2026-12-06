@@ -75,6 +75,7 @@ import { createGamificationService } from './services/routine/gamification.js';
 import { createHabitsService, createHabitLogsService } from './services/routine/habits.js';
 import { createTasksService } from './services/routine/tasks.js';
 import { installGracefulShutdown } from './lib/shutdown.js';
+import { finalErrorHandler } from './lib/finalErrorHandler.js';
 
 // As pilhas de teste têm ambiente próprio e não abrem os arquivos de configuração da VPS.
 const envOnly = process.env.PRAXIS_ENV_ONLY === '1' || Boolean(process.env.NODE_TEST_CONTEXT);
@@ -345,6 +346,8 @@ registerPraxiaRoutes(app, { insights: insightsService, getLocalDateString, opena
 app.use('/api/gamification', createGamificationRouter({ gamification }));
 app.use('/api/weekly-reviews', createWeeklyReviewsRouter({ weeklyReviews }));
 app.use('/api/review', createReviewSummaryRouter({ storage: storageRuntime.storage }));
+// Fim da cadeia: erro sem tratamento responde JSON curto, nunca a página HTML com a pilha.
+app.use(finalErrorHandler);
 
 const HOST = process.env.HOST || '127.0.0.1';
 
