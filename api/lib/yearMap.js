@@ -21,6 +21,7 @@ export async function buildYearMap(tx, today) {
   const start = today.slice(0, 4) + '-01-01';
   const last30 = shiftDay(today, -29);
   const from = start < last30 ? start : last30;
+  const compactStart = shiftDay(today, -6);
   const [habits, habitLogs, focus, checks] = await Promise.all([
     tx.habits.list(), tx.habitLogs.list({ from, to: today }),
     tx.insightsRead.focusDays(from, today), tx.insightsRead.wellnessBetween(from, today),
@@ -38,5 +39,5 @@ export async function buildYearMap(tx, today) {
       water_ml: check?.water_ml ?? water.get(date) ?? null };
   });
   return { today, year: Number(today.slice(0, 4)), habit_average_30: Math.round(100 * sumRates / 30),
-    days: days.filter(day => day.date >= start) };
+    days: days.filter(day => day.date >= (start < compactStart ? start : compactStart)) };
 }
