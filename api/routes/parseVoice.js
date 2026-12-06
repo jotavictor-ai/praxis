@@ -111,6 +111,8 @@ export function registerParseVoiceRoutes(app, {
     for (const pattern of patterns) {
       const match = pattern.exec(lower);
       if (!match) continue;
+      const before = lower.slice(0, match.index).trimEnd();
+      if (!/^[àa]s?\s/i.test(match[0].trimStart()) && /\b(?:por|durante|de)$/.test(before)) continue;
       const hour = Number(match[1]);
       const minute = Number(match[2] || match[3] || 0);
       if (hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59) {

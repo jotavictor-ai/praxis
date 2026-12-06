@@ -50,6 +50,7 @@ export default function History() {
   const { wellnessData, habitData, focusData, totalCompletedHabits } = buildHistorySeries({
     dateRange, wellnessChecks, habitLogs, historyDays: yearMapQuery.data?.history_days, focusDays,
   });
+  const singleWellnessPoint = field => wellnessData.filter(day => day[field] != null).length === 1;
 
   const totalFocusMinutes = focusDays.reduce((sum, day) => sum + day.total_seconds, 0) / 60;
   const totalSessions = focusDays.reduce((sum, day) => sum + day.sessions, 0);
@@ -58,7 +59,7 @@ export default function History() {
   const showHabits = habitHistoryRead.status === 'loading' || habitHistoryRead.status === 'error' || yearMapQuery.data?.history_days?.some(day => day.habits_due > 0);
   const showFocus = focusRead.status === 'loading' || focusRead.status === 'error' || focusDays.some(day => day.total_seconds > 0);
   const historyEmpty = [habitsRead, habitHistoryRead, focusRead, wellnessRead].every(read => read.status === 'ready')
-    && !wellnessChecks.some(check => check.mood != null || check.sleep_quality != null || check.productivity != null)
+    && wellnessChecks.length === 0
     && !habitLogs.some(log => log.completed)
     && !yearMapQuery.data?.history_days?.some(day => day.habits_done > 0)
     && !focusDays.some(day => day.sessions > 0 || day.total_seconds > 0);
@@ -79,7 +80,7 @@ export default function History() {
 
       {historyEmpty ? <PraxisEmptyState data-testid="historico-vazio" icon={CalendarDays} tone="gold"
         title="Seu histórico começa com o primeiro registro"
-        description="Registre uma tarefa, hábito ou check-in hoje. Seus avanços aparecerão aqui com o tempo."
+        description="Conclua um hábito, registre uma sessão de foco ou faça um check-in hoje. Seus avanços aparecerão aqui com o tempo."
         action={<Button asChild shape="pill"><Link to="/">Registrar hoje</Link></Button>} /> : <>
       <StatGrid className="mt-0 grid-cols-3 sm:grid-cols-3">
         <StatTile
@@ -120,9 +121,9 @@ export default function History() {
                   <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} interval="preserveStartEnd" />
                   <YAxis domain={[1, 5]} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} />
                   <Tooltip {...chartTooltipStyle} />
-                  <Line isAnimationActive={!reduceMotion} type="monotone" dataKey="mood" stroke="hsl(var(--primary))" name="Humor" strokeWidth={2} dot={false} connectNulls />
-                  <Line isAnimationActive={!reduceMotion} type="monotone" dataKey="sleep" stroke="hsl(var(--domain-sky))" name="Sono" strokeWidth={2} dot={false} connectNulls />
-                  <Line isAnimationActive={!reduceMotion} type="monotone" dataKey="productivity" stroke="hsl(var(--domain-wellness))" name="Produtividade" strokeWidth={2} dot={false} connectNulls />
+                  <Line isAnimationActive={!reduceMotion} type="monotone" dataKey="mood" stroke="hsl(var(--primary))" name="Humor" strokeWidth={2} dot={singleWellnessPoint('mood')} connectNulls />
+                  <Line isAnimationActive={!reduceMotion} type="monotone" dataKey="sleep" stroke="hsl(var(--domain-sky))" name="Sono" strokeWidth={2} dot={singleWellnessPoint('sleep')} connectNulls />
+                  <Line isAnimationActive={!reduceMotion} type="monotone" dataKey="productivity" stroke="hsl(var(--domain-wellness))" name="Produtividade" strokeWidth={2} dot={singleWellnessPoint('productivity')} connectNulls />
                 </LineChart>
               </ResponsiveContainer>
             </div>
