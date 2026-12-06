@@ -1,9 +1,10 @@
 import React, { lazy, Suspense, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Briefcase, Plus, Server, UserPlus, Wallet } from 'lucide-react';
+import { AlertCircle, Briefcase, CheckCircle2, Plus, Server, UserPlus, Wallet } from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PageHero, PraxisEmptyState, StatGrid, StatTile } from '@/components/layout/PraxisPage';
 import { SectionLoadError, SectionLoading } from '@/components/shared/SectionRead';
@@ -44,6 +45,39 @@ function PanelSkeleton() {
       <SectionLoading className="h-40" label="Carregando o portfólio" />
       <SectionLoading className="h-40" label="Carregando as oportunidades" />
     </div>
+  );
+}
+
+function CommandHero({ counts, activeDeals }) {
+  const portfolio = counts?.deals_portfolio ?? 0;
+  const opportunities = counts?.deals_opportunities ?? 0;
+  const overdue = counts?.followups_overdue ?? 0;
+  const portfolioShare = activeDeals > 0 ? portfolio / activeDeals * 100 : 0;
+  return (
+    <Card data-testid="mc-command-hero" className="relative mt-4 overflow-hidden border-primary/20 bg-background/70 p-4 sm:p-5">
+      <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-1 bg-primary" />
+      <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-primary sm:mb-2">Estado dos negócios</p>
+      <div className="grid grid-cols-[minmax(0,0.7fr)_minmax(0,1fr)] items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(15rem,0.8fr)] sm:gap-5">
+        <div className="min-w-0">
+          <StatTile emphasis="hero" label="Negócios ativos" value={activeDeals}
+            period="Agora · portfólio + oportunidades" className="border-0 bg-transparent !p-0" valueClassName="!text-5xl sm:!text-7xl" />
+        </div>
+        <div className="min-w-0 space-y-2.5 rounded-xl border border-white/[0.08] bg-card/70 p-2.5 sm:p-4">
+          <p className="flex items-start gap-1.5 text-xs font-medium leading-snug text-stone-100 sm:items-center sm:text-sm">
+            {overdue ? <AlertCircle className="size-4 shrink-0 text-primary" aria-hidden /> : <CheckCircle2 className="size-4 shrink-0 text-primary" aria-hidden />}
+            {overdue ? `${overdue} ${overdue === 1 ? 'retorno vencido' : 'retornos vencidos'}` : 'Nenhum retorno vencido'}
+          </p>
+          <div className="flex h-1.5 overflow-hidden rounded-full bg-white/[0.08]" aria-hidden>
+            <span className="bg-primary" style={{ width: `${portfolioShare}%` }} />
+            <span className="bg-[hsl(var(--chart-3))]" style={{ width: `${activeDeals > 0 ? 100 - portfolioShare : 0}%` }} />
+          </div>
+          <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] tabular-nums text-stone-300 sm:text-xs">
+            <span>{portfolio} no portfólio</span>
+            <span>{opportunities} {opportunities === 1 ? 'oportunidade' : 'oportunidades'}</span>
+          </p>
+        </div>
+      </div>
+    </Card>
   );
 }
 
@@ -167,7 +201,7 @@ export default function Negocios() {
 
   return (
     <div className="praxis-page space-y-6">
-      <PageHero data-testid="negocios-cabecalho" title="Negócios" kicker="Clientes e projetos" kickerIcon={Briefcase}
+      <PageHero data-testid="negocios-cabecalho" title="Negócios" kicker="Mission Control" kickerIcon={Briefcase}
         accessory={<HideMoneyButton hide={hide} className="order-1 ml-auto sm:order-2" />}
         action={(
           <>
@@ -182,9 +216,10 @@ export default function Negocios() {
           </>
         )}
       >
-        {readable ? <StatGrid className="sm:grid-cols-2">
-          <StatTile emphasis="hero" label="Negócios ativos" value={activeDeals} period="No portfólio e em oportunidades" />
-        </StatGrid> : read.status !== 'error' ? <div data-testid="negocios-hero-skeleton" className="mt-4 rounded-2xl border border-border bg-background/40 p-4 sm:p-5" role="status" aria-label="Carregando negócios ativos">
+        {readable ? (tab === 'visao'
+          ? <CommandHero counts={overview.counts} activeDeals={activeDeals} />
+          : <StatGrid className="sm:grid-cols-2"><StatTile emphasis="hero" label="Negócios ativos" value={activeDeals} period="No portfólio e em oportunidades" /></StatGrid>
+        ) : read.status !== 'error' ? <div data-testid="negocios-hero-skeleton" className="mt-4 rounded-2xl border border-border bg-background/40 p-4 sm:p-5" role="status" aria-label="Carregando negócios ativos">
           <Skeleton className="h-4 w-32" /><Skeleton className="mt-3 h-11 w-16" /><Skeleton className="mt-3 h-3 w-44" />
         </div> : null}
       </PageHero>
