@@ -38,13 +38,13 @@ const AUTH_ROUTES = [
   { path: '/frentes', name: 'Frentes' },
   { path: '/negocios', name: 'Negócios' },
   { path: '/compras', name: 'Compras' },
-  { path: '/financas', name: 'Finanças' },
-  { path: '/crm', name: 'CRM' },
-  { path: '/conteudo', name: 'Conteúdo' },
-  { path: '/foco', name: 'Foco' },
-  { path: '/praxis-ia', name: 'Praxis IA' },
-  { path: '/configuracoes', name: 'Configurações' },
-  { path: '/captura', name: 'Captura' },
+  { path: '/financas', name: 'Finanças', heading: 'Finanças' },
+  { path: '/crm', name: 'CRM', heading: 'CRM' },
+  { path: '/conteudo', name: 'Conteúdo', heading: 'Conteúdo' },
+  { path: '/foco', name: 'Foco', heading: 'Modo Foco' },
+  { path: '/praxis-ia', name: 'Praxis IA', heading: 'Praxis IA' },
+  { path: '/configuracoes', name: 'Configurações', heading: 'Configurações' },
+  { path: '/captura', name: 'Captura', heading: 'Descarregar meu dia em áudio' },
   { path: '/habitos', name: 'Hábitos' },
   { path: '/tarefas', name: 'Tarefas' },
   { path: '/habitos-tarefas', name: 'Hábitos e tarefas (link antigo)' },
@@ -55,13 +55,6 @@ const AUTH_ROUTES = [
   { path: '/conquistas', name: 'Conquistas' },
   { path: '/revisao-semanal', name: 'Revisão' },
 ];
-
-test('lista móvel cobre as rotas de trabalho omitidas na auditoria', () => {
-  const paths = new Set(AUTH_ROUTES.map((route) => route.path));
-  for (const path of ['/financas', '/crm', '/conteudo', '/foco', '/praxis-ia', '/configuracoes', '/captura']) {
-    expect(paths.has(path), `${path} precisa de verificação a 390 px`).toBe(true);
-  }
-});
 
 test.describe('rotas autenticadas @390px', () => {
   test.beforeEach(async ({ page }) => {
@@ -86,13 +79,16 @@ test.describe('rotas autenticadas @390px', () => {
       await page.goto(route.path);
       await page.waitForLoadState('domcontentloaded');
       await page.waitForTimeout(800);
+      if (route.heading) await expect(page.getByRole('main').getByRole('heading', { name: route.heading, level: 1 })).toBeVisible();
       await expectNoHorizontalOverflow(page);
-      if (process.env.PRAXIS_CAPTURE_PRINTS && ['/financas', '/crm', '/conteudo', '/foco', '/praxis-ia', '/configuracoes', '/captura'].includes(route.path)) {
-        mkdirSync('.agent-context/prints', { recursive: true });
-        await page.screenshot({ path: `.agent-context/prints/pu10-${route.path.slice(1)}-390.png`, fullPage: true });
+      if (route.heading) {
+        if (process.env.PRAXIS_CAPTURE_PRINTS) {
+          mkdirSync('.agent-context/prints', { recursive: true });
+          await page.screenshot({ path: `.agent-context/prints/pu10-${route.path.slice(1)}-390.png`, fullPage: true });
+        }
         await page.setViewportSize({ width: 1440, height: 900 });
         await expectNoHorizontalOverflow(page);
-        await page.screenshot({ path: `.agent-context/prints/pu10-${route.path.slice(1)}-1440.png`, fullPage: true });
+        if (process.env.PRAXIS_CAPTURE_PRINTS) await page.screenshot({ path: `.agent-context/prints/pu10-${route.path.slice(1)}-1440.png`, fullPage: true });
       }
     });
   }

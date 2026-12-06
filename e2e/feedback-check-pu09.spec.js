@@ -88,3 +88,48 @@ test('falha de escrita devolve marca e barra, anuncia erro e movimento reduzido 
   if (process.env.PRAXIS_CAPTURE_PRINTS) await page.screenshot({ path: '.agent-context/prints/pu09-1440.png', fullPage: true });
   await context.close();
 });
+
+test('falhas de checks simultâneos preservam o segundo durante o envio e revertem ambos', async ({ browser }) => {
+  const { page, context } = await openToday(browser, 390);
+  const first = `Primeiro PU09 ${Date.now()}`;
+  const second = `Segundo PU09 ${Date.now()}`;
+  await makeHabit(page, first);
+  const left = await makeHabit(page, second);
+  let failFirst;
+  let finishSecond;
+  let firstSent;
+  let secondSent;
+  const firstGate = new Promise(resolve => { failFirst = resolve; });
+  const secondGate = new Promise(resolve => { finishSecond = resolve; });
+  const firstRequest = new Promise(resolve => { firstSent = resolve; });
+  const secondRequest = new Promise(resolve => { secondSent = resolve; });
+  let requests = 0;
+  await page.route('**/api/insights/day-streak', () => {});
+  await page.route('**/api/habit-logs', async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    requests += 1;
+    if (requests === 1) {
+      firstSent();
+      await firstGate;
+      return route.fulfill({ status: 500, json: { error: 'falha simulada' } });
+    }
+    secondSent();
+    await secondGate;
+    return route.fulfill({ status: 500, json: { error: 'segunda falha simulada' } });
+  });
+  await page.getByRole('button', { name: `Concluir ${first}`, exact: true }).click();
+  await firstRequest;
+  await expect(page.getByRole('button', { name: `Desmarcar ${first}`, exact: true })).toBeVisible();
+  await page.getByRole('button', { name: `Concluir ${second}`, exact: true }).click();
+  await secondRequest;
+  await expect(page.getByRole('button', { name: `Desmarcar ${second}`, exact: true })).toBeVisible();
+  failFirst();
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: /servidor falhou|não deu para atualizar o hábito/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: `Desmarcar ${second}`, exact: true })).toBeVisible();
+  await expect(page.getByTestId('day-left')).toHaveText(String(left - 1));
+  finishSecond();
+  await expect(page.getByRole('button', { name: `Concluir ${second}`, exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: `Concluir ${first}`, exact: true })).toBeVisible();
+  await expect(page.getByTestId('day-left')).toHaveText(String(left));
+  await context.close();
+});

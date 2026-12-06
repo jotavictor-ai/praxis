@@ -861,6 +861,10 @@ export default function HabitsTasks({ destination = null }) {
       )}
 
       {!destination && lens !== 'board' && lens !== 'week' && (
+        <h1 className="praxis-title text-xl font-semibold md:hidden">Hábitos e tarefas</h1>
+      )}
+
+      {!destination && lens !== 'board' && lens !== 'week' && (
         <section className="praxis-panel rounded-2xl p-3 sm:p-4 space-y-3">
           <div className="flex items-center gap-2">
             <PillTabs label="Tipo de item" value={view} onChange={handleViewChange}

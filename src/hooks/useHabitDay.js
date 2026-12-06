@@ -15,6 +15,18 @@ import {
 } from '@/lib/habitDay';
 
 const HABIT_LIST_KEYS = ['habits', 'allHabits'];
+const MUTATION_KEY = ['habitDay'];
+
+function restoreHabit(list, previous, habitId) {
+  if (!Array.isArray(list) || !Array.isArray(previous)) return list;
+  const saved = findHabitInLists([previous], habitId);
+  if (!saved) return list;
+  return list.map(habit => {
+    if (habit.id === habitId) return saved;
+    if (!habit.children?.some(child => child.id === habitId)) return habit;
+    return { ...habit, children: habit.children.map(child => child.id === habitId ? saved : child) };
+  });
+}
 
 /**
  * Marcar, registrar quantidade, "Não rolou" e desfazer um hábito do mesmo jeito no Hoje e na aba.
@@ -35,7 +47,8 @@ export function useHabitDay({ today, habitLogs = [], onSettled, onSkipSuccess } 
 
   const applyPlan = (habitId, plan, extra) => {
     const habit = findHabitInLists(cachedHabitLists(), habitId);
-    const before = getHabitDayOutcome(todayLogForHabit(habitLogs, habitId, today)) !== 'open';
+    const currentLogs = queryClient.getQueryData(['habitLogs', today]) ?? habitLogs;
+    const before = getHabitDayOutcome(todayLogForHabit(currentLogs, habitId, today)) !== 'open';
     const after = plan.completed || plan.outcome === 'skipped';
     queryClient.setQueriesData({ queryKey: ['habitLogs'] }, (old) =>
       applyPlanToLogs(old, { habitId, date: today, plan, tempId: `temp-${Date.now()}`, extra }),
@@ -43,23 +56,40 @@ export function useHabitDay({ today, habitLogs = [], onSettled, onSkipSuccess } 
     for (const key of HABIT_LIST_KEYS) {
       queryClient.setQueriesData({ queryKey: [key] }, (old) => applyPlanToHabitList(old, habitId, plan));
     }
-    if (habit && isHabitDueOnDate(habit, today) && before !== after) {
+    const leftDelta = habit && isHabitDueOnDate(habit, today) && before !== after ? (after ? -1 : 1) : 0;
+    if (leftDelta) {
       queryClient.setQueryData(['dayStreak', today], (old) => {
         if (!old || old.date !== today) return old;
-        const left = Math.max(0, Math.min(old.today_total, old.today_left + (after ? -1 : 1)));
+        const left = Math.max(0, Math.min(old.today_total, old.today_left + leftDelta));
         return { ...old, today_left: left, today_closed: old.today_total > 0 && left === 0 };
       });
     }
+    return leftDelta;
   };
 
-  const rollback = (previous, err, fallback) => {
-    previous?.forEach(([key, value]) => queryClient.setQueryData(key, value));
+  const rollback = (context, err, fallback) => {
+    context?.previous?.forEach(([key, value]) => {
+      if (key[0] === 'habitLogs') {
+        const saved = value?.find(log => log.habit_id === context.habitId && log.date === today);
+        queryClient.setQueryData(key, old => Array.isArray(old)
+          ? [...old.filter(log => log.habit_id !== context.habitId || log.date !== today), ...(saved ? [saved] : [])]
+          : old);
+      } else if (HABIT_LIST_KEYS.includes(key[0])) {
+        queryClient.setQueryData(key, old => restoreHabit(old, value, context.habitId));
+      }
+    });
+    if (context?.leftDelta) queryClient.setQueryData(['dayStreak', today], old => {
+      if (!old || old.date !== today) return old;
+      const left = Math.max(0, Math.min(old.today_total, old.today_left - context.leftDelta));
+      return { ...old, today_left: left, today_closed: old.today_total > 0 && left === 0 };
+    });
     // A API explica a recusa de quantidade inválida; as outras causas têm mensagem própria.
     const refused = err?.status === 400 && typeof err?.data?.error === 'string' ? err.data.error : null;
     toast.error(refused || failureMessage(err, fallback));
   };
 
   const refresh = () => {
+    if (queryClient.isMutating({ mutationKey: MUTATION_KEY }) > 1) return;
     queryClient.invalidateQueries({ queryKey: ['habitLogs'] });
     for (const key of HABIT_LIST_KEYS) queryClient.invalidateQueries({ queryKey: [key] });
     queryClient.invalidateQueries({ queryKey: ['gamification'] });
@@ -69,6 +99,7 @@ export function useHabitDay({ today, habitLogs = [], onSettled, onSkipSuccess } 
   };
 
   const toggleHabit = useMutation({
+    mutationKey: MUTATION_KEY,
     mutationFn: async ({ habitId, isDone, value }) => {
       if (isDone) {
         // Quem não tem a lista de registros na tela (rotinas) pergunta à API qual apagar.
@@ -92,15 +123,16 @@ export function useHabitDay({ today, habitLogs = [], onSettled, onSkipSuccess } 
       const habit = findHabitInLists(cachedHabitLists(), habitId);
       const plan = planHabitToggle({ habit, isDone, value });
       if (plan.completed) hapticLight();
-      applyPlan(habitId, plan);
-      return { previous };
+      const leftDelta = applyPlan(habitId, plan);
+      return { previous, habitId, leftDelta };
     },
-    onError: (err, _vars, context) => rollback(context?.previous, err, 'Não deu para atualizar o hábito. Tente de novo.'),
+    onError: (err, _vars, context) => rollback(context, err, 'Não deu para atualizar o hábito. Tente de novo.'),
     onSuccess: (data) => dispatchPraxisLevelUpFromResponse(data),
     onSettled: refresh,
   });
 
   const quickIncrementHabit = useMutation({
+    mutationKey: MUTATION_KEY,
     mutationFn: ({ habit, increment }) =>
       praxisApi.habitLogs.create({
         habit_id: habit.id,
@@ -112,15 +144,16 @@ export function useHabitDay({ today, habitLogs = [], onSettled, onSkipSuccess } 
       const currentLog = habitLogs.find((log) => log.habit_id === habit.id && log.date === today);
       const plan = planHabitIncrement({ habit, currentValue: currentLog?.value ?? habit.value_today, increment });
       if (plan.completed) hapticLight();
-      applyPlan(habit.id, plan);
-      return { previous };
+      const leftDelta = applyPlan(habit.id, plan);
+      return { previous, habitId: habit.id, leftDelta };
     },
-    onError: (err, _vars, context) => rollback(context?.previous, err, 'Não deu para registrar. Tente de novo.'),
+    onError: (err, _vars, context) => rollback(context, err, 'Não deu para registrar. Tente de novo.'),
     onSuccess: (data) => dispatchPraxisLevelUpFromResponse(data),
     onSettled: refresh,
   });
 
   const skipHabit = useMutation({
+    mutationKey: MUTATION_KEY,
     mutationFn: ({ habitId, skipReason, skipNote }) =>
       praxisApi.habitLogs.create({
         habit_id: habitId,
@@ -131,10 +164,10 @@ export function useHabitDay({ today, habitLogs = [], onSettled, onSkipSuccess } 
       }),
     onMutate: async ({ habitId, skipReason, skipNote }) => {
       const previous = await snapshot();
-      applyPlan(habitId, SKIPPED_PLAN, { skip_reason: skipReason || null, note: skipNote || null });
-      return { previous };
+      const leftDelta = applyPlan(habitId, SKIPPED_PLAN, { skip_reason: skipReason || null, note: skipNote || null });
+      return { previous, habitId, leftDelta };
     },
-    onError: (err, _vars, context) => rollback(context?.previous, err, 'Não deu para registrar. Tente de novo.'),
+    onError: (err, _vars, context) => rollback(context, err, 'Não deu para registrar. Tente de novo.'),
     onSuccess: () => onSkipSuccess?.(),
     onSettled: refresh,
   });

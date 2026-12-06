@@ -180,6 +180,7 @@ test('390px: tela conjunta põe o primeiro check acima da navegação e recolhe 
   const { context, page } = await openSession(browser, PHONE);
   await seedOnce(page);
   await page.goto('/habitos-tarefas?tab=habits');
+  await expect(page.getByRole('heading', { name: 'Hábitos e tarefas', level: 1 })).toBeVisible();
   await expectAboveFold(page, PHONE, habitAction(page.getByRole('main')), 'primeiro hábito da tela conjunta');
   expect((await habitAction(page.getByRole('main')).boundingBox()).y, 'primeiro check perto do topo').toBeLessThan(500);
   await expect(page.getByRole('group', { name: 'Filtrar por área' })).toBeHidden();
