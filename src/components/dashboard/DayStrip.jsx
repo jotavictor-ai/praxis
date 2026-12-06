@@ -28,7 +28,7 @@ export default function DayStrip({ greeting, clock, userName, left = 0, total = 
         {!unknown && !empty && <>
           <div role="progressbar" aria-label="Progresso do dia" aria-valuemin={0} aria-valuemax={total} aria-valuenow={resolved}
             className="mt-4 h-2.5 overflow-hidden rounded-full bg-white/[0.08]">
-            <div className="h-full w-full origin-left rounded-full bg-primary transition-transform duration-300 ease-out motion-reduce:transition-none"
+            <div className="praxis-day-progress h-full w-full origin-left rounded-full bg-primary motion-reduce:transition-none"
               style={{ transform: `scaleX(${ratio})` }} />
           </div>
           <p className="mt-2 text-xs text-muted-foreground">Resolvido: feito, não rolou ou não hoje.</p>

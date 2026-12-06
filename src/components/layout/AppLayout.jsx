@@ -15,7 +15,7 @@ import PraxisLevelUpListener from '@/components/gamification/PraxisLevelUpListen
 import OfflineBanner from '@/components/shared/OfflineBanner';
 import WhatsNewDialog from '@/components/shared/WhatsNewDialog';
 import PendingIntentPrompt from '@/components/shared/PendingIntentPrompt';
-import { tweenFast } from '@/lib/motion';
+import { motionCssVars, tweenFast } from '@/lib/motion';
 import { mobileNavItems, primaryNavItems } from '@/lib/praxisNav';
 import { prefetchWhenIdle } from '@/lib/routePrefetch';
 
@@ -45,7 +45,7 @@ export default function AppLayout() {
     // transition padrão = tween curto; sem mola implícita onde a tela não definiu transição.
     <MotionConfig reducedMotion="user" transition={tweenFast}>
       <DuplicateChoiceProvider>
-      <div className="praxis-app min-h-screen bg-background relative">
+      <div className="praxis-app min-h-screen bg-background relative" style={motionCssVars}>
         <PraxisLevelUpListener />
         <ParticleBackground />
         <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} streakQuery={streakQuery} />
