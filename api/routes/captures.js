@@ -4,6 +4,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import multer from 'multer';
+import rateLimit from 'express-rate-limit';
 import { assertUserId, keepScope } from '../lib/tenantDb.js';
 import { LEGACY_OWNER } from '../praxisAuth.js';
 import {
@@ -18,6 +19,13 @@ import {
 
 const transcriptionFailure = 'Não foi possível transcrever o áudio.';
 const publicCaptureErrors = new Set(['Transcrição vazia', 'Arquivo de áudio ausente no servidor.', transcriptionFailure]);
+const captureWebhookLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Muitas tentativas. Tente novamente mais tarde.' },
+});
 
 function publicCapture(row) {
   const { audio_path: _path, ...capture } = row;
@@ -294,7 +302,7 @@ export function registerCaptureRoutes(app, {
     return handleTextCapture(req, res, 'app');
   });
 
-  app.post('/api/webhooks/capture-text', (req, res) => {
+  app.post('/api/webhooks/capture-text', captureWebhookLimiter, (req, res) => {
     if (!CAPTURE_WEBHOOK_SECRET) {
       return res.status(503).json({ error: 'Webhook not configured', code: 'webhook_disabled' });
     }
