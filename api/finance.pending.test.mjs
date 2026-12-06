@@ -102,6 +102,15 @@ test('leitura incompleta ou banco desatualizado mantém a lista anterior; leitur
   assert.deepEqual(db.prepare('SELECT external_id FROM finance_pending_transactions').all().map((r) => r.external_id), ['p3']);
 });
 
+test('lista de pendências omitida não substitui compras já pendentes', async (t) => {
+  const { db, server } = await mount(t);
+  await requestJson(server.base, INGEST, { method: 'POST', body: payload({ pending: [pend('p1', -30)] }) });
+  const { pending_transactions: _omitted, ...partial } = payload();
+  const response = await requestJson(server.base, INGEST, { method: 'POST', body: partial });
+  assert.deepEqual(response.pending.institutions, []);
+  assert.deepEqual(db.prepare('SELECT external_id FROM finance_pending_transactions').all().map(row => row.external_id), ['p1']);
+});
+
 test('pending_institutions inválido é recusado antes de gravar', async (t) => {
   const { server } = await mount(t);
   await assert.rejects(
