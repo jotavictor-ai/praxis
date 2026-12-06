@@ -1,9 +1,22 @@
-import { test, expect } from './crm-local.js';
+import { test, expect } from '@playwright/test';
 import { latestRelease } from '../src/data/changelog.js';
 
 test.skip(process.env.PRAXIS_E2E_LOCAL_STACK !== '1', 'Exige a pilha local descartável.');
+test.use({
+  timezoneId: 'America/Fortaleza', serviceWorkers: 'block',
+  launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined,
+    args: ['--no-sandbox', '--disable-background-networking', '--disable-component-update', '--disable-sync',
+      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost',
+      '--proxy-server=http://127.0.0.1:19399', '--proxy-bypass-list=127.0.0.1;localhost'] },
+});
 
 test('busca global identifica conta CRM e peça de Conteúdo pelo tipo correto', async ({ page, context }) => {
+  const origin = new URL(process.env.PRAXIS_E2E_BASE).origin;
+  await context.route('**/*', route => {
+    if (new URL(route.request().url()).origin === origin) return route.continue();
+    if (route.request().resourceType() === 'stylesheet') return route.fulfill({ contentType: 'text/css', body: '' });
+    return route.abort('blockedbyclient');
+  });
   await context.addInitScript(id => {
     localStorage.setItem('praxis:last-seen-release', id);
     localStorage.setItem('praxis:pwa-install-dismissed', '1');
