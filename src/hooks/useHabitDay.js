@@ -4,6 +4,7 @@ import { praxisApi } from '@/api/praxisClient';
 import { failureMessage } from '@/lib/apiFailure';
 import { hapticLight } from '@/lib/haptics';
 import { dispatchPraxisLevelUpFromResponse } from '@/lib/praxisLevelUp';
+import { getHabitDayOutcome, isHabitDueOnDate, todayLogForHabit } from '@/lib/habits';
 import {
   SKIPPED_PLAN,
   applyPlanToHabitList,
@@ -27,17 +28,27 @@ export function useHabitDay({ today, habitLogs = [], onSettled, onSkipSuccess } 
 
   const snapshot = async () => {
     await Promise.all(
-      ['habitLogs', ...HABIT_LIST_KEYS].map((key) => queryClient.cancelQueries({ queryKey: [key] })),
+      ['habitLogs', ...HABIT_LIST_KEYS, 'dayStreak'].map((key) => queryClient.cancelQueries({ queryKey: [key] })),
     );
-    return ['habitLogs', ...HABIT_LIST_KEYS].flatMap((key) => queryClient.getQueriesData({ queryKey: [key] }));
+    return ['habitLogs', ...HABIT_LIST_KEYS, 'dayStreak'].flatMap((key) => queryClient.getQueriesData({ queryKey: [key] }));
   };
 
   const applyPlan = (habitId, plan, extra) => {
+    const habit = findHabitInLists(cachedHabitLists(), habitId);
+    const before = getHabitDayOutcome(todayLogForHabit(habitLogs, habitId, today)) !== 'open';
+    const after = plan.completed || plan.outcome === 'skipped';
     queryClient.setQueriesData({ queryKey: ['habitLogs'] }, (old) =>
       applyPlanToLogs(old, { habitId, date: today, plan, tempId: `temp-${Date.now()}`, extra }),
     );
     for (const key of HABIT_LIST_KEYS) {
       queryClient.setQueriesData({ queryKey: [key] }, (old) => applyPlanToHabitList(old, habitId, plan));
+    }
+    if (habit && isHabitDueOnDate(habit, today) && before !== after) {
+      queryClient.setQueryData(['dayStreak', today], (old) => {
+        if (!old || old.date !== today) return old;
+        const left = Math.max(0, Math.min(old.today_total, old.today_left + (after ? -1 : 1)));
+        return { ...old, today_left: left, today_closed: old.today_total > 0 && left === 0 };
+      });
     }
   };
 
@@ -52,6 +63,8 @@ export function useHabitDay({ today, habitLogs = [], onSettled, onSkipSuccess } 
     queryClient.invalidateQueries({ queryKey: ['habitLogs'] });
     for (const key of HABIT_LIST_KEYS) queryClient.invalidateQueries({ queryKey: [key] });
     queryClient.invalidateQueries({ queryKey: ['gamification'] });
+    queryClient.invalidateQueries({ queryKey: ['dayStreak', today] });
+    queryClient.invalidateQueries({ queryKey: ['yearMap'] });
     onSettled?.();
   };
 

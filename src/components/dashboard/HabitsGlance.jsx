@@ -9,7 +9,6 @@ import SinceHabitCard from '@/components/dashboard/SinceHabitCard';
 import { SectionLoadError, SectionLoading, StaleCopyNote } from '@/components/shared/SectionRead';
 import { isReadable } from '@/lib/readState';
 import { cn } from '@/lib/utils';
-import { sparkAt } from '@/lib/celebration';
 import { cleanPriorityPrefix } from '@/lib/tasks';
 import {
   SKIP_REASON_LABELS,
@@ -272,15 +271,9 @@ export default function HabitsGlance({
   const total = routines.reduce((acc, r) => acc + r.total, others.total);
   const hasOthers = others.total > 0 || sinceHabits.length > 0;
 
-  const spark = (evt) => {
-    const rect = evt?.currentTarget?.getBoundingClientRect?.();
-    if (rect) sparkAt(rect.left + rect.width / 2, rect.top + rect.height / 2);
-  };
-
-  const increment = async (habit, evt) => {
+  const increment = async (habit) => {
     if (savingHabitId === habit.id) return;
     setSavingHabitId(habit.id);
-    spark(evt);
     try {
       await onQuickIncrement?.(habit, Number(habit.quick_increment) || 0.5);
     } finally {
@@ -289,21 +282,20 @@ export default function HabitsGlance({
   };
 
   // Mesmo toque da lista: desfaz, soma o incremento, pede a quantidade ou marca.
-  const press = (step, evt) => {
+  const press = (step) => {
     const { habit, outcome } = step;
     if (outcome !== 'open') {
       onToggleHabit?.(habit.id, true);
       return;
     }
     if (isQuickIncrementHabit(habit)) {
-      increment(habit, evt);
+      increment(habit);
       return;
     }
     if (isQuantitativeHabit(habit)) {
       setQuantSheetHabit(habit);
       return;
     }
-    spark(evt);
     onToggleHabit?.(habit.id, false);
   };
 
@@ -318,7 +310,7 @@ export default function HabitsGlance({
             step={step}
             isNext={isNext}
             busy={busy}
-            onPress={(evt) => press(step, evt)}
+            onPress={() => press(step)}
           />
         );
       }
@@ -328,7 +320,7 @@ export default function HabitsGlance({
           step={step}
           isNext={isNext}
           busy={busy}
-          onPress={(evt) => press(step, evt)}
+          onPress={() => press(step)}
           onSkip={() => onSkipHabit?.(step.habit.id)}
           onNomear={() => setSkipSheetHabit(step.habit)}
           onAdjust={() => setQuantSheetHabit(step.habit)}
