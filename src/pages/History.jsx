@@ -54,6 +54,7 @@ export default function History() {
       productivity: check?.productivity ?? null,
     };
   });
+  const singleWellnessPoint = field => wellnessData.filter(day => day[field] != null).length === 1;
 
   const habitData = dateRange.map(date => {
     const day = yearMapQuery.data?.history_days?.find(row => row.date === date);
@@ -133,9 +134,9 @@ export default function History() {
                   <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} interval="preserveStartEnd" />
                   <YAxis domain={[1, 5]} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} />
                   <Tooltip {...chartTooltipStyle} />
-                  <Line isAnimationActive={!reduceMotion} type="monotone" dataKey="mood" stroke="hsl(var(--primary))" name="Humor" strokeWidth={2} dot={false} connectNulls />
-                  <Line isAnimationActive={!reduceMotion} type="monotone" dataKey="sleep" stroke="hsl(var(--domain-sky))" name="Sono" strokeWidth={2} dot={false} connectNulls />
-                  <Line isAnimationActive={!reduceMotion} type="monotone" dataKey="productivity" stroke="hsl(var(--domain-wellness))" name="Produtividade" strokeWidth={2} dot={false} connectNulls />
+                  <Line isAnimationActive={!reduceMotion} type="monotone" dataKey="mood" stroke="hsl(var(--primary))" name="Humor" strokeWidth={2} dot={singleWellnessPoint('mood')} connectNulls />
+                  <Line isAnimationActive={!reduceMotion} type="monotone" dataKey="sleep" stroke="hsl(var(--domain-sky))" name="Sono" strokeWidth={2} dot={singleWellnessPoint('sleep')} connectNulls />
+                  <Line isAnimationActive={!reduceMotion} type="monotone" dataKey="productivity" stroke="hsl(var(--domain-wellness))" name="Produtividade" strokeWidth={2} dot={singleWellnessPoint('productivity')} connectNulls />
                 </LineChart>
               </ResponsiveContainer>
             </div>
