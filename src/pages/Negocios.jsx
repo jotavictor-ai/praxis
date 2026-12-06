@@ -4,7 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Briefcase, Plus, Server, UserPlus, Wallet } from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
 import { Button } from '@/components/ui/button';
-import { PageHero, PraxisEmptyState } from '@/components/layout/PraxisPage';
+import { Skeleton } from '@/components/ui/skeleton';
+import { PageHero, PraxisEmptyState, StatGrid, StatTile } from '@/components/layout/PraxisPage';
 import { SectionLoadError, SectionLoading } from '@/components/shared/SectionRead';
 import { HideMoneyButton } from '@/components/finance/WalletHero';
 import BusinessTabs, { BUSINESS_PANEL_ID, businessTabId } from '@/components/business/BusinessTabs';
@@ -67,6 +68,7 @@ export default function Negocios() {
   const clients = clientsQuery.data;
   const readable = isReadable(read) && Boolean(overview) && Array.isArray(clients);
   const empty = readable && isBusinessEmpty(overview, clients);
+  const activeDeals = readable ? (overview.counts?.deals_portfolio || 0) + (overview.counts?.deals_opportunities || 0) : null;
   const otherClients = useMemo(() => (readable ? clientsOutsidePortfolio(clients, overview) : []), [readable, clients, overview]);
 
   /**
@@ -169,17 +171,23 @@ export default function Negocios() {
         accessory={<HideMoneyButton hide={hide} className="order-1 ml-auto sm:order-2" />}
         action={(
           <>
-            <Button type="button" className="h-10 flex-auto gap-1.5 rounded-full px-3 font-semibold sm:flex-none sm:px-4" onClick={() => newDeal()}>
+            <Button type="button" className="min-h-11 flex-auto gap-1.5 rounded-full px-3 font-semibold transition-transform motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none sm:flex-none sm:px-4" onClick={() => newDeal()}>
               <Plus className="h-4 w-4" aria-hidden />
               Novo negócio
             </Button>
-            <Button type="button" variant="outline" className="h-10 flex-auto gap-1.5 rounded-full border-white/15 px-3 sm:flex-none sm:px-4" onClick={newClient}>
+            <Button type="button" variant="outline" className="min-h-11 flex-auto gap-1.5 rounded-full border-white/15 px-3 transition-transform motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none sm:flex-none sm:px-4" onClick={newClient}>
               <UserPlus className="h-4 w-4" aria-hidden />
               Novo cliente
             </Button>
           </>
         )}
-      />
+      >
+        {readable ? <StatGrid className="sm:grid-cols-2">
+          <StatTile emphasis="hero" label="Negócios ativos" value={activeDeals} period="No portfólio e em oportunidades" />
+        </StatGrid> : read.status !== 'error' ? <div data-testid="negocios-hero-skeleton" className="mt-4 rounded-2xl border border-border bg-background/40 p-4 sm:p-5" role="status" aria-label="Carregando negócios ativos">
+          <Skeleton className="h-4 w-32" /><Skeleton className="mt-3 h-11 w-16" /><Skeleton className="mt-3 h-3 w-44" />
+        </div> : null}
+      </PageHero>
 
       <BusinessTabs tab={tab} onChange={goTab} />
 
