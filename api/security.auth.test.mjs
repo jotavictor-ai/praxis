@@ -134,3 +134,35 @@ test('o formulário antigo e o atual contabilizam a mesma conta, inclusive após
   assert.equal(other.remaining, incomplete.remaining);
   assert.equal(namedForm.remaining, incomplete.remaining - 1);
 });
+
+test('sair revoga apenas a sessão apresentada e apaga o cookie no navegador', async t => {
+  configureFlag(t, 'PRAXIS_WEB_AUTH', '1');
+  const db = new Database(':memory:');
+  t.after(() => db.close());
+  initAuthSchema(db);
+  db.prepare('INSERT INTO praxis_users (id, username, password_hash) VALUES (?, ?, ?)').run('pessoa', 'pessoa', '');
+  const cookie = () => {
+    let header;
+    createSession(db, 'pessoa', { setHeader(_, value) { header = value; } }, { secureCookie: true });
+    return header.split(';')[0];
+  };
+  const first = cookie();
+  const second = cookie();
+  const app = express();
+  app.use(express.json());
+  registerAuthRoutes(app, db);
+  app.use(createApiAuthMiddleware({ db }));
+  app.get('/api/private', (_req, res) => res.json({ ok: true }));
+  const server = await startTestServer(app);
+  t.after(server.close);
+  const get = (path, session) => fetch(server.base + path, { headers: { cookie: session } });
+
+  assert.equal((await get('/api/private', first)).status, 200);
+  const logout = await fetch(server.base + '/api/auth/logout', { method: 'POST', headers: { cookie: first } });
+  assert.equal(logout.status, 200);
+  assert.match(logout.headers.get('set-cookie'), /praxis_sid=;.*HttpOnly; SameSite=Lax; Max-Age=0; Secure/);
+  assert.equal((await get('/api/private', first)).status, 401);
+  assert.equal((await get('/api/auth/me', first)).status, 401);
+  assert.equal((await get('/api/private', second)).status, 200);
+  assert.equal(db.prepare('SELECT count(*) FROM praxis_sessions WHERE user_id = ?').pluck().get('pessoa'), 1);
+});

@@ -282,6 +282,29 @@ test('excluir tarefa com evento: some na hora e o evento sai depois, pelo retrat
   assert.equal(ctx.queue().length, 0);
 });
 
+test('falha ao excluir tarefa concluída preserva tarefa e XP até a nova tentativa', async t => {
+  const ctx = await setup(t);
+  ctx.insert('a', { status: 'completed' });
+  ctx.db.prepare("INSERT INTO xp_events (id, source_type, source_id, amount, reason) VALUES ('xp-a', 'task', 'a', 10, 'teste')").run();
+  ctx.db.prepare("UPDATE gamification SET xp_total = 10 WHERE id = 'main'").run();
+  ctx.failOn('quebra_exclusao', 'BEFORE DELETE ON tasks');
+
+  const failed = await ctx.call('DELETE', '/api/tasks/a');
+  assert.equal(failed.status, 500);
+  assert.equal(ctx.task('a').status, 'completed');
+  assert.equal(ctx.xp(), 10);
+  assert.equal(ctx.activeXpEvents('a'), 1);
+  assert.equal(ctx.queue().length, 0);
+
+  ctx.heal('quebra_exclusao');
+  const deleted = await ctx.call('DELETE', '/api/tasks/a');
+  assert.equal(deleted.status, 200);
+  assert.equal(deleted.body.xp_sync.awarded, -10);
+  assert.equal(ctx.task('a'), undefined);
+  assert.equal(ctx.xp(), 0);
+  assert.equal(ctx.activeXpEvents('a'), 0);
+});
+
 test('"não hoje" e a próxima ocorrência também só deixam intenção de agenda', async (t) => {
   const ctx = await setup(t);
   ctx.insert('a', { time: '09:00', recurrence: 'daily' });

@@ -135,6 +135,19 @@ test('Não rolou ignora a quantidade enviada junto', async (t) => {
   assert.deepEqual(log('agua'), { completed: 0, value: null, outcome: 'skipped' });
 });
 
+test('pular um dia zera a quantidade anterior e o próximo incremento recomeça de zero', async t => {
+  const { post, log } = await setup(t);
+  await post({ habit_id: 'agua', date: DAY, value: 2 });
+
+  const skipped = await post({ habit_id: 'agua', date: DAY, outcome: 'skipped', increment: 1 });
+  assert.equal(skipped.status, 200);
+  assert.deepEqual(log('agua'), { completed: 0, value: null, outcome: 'skipped' });
+
+  const resumed = await post({ habit_id: 'agua', date: DAY, increment: 0.5 });
+  assert.equal(resumed.status, 200);
+  assert.deepEqual(log('agua'), { completed: 0, value: 0.5, outcome: null });
+});
+
 test('readHabitQuantity: casos de borda', () => {
   assert.deepEqual(readHabitQuantity({}), { value: null });
   assert.deepEqual(readHabitQuantity({ value: null, increment: '' }), { value: null });

@@ -116,6 +116,31 @@ for (const kind of ['sqlite','firestore']) {
     assert.equal(unknown.outcome,'sem_conta');
     assert.equal((await as('legacy',() => storage.tasks.list())).length,2);
   });
+
+  test(kind+' HTTP: pedido de parada bloqueia o mesmo telefone em todas as contas',options,async t => {
+    const {call,agent,as,storage} = await setup(kind,t);
+    const accounts = [];
+    for (const name of ['Conta A', 'Conta B']) {
+      const account = await call('POST','/accounts',{name,in_portfolio:1},undefined,201);
+      await call('POST','/accounts/'+account.id+'/contacts',{name:'Contato',phone:phone(8)},undefined,201);
+      accounts.push(account.id);
+    }
+    const inbound = {external_id:'parada-compartilhada',phone:phone(8),text:'Não quero receber mensagens.',received_at:'2026-12-05T20:59:59Z'};
+    const result = await call('POST','/inbound',inbound,agent('whatsapp-control'));
+    assert.equal(result.outcome,'parar');
+    assert.ok(accounts.includes(result.account_id));
+    for (const id of accounts) {
+      const sheet = await call('GET','/accounts/'+id);
+      assert.equal(sheet.contacts[0].blocked,1);
+      assert.equal(sheet.timeline.filter(event => event.kind === 'parar').length,1);
+    }
+    assert.equal((await as('legacy',() => storage.tasks.list())).length,0);
+    assert.equal((await call('POST','/inbound',inbound,agent('whatsapp-control'))).outcome,'duplicado');
+    for (const id of accounts) {
+      const sheet = await call('GET','/accounts/'+id);
+      assert.equal(sheet.timeline.filter(event => event.kind === 'parar').length,1);
+    }
+  });
 }
 
 // Aprovação do João por campanha: com o canal real ligado, agente com chave da API cria rascunho e vê a
