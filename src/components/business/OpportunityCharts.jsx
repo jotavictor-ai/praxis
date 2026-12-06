@@ -29,7 +29,7 @@ export default function OpportunityCharts({ rows, overdue, hidden }) {
                 </div>
                 <BarTrack value={r.count} max={most} color={stageColor(r.stage)} className="h-2.5" />
                 <div className="space-y-1 text-xs text-muted-foreground">
-                  {r.cents === null ? <span>- sem valor estimado</span> : <>
+                  {r.cents === null ? <span>sem valor estimado</span> : <>
                     <span>Estimativa{r.missing ? ' parcial' : ''} · {chartMoney(r.cents, { hidden })}</span>
                     {!hidden && <BarTrack value={r.cents} max={max} color={stageColor(r.stage)} className="h-1" />}
                   </>}

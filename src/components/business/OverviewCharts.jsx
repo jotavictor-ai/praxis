@@ -33,7 +33,7 @@ export function Funnel({ hidden }) {
                   {r.count}<BarTrack color={stageColor(r.stage)} value={r.count} max={max} className="h-2" />
                 </span>
                 <span className="text-right tabular-nums text-stone-300">
-                  {r.cents === null ? '- sem valor' : chartMoney(r.cents, { compact: true, hidden })}
+                  {r.cents === null ? 'sem valor' : chartMoney(r.cents, { compact: true, hidden })}
                   {r.cents !== null && r.missing > 0 && <small className="block text-muted-foreground">parcial</small>}
                 </span>
               </React.Fragment>
