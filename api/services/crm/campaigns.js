@@ -150,9 +150,11 @@ export function createCampaignService({storage,now = () => new Date(),channel = 
       if (!result.count) throw conflict('empty_audience','Nenhuma conta disponível para esta campanha.');
       const run = isWindowOpen(at) && !result.active;
       for (const item of result.included) {
-        await tx.crmCampaignItems.create({id:stampId(),campaign_id:id,account_id:item.account_id,account_name:item.account_name,
+        const queued = await tx.crmCampaignItems.create({id:stampId(),campaign_id:id,account_id:item.account_id,account_name:item.account_name,
           contact_id:item.contact_id,phone:item.phone,rendered_text:item.rendered_text,status:'pendente',attempts:0,
           next_attempt_at:at.toISOString(),sent_at:null,result_code:null,external_id:null,open_account_id:item.account_id,send_slot:null});
+        await tx.crmEvents.create(eventRow(item.account_id,'disparo_enfileirado','Item entrou na fila de disparos.',
+          'sistema',at.toISOString(),{campaign_id:id,item_id:queued.id}));
       }
       return publicDraft(await tx.crmCampaigns.patch(id,{status:run ? 'rodando' : 'na_fila',run_slot:run ? 'canal' : null,
         started_at:run ? at.toISOString() : null,updated_date:at.toISOString(),revision:c.revision+1}));

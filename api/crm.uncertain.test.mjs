@@ -5,6 +5,7 @@ import { newAccount, newContact } from './services/crm/fields.js';
 import { createCampaignService } from './services/crm/campaigns.js';
 import { createDispatchRunner } from './services/crm/dispatchQueue.js';
 import { crmReads } from './services/crm/read.js';
+import { createDispatchHealth } from './services/crm/dispatchHealth.js';
 
 for (const [cause, answer] of [
   ['timeout', { status: 'repetir', code: 'canal_sem_resposta' }],
@@ -43,6 +44,9 @@ for (const [cause, answer] of [
         assert.equal(detail.counts.incerto, 1);
         assert.equal(detail.items[0].status, 'incerto');
         assert.equal(detail.items[0].result_code, 'resultado_incerto');
+        const health = await createDispatchHealth(options)();
+        assert.equal(health.counts.incerto,1);
+        assert.deepEqual(health.failure_rate_24h,{failed:1,total:1,rate:1});
         const history = await crmReads(fixture.storage, now).get(account.id);
         assert.equal(history.dispatches[0].status, 'incerto');
       }

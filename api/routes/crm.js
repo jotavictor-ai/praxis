@@ -7,6 +7,7 @@ import { BusinessError, invalid } from '../services/business/rules.js';
 import { crmReads } from '../services/crm/read.js';
 import { crmWrites } from '../services/crm/write.js';
 import { createCampaignService } from '../services/crm/campaigns.js';
+import { createDispatchHealth } from '../services/crm/dispatchHealth.js';
 import { crmInbound } from '../services/crm/inbound.js';
 import { crmImporter } from '../services/crm/import.js';
 
@@ -18,9 +19,10 @@ export function crmBodyError(err,_req,res,_next) {
   return res.status(err.status || 400).json({error:'invalid_import',message:err.status === 413 ? 'O arquivo excede 2 MB.' : 'Confira o formato do arquivo JSON.'});
 }
 
-export function createCrmRouter({storage,now = () => new Date(),channel,onQueueChange = () => {}}) {
+export function createCrmRouter({storage,now = () => new Date(),channel,onQueueChange = () => {},getLastClockRun = () => null}) {
   const router = Router(), reads = crmReads(storage,now), writes = crmWrites(storage,now), importFile = crmImporter(storage,now);
   const campaigns = createCampaignService({storage,now,channel}), inbound = crmInbound(storage,now);
+  const dispatchHealth = createDispatchHealth({storage,now,getLastClockRun});
   router.use((req,res,next) => {
     if (!req.praxisAuth) return res.status(401).json({error:'auth_required',message:'Entre na Praxis para abrir o CRM.'});
     next();
@@ -43,6 +45,7 @@ export function createCrmRouter({storage,now = () => new Date(),channel,onQueueC
     next();
   });
   router.get('/campaigns',send(req => campaigns.list(req.query)));
+  router.get('/dispatch/health',send(() => dispatchHealth()));
   router.get('/campaigns/:id/preview',send(req => campaigns.previewFull(req.params.id)));
   router.get('/campaigns/:id',send(async req => {
     const result = await campaigns.get(req.params.id);

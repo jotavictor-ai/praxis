@@ -19,8 +19,8 @@ for (const resolution of ['sent', 'not_sent']) {
     const account = await call('POST', '/accounts', { name: 'Conta de teste', in_portfolio: 1 }, undefined, 201);
     await call('POST', `/accounts/${account.id}/contacts`, { phone: '+5511900000000' }, undefined, 201);
     const campaign = await call('POST', '/campaigns', { name: 'Teste', audience: ['carteira'], mode: 'real', template: 'Teste.' }, undefined, 201);
-    const preview = await call('POST', '/campaigns/preview', { id: campaign.id, revision: campaign.revision });
-    await call('POST', `/campaigns/${campaign.id}/enqueue`, { revision: campaign.revision, preview_token: preview.preview_token });
+    const preview = await call('GET', `/campaigns/${campaign.id}/preview`);
+    await call('POST', `/campaigns/${campaign.id}/enqueue`, { revision: campaign.revision, preview_hash: preview.preview_hash });
     await run();
     const before = await call('GET', `/campaigns/${campaign.id}`);
     assert.equal(before.status, 'incerta');
