@@ -19,6 +19,19 @@ test('Histórico sem registros convida a registrar hoje e abre Hoje', async ({ p
   await expect(page).toHaveURL(/\/$/);
 });
 
+test('Histórico com check-in apenas de água não afirma que faltam registros', async ({ page }) => {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza' }).format(new Date());
+  const check = await page.request.post('/api/wellness', { data: {
+    date: today, sleep_hours: null, sleep_quality: null, mood: null, productivity: null, water_ml: 1500,
+  } });
+  expect(check.status()).toBe(201);
+  await page.goto('/historico');
+  await page.getByRole('button', { name: 'Bem-estar', exact: true }).click();
+  await page.getByLabel('Cor por').selectOption('water_ml');
+  await expect(page.getByRole('button', { name: /1,5 L de água/ })).toBeVisible();
+  await expect(page.getByTestId('historico-vazio')).toHaveCount(0);
+});
+
 test('Atividade de Negócios sem registros oferece ação que abre cadastro', async ({ page }) => {
   expect((await page.request.post('/api/business/clients', { data: { name: 'Cliente do vazio', kind: 'empresa', status: 'ativo' } })).ok()).toBe(true);
   await page.route('**/api/business/activity?*', route => route.fulfill({ status: 200, json: [] }));

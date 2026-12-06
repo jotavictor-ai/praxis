@@ -73,7 +73,7 @@ export default function History() {
   const showHabits = habitHistoryRead.status === 'loading' || habitHistoryRead.status === 'error' || yearMapQuery.data?.history_days?.some(day => day.habits_due > 0);
   const showFocus = focusRead.status === 'loading' || focusRead.status === 'error' || focusDays.some(day => day.total_seconds > 0);
   const historyEmpty = [habitsRead, habitHistoryRead, focusRead, wellnessRead].every(read => read.status === 'ready')
-    && !wellnessChecks.some(check => check.mood != null || check.sleep_quality != null || check.productivity != null)
+    && wellnessChecks.length === 0
     && !habitLogs.some(log => log.completed)
     && !yearMapQuery.data?.history_days?.some(day => day.habits_done > 0)
     && !focusDays.some(day => day.sessions > 0 || day.total_seconds > 0);
