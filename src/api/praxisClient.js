@@ -327,6 +327,7 @@ export const praxisApi = {
   // User Settings
   ops: {
     backupMeta: () => request('/api/ops/backup-meta'),
+    exportData: () => request('/api/export', { fresh: true, cache: 'no-store' }),
   },
 
   user: {

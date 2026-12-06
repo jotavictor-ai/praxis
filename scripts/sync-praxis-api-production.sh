@@ -22,11 +22,13 @@ if [[ "$(realpath "$SRC")" == "$(realpath "$DST")" ]]; then
   exit 0
 fi
 
-RSYNC=(rsync -a --delete --exclude node_modules --exclude '*.db' --exclude '.env')
+RSYNC=(rsync -a)
 [[ $DRY -eq 1 ]] && RSYNC+=(--dry-run -v)
 
 echo "Sync API: $SRC → $DST"
-"${RSYNC[@]}" "$SRC/" "$DST/"
+"${RSYNC[@]}" --delete --exclude node_modules --exclude '*.db' --exclude '.env' --exclude '/backups/' "$SRC/" "$DST/"
+# A exportação consulta o manifesto canônico também quando a API roda em uma cópia isolada.
+"${RSYNC[@]}" --relative "$(dirname "$SRC")/./docs/migration/schema-manifest.json" "$(dirname "$DST")/"
 
 if [[ $DRY -eq 1 ]]; then
   echo "(dry-run — sem restart)"

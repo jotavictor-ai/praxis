@@ -8,6 +8,15 @@
  */
 export const changelog = [
   {
+    id: '2026-12-praxis-backup-exportacao',
+    date: '2026-12-06',
+    title: 'Uma cópia dos seus dados',
+    items: [
+      'Em Configurações, baixe seus dados pessoais e financeiros em um arquivo JSON.',
+      'Acompanhe a verificação do backup do servidor e veja se a última cópia passou de 36 horas.',
+    ],
+  },
+  {
     id: '2026-12-praxis-crm-disparos',
     date: '2026-12-06',
     title: 'Campanhas do CRM em simulação',

@@ -17,6 +17,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { disposableVapidEnv } from '../api/test-support/webPush.mjs';
+import { copySandboxApi } from '../api/test-support/sandboxApi.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
@@ -37,20 +38,11 @@ if (!fs.existsSync(path.join(dist, 'index.html'))) {
 }
 
 const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'praxis-e2e-'));
-const apiDir = path.join(sandbox, 'api');
+const apiDir = copySandboxApi(sandbox);
 const testDispatch = command.some(arg => arg.endsWith('crm-disparos.spec.js'));
 const clockFile = path.join(sandbox, 'hora-disparos');
 const testTime = '2026-12-05T20:59:59.500Z';
 if (testDispatch) fs.writeFileSync(clockFile,testTime);
-fs.cpSync(path.join(root, 'api'), apiDir, {
-  recursive: true,
-  filter: (src) => {
-    const name = path.basename(src);
-    // `data` guarda os bancos das outras contas: como o praxis.db, nunca entra na cópia de teste.
-    return name !== 'node_modules' && name !== '.env' && name !== 'uploads' && name !== 'data' && !/\.db(-shm|-wal)?$/.test(name);
-  },
-});
-fs.symlinkSync(fs.realpathSync(path.join(root, 'api', 'node_modules')), path.join(apiDir, 'node_modules'));
 
 const api = spawn(process.env.PRAXIS_API_NODE || process.execPath, ['server.js'], {
   cwd: apiDir,
