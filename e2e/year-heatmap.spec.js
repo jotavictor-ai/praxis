@@ -28,7 +28,7 @@ test('mapa reserva a grade enquanto carrega e orienta cada modo sem registros', 
   await page.getByRole('button', { name: 'Foco', exact: true }).click();
   await expect(page.getByText('Nenhuma sessão de foco neste período')).toBeVisible();
   await page.getByRole('button', { name: 'Bem-estar', exact: true }).click();
-  await expect(page.getByText('Nenhum registro de bem-estar neste período')).toBeVisible();
+  await expect(page.getByText('Nenhum registro de humor neste período')).toBeVisible();
 });
 
 test('falha do mapa oferece nova tentativa e volta a exibir o calendário', async ({ page }) => {
@@ -44,4 +44,18 @@ test('falha do mapa oferece nova tentativa e volta a exibir o calendário', asyn
   await alert.getByRole('button', { name: 'Tentar novamente' }).click();
   await expect(page.getByTestId('year-map')).toBeVisible();
   expect(calls).toBe(3);
+});
+
+test('água registrada abre o indicador disponível sem afirmar que falta bem-estar', async ({ page }) => {
+  const today = fortalezaDateKey();
+  const check = await page.request.post('/api/wellness', { data: {
+    date: today, sleep_hours: null, sleep_quality: null, mood: null, productivity: null, water_ml: 1500,
+  } });
+  expect(check.status()).toBe(201);
+  await page.goto('/historico');
+  await page.getByRole('button', { name: 'Bem-estar', exact: true }).click();
+  await expect(page.getByLabel('Cor por')).toHaveValue('water_ml');
+  await expect(page.getByRole('button', { name: /1,5 L de água/ })).toBeVisible();
+  await page.getByLabel('Cor por').selectOption('mood');
+  await expect(page.getByText('Nenhum registro de humor neste período')).toBeVisible();
 });

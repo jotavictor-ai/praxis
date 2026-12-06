@@ -44,7 +44,7 @@ function fill(level) {
 function YearCalendar({ data, bestHabitStreak }) {
   const { today, year } = data;
   const [mode, setMode] = useState('habits');
-  const [metric, setMetric] = useState('mood');
+  const [metric, setMetric] = useState(() => ['mood', 'sleep_hours', 'water_ml'].find(field => data.days.some(day => day[field] != null)) || 'mood');
   const [selected, setSelected] = useState(today);
   const [hovered, setHovered] = useState(null);
   const [edges, setEdges] = useState({ start: false, end: false });
@@ -89,7 +89,7 @@ function YearCalendar({ data, bestHabitStreak }) {
     ? { title: 'Nenhum hábito previsto neste período', action: 'Ver hábitos', to: '/habitos' }
     : mode === 'focus'
       ? { title: 'Nenhuma sessão de foco neste período', action: 'Iniciar foco', to: '/foco' }
-      : { title: 'Nenhum registro de bem-estar neste período', action: 'Registrar hoje', to: '/' };
+      : { title: `Nenhum registro de ${{ mood: 'humor', sleep_hours: 'sono', water_ml: 'água' }[metric]} neste período`, action: 'Registrar hoje', to: '/' };
 
   return <Card className="year-map min-w-0 overflow-hidden" style={{ '--map-color': 'var(--primary)' }} data-testid="year-map">
     <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-5 sm:px-6">
