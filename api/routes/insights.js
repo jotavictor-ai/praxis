@@ -157,10 +157,11 @@ Sem listas numeradas dentro das strings. Sem emoji.`,
             });
           }
         } else {
-          console.error('PraxIA LLM failed:', await openaiRes.text());
+          console.error('PraxIA LLM failed: HTTP', openaiRes.status);
+          await openaiRes.body?.cancel();
         }
       } catch (llmErr) {
-        console.error('PraxIA confront error:', llmErr.message);
+        console.error('PraxIA confront error:', llmErr?.name || 'Error');
       }
 
       res.json({ ...rulesMirror, avoidance_headline: avoidance.headline });
