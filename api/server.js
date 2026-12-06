@@ -177,18 +177,23 @@ const allowedBrowserOrigins = new Set([
   'http://localhost:5173',
   'http://127.0.0.1:5173',
 ]);
+function isAllowedBrowserOrigin(req, origin) {
+  return !origin || allowedBrowserOrigins.has(origin)
+    || (/^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin)
+      && origin === `http://${req.get('host')}`);
+}
 app.use((req, res, next) => {
   const origin = req.get('Origin');
-  if (origin && !allowedBrowserOrigins.has(origin) && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+  if (!isAllowedBrowserOrigin(req, origin) && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
     return res.status(403).json({ error: 'Origem não autorizada.' });
   }
   return next();
 });
-app.use(cors({
-  origin: (origin, done) => done(null, !origin || allowedBrowserOrigins.has(origin)),
+app.use(cors((req, done) => done(null, {
+  origin: isAllowedBrowserOrigin(req, req.get('Origin')),
   credentials: true,
   exposedHeaders: ['X-Praxis-Account', 'X-Request-Id', 'X-Praxis-Api-Version'],
-}));
+})));
 app.use(createRequestLog({ version: resolveApiVersion(__dirname) }));
 // Envios em lote dos agentes (Midas e Argos) passam do limite padrão de 100 KB: corpo maior só nessas duas rotas.
 app.use(['/api/business/money/ingest', '/api/infra/ingest'], express.json({ limit: '2mb' }));

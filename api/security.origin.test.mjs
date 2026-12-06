@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { request as httpRequest } from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -49,6 +50,24 @@ test('origem externa não lê resposta autenticada nem grava captura com cookie'
   });
   assert.equal(login.status, 200);
   const cookie = login.headers.get('set-cookie').split(';')[0];
+  const sameOrigin = await fetch(base + '/api/auth/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Origin: base },
+    body: JSON.stringify({ password: 'senha-local-de-teste' }),
+  });
+  assert.equal(sameOrigin.status, 200);
+  const proxiedLocalStatus = await new Promise((resolve, reject) => {
+    const request = httpRequest(base + '/api/auth/login', {
+      method: 'POST', headers: {
+        'Content-Type': 'application/json', Origin: 'http://127.0.0.1:4331', Host: '127.0.0.1:4331',
+      },
+    }, response => {
+      response.resume();
+      response.on('end', () => resolve(response.statusCode));
+    });
+    request.on('error', reject);
+    request.end(JSON.stringify({ password: 'senha-local-de-teste' }));
+  });
+  assert.equal(proxiedLocalStatus, 200);
   const evil = 'https://evil.dopraxis.app';
   const read = await fetch(base + '/api/auth/me', { headers: { Cookie: cookie, Origin: evil } });
   assert.notEqual(read.headers.get('access-control-allow-origin'), evil);
