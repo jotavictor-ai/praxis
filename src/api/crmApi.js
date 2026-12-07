@@ -15,7 +15,7 @@ export function crmApiModule(request) {
       return request(base+'/accounts'+(query.size ? '?'+query : ''));
     },
     account:id => request(base+account(id)), radar:() => request(base+'/radar'),
-    summary:() => request(base+'/summary'), goals:() => request(base+'/goals?months=6'),
+    summary:() => request(base+'/summary'), goals:() => request(base+'/goals?months=13'),
     create:data => write('POST','/accounts',data), patch:(id,data) => write('PATCH',account(id),data),
     action:(id,data) => write('PUT',account(id)+'/next-action',data),
     done:(id,data) => write('POST',account(id)+'/next-action/done',data),

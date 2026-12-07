@@ -5,27 +5,36 @@ import { praxisApi } from '@/api/praxisClient';
 import { StatTile, SectionHeading } from '@/components/layout/PraxisPage';
 import { Read, money, monthName, percent } from './CrmBits';
 
+// O foco do RCA é a meta de 110%; a de 100% aparece sempre ao lado.
+const falta = (meta, real) => (meta == null || real == null ? null : Math.max(0, meta - real));
+
 export default function CrmGoals() {
   const query = useQuery({queryKey:['crm','goals'],queryFn:praxisApi.crm.goals});
   const months = query.data?.months ?? [], current = months.at(-1);
-  const max = Math.max(1,...months.flatMap(m => [m.target_cents ?? 0,Math.abs(m.achieved_cents ?? 0)]));
+  const max = Math.max(1,...months.flatMap(m => [m.stretch_cents ?? 0,m.target_cents ?? 0,Math.abs(m.achieved_cents ?? 0)]));
   const series = months.map(m => ({label:monthName(m.period),value:m.positivity.percent}));
   return <Read query={query} what="as metas">{current && <div className="space-y-6">
     <SectionHeading title="Metas do setor" trailing={<p className="text-sm text-muted-foreground">{monthName(current.period)}</p>}/>
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {[['Meta 100%',current.target_cents],['Meta 110%',current.stretch_cents],['Realizado',current.achieved_cents],['Falta para 100%',current.remaining_cents]]
-        .map(([label,value]) => <StatTile key={label} label={label} value={money(value)} valueClassName="break-words text-xl sm:text-2xl"/>)}
+      <StatTile label="Falta para 110%" value={money(falta(current.stretch_cents,current.achieved_cents))} emphasis="hero" tone="amber"
+        valueClassName="break-words text-xl sm:text-2xl" period={'Meta 110%: '+money(current.stretch_cents)}/>
+      <StatTile label="Falta para 100%" value={money(falta(current.target_cents,current.achieved_cents))}
+        valueClassName="break-words text-xl sm:text-2xl" period={'Meta 100%: '+money(current.target_cents)}/>
+      <StatTile label="Realizado" value={money(current.achieved_cents)} valueClassName="break-words text-xl sm:text-2xl"
+        period={current.source_note ?? undefined}/>
+      <StatTile label="Atingimento" value={percent(current.percent_110)+' da 110%'} valueClassName="break-words text-xl sm:text-2xl"
+        period={percent(current.percent_100)+' da 100%'}/>
     </div>
-    {current.target_cents == null || current.stretch_cents == null || current.achieved_cents == null
-      ? <p className="text-sm text-muted-foreground">Sem dado nos campos que ainda não vieram na carga do setor.</p>
-      : <p className="text-sm text-muted-foreground">{percent(current.percent_100)} da meta de 100% · {percent(current.percent_110)} da meta de 110%</p>}
+    {(current.target_cents == null || current.stretch_cents == null || current.achieved_cents == null)
+      && <p className="text-sm text-muted-foreground">Sem dado nos campos que ainda não vieram na carga do setor.</p>}
     <div className="grid gap-3 xl:grid-cols-[1.2fr_1fr]">
       <section className="praxis-panel min-w-0 space-y-4 rounded-2xl p-4 sm:p-6"><SectionHeading title="Meta e realizado"/>
-        <div className="flex gap-4 text-xs text-muted-foreground"><span><i className="mr-1 inline-block h-2 w-4 rounded bg-muted-foreground/50"/>Meta 100%</span><span><i className="mr-1 inline-block h-2 w-4 rounded bg-primary"/>Realizado</span></div>
+        <div className="flex flex-wrap gap-4 text-xs text-muted-foreground"><span><i className="mr-1 inline-block h-2 w-4 rounded bg-primary/40"/>Meta 110%</span><span><i className="mr-1 inline-block h-2 w-4 rounded bg-muted-foreground/50"/>Meta 100%</span><span><i className="mr-1 inline-block h-2 w-4 rounded bg-primary"/>Realizado</span></div>
         <ol className="space-y-3">{months.map(m => <li key={m.period} className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-2 text-xs">
           <span className="text-muted-foreground">{monthName(m.period)}</span><div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap justify-between gap-x-2 tabular-nums"><span>Meta {money(m.target_cents)}</span><span>Realizado {money(m.achieved_cents)}</span></div>
-            <div className="space-y-0.5 border-l border-border" aria-hidden>{[m.target_cents,m.achieved_cents].map((v,i) => <div key={i} className={'h-1.5 rounded-r '+(i ? 'bg-primary' : 'bg-muted-foreground/50')} style={{width:(100*Math.max(0,v ?? 0)/max)+'%'}}/>)}</div>
+            <div className="flex flex-wrap justify-between gap-x-2 tabular-nums"><span>Realizado {money(m.achieved_cents)}</span>
+              <span><b className={m.percent_110 >= 100 ? 'text-primary' : undefined}>{percent(m.percent_110)} da 110%</b> · {percent(m.percent_100)} da 100%</span></div>
+            <div className="space-y-0.5 border-l border-border" aria-hidden>{[[m.stretch_cents,'bg-primary/40'],[m.target_cents,'bg-muted-foreground/50'],[m.achieved_cents,'bg-primary']].map(([v,c],i) => <div key={i} className={'h-1.5 rounded-r '+c} style={{width:(100*Math.max(0,v ?? 0)/max)+'%'}}/>)}</div>
           </div></li>)}</ol></section>
       <section className="praxis-panel min-w-0 space-y-3 rounded-2xl p-4 sm:p-6"><SectionHeading title="Positivação da carteira"/>
         <div><p className="praxis-stat-value">{percent(current.positivity.percent)}</p>

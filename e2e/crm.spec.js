@@ -74,6 +74,7 @@ test('CRM: carteira, filtro, ficha, retorno, Radar e metas',async ({page,context
   await page.getByRole('button',{name:'Fechar',exact:true}).click();
   await expect(page.getByText('Retorno marcado')).toHaveCount(0);
   await page.getByRole('tab',{name:'Metas'}).click();
+  await expect(page.getByText('Falta para 110%')).toBeVisible();
   await expect(page.getByText('Falta para 100%')).toBeVisible();
   await page.getByRole('button',{name:'Novo lead',exact:true}).click();
   await page.getByLabel('Nome da conta').fill('Lead de demonstração');
