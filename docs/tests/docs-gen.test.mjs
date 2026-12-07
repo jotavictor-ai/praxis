@@ -60,9 +60,9 @@ test('a listagem da API mostra as credenciais e os autores que cada operação a
   assert.equal(acesso('POST', '/api/content/cards/:id/remind'), 'Sessão do titular')
   assert.equal(acesso('POST', '/api/content/cards/:id/result'), 'Sessão do titular ou chave de agente (iris, athena)')
   assert.equal(acesso('POST', '/api/business/money/ingest/midas'), 'Sessão ou chave de agente (midas)')
-  assert.equal(acesso('POST', '/api/crm/import'), 'Chave de agente (ana)')
+  assert.equal(acesso('POST', '/api/crm/import'), 'Chave de agente (ana, atlas)')
   assert.equal(acesso('POST', '/api/crm/inbound'), 'Chave Bearer de agente (whatsapp-control)')
-  assert.equal(acesso('POST', '/api/crm/campaigns/:id/pause'), 'Sessão ou chave de agente (ana, alfred)')
+  assert.equal(acesso('POST', '/api/crm/campaigns/:id/pause'), 'Sessão ou chave de agente (ana, alfred, atlas)')
   assert.equal(acesso('POST', '/api/webhooks/capture-text'), 'Credencial do webhook')
 })
 

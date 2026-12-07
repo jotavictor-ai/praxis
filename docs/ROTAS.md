@@ -130,31 +130,31 @@ Nas integrações financeiras, `POST /api/finance/ingest/pluggy` aceita a sessã
 | POST | `/api/content/cards/:id/request-adjustment` | Sessão do titular | [api/routes/content.js](../api/routes/content.js) |
 | POST | `/api/content/cards/:id/result` | Sessão do titular ou chave de agente (iris, athena) | [api/routes/content.js](../api/routes/content.js) |
 | GET | `/api/crm/accounts` | Sessão ou chave de agente | [api/routes/crm.js](../api/routes/crm.js) |
-| POST | `/api/crm/accounts` | Sessão ou chave de agente (ana, alfred) | [api/routes/crm.js](../api/routes/crm.js) |
+| POST | `/api/crm/accounts` | Sessão ou chave de agente (ana, alfred, atlas) | [api/routes/crm.js](../api/routes/crm.js) |
 | GET | `/api/crm/accounts/:id` | Sessão ou chave de agente | [api/routes/crm.js](../api/routes/crm.js) |
-| PATCH | `/api/crm/accounts/:id` | Sessão ou chave de agente (ana, alfred) | [api/routes/crm.js](../api/routes/crm.js) |
-| PUT | `/api/crm/accounts/:id/biz-client` | Sessão ou chave de agente (ana, alfred) | [api/routes/crm.js](../api/routes/crm.js) |
-| POST | `/api/crm/accounts/:id/contacts` | Sessão ou chave de agente (ana, alfred) | [api/routes/crm.js](../api/routes/crm.js) |
-| PUT | `/api/crm/accounts/:id/next-action` | Sessão ou chave de agente (ana, alfred) | [api/routes/crm.js](../api/routes/crm.js) |
-| POST | `/api/crm/accounts/:id/next-action/done` | Sessão ou chave de agente (ana, alfred) | [api/routes/crm.js](../api/routes/crm.js) |
-| POST | `/api/crm/accounts/:id/notes` | Sessão ou chave de agente (ana, alfred) | [api/routes/crm.js](../api/routes/crm.js) |
+| PATCH | `/api/crm/accounts/:id` | Sessão ou chave de agente (ana, alfred, atlas) | [api/routes/crm.js](../api/routes/crm.js) |
+| PUT | `/api/crm/accounts/:id/biz-client` | Sessão ou chave de agente (ana, alfred, atlas) | [api/routes/crm.js](../api/routes/crm.js) |
+| POST | `/api/crm/accounts/:id/contacts` | Sessão ou chave de agente (ana, alfred, atlas) | [api/routes/crm.js](../api/routes/crm.js) |
+| PUT | `/api/crm/accounts/:id/next-action` | Sessão ou chave de agente (ana, alfred, atlas) | [api/routes/crm.js](../api/routes/crm.js) |
+| POST | `/api/crm/accounts/:id/next-action/done` | Sessão ou chave de agente (ana, alfred, atlas) | [api/routes/crm.js](../api/routes/crm.js) |
+| POST | `/api/crm/accounts/:id/notes` | Sessão ou chave de agente (ana, alfred, atlas) | [api/routes/crm.js](../api/routes/crm.js) |
 | GET | `/api/crm/campaigns` | Sessão ou chave de agente | [api/routes/crm.js](../api/routes/crm.js) |
-| POST | `/api/crm/campaigns` | Sessão ou chave de agente (ana, alfred) | [api/routes/crm.js](../api/routes/crm.js) |
+| POST | `/api/crm/campaigns` | Sessão ou chave de agente (ana, alfred, atlas) | [api/routes/crm.js](../api/routes/crm.js) |
 | GET | `/api/crm/campaigns/:id` | Sessão ou chave de agente | [api/routes/crm.js](../api/routes/crm.js) |
-| PATCH | `/api/crm/campaigns/:id` | Sessão ou chave de agente (ana, alfred) | [api/routes/crm.js](../api/routes/crm.js) |
-| POST | `/api/crm/campaigns/:id/cancel` | Sessão ou chave de agente (ana, alfred) | [api/routes/crm.js](../api/routes/crm.js) |
-| POST | `/api/crm/campaigns/:id/enqueue` | Sessão ou chave de agente (ana, alfred) | [api/routes/crm.js](../api/routes/crm.js) |
+| PATCH | `/api/crm/campaigns/:id` | Sessão ou chave de agente (ana, alfred, atlas) | [api/routes/crm.js](../api/routes/crm.js) |
+| POST | `/api/crm/campaigns/:id/cancel` | Sessão ou chave de agente (ana, alfred, atlas) | [api/routes/crm.js](../api/routes/crm.js) |
+| POST | `/api/crm/campaigns/:id/enqueue` | Sessão ou chave de agente (ana, alfred, atlas) | [api/routes/crm.js](../api/routes/crm.js) |
 | POST | `/api/crm/campaigns/:id/items/:itemId/reconcile` | Sessão obrigatória | [api/routes/crm.js](../api/routes/crm.js) |
-| POST | `/api/crm/campaigns/:id/pause` | Sessão ou chave de agente (ana, alfred) | [api/routes/crm.js](../api/routes/crm.js) |
+| POST | `/api/crm/campaigns/:id/pause` | Sessão ou chave de agente (ana, alfred, atlas) | [api/routes/crm.js](../api/routes/crm.js) |
 | GET | `/api/crm/campaigns/:id/preview` | Sessão ou chave de agente | [api/routes/crm.js](../api/routes/crm.js) |
-| POST | `/api/crm/campaigns/:id/resume` | Sessão ou chave de agente (ana, alfred) | [api/routes/crm.js](../api/routes/crm.js) |
-| POST | `/api/crm/campaigns/preview` | Sessão ou chave de agente (ana, alfred) | [api/routes/crm.js](../api/routes/crm.js) |
-| DELETE | `/api/crm/contacts/:id` | Sessão ou chave de agente (ana, alfred) | [api/routes/crm.js](../api/routes/crm.js) |
-| PATCH | `/api/crm/contacts/:id` | Sessão ou chave de agente (ana, alfred) | [api/routes/crm.js](../api/routes/crm.js) |
+| POST | `/api/crm/campaigns/:id/resume` | Sessão ou chave de agente (ana, alfred, atlas) | [api/routes/crm.js](../api/routes/crm.js) |
+| POST | `/api/crm/campaigns/preview` | Sessão ou chave de agente (ana, alfred, atlas) | [api/routes/crm.js](../api/routes/crm.js) |
+| DELETE | `/api/crm/contacts/:id` | Sessão ou chave de agente (ana, alfred, atlas) | [api/routes/crm.js](../api/routes/crm.js) |
+| PATCH | `/api/crm/contacts/:id` | Sessão ou chave de agente (ana, alfred, atlas) | [api/routes/crm.js](../api/routes/crm.js) |
 | GET | `/api/crm/counts` | Sessão ou chave de agente | [api/routes/crm.js](../api/routes/crm.js) |
 | GET | `/api/crm/dispatch/health` | Sessão ou chave de agente | [api/routes/crm.js](../api/routes/crm.js) |
 | GET | `/api/crm/goals` | Sessão ou chave de agente | [api/routes/crm.js](../api/routes/crm.js) |
-| POST | `/api/crm/import` | Chave de agente (ana) | [api/routes/crm.js](../api/routes/crm.js) |
+| POST | `/api/crm/import` | Chave de agente (ana, atlas) | [api/routes/crm.js](../api/routes/crm.js) |
 | POST | `/api/crm/inbound` | Chave Bearer de agente (whatsapp-control) | [api/routes/crm.js](../api/routes/crm.js) |
 | GET | `/api/crm/radar` | Sessão ou chave de agente | [api/routes/crm.js](../api/routes/crm.js) |
 | GET | `/api/crm/summary` | Sessão ou chave de agente | [api/routes/crm.js](../api/routes/crm.js) |

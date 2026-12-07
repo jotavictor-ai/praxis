@@ -7,7 +7,7 @@ test('o CRM distingue editar contatos de importar a carteira para cada papel', (
   const importar = 'importar a carteira';
   const esperadas = {
     joao: [editar], ana: [editar, importar], alfred: [editar],
-    midas: [], argos: [], seneca: [], athena: [],
+    midas: [], argos: [], seneca: [], athena: [], atlas: [editar, importar],
   };
   for (const [autor, permissoes] of Object.entries(esperadas)) {
     assert.deepEqual(allowedFor(autor).crm, permissoes);

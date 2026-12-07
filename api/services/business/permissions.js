@@ -54,8 +54,9 @@ export const PERMISSIONS = deepFreeze({
   'money.allocations': { area: 'dinheiro', label: 'trocar o rateio de custo', actors: ['joao', 'midas'] },
   'finance.ingest': { area: 'dinheiro', label: 'enviar dados do Pluggy', actors: ['joao', 'midas'] },
   'finance.sync': { area: 'dinheiro', label: 'sincronizar Pierre', actors: ['joao', 'pierre'] },
-  'crm.write': { area: 'crm', label: 'editar contas e contatos', actors: OWNERS },
-  'crm.import': { area: 'crm', label: 'importar a carteira', actors: ['ana'] },
+  'crm.write': { area: 'crm', label: 'editar contas e contatos', actors: [...OWNERS, 'atlas'] },
+  // Atlas é o responsável pela parte RCA do CRM (João, 07/12/26); A.N.A. segue podendo importar.
+  'crm.import': { area: 'crm', label: 'importar a carteira', actors: ['ana', 'atlas'] },
   'infra.ingest': { area: 'infra', label: 'enviar o lote de infra', actors: ['joao', 'argos'] },
   'infra.monitor': { area: 'infra', label: 'ajustar monitor (ativo, ordem e negócios)', actors: OWNERS },
 });

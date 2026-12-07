@@ -35,7 +35,7 @@ Etiquetas aceitam até 30 caracteres cada e 12 valores distintos por conta. A AP
 
 ## API
 
-Todas as rotas abaixo usam `/api/crm`. Leituras exigem sessão ou chave de agente. A sessão escreve como `joao`. Escritas com chave exigem `X-Praxis-Actor`. A matriz permite operações de cadastro a João, A.N.A. e Alfred. Só A.N.A. importa. O catálogo do conector do Alfred não expõe operações `crm.*`. [Matriz da API](../api/services/business/permissions.js) · [Contrato do conector](../api/contracts/alfred.json)
+Todas as rotas abaixo usam `/api/crm`. Leituras exigem sessão ou chave de agente. A sessão escreve como `joao`. Escritas com chave exigem `X-Praxis-Actor`. A matriz permite operações de cadastro a João, A.N.A., Alfred e Atlas. A.N.A. e Atlas importam; o Atlas responde pela parte RCA (carteira, compras e metas). O catálogo do conector do Alfred não expõe operações `crm.*`. [Matriz da API](../api/services/business/permissions.js) · [Contrato do conector](../api/contracts/alfred.json)
 
 | Método e caminho | Entrada | Saída |
 | --- | --- | --- |
