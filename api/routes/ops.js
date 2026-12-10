@@ -3,6 +3,9 @@ import fs from 'fs';
 import path from 'path';
 import { isWebAuthEnabled, LEGACY_OWNER } from '../praxisAuth.js';
 import { asyncRoute } from '../lib/asyncRoute.js';
+import { readAgentBoard } from '../lib/agentBoard.js';
+
+const DEFAULT_KANBAN_DB = '/root/.hermes/kanban.db';
 
 const publicBackupReasons = new Set([
   'Falha no gzip.',
@@ -83,6 +86,15 @@ export function registerOpsRoutes(app, { apiDir, storage }) {
       res.set('Cache-Control', 'private, no-store').json(readBackupMeta(backupDir, { owner: req.praxisOwner }));
     } catch {
       res.status(500).json({ error: 'Não foi possível ler o registro do backup.' });
+    }
+  });
+
+  app.get('/api/ops/agent-board', (req, res) => {
+    try {
+      const dbPath = process.env.HERMES_KANBAN_DB || DEFAULT_KANBAN_DB;
+      res.set('Cache-Control', 'private, no-store').json(readAgentBoard(dbPath, { owner: req.praxisOwner }));
+    } catch {
+      res.status(500).json({ error: 'Não foi possível ler o quadro de agentes.' });
     }
   });
 }

@@ -21,6 +21,7 @@ import { fortalezaDateKey } from '@/lib/dates';
 
 const InfraTab = lazy(() => import('@/components/business/infra/InfraTab'));
 const BusinessMoneyTab = lazy(() => import('@/components/business/money/BusinessMoneyTab'));
+const AgentBoardTab = lazy(() => import('@/components/business/board/AgentBoardTab'));
 
 // Orientação para quem consulta, conforme as seções Midas e Argos do guia do Mission Control.
 function SourceGuide({ money = false }) {
@@ -142,6 +143,8 @@ export default function Negocios() {
     content = <BusinessMoneyTab hidden={hide.hidden} onOpenDeal={openDeal} noReading={<SourceGuide money />} />;
   } else if (tab === 'infra') {
     content = <InfraTab onOpenDeal={openDeal} empty={<SourceGuide />} />;
+  } else if (tab === 'quadro') {
+    content = <AgentBoardTab />;
   } else if (read.status === 'error') {
     content = <SectionLoadError what="os negócios" read={read} testId="negocios-erro" />;
   } else if (!readable) {
@@ -216,9 +219,9 @@ export default function Negocios() {
           </>
         )}
       >
-        {readable && tab !== 'dinheiro' && tab !== 'infra' ? (tab === 'visao' ? <CommandHero counts={overview.counts} activeDeals={activeDeals} /> : <StatGrid className="sm:grid-cols-2">
+        {readable && tab !== 'dinheiro' && tab !== 'infra' && tab !== 'quadro' ? (tab === 'visao' ? <CommandHero counts={overview.counts} activeDeals={activeDeals} /> : <StatGrid className="sm:grid-cols-2">
           <StatTile emphasis="hero" label="Negócios ativos" value={activeDeals} period="No portfólio e em oportunidades" />
-        </StatGrid>) : !readable && read.status !== 'error' && tab !== 'dinheiro' && tab !== 'infra' ? <div data-testid="negocios-hero-skeleton" className="mt-4 rounded-2xl border border-border bg-background/40 p-4 sm:p-5" role="status" aria-label="Carregando negócios ativos">
+        </StatGrid>) : !readable && read.status !== 'error' && tab !== 'dinheiro' && tab !== 'infra' && tab !== 'quadro' ? <div data-testid="negocios-hero-skeleton" className="mt-4 rounded-2xl border border-border bg-background/40 p-4 sm:p-5" role="status" aria-label="Carregando negócios ativos">
           <Skeleton className="h-4 w-32" /><Skeleton className="mt-3 h-11 w-16" /><Skeleton className="mt-3 h-3 w-44" />
         </div> : null}
       </PageHero>

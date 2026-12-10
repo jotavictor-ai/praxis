@@ -8,6 +8,15 @@
  */
 export const changelog = [
   {
+    id: '2026-12-quadro-agentes',
+    date: '2026-12-10',
+    title: 'Quadro dos agentes em Negócios',
+    items: [
+      'Nova aba Quadro na área Negócios, somente leitura direto do quadro do Hermes.',
+      'Veja a fila de aprovações e itens abertos, as entregas recentes e o volume dos últimos 7 dias por agente e por projeto.',
+    ],
+  },
+  {
     id: '2026-12-revisao-do-periodo',
     date: '2026-12-06',
     title: 'Sua semana e seu mês em revisão',

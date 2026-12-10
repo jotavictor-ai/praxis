@@ -39,13 +39,14 @@ import {
 
 const apiError = (status, error, message, kind) => Object.assign(new Error(error), { status, kind, body: { error, message } });
 
-test('abas: cinco na ordem da tela e ?aba= desconhecido cai na visão geral', () => {
-  assert.deepEqual(BUSINESS_TABS.map((t) => t.id), ['visao', 'portfolio', 'oportunidades', 'dinheiro', 'infra']);
-  assert.deepEqual(BUSINESS_TABS.map((t) => t.label), ['Visão geral', 'Portfólio', 'Oportunidades', 'Dinheiro', 'Infra']);
+test('abas: seis na ordem da tela e ?aba= desconhecido cai na visão geral', () => {
+  assert.deepEqual(BUSINESS_TABS.map((t) => t.id), ['visao', 'portfolio', 'oportunidades', 'dinheiro', 'infra', 'quadro']);
+  assert.deepEqual(BUSINESS_TABS.map((t) => t.label), ['Visão geral', 'Portfólio', 'Oportunidades', 'Dinheiro', 'Infra', 'Quadro']);
   assert.equal(resolveBusinessTab('portfolio'), 'portfolio');
   assert.equal(resolveBusinessTab('OPORTUNIDADES'), 'oportunidades');
   assert.equal(resolveBusinessTab(' infra '), 'infra');
   assert.equal(resolveBusinessTab('dinheiro'), 'dinheiro');
+  assert.equal(resolveBusinessTab('quadro'), 'quadro');
   assert.equal(resolveBusinessTab(null), 'visao');
   assert.equal(resolveBusinessTab(''), 'visao');
   assert.equal(resolveBusinessTab('pipeline'), 'visao');

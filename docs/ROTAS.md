@@ -238,6 +238,7 @@ Nas integrações financeiras, `POST /api/finance/ingest/pluggy` aceita a sessã
 | GET | `/api/insights/day-streak` | Sessão ou chave de agente | [api/routes/insights.js](../api/routes/insights.js) |
 | GET | `/api/insights/weekly` | Sessão ou chave de agente | [api/routes/insights.js](../api/routes/insights.js) |
 | GET | `/api/insights/year-map` | Sessão ou chave de agente | [api/routes/insights.js](../api/routes/insights.js) |
+| GET | `/api/ops/agent-board` | Sessão ou chave de agente | [api/routes/ops.js](../api/routes/ops.js) |
 | GET | `/api/ops/backup-meta` | Sessão ou chave de agente | [api/routes/ops.js](../api/routes/ops.js) |
 | POST | `/api/parse-voice` | Sessão ou chave de agente | [api/routes/parseVoice.js](../api/routes/parseVoice.js) |
 | POST | `/api/praxia/ask` | Sessão ou chave de agente | [api/routes/insights.js](../api/routes/insights.js) |

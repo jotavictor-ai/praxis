@@ -8,6 +8,7 @@ export const BUSINESS_TABS = Object.freeze([
   { id: 'oportunidades', label: 'Oportunidades' },
   { id: 'dinheiro', label: 'Dinheiro' },
   { id: 'infra', label: 'Infra' },
+  { id: 'quadro', label: 'Quadro' },
 ]);
 
 export const DEFAULT_BUSINESS_TAB = 'visao';
@@ -105,12 +106,23 @@ export const EVENT_KIND_LABELS = Object.freeze({
 // A sessão do navegador grava como `joao`: o dono pediu "Jota" como nome dele em toda a área Negócios.
 const ACTOR_LABELS = Object.freeze({
   joao: 'Jota',
+  default: 'A.N.A.',
   ana: 'A.N.A.',
+  odin: 'Odin',
+  duet: 'Odin',
+  iris: 'Íris',
+  alfred: 'Alfred',
   argos: 'Argos',
   midas: 'Midas',
   seneca: 'Sêneca',
   athena: 'Athena',
-  alfred: 'Alfred',
+  atlas: 'Atlas',
+  temis: 'Têmis',
+  maia: 'Maia',
+  prometeu: 'Prometeu',
+  mnemosine: 'Mnemosine',
+  quiron: 'Quíron',
+  apolo: 'Apolo',
 });
 
 /**
