@@ -13,12 +13,14 @@ import {
   validateCimdDocument,
 } from './lib/oauth/cimd.js';
 import {
+  DEFAULT_MAX_UNUSED_DCR_CLIENTS,
   formatClientForScreen,
   KNOWN_AI,
+  registerDcrClient,
   resolveClient,
   sanitizeClientDisplayName,
 } from './lib/oauth/store.js';
-import { createOAuthLimiters } from './lib/oauth/limits.js';
+import { createOAuthLimiters, OAUTH_LIMIT_DEFAULTS } from './lib/oauth/limits.js';
 import { createOAuthRouter } from './routes/oauth.js';
 
 function withEnv(t, entries) {
@@ -43,10 +45,18 @@ function setupDb(t) {
   return db;
 }
 
-async function startOAuthApp(t, { controlDb, now, fetchCimd } = {}) {
+async function startOAuthApp(t, { controlDb, now, fetchCimd, limiters, limits, maxUnusedDcrClients, maxStoredRequests } = {}) {
   const app = express();
   app.use(express.json());
-  app.use('/api/oauth', createOAuthRouter({ controlDb, now, fetchCimd }));
+  app.use('/api/oauth', createOAuthRouter({
+    controlDb,
+    now,
+    fetchCimd,
+    limiters,
+    limits,
+    maxUnusedDcrClients,
+    maxStoredRequests,
+  }));
   const server = http.createServer(app);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise((resolve) => server.close(resolve)));
@@ -446,25 +456,147 @@ test('A3 DCR (POST /api/oauth/register): registra public/confidential, guarda s�
   assert.equal(sanitizeClientDisplayName('\u0000\u001F\t  ', 'fallback.com'), 'fallback.com');
 });
 
-test('A3 limites: register trava em 200 por dia no total mesmo com visitantes distintos', () => {
-  let nowMs = Date.parse('2026-12-11T18:00:00.000Z');
-  const limiters = createOAuthLimiters({ now: () => nowMs });
+// FROZEN 11.3 (achado M3): o teto global de 200 registros/dia saiu porque virava arma de negação de serviço.
+// Em seu lugar ficam: limite por visitante (10/h), dedupe de registro público idêntico e teto de 1000 DCR sem uso.
+test('D3 limites (FROZEN 11.3, achado M3): 205 registros distintos de visitantes diferentes entram, e o legítimo seguinte também entra', async (t) => {
+  assert.equal(OAUTH_LIMIT_DEFAULTS.registerPerVisitorMax, 10);
+  assert.equal(OAUTH_LIMIT_DEFAULTS.authorizePerVisitorMax, 30);
+  assert.equal(OAUTH_LIMIT_DEFAULTS.cimdFetchGlobalMax, 60);
+  assert.equal(OAUTH_LIMIT_DEFAULTS.tokenFailurePerVisitorMax, 60);
+  assert.equal(OAUTH_LIMIT_DEFAULTS.tokenSuccessPerAccountClientMax, 30);
+  assert.equal(OAUTH_LIMIT_DEFAULTS.revokePerVisitorMax, 60);
 
-  for (let i = 0; i < 200; i += 1) {
-    const ip = `203.0.113.${Math.floor(i / 5) + 1}`;
-    const res = limiters.consumeRegister({ headers: { 'x-vercel-forwarded-for': ip } });
-    assert.equal(res.allowed, true, `registro global ${i + 1} deveria passar`);
+  // Confirma que os tetos são injetáveis em createOAuthLimiters
+  const custom = createOAuthLimiters({ registerPerVisitorMax: 2 });
+  assert.equal(custom.consumeRegister({ headers: { 'x-vercel-forwarded-for': '203.0.113.1' } }).allowed, true);
+  assert.equal(custom.consumeRegister({ headers: { 'x-vercel-forwarded-for': '203.0.113.1' } }).allowed, true);
+  assert.equal(custom.consumeRegister({ headers: { 'x-vercel-forwarded-for': '203.0.113.1' } }).allowed, false);
+
+  withEnv(t, { PRAXIS_MCP: '1' });
+  const db = setupDb(t);
+  const nowMs = Date.parse('2026-12-11T18:00:00.000Z');
+  const base = await startOAuthApp(t, { controlDb: db, now: () => nowMs });
+
+  for (let i = 0; i < 205; i += 1) {
+    const ip = `203.0.${Math.floor(i / 200) + 1}.${(i % 200) + 1}`;
+    const res = await fetch(`${base}/api/oauth/register`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': ip },
+      body: JSON.stringify({
+        client_name: `Anônimo ${i}`,
+        redirect_uris: [`https://bot-${i}.example/cb`],
+        token_endpoint_auth_method: 'none',
+      }),
+    });
+    assert.equal(res.status, 201, `registro ${i + 1} deveria entrar (201)`);
   }
 
-  const blocked = limiters.consumeRegister({ headers: { 'x-vercel-forwarded-for': '198.51.100.250' } });
-  assert.equal(blocked.allowed, false);
-  assert.equal(blocked.scope, 'global');
-  assert.ok(blocked.retryAfterSeconds >= 1);
+  const legitimate = await fetch(`${base}/api/oauth/register`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '198.51.100.250' },
+    body: JSON.stringify({
+      client_name: 'Claude',
+      redirect_uris: ['https://claude.ai/api/mcp/auth_callback'],
+      token_endpoint_auth_method: 'none',
+    }),
+  });
+  assert.equal(legitimate.status, 201, 'registro legítimo depois de 205 anônimos deve entrar');
+});
 
-  // Após 24 h, o teto global libera
-  nowMs += 24 * 60 * 60 * 1000 + 1000;
-  const released = limiters.consumeRegister({ headers: { 'x-vercel-forwarded-for': '198.51.100.250' } });
-  assert.equal(released.allowed, true);
+test('D3 DCR (FROZEN 11.3, M3/B1): dedupe público sem gastar balde, teto de 1000 sem uso com evicção FIFO e proteção de clientes com concessão', async (t) => {
+  withEnv(t, { PRAXIS_MCP: '1' });
+  assert.equal(DEFAULT_MAX_UNUSED_DCR_CLIENTS, 1000, 'padrão de clientes DCR sem uso deve ser 1000');
+
+  const db = setupDb(t);
+  let nowMs = Date.parse('2026-12-11T18:00:00.000Z');
+  const base = await startOAuthApp(t, {
+    controlDb: db,
+    now: () => nowMs,
+    maxUnusedDcrClients: 5,
+  });
+
+  // 1. Registro público idêntico devolve o mesmo client_id (201), não grava linha nova e não gasta o balde (10/h)
+  const payload = {
+    client_name: 'ChatGPT Repetido',
+    redirect_uris: ['https://chatgpt.com/cb', 'http://127.0.0.1/cb'],
+    token_endpoint_auth_method: 'none',
+    grant_types: ['authorization_code', 'refresh_token'],
+  };
+  const firstRes = await fetch(`${base}/api/oauth/register`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '198.51.100.10' },
+    body: JSON.stringify(payload),
+  });
+  assert.equal(firstRes.status, 201);
+  const firstBody = await firstRes.json();
+
+  for (let i = 0; i < 12; i += 1) {
+    const dupRes = await fetch(`${base}/api/oauth/register`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '198.51.100.10' },
+      body: JSON.stringify(payload),
+    });
+    assert.equal(dupRes.status, 201, `repetição idêntica ${i + 1} não pode gastar o balde nem dar 429`);
+    const dupBody = await dupRes.json();
+    assert.equal(dupBody.client_id, firstBody.client_id);
+  }
+  assert.equal(db.prepare('SELECT COUNT(*) FROM praxis_oauth_clients').pluck().get(), 1);
+
+  // Ordem diferente de redirect_uris NÃO é idêntica -> cria linha nova
+  const reorderedRes = await fetch(`${base}/api/oauth/register`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '198.51.100.10' },
+    body: JSON.stringify({
+      ...payload,
+      redirect_uris: ['http://127.0.0.1/cb', 'https://chatgpt.com/cb'],
+    }),
+  });
+  assert.equal(reorderedRes.status, 201);
+  assert.notEqual((await reorderedRes.json()).client_id, firstBody.client_id);
+
+  // 2. Cliente DCR com concessão nunca é apagado pela evicção
+  const nowIso = new Date(nowMs).toISOString();
+  db.prepare(
+    'INSERT INTO praxis_oauth_grants (user_id, client_id, scope, redirect_uri, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+  ).run('owner-1', firstBody.client_id, 'routine:read', 'https://chatgpt.com/cb', nowIso, nowIso);
+
+  // 3. Registrar mais 8 clientes DCR distintos sem uso com teto injetado de 5 -> nunca passa de 5 sem uso
+  const createdIds = [];
+  for (let i = 0; i < 8; i += 1) {
+    nowMs += 1000;
+    const { client } = registerDcrClient(db, {
+      client_name: `Descartavel ${i}`,
+      redirect_uris: [`https://evict-${i}.example/cb`],
+      token_endpoint_auth_method: 'none',
+    }, { now: () => nowMs, maxUnusedDcrClients: 5 });
+    createdIds.push(client.client_id);
+
+    const unusedCount = db.prepare(`
+      SELECT COUNT(*) FROM praxis_oauth_clients c
+      WHERE c.kind = 'dcr'
+        AND NOT EXISTS (SELECT 1 FROM praxis_oauth_grants g WHERE g.client_id = c.client_id)
+    `).pluck().get();
+    assert.ok(unusedCount <= 5, `clientes DCR sem uso (${unusedCount}) passou do teto 5`);
+  }
+
+  // O cliente com concessão sobreviveu intacto; os 5 mais novos sem uso ficaram
+  assert.ok(
+    db.prepare('SELECT client_id FROM praxis_oauth_clients WHERE client_id = ?').get(firstBody.client_id),
+    'cliente DCR com concessão nunca pode ser apagado pela evicção',
+  );
+  for (const oldest of createdIds.slice(0, 3)) {
+    assert.equal(
+      db.prepare('SELECT client_id FROM praxis_oauth_clients WHERE client_id = ?').get(oldest),
+      undefined,
+      'cliente DCR sem uso mais antigo deveria ter sido removido',
+    );
+  }
+  for (const newest of createdIds.slice(-5)) {
+    assert.ok(
+      db.prepare('SELECT client_id FROM praxis_oauth_clients WHERE client_id = ?').get(newest),
+      'os 5 clientes DCR sem uso mais recentes devem permanecer',
+    );
+  }
 });
 
 test('D1 DCR (FROZEN 11.2, achado M1): registro com esquema recusado devolve 400 invalid_redirect_uri', async (t) => {

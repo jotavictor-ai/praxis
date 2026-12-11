@@ -280,9 +280,12 @@ export function createOAuthRouter({
   now = () => Date.now(),
   fetchCimd,
   limiters,
+  limits,
+  maxUnusedDcrClients,
+  maxStoredRequests,
 } = {}) {
   const router = Router();
-  const activeLimiters = limiters || createOAuthLimiters({ now });
+  const activeLimiters = limiters || createOAuthLimiters({ ...(limits || {}), now });
   const requireSession = createSessionGuard(controlDb, now);
 
   router.use(requireMcpEnabled);
@@ -324,8 +327,23 @@ export function createOAuthRouter({
 
       let client;
       try {
-        client = await resolveClient(controlDb, clientId, { now, fetchCimd });
+        client = await resolveClient(controlDb, clientId, {
+          now,
+          fetchCimd,
+          consumeCimdFetch: () => activeLimiters.consumeCimdFetch(),
+        });
       } catch (error) {
+        if (error instanceof OAuthStoreError && error.status === 429) {
+          if (error.retryAfterSeconds) {
+            res.set('Retry-After', String(error.retryAfterSeconds));
+          }
+          return sendAuthorizeErrorPage(
+            res,
+            429,
+            'too_many_requests',
+            'Muitas buscas de documentos de IA em pouco tempo. Tente novamente em instantes.',
+          );
+        }
         if (error instanceof CimdError) {
           return sendAuthorizeErrorPage(res, 400, 'invalid_client', 'Não foi possível validar o documento da IA.');
         }
@@ -403,6 +421,7 @@ export function createOAuthRouter({
         codeChallenge: challengeParam.value,
         resource: targetResource,
         now,
+        ...(maxStoredRequests !== undefined ? { maxRequests: maxStoredRequests } : {}),
       });
 
       return res.redirect(302, `/conectar-ia/autorizar?pedido=${encodeURIComponent(pending.id)}`);
@@ -437,10 +456,9 @@ export function createOAuthRouter({
   router.post('/token', FORM_URLENCODED, (req, res) => {
     res.set('Cache-Control', 'no-store');
 
-    const authInfo = extractClientAuth(req);
-    const limit = activeLimiters.consumeToken(req, authInfo.ok ? authInfo.clientId : '');
-    if (!limit.allowed) {
-      res.set('Retry-After', String(limit.retryAfterSeconds));
+    const failureCheck = activeLimiters.checkTokenFailure(req);
+    if (!failureCheck.allowed) {
+      res.set('Retry-After', String(failureCheck.retryAfterSeconds));
       return sendOAuthProtocolError(
         res,
         429,
@@ -449,7 +467,9 @@ export function createOAuthRouter({
       );
     }
 
+    const authInfo = extractClientAuth(req);
     if (!authInfo.ok) {
+      activeLimiters.recordTokenFailure(failureCheck);
       return sendOAuthProtocolError(res, authInfo.status, authInfo.error, authInfo.description, {
         basicHeader: authInfo.basicHeader,
       });
@@ -457,6 +477,7 @@ export function createOAuthRouter({
 
     const authResult = authenticateClient(controlDb, authInfo);
     if (!authResult.ok) {
+      activeLimiters.recordTokenFailure(failureCheck);
       return sendOAuthProtocolError(res, authResult.status, authResult.error, authResult.description, {
         basicHeader: authResult.basicHeader,
       });
@@ -464,8 +485,12 @@ export function createOAuthRouter({
 
     const grantType = formString(req.body, 'grant_type');
     if (grantType === null || !grantType) {
+      activeLimiters.recordTokenFailure(failureCheck);
       return sendOAuthProtocolError(res, 400, 'invalid_request', 'grant_type é obrigatório.');
     }
+
+    const consumeAccountClientLimit = (userId, clientId) =>
+      activeLimiters.consumeTokenSuccess(userId, clientId);
 
     try {
       if (grantType === 'authorization_code') {
@@ -474,6 +499,7 @@ export function createOAuthRouter({
         const redirectUri = formString(req.body, 'redirect_uri');
         const resource = formString(req.body, 'resource');
         if (code === null || codeVerifier === null || redirectUri === null || resource === null) {
+          activeLimiters.recordTokenFailure(failureCheck);
           return sendOAuthProtocolError(res, 400, 'invalid_request', 'Parâmetros inválidos.');
         }
         const tokenPayload = exchangeAuthorizationCode(controlDb, {
@@ -483,6 +509,7 @@ export function createOAuthRouter({
           redirectUri,
           resource: resource || undefined,
           now,
+          consumeAccountClientLimit,
         });
         return res.status(200).json(tokenPayload);
       }
@@ -492,6 +519,7 @@ export function createOAuthRouter({
         const scope = formString(req.body, 'scope');
         const resource = formString(req.body, 'resource');
         if (refreshToken === null || scope === null || resource === null) {
+          activeLimiters.recordTokenFailure(failureCheck);
           return sendOAuthProtocolError(res, 400, 'invalid_request', 'Parâmetros inválidos.');
         }
         const tokenPayload = exchangeRefreshToken(controlDb, {
@@ -500,13 +528,22 @@ export function createOAuthRouter({
           scope: scope || undefined,
           resource: resource || undefined,
           now,
+          consumeAccountClientLimit,
         });
         return res.status(200).json(tokenPayload);
       }
 
+      activeLimiters.recordTokenFailure(failureCheck);
       return sendOAuthProtocolError(res, 400, 'unsupported_grant_type', 'grant_type não suportado.');
     } catch (error) {
       if (error instanceof OAuthStoreError) {
+        if (error.status === 429) {
+          if (error.retryAfterSeconds) {
+            res.set('Retry-After', String(error.retryAfterSeconds));
+          }
+          return sendOAuthProtocolError(res, 429, error.code, error.description);
+        }
+        activeLimiters.recordTokenFailure(failureCheck);
         return sendOAuthProtocolError(res, error.status, error.code, error.description);
       }
       return sendOAuthProtocolError(res, 500, 'server_error', 'Erro interno ao emitir token.');
@@ -515,22 +552,45 @@ export function createOAuthRouter({
 
   router.post('/register', (req, res) => {
     res.set('Cache-Control', 'no-store');
-    const limit = activeLimiters.consumeRegister(req);
-    if (!limit.allowed) {
-      res.set('Retry-After', String(limit.retryAfterSeconds));
-      return sendOAuthProtocolError(
-        res,
-        429,
-        'too_many_requests',
-        'Limite de registros atingido. Tente novamente mais tarde.',
-      );
-    }
+    const limitCheck = activeLimiters.checkRegister(req);
 
     try {
-      const { response } = registerDcrClient(controlDb, req.body, { now });
+      const { response, reused } = registerDcrClient(controlDb, req.body, {
+        now,
+        ...(maxUnusedDcrClients !== undefined ? { maxUnusedDcrClients } : {}),
+        onBeforeCreate: () => {
+          if (!limitCheck.allowed) {
+            throw new OAuthStoreError(
+              429,
+              'too_many_requests',
+              'Limite de registros atingido. Tente novamente mais tarde.',
+              { retryAfterSeconds: limitCheck.retryAfterSeconds },
+            );
+          }
+        },
+      });
+      if (!reused) {
+        activeLimiters.recordRegister(limitCheck);
+      }
       return res.status(201).json(response);
     } catch (error) {
       if (error instanceof OAuthStoreError) {
+        if (error.status === 429) {
+          if (error.retryAfterSeconds) {
+            res.set('Retry-After', String(error.retryAfterSeconds));
+          }
+          return sendOAuthProtocolError(res, 429, error.code, error.description);
+        }
+        if (!limitCheck.allowed) {
+          res.set('Retry-After', String(limitCheck.retryAfterSeconds));
+          return sendOAuthProtocolError(
+            res,
+            429,
+            'too_many_requests',
+            'Limite de registros atingido. Tente novamente mais tarde.',
+          );
+        }
+        activeLimiters.recordRegister(limitCheck);
         return sendOAuthProtocolError(res, error.status, error.code, error.description);
       }
       return sendOAuthProtocolError(res, 500, 'server_error', 'Não foi possível registrar o cliente.');
@@ -540,8 +600,7 @@ export function createOAuthRouter({
   router.post('/revoke', FORM_URLENCODED, (req, res) => {
     res.set('Cache-Control', 'no-store');
 
-    const authInfo = extractClientAuth(req);
-    const limit = activeLimiters.consumeRevoke(req, authInfo.ok ? authInfo.clientId : '');
+    const limit = activeLimiters.consumeRevoke(req);
     if (!limit.allowed) {
       res.set('Retry-After', String(limit.retryAfterSeconds));
       return sendOAuthProtocolError(
@@ -551,6 +610,8 @@ export function createOAuthRouter({
         'Limite de revogações atingido. Tente novamente em instantes.',
       );
     }
+
+    const authInfo = extractClientAuth(req);
 
     let expectedClientId = null;
     if (!authInfo.ok) {

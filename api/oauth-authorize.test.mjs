@@ -7,7 +7,11 @@ import { initAuthSchema } from './praxisAuth.js';
 import { ensureOAuthTables } from './lib/oauth/schema.js';
 import { hashToken } from './lib/oauth/tokens.js';
 import { computeS256Challenge } from './lib/oauth/pkce.js';
-import { registerDcrClient } from './lib/oauth/store.js';
+import {
+  DEFAULT_MAX_STORED_REQUESTS,
+  registerDcrClient,
+  upsertCimdClient,
+} from './lib/oauth/store.js';
 import { createOAuthRouter } from './routes/oauth.js';
 
 const ORIGIN = 'https://dopraxis.vercel.app';
@@ -47,7 +51,7 @@ function setupDb(t) {
   return db;
 }
 
-async function startAuthApp(t, { controlDb, now, fetchCimd } = {}) {
+async function startAuthApp(t, { controlDb, now, fetchCimd, limiters, limits, maxStoredRequests } = {}) {
   const app = express();
   app.use(express.json());
   // Simula middleware de auth da aplicação usando cabeçalho x-test-auth para testes de unidade
@@ -69,7 +73,14 @@ async function startAuthApp(t, { controlDb, now, fetchCimd } = {}) {
     }
     next();
   });
-  app.use('/api/oauth', createOAuthRouter({ controlDb, now, fetchCimd }));
+  app.use('/api/oauth', createOAuthRouter({
+    controlDb,
+    now,
+    fetchCimd,
+    limiters,
+    limits,
+    maxStoredRequests,
+  }));
   const server = http.createServer(app);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise((resolve) => server.close(resolve)));
@@ -585,4 +596,91 @@ test('D2 authorize/requests (FROZEN 11.1, achados A1 e B4): identidade sai do re
   }, { now: () => nowMs });
   const onHomo = await openFor({ clientId: dcrHomo.client_id, redirectUri: 'https://homo.example/cb' });
   assert.equal(onHomo.body.client.name, 'Aplicativo IA');
+});
+
+test('D3 authorize (FROZEN 11.3, achado B1): teto global de 60 buscas CIMD/10 min com fallback de cache vencido e teto de pedidos guardados', async (t) => {
+  withEnv(t, { PRAXIS_MCP: '1', PRAXIS_PUBLIC_ORIGIN: ORIGIN, PRAXIS_MCP_ACCOUNTS: 'all' });
+  assert.equal(DEFAULT_MAX_STORED_REQUESTS, 5000, 'teto padrão de pedidos guardados deve ser 5000');
+
+  const db = setupDb(t);
+  let nowMs = Date.parse('2026-12-11T18:00:00.000Z');
+  let networkFetches = 0;
+  const fetchCimd = async (url) => {
+    networkFetches += 1;
+    const host = new URL(url).hostname;
+    return {
+      client_id: url,
+      client_name: `IA ${host}`,
+      redirect_uris: [`https://${host}/cb`],
+    };
+  };
+
+  const base = await startAuthApp(t, {
+    controlDb: db,
+    now: () => nowMs,
+    fetchCimd,
+    maxStoredRequests: 5,
+  });
+
+  // 1. Semear um CIMD em cache (com concessão ativa para sobreviver à limpeza de 24 h) que vai vencer antes da bateria
+  const staleId = 'https://cache-antigo.example/client.json';
+  upsertCimdClient(db, {
+    client_id: staleId,
+    client_name: 'IA Cacheada',
+    client_uri: null,
+    logo_uri: null,
+    redirect_uris: ['https://cache-antigo.example/cb'],
+  }, { now: () => nowMs });
+  const t0Iso = new Date(nowMs).toISOString();
+  db.prepare(
+    'INSERT INTO praxis_oauth_grants (user_id, client_id, scope, redirect_uri, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+  ).run('owner-1', staleId, 'routine:read', 'https://cache-antigo.example/cb', t0Iso, t0Iso);
+  // Avança 25 h para garantir cache vencido
+  nowMs += 25 * 60 * 60 * 1000;
+
+  // 2. 60 buscas novas de CIMD (sem cache) em 10 min passam (302)
+  for (let i = 1; i <= 60; i += 1) {
+    const cid = `https://cimd-${i}.example/client.json`;
+    const r = await fetch(
+      `${base}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent(cid)}&redirect_uri=${encodeURIComponent(`https://cimd-${i}.example/cb`)}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=s${i}`,
+      { redirect: 'manual', headers: { 'x-vercel-forwarded-for': `203.0.115.${i}` } },
+    );
+    assert.equal(r.status, 302, `busca CIMD ${i} deveria passar`);
+  }
+  assert.equal(networkFetches, 60);
+
+  // Documento fresco no cache NÃO conta na cota (mesmo já estando em 60/60)
+  const cachedFreshRes = await fetch(
+    `${base}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent('https://cimd-1.example/client.json')}&redirect_uri=${encodeURIComponent('https://cimd-1.example/cb')}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=sfresh`,
+    { redirect: 'manual', headers: { 'x-vercel-forwarded-for': '203.0.115.200' } },
+  );
+  assert.equal(cachedFreshRes.status, 302);
+  assert.equal(networkFetches, 60);
+
+  // 3. A 61ª busca nova de CIMD sem cache dá página de erro 429 (sem Location)
+  const blocked61 = await fetch(
+    `${base}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent('https://cimd-61.example/client.json')}&redirect_uri=${encodeURIComponent('https://cimd-61.example/cb')}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=s61`,
+    { redirect: 'manual', headers: { 'x-vercel-forwarded-for': '203.0.115.201' } },
+  );
+  assert.equal(blocked61.status, 429);
+  assert.equal(blocked61.headers.get('location'), null);
+  assert.match(blocked61.headers.get('content-type') || '', /text\/html/);
+  assert.ok(Number(blocked61.headers.get('retry-after')) >= 1);
+  assert.equal(networkFetches, 60, '61ª busca não deve chamar a rede');
+
+  // 4. Um client_id com cache vencido continua funcionando pelo cache quando o teto está cheio
+  const staleRes = await fetch(
+    `${base}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent(staleId)}&redirect_uri=${encodeURIComponent('https://cache-antigo.example/cb')}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=sstale`,
+    { redirect: 'manual', headers: { 'x-vercel-forwarded-for': '203.0.115.202' } },
+  );
+  assert.equal(staleRes.status, 302, 'cache vencido deve continuar funcionando acima do teto CIMD');
+  assert.equal(networkFetches, 60);
+
+  // 5. Teto de pedidos guardados (injetado em 5): mais antigos somem e a contagem fica exatamente em 5
+  const reqRows = db.prepare('SELECT id, state FROM praxis_oauth_requests ORDER BY rowid ASC').all();
+  assert.equal(reqRows.length, 5, 'contagem de pedidos deve respeitar o teto injetado de 5');
+  assert.deepEqual(
+    reqRows.map((r) => r.state),
+    ['s58', 's59', 's60', 'sfresh', 'sstale'],
+  );
 });

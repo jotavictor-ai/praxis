@@ -491,6 +491,8 @@ test('A5 autenticação do cliente (post/basic), limite de token (60/min) e POST
   assert.equal(unauthGrant.status, 400);
   assert.equal((await unauthGrant.json()).error, 'unauthorized_client');
 
+  // FROZEN 11.3 (M2): falhas de /token agora contam por visitante (60/min), não por client_id.
+  // Usa um visitante dedicado para não somar as 6 falhas de validação já disparadas acima neste teste.
   const { client: limClient } = registerDcrClient(db, {
     client_name: 'Limitado',
     redirect_uris: ['https://lim.exemplo/cb'],
@@ -501,15 +503,134 @@ test('A5 autenticação do cliente (post/basic), limite de token (60/min) e POST
       grant_type: 'refresh_token',
       refresh_token: 'pxr_invalido',
       client_id: limClient.client_id,
-    });
+    }, { 'x-vercel-forwarded-for': '198.51.100.77' });
     assert.equal(r.status, 400, `chamada ${i + 1} deveria chegar à validação (400)`);
   }
   const limRes = await postForm(base, '/api/oauth/token', {
     grant_type: 'refresh_token',
     refresh_token: 'pxr_invalido',
     client_id: limClient.client_id,
-  });
+  }, { 'x-vercel-forwarded-for': '198.51.100.77' });
   assert.equal(limRes.status, 429);
   assert.equal(limRes.headers.get('cache-control'), 'no-store');
   assert.ok(Number(limRes.headers.get('retry-after')) >= 1);
+});
+
+test('D3 limites de /token e /revoke (FROZEN 11.3, achado M2): falhas de terceiros não derrubam vítima; 61 falhas do mesmo visitante dão 429; 31º refresh válido dá 429 sem queimar o token', async (t) => {
+  withEnv(t, { PRAXIS_MCP: '1', PRAXIS_PUBLIC_ORIGIN: ORIGIN, PRAXIS_MCP_ACCOUNTS: 'all' });
+  const db = setupDb(t);
+  let nowMs = Date.parse('2026-12-11T18:00:00.000Z');
+  const base = await startTokenApp(t, { controlDb: db, now: () => nowMs });
+
+  const { client } = registerDcrClient(db, {
+    client_name: 'Cliente Compartilhado',
+    redirect_uris: ['https://ia.exemplo/cb'],
+    token_endpoint_auth_method: 'none',
+  }, { now: () => nowMs });
+
+  const code = issueCode(db, {
+    clientId: client.client_id,
+    userId: 'owner-1',
+    scopes: ['routine:read', 'offline_access'],
+    now: () => nowMs,
+  });
+  const initRes = await postForm(base, '/api/oauth/token', {
+    grant_type: 'authorization_code',
+    code,
+    code_verifier: VERIFIER,
+    redirect_uri: 'https://ia.exemplo/cb',
+    client_id: client.client_id,
+  }, { 'x-vercel-forwarded-for': '198.51.100.1' });
+  assert.equal(initRes.status, 200);
+  let currentRefresh = (await initRes.json()).refresh_token;
+
+  // 1. Ataque M2 do Argos: 60 trocas de refresh inválidas com o client_id da vítima,
+  // cada uma de um visitante diferente -> refresh legítimo da vítima continua 200!
+  for (let i = 0; i < 60; i += 1) {
+    const r = await postForm(base, '/api/oauth/token', {
+      grant_type: 'refresh_token',
+      refresh_token: `pxr_lixo_${i}`,
+      client_id: client.client_id,
+    }, { 'x-vercel-forwarded-for': `203.0.113.${i + 1}` });
+    assert.equal(r.status, 400, `ataque ${i + 1} deveria dar 400`);
+  }
+
+  const victimRes = await postForm(base, '/api/oauth/token', {
+    grant_type: 'refresh_token',
+    refresh_token: currentRefresh,
+    client_id: client.client_id,
+  }, { 'x-vercel-forwarded-for': '198.51.100.1' });
+  assert.equal(victimRes.status, 200, 'refresh legítimo da vítima não pode ser bloqueado por falhas de terceiros');
+  currentRefresh = (await victimRes.json()).refresh_token;
+
+  // 2. 61 tentativas inválidas do mesmo visitante -> a 61ª dá 429 com Retry-After
+  for (let i = 0; i < 60; i += 1) {
+    const r = await postForm(base, '/api/oauth/token', {
+      grant_type: 'refresh_token',
+      refresh_token: 'pxr_invalido_mesmo_ip',
+      client_id: client.client_id,
+    }, { 'x-vercel-forwarded-for': '198.51.100.99' });
+    assert.equal(r.status, 400, `tentativa inválida ${i + 1} deveria dar 400`);
+  }
+  const blockedVisitor = await postForm(base, '/api/oauth/token', {
+    grant_type: 'refresh_token',
+    refresh_token: 'pxr_invalido_mesmo_ip',
+    client_id: client.client_id,
+  }, { 'x-vercel-forwarded-for': '198.51.100.99' });
+  assert.equal(blockedVisitor.status, 429);
+  assert.ok(Number(blockedVisitor.headers.get('retry-after')) >= 1);
+
+  // Avança 1 minuto para começar a janela limpa da conta+cliente
+  nowMs += 61_000;
+
+  // 3. 30 refresh certos da mesma conta e cliente no mesmo minuto -> 31º dá 429 SEM consumir o refresh,
+  // e o mesmo refresh volta a responder 200 depois da janela!
+  for (let i = 0; i < 30; i += 1) {
+    const r = await postForm(base, '/api/oauth/token', {
+      grant_type: 'refresh_token',
+      refresh_token: currentRefresh,
+      client_id: client.client_id,
+    }, { 'x-vercel-forwarded-for': '198.51.100.1' });
+    assert.equal(r.status, 200, `refresh válido ${i + 1} deveria dar 200`);
+    currentRefresh = (await r.json()).refresh_token;
+  }
+
+  const refresh31 = await postForm(base, '/api/oauth/token', {
+    grant_type: 'refresh_token',
+    refresh_token: currentRefresh,
+    client_id: client.client_id,
+  }, { 'x-vercel-forwarded-for': '198.51.100.1' });
+  assert.equal(refresh31.status, 429);
+  assert.ok(Number(refresh31.headers.get('retry-after')) >= 1);
+
+  // Depois da janela de 1 minuto, o MESMO refresh (não queimado!) volta a valer (200)
+  nowMs += 61_000;
+  const refreshAfterWindow = await postForm(base, '/api/oauth/token', {
+    grant_type: 'refresh_token',
+    refresh_token: currentRefresh,
+    client_id: client.client_id,
+  }, { 'x-vercel-forwarded-for': '198.51.100.1' });
+  assert.equal(refreshAfterWindow.status, 200, 'refresh recusado por 429 não pode ter sido consumido');
+
+  // 4. /revoke usa só o balde do visitante (60/min), nunca por client_id
+  for (let i = 0; i < 60; i += 1) {
+    const r = await postForm(base, '/api/oauth/revoke', {
+      token: 'pxa_lixo',
+      client_id: client.client_id,
+    }, { 'x-vercel-forwarded-for': `203.0.114.${i + 1}` });
+    assert.equal(r.status, 200);
+  }
+  const victimRevoke = await postForm(base, '/api/oauth/revoke', {
+    token: 'pxa_lixo',
+    client_id: client.client_id,
+  }, { 'x-vercel-forwarded-for': '198.51.100.55' });
+  assert.equal(victimRevoke.status, 200, '/revoke de outros visitantes não pode bloquear a vítima');
+
+  for (let i = 0; i < 59; i += 1) {
+    const r = await postForm(base, '/api/oauth/revoke', { token: 'pxa_lixo' }, { 'x-vercel-forwarded-for': '198.51.100.55' });
+    assert.equal(r.status, 200);
+  }
+  const revoke61 = await postForm(base, '/api/oauth/revoke', { token: 'pxa_lixo' }, { 'x-vercel-forwarded-for': '198.51.100.55' });
+  assert.equal(revoke61.status, 429);
+  assert.ok(Number(revoke61.headers.get('retry-after')) >= 1);
 });

@@ -13,6 +13,7 @@ import {
   exchangeRefreshToken,
   pruneExpiredOAuthRows,
   registerDcrClient,
+  upsertCimdClient,
 } from './lib/oauth/store.js';
 
 const ORIGIN = 'https://dopraxis.vercel.app';
@@ -96,4 +97,71 @@ test('limpeza: vencidos há mais de 1 dia somem, no máximo 1x por hora, e o ref
   // Em T0 + 34 dias tudo daquela conexão já venceu há mais de 1 dia (o refresh novo venceu em T0 + 32 d + 2 h) e some
   pruneExpiredOAuthRows(db, { now: at(T0 + 34 * DAY) });
   assert.equal(count('praxis_oauth_tokens'), 0);
+});
+
+test('D3 limpeza (FROZEN 11.3, M3/B1): apaga DCR e CIMD sem concessão e sem pedido após 24 h e mantém os que têm concessão', (t) => {
+  withEnv(t, { PRAXIS_MCP: '1', PRAXIS_PUBLIC_ORIGIN: ORIGIN, PRAXIS_MCP_ACCOUNTS: 'all' });
+  const db = new Database(':memory:');
+  t.after(() => db.close());
+  initAuthSchema(db);
+  ensureOAuthTables(db);
+  db.prepare(
+    'INSERT INTO praxis_users (id, username, password_hash, display_name, legacy_owner, is_demo) VALUES (?, ?, ?, ?, ?, ?)',
+  ).run('owner-1', 'jota', 'h1', 'João Victor', 1, 0);
+  const owner = { id: 'owner-1', username: 'jota', display_name: 'João Victor', legacy_owner: true, is_demo: false };
+  const at = (ms) => () => ms;
+  const hasClient = (id) => Boolean(db.prepare('SELECT 1 FROM praxis_oauth_clients WHERE client_id = ?').get(id));
+
+  // Clientes criados/buscados em T0
+  const { client: dcrUnused } = registerDcrClient(db, {
+    client_name: 'DCR Sem Uso', redirect_uris: ['https://unused-dcr.example/cb'], token_endpoint_auth_method: 'none',
+  }, { now: at(T0) });
+  const { client: dcrWithGrant } = registerDcrClient(db, {
+    client_name: 'DCR Com Concessão', redirect_uris: ['https://grant-dcr.example/cb'], token_endpoint_auth_method: 'none',
+  }, { now: at(T0) });
+  const { client: dcrWithActiveReq } = registerDcrClient(db, {
+    client_name: 'DCR Com Pedido Recente', redirect_uris: ['https://req-dcr.example/cb'], token_endpoint_auth_method: 'none',
+  }, { now: at(T0) });
+
+  const cimdUnusedId = 'https://unused-cimd.example/client.json';
+  const cimdWithGrantId = 'https://grant-cimd.example/client.json';
+  upsertCimdClient(db, {
+    client_id: cimdUnusedId, client_name: 'CIMD Sem Uso', client_uri: null, logo_uri: null,
+    redirect_uris: ['https://unused-cimd.example/cb'],
+  }, { now: at(T0) });
+  upsertCimdClient(db, {
+    client_id: cimdWithGrantId, client_name: 'CIMD Com Concessão', client_uri: null, logo_uri: null,
+    redirect_uris: ['https://grant-cimd.example/cb'],
+  }, { now: at(T0) });
+
+  // Concessões para dcrWithGrant e cimdWithGrant
+  for (const [cid, redir] of [
+    [dcrWithGrant.client_id, 'https://grant-dcr.example/cb'],
+    [cimdWithGrantId, 'https://grant-cimd.example/cb'],
+  ]) {
+    const req = createAuthorizationRequest(db, {
+      clientId: cid, redirectUri: redir, scope: 'routine:read', state: 'st',
+      codeChallenge: CHALLENGE, resource: RESOURCE, now: at(T0),
+    });
+    decideAuthorizationRequest(db, req.id, owner, {
+      approve: true, scopes: ['routine:read'], csrfHeader: req.csrf, now: at(T0),
+    });
+  }
+
+  // Pedido criado em T0 + 23 h para dcrWithActiveReq (ainda dentro da janela de retenção de 24 h)
+  createAuthorizationRequest(db, {
+    clientId: dcrWithActiveReq.client_id, redirectUri: 'https://req-dcr.example/cb',
+    scope: 'routine:read', state: 'st-recent', codeChallenge: CHALLENGE, resource: RESOURCE,
+    now: at(T0 + 23 * HOUR),
+  });
+
+  // Em T0 + 25 h (> 24 h da criação em T0 e > 1 h desde o prune em T0 + 23 h):
+  // dcrUnused e cimdUnused somem; clientes com concessão e o que tem pedido recente ficam.
+  const stats = pruneExpiredOAuthRows(db, { now: at(T0 + 25 * HOUR) });
+  assert.ok(stats && stats.clients === 2, `limpeza deveria apagar exatamente 2 clientes sem uso, apagou ${stats?.clients}`);
+  assert.equal(hasClient(dcrUnused.client_id), false, 'DCR sem concessão e sem pedido > 24 h deve sumir');
+  assert.equal(hasClient(cimdUnusedId), false, 'CIMD sem concessão e sem pedido > 24 h deve sumir');
+  assert.equal(hasClient(dcrWithGrant.client_id), true, 'DCR com concessão nunca pode ser apagado');
+  assert.equal(hasClient(cimdWithGrantId), true, 'CIMD com concessão nunca pode ser apagado');
+  assert.equal(hasClient(dcrWithActiveReq.client_id), true, 'DCR com pedido ainda presente não deve ser apagado');
 });

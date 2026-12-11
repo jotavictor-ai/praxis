@@ -1,15 +1,30 @@
 /**
- * Limitadores em memória do fluxo OAuth 2.1 (FROZEN seção 7).
- * - register: 10/hora por visitante e 200/dia global
- * - authorize: 30/10 min por visitante
- * - token: 60/min por cliente
+ * Limitadores em memória do fluxo OAuth 2.1 (FROZEN seções 7 e 11.3).
+ * - register: 10/hora por visitante (sem teto global de 200/dia)
+ * - authorize: 30/10 min por visitante; 60 buscas CIMD/10 min no total
+ * - token: 60 falhas/min por visitante; 30 trocas válidas/min por conta e cliente
+ * - revoke: 60/min por visitante
  */
 import { clientKeyFromRequest } from '../portaLimits.js';
 
 const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
 const TEN_MINUTES_MS = 10 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
+
+export const OAUTH_LIMIT_DEFAULTS = Object.freeze({
+  registerPerVisitorMax: 10,
+  registerPerVisitorWindowMs: HOUR_MS,
+  authorizePerVisitorMax: 30,
+  authorizePerVisitorWindowMs: TEN_MINUTES_MS,
+  cimdFetchGlobalMax: 60,
+  cimdFetchGlobalWindowMs: TEN_MINUTES_MS,
+  tokenFailurePerVisitorMax: 60,
+  tokenFailurePerVisitorWindowMs: MINUTE_MS,
+  tokenSuccessPerAccountClientMax: 30,
+  tokenSuccessPerAccountClientWindowMs: MINUTE_MS,
+  revokePerVisitorMax: 60,
+  revokePerVisitorWindowMs: MINUTE_MS,
+});
 
 function pruneWindow(timestamps, cutoff) {
   let i = 0;
@@ -57,13 +72,27 @@ export function createKeyedLimiter({
   }
 
   function record(state) {
-    let bucket = state.bucket;
+    let bucket = buckets.get(state.key);
+    if (bucket) {
+      pruneWindow(bucket, state.cutoff);
+      if (bucket.length === 0) {
+        buckets.delete(state.key);
+        bucket = undefined;
+      }
+    }
     if (!bucket) {
       if (buckets.size >= maxTrackedKeys) sweepBuckets(buckets, state.cutoff, maxTrackedKeys);
       bucket = [];
       buckets.set(state.key, bucket);
     }
     bucket.push(state.current);
+  }
+
+  function recordKey(rawKey) {
+    const current = now();
+    const cutoff = current - windowMs;
+    const key = String(rawKey || 'unknown').slice(0, 256);
+    record({ current, cutoff, key });
   }
 
   function consume(rawKey) {
@@ -79,87 +108,138 @@ export function createKeyedLimiter({
     buckets.clear();
   }
 
-  return { check, record, consume, reset };
+  return { check, record, recordKey, consume, reset };
 }
 
-export function createOAuthLimiters({ now = () => Date.now() } = {}) {
+export function createOAuthLimiters({
+  now = () => Date.now(),
+  registerPerVisitorMax = OAUTH_LIMIT_DEFAULTS.registerPerVisitorMax,
+  registerPerVisitorWindowMs = OAUTH_LIMIT_DEFAULTS.registerPerVisitorWindowMs,
+  authorizePerVisitorMax = OAUTH_LIMIT_DEFAULTS.authorizePerVisitorMax,
+  authorizePerVisitorWindowMs = OAUTH_LIMIT_DEFAULTS.authorizePerVisitorWindowMs,
+  cimdFetchGlobalMax = OAUTH_LIMIT_DEFAULTS.cimdFetchGlobalMax,
+  cimdFetchGlobalWindowMs = OAUTH_LIMIT_DEFAULTS.cimdFetchGlobalWindowMs,
+  tokenFailurePerVisitorMax = OAUTH_LIMIT_DEFAULTS.tokenFailurePerVisitorMax,
+  tokenFailurePerVisitorWindowMs = OAUTH_LIMIT_DEFAULTS.tokenFailurePerVisitorWindowMs,
+  tokenSuccessPerAccountClientMax = OAUTH_LIMIT_DEFAULTS.tokenSuccessPerAccountClientMax,
+  tokenSuccessPerAccountClientWindowMs = OAUTH_LIMIT_DEFAULTS.tokenSuccessPerAccountClientWindowMs,
+  revokePerVisitorMax = OAUTH_LIMIT_DEFAULTS.revokePerVisitorMax,
+  revokePerVisitorWindowMs = OAUTH_LIMIT_DEFAULTS.revokePerVisitorWindowMs,
+} = {}) {
   const registerPerVisitor = createKeyedLimiter({
-    windowMs: HOUR_MS,
-    max: 10,
-    now,
-  });
-  const registerGlobal = createKeyedLimiter({
-    windowMs: DAY_MS,
-    max: 200,
-    maxTrackedKeys: 1,
+    windowMs: registerPerVisitorWindowMs,
+    max: registerPerVisitorMax,
     now,
   });
   const authorizePerVisitor = createKeyedLimiter({
-    windowMs: TEN_MINUTES_MS,
-    max: 30,
+    windowMs: authorizePerVisitorWindowMs,
+    max: authorizePerVisitorMax,
     now,
   });
-  const tokenPerClient = createKeyedLimiter({
-    windowMs: MINUTE_MS,
-    max: 60,
+  const cimdFetchGlobal = createKeyedLimiter({
+    windowMs: cimdFetchGlobalWindowMs,
+    max: cimdFetchGlobalMax,
+    maxTrackedKeys: 1,
     now,
   });
-  const revokePerClient = createKeyedLimiter({
-    windowMs: MINUTE_MS,
-    max: 60,
+  const tokenFailuresPerVisitor = createKeyedLimiter({
+    windowMs: tokenFailurePerVisitorWindowMs,
+    max: tokenFailurePerVisitorMax,
+    now,
+  });
+  const tokenSuccessPerAccountClient = createKeyedLimiter({
+    windowMs: tokenSuccessPerAccountClientWindowMs,
+    max: tokenSuccessPerAccountClientMax,
+    now,
+  });
+  const revokePerVisitor = createKeyedLimiter({
+    windowMs: revokePerVisitorWindowMs,
+    max: revokePerVisitorMax,
     now,
   });
 
+  function checkRegister(req) {
+    const visitorKey = clientKeyFromRequest(req || {});
+    const state = registerPerVisitor.check(visitorKey);
+    if (!state.allowed) {
+      return { allowed: false, scope: 'client', retryAfterSeconds: state.retryAfterSeconds, visitorKey };
+    }
+    return { allowed: true, visitorKey };
+  }
+
+  function recordRegister(reqOrCheck) {
+    const visitorKey = typeof reqOrCheck?.visitorKey === 'string'
+      ? reqOrCheck.visitorKey
+      : clientKeyFromRequest(reqOrCheck || {});
+    registerPerVisitor.recordKey(visitorKey);
+  }
+
   function consumeRegister(req) {
-    const visitorKey = clientKeyFromRequest(req);
-    const visitorCheck = registerPerVisitor.check(visitorKey);
-    if (!visitorCheck.allowed) {
-      return { allowed: false, scope: 'client', retryAfterSeconds: visitorCheck.retryAfterSeconds };
+    const state = checkRegister(req);
+    if (!state.allowed) {
+      return { allowed: false, scope: 'client', retryAfterSeconds: state.retryAfterSeconds };
     }
-    const globalCheck = registerGlobal.check('global');
-    if (!globalCheck.allowed) {
-      return { allowed: false, scope: 'global', retryAfterSeconds: globalCheck.retryAfterSeconds };
-    }
-    registerPerVisitor.record(visitorCheck);
-    registerGlobal.record(globalCheck);
+    recordRegister(state);
     return { allowed: true };
   }
 
   function consumeAuthorize(req) {
-    const res = authorizePerVisitor.consume(clientKeyFromRequest(req));
+    const res = authorizePerVisitor.consume(clientKeyFromRequest(req || {}));
     return res.allowed ? { allowed: true } : { allowed: false, scope: 'client', retryAfterSeconds: res.retryAfterSeconds };
   }
 
-  function consumeToken(clientKeyOrReq, maybeClientId) {
-    const key = typeof maybeClientId === 'string' && maybeClientId.trim()
-      ? `client:${maybeClientId.trim()}`
-      : (typeof clientKeyOrReq === 'string' && clientKeyOrReq.trim()
-        ? `client:${clientKeyOrReq.trim()}`
-        : `visitor:${clientKeyFromRequest(clientKeyOrReq || {})}`);
-    const res = tokenPerClient.consume(key);
-    return res.allowed ? { allowed: true } : { allowed: false, scope: 'client', retryAfterSeconds: res.retryAfterSeconds };
+  function consumeCimdFetch() {
+    const res = cimdFetchGlobal.consume('global');
+    return res.allowed ? { allowed: true } : { allowed: false, scope: 'global', retryAfterSeconds: res.retryAfterSeconds };
   }
 
-  function consumeRevoke(req, maybeClientId) {
-    const key = typeof maybeClientId === 'string' && maybeClientId.trim()
-      ? `client:${maybeClientId.trim()}`
-      : `visitor:${clientKeyFromRequest(req || {})}`;
-    const res = revokePerClient.consume(key);
-    return res.allowed ? { allowed: true } : { allowed: false, scope: 'client', retryAfterSeconds: res.retryAfterSeconds };
+  function checkTokenFailure(req) {
+    const visitorKey = clientKeyFromRequest(req || {});
+    const state = tokenFailuresPerVisitor.check(visitorKey);
+    if (!state.allowed) {
+      return { allowed: false, scope: 'visitor', retryAfterSeconds: state.retryAfterSeconds, visitorKey };
+    }
+    return { allowed: true, visitorKey };
+  }
+
+  function recordTokenFailure(reqOrCheck) {
+    const visitorKey = typeof reqOrCheck?.visitorKey === 'string'
+      ? reqOrCheck.visitorKey
+      : clientKeyFromRequest(reqOrCheck || {});
+    tokenFailuresPerVisitor.recordKey(visitorKey);
+  }
+
+  function consumeTokenSuccess(userId, clientId) {
+    const key = `acct:${String(userId || 'unknown')}::${String(clientId || 'unknown')}`;
+    const res = tokenSuccessPerAccountClient.consume(key);
+    return res.allowed
+      ? { allowed: true }
+      : { allowed: false, scope: 'account_client', retryAfterSeconds: res.retryAfterSeconds };
+  }
+
+  function consumeRevoke(req) {
+    const res = revokePerVisitor.consume(clientKeyFromRequest(req || {}));
+    return res.allowed ? { allowed: true } : { allowed: false, scope: 'visitor', retryAfterSeconds: res.retryAfterSeconds };
   }
 
   function reset() {
     registerPerVisitor.reset();
-    registerGlobal.reset();
     authorizePerVisitor.reset();
-    tokenPerClient.reset();
-    revokePerClient.reset();
+    cimdFetchGlobal.reset();
+    tokenFailuresPerVisitor.reset();
+    tokenSuccessPerAccountClient.reset();
+    revokePerVisitor.reset();
   }
 
   return {
+    checkRegister,
+    recordRegister,
     consumeRegister,
     consumeAuthorize,
-    consumeToken,
+    consumeCimdFetch,
+    checkTokenFailure,
+    recordTokenFailure,
+    consumeTokenSuccess,
     consumeRevoke,
     reset,
   };
