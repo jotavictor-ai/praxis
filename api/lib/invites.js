@@ -1,0 +1,273 @@
+/**
+ * Gestão e consumo atômico de convites de acesso (tabela praxis_invites no banco de controle).
+ *
+ * O token aleatório (32 bytes base64url) só é devolvido na criação e nunca é gravado nem logado:
+ * no banco persiste apenas token_hash (SHA-256).
+ */
+import { createHash, randomBytes } from 'node:crypto';
+import bcrypt from 'bcryptjs';
+import { SESSION_DAYS } from '../praxisAuth.js';
+
+const INVITE_USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{2,31}$/;
+const INVITE_INVALID_MESSAGE = 'Este convite não é válido ou já expirou.';
+
+export class InviteFlowError extends Error {
+  constructor(status, code, message) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export function hashInviteToken(token) {
+  return createHash('sha256').update(String(token)).digest('hex');
+}
+
+export function computeInviteStatus(row, now = Date.now()) {
+  if (row.used_at) return 'used';
+  if (row.revoked_at) return 'revoked';
+  const expMs = Date.parse(row.expires_at);
+  if (Number.isFinite(expMs) && expMs <= now) return 'expired';
+  return 'open';
+}
+
+export function serializeInviteRow(row, now = Date.now()) {
+  return {
+    id: row.id,
+    name_hint: row.name_hint ?? '',
+    created_at: row.created_at,
+    expires_at: row.expires_at,
+    status: computeInviteStatus(row, now),
+    used_at: row.used_at ?? null,
+    used_by_username: row.used_by_username ?? null,
+    request_id: row.request_id ?? null,
+  };
+}
+
+export function listInvites(controlDb, { now = Date.now() } = {}) {
+  const rows = controlDb.prepare(`
+    SELECT i.id, i.name_hint, i.created_at, i.expires_at, i.used_at, i.used_by, i.revoked_at, i.request_id,
+           u.username AS used_by_username
+    FROM praxis_invites i
+    LEFT JOIN praxis_users u ON u.id = i.used_by
+    ORDER BY i.created_at DESC, i.rowid DESC
+  `).all();
+  return rows.map((row) => serializeInviteRow(row, now));
+}
+
+function hasAccessRequestsTable(controlDb) {
+  return Boolean(
+    controlDb.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'praxis_access_requests'").get(),
+  );
+}
+
+export function createInvite(controlDb, {
+  createdBy,
+  nameHint = '',
+  requestId = null,
+  expiresInDays = 7,
+  now = Date.now(),
+} = {}) {
+  if (nameHint !== undefined && nameHint !== null && typeof nameHint !== 'string') {
+    throw new InviteFlowError(400, 'invalid_name_hint', 'O nome sugerido precisa ser texto.');
+  }
+  const cleanHint = String(nameHint ?? '').trim().slice(0, 80);
+
+  let days = 7;
+  if (expiresInDays !== undefined && expiresInDays !== null) {
+    if (typeof expiresInDays !== 'number' || !Number.isInteger(expiresInDays) || expiresInDays < 1 || expiresInDays > 30) {
+      throw new InviteFlowError(400, 'invalid_expires_in_days', 'A validade do convite deve ficar entre 1 e 30 dias.');
+    }
+    days = expiresInDays;
+  }
+
+  let cleanRequestId = null;
+  if (requestId !== undefined && requestId !== null && requestId !== '') {
+    if (typeof requestId !== 'string') {
+      throw new InviteFlowError(400, 'invalid_request_id', 'Identificador de pedido inválido.');
+    }
+    cleanRequestId = requestId.trim().slice(0, 64) || null;
+  }
+
+  const id = randomBytes(16).toString('hex');
+  const token = randomBytes(32).toString('base64url');
+  const tokenHash = hashInviteToken(token);
+  const createdAt = new Date(now).toISOString();
+  const expiresAt = new Date(now + days * 24 * 60 * 60 * 1000).toISOString();
+
+  controlDb.transaction(() => {
+    if (cleanRequestId && hasAccessRequestsTable(controlDb)) {
+      const reqRow = controlDb.prepare('SELECT id FROM praxis_access_requests WHERE id = ?').get(cleanRequestId);
+      if (!reqRow) {
+        throw new InviteFlowError(404, 'not_found', 'Pedido de acesso não encontrado.');
+      }
+    }
+
+    controlDb.prepare(`
+      INSERT INTO praxis_invites (
+        id, token_hash, name_hint, created_by, created_at, expires_at, request_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(id, tokenHash, cleanHint, createdBy, createdAt, expiresAt, cleanRequestId);
+
+    if (cleanRequestId && hasAccessRequestsTable(controlDb)) {
+      controlDb.prepare(`
+        UPDATE praxis_access_requests
+        SET status = 'invited', invite_id = ?
+        WHERE id = ?
+      `).run(id, cleanRequestId);
+    }
+  }).immediate();
+
+  const row = controlDb.prepare(`
+    SELECT i.id, i.name_hint, i.created_at, i.expires_at, i.used_at, i.used_by, i.revoked_at, i.request_id,
+           u.username AS used_by_username
+    FROM praxis_invites i
+    LEFT JOIN praxis_users u ON u.id = i.used_by
+    WHERE i.id = ?
+  `).get(id);
+
+  return {
+    invite: serializeInviteRow(row, now),
+    token,
+    path: `/convite/${token}`,
+  };
+}
+
+export function revokeInvite(controlDb, id, { now = Date.now() } = {}) {
+  const cleanId = typeof id === 'string' ? id.trim() : '';
+  if (!cleanId) return false;
+  const existing = controlDb.prepare('SELECT id FROM praxis_invites WHERE id = ?').get(cleanId);
+  if (!existing) return false;
+  const nowIso = new Date(now).toISOString();
+  controlDb.prepare(`
+    UPDATE praxis_invites
+    SET revoked_at = COALESCE(revoked_at, ?)
+    WHERE id = ? AND used_at IS NULL
+  `).run(nowIso, cleanId);
+  return true;
+}
+
+export function findOpenInviteByToken(controlDb, token, { now = Date.now() } = {}) {
+  if (typeof token !== 'string' || !token.trim() || token.length > 256) return null;
+  const tokenHash = hashInviteToken(token.trim());
+  const nowIso = new Date(now).toISOString();
+  return controlDb.prepare(`
+    SELECT id, name_hint, expires_at
+    FROM praxis_invites
+    WHERE token_hash = ?
+      AND used_at IS NULL
+      AND revoked_at IS NULL
+      AND datetime(expires_at) > datetime(?)
+  `).get(tokenHash, nowIso) || null;
+}
+
+function validateAcceptPayload(payload) {
+  const displayName = typeof payload?.display_name === 'string' ? payload.display_name.trim() : '';
+  if (displayName.length < 1 || displayName.length > 60) {
+    throw new InviteFlowError(400, 'invalid_display_name', 'Informe um nome com 1 a 60 caracteres.');
+  }
+
+  const rawUsername = typeof payload?.username === 'string' ? payload.username.trim().toLowerCase() : '';
+  if (!INVITE_USERNAME_PATTERN.test(rawUsername)) {
+    throw new InviteFlowError(
+      400,
+      'invalid_username',
+      'Use de 3 a 32 caracteres: letras minúsculas, números, ponto, hífen ou sublinhado.',
+    );
+  }
+
+  const password = typeof payload?.password === 'string' ? payload.password.trim() : '';
+  if (password.length < 10) {
+    throw new InviteFlowError(400, 'weak_password', 'Use uma senha com pelo menos 10 caracteres.');
+  }
+
+  return { displayName, username: rawUsername, password };
+}
+
+export async function acceptInviteToken(controlDb, token, payload, {
+  now = () => Date.now(),
+  provisionUserDb = null,
+  cleanupFailedProvision = null,
+} = {}) {
+  const openInvite = findOpenInviteByToken(controlDb, token, { now: now() });
+  if (!openInvite) {
+    throw new InviteFlowError(404, 'invite_invalid', INVITE_INVALID_MESSAGE);
+  }
+
+  const { displayName, username, password } = validateAcceptPayload(payload);
+
+  // Pré-checagem antes do custo do bcrypt (ainda revalidada dentro da transação IMMEDIATE).
+  if (controlDb.prepare('SELECT 1 FROM praxis_users WHERE lower(username) = ?').get(username)) {
+    throw new InviteFlowError(409, 'username_taken', 'Este nome de usuário já está em uso.');
+  }
+
+  const passwordHash = await bcrypt.hash(password, 12);
+  const tokenHash = hashInviteToken(token.trim());
+  const userId = randomBytes(16).toString('hex');
+  const sessionId = randomBytes(16).toString('hex');
+  const sessionToken = randomBytes(32).toString('hex');
+  const currentNow = now();
+  const nowIso = new Date(currentNow).toISOString();
+  const sessionExpiresAt = new Date(currentNow + SESSION_DAYS * 24 * 60 * 60 * 1000).toISOString();
+
+  const commitAccept = controlDb.transaction(() => {
+    const invite = controlDb.prepare(`
+      SELECT id FROM praxis_invites
+      WHERE token_hash = ?
+        AND used_at IS NULL
+        AND revoked_at IS NULL
+        AND datetime(expires_at) > datetime(?)
+    `).get(tokenHash, nowIso);
+    if (!invite) {
+      throw new InviteFlowError(404, 'invite_invalid', INVITE_INVALID_MESSAGE);
+    }
+
+    if (controlDb.prepare('SELECT 1 FROM praxis_users WHERE lower(username) = ?').get(username)) {
+      throw new InviteFlowError(409, 'username_taken', 'Este nome de usuário já está em uso.');
+    }
+
+    controlDb.prepare(`
+      INSERT INTO praxis_users (
+        id, username, password_hash, display_name, legacy_owner, is_demo,
+        onboarding_status, onboarding_completed_at, first_steps_dismissed_at, demo_expires_at
+      ) VALUES (?, ?, ?, ?, 0, 0, 'pending', NULL, NULL, NULL)
+    `).run(userId, username, passwordHash, displayName);
+
+    const updated = controlDb.prepare(`
+      UPDATE praxis_invites
+      SET used_at = ?, used_by = ?
+      WHERE id = ? AND used_at IS NULL AND revoked_at IS NULL
+    `).run(nowIso, userId, invite.id);
+    if (updated.changes !== 1) {
+      throw new InviteFlowError(404, 'invite_invalid', INVITE_INVALID_MESSAGE);
+    }
+
+    controlDb.prepare(`
+      INSERT INTO praxis_sessions (id, user_id, token, expires_at)
+      VALUES (?, ?, ?, ?)
+    `).run(sessionId, userId, sessionToken, sessionExpiresAt);
+
+    if (typeof provisionUserDb === 'function') {
+      try {
+        provisionUserDb(userId, displayName);
+      } catch (error) {
+        try { cleanupFailedProvision?.(userId); } catch { /* melhor esforço */ }
+        throw error;
+      }
+    }
+
+    return controlDb.prepare(`
+      SELECT id, username, display_name, legacy_owner, is_demo,
+             onboarding_status, onboarding_completed_at, first_steps_dismissed_at, demo_expires_at
+      FROM praxis_users
+      WHERE id = ?
+    `).get(userId);
+  });
+
+  const user = commitAccept.immediate();
+  return {
+    user,
+    sessionToken,
+    maxAgeSeconds: SESSION_DAYS * 24 * 60 * 60,
+  };
+}

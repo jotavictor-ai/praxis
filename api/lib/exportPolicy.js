@@ -19,9 +19,13 @@ const privateColumns = new Set([
   'push_deliveries.devices_json', 'capture_queue.audio_path', 'capture_queue.error_message', 'transcriptions.audio_path',
 ]);
 
+const controlTables = new Set([
+  'praxis_users', 'praxis_sessions', 'praxis_invites', 'praxis_access_requests',
+]);
+
 export function exportableName(table, column) {
-  // Cadastro global de identidades e mapa de assinaturas usadas em cada entrega de push.
-  if (table === 'praxis_users' || (isSensitiveName(table) && !activityNames.has(table))) return false;
+  // Cadastro global de identidades, convites, pedidos e mapa de assinaturas usadas em cada entrega de push.
+  if (controlTables.has(table) || (isSensitiveName(table) && !activityNames.has(table))) return false;
   if (column === undefined) return true;
   if (privateColumns.has(table + '.' + column)) return false;
   return !isSensitiveName(column) || activityNames.has(table + '.' + column);

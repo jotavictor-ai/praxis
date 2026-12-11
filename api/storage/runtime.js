@@ -38,6 +38,7 @@ export function createStorageRuntime({ engine, currentOwner, now, sqlite, firest
       return driver.runLegacy(currentOwner(), callback);
     },
     openOwners: () => connections?.openOwners() ?? [],
+    closeOwner: (owner) => connections?.closeOwner(owner) ?? false,
     close() {
       closing ??= (async () => {
         await storage.close();

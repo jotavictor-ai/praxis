@@ -7,10 +7,10 @@ import { BUSINESS_MONEY_TABLES } from '../storage/sqlite/businessMoneyTables.js'
 const manifest=()=>JSON.parse(fs.readFileSync(new URL('../../docs/migration/schema-manifest.json',import.meta.url),'utf8'));
 test('all captured tables, three lazy tables and the Mission Control tables have explicit destination',()=>{
  const rows=manifest().tables;
- assert.equal(rows.length,83);assert.equal(new Set(rows.map(r=>r.table)).size,83);
+ assert.equal(rows.length,85);assert.equal(new Set(rows.map(r=>r.table)).size,85);
  assert.equal(rows.filter(r=>r.presentAtCapture).length,56);
  assert.deepEqual(rows.filter(r=>r.optionalLazy).map(r=>r.table).sort(),['alfred_payment_receipts','finance_obligation_confirmations','finance_obligation_requests']);
- assert.deepEqual(rows.filter(r=>!r.presentAtCapture&&!r.optionalLazy).map(r=>r.table).sort(),['biz_clients','biz_cost_allocations','biz_costs','biz_deals','biz_events','biz_receivables','content_cards','content_events','crm_accounts','crm_campaign_items','crm_campaigns','crm_contacts','crm_events','crm_goals','crm_imports','crm_inbound','crm_purchases','crm_send_days','ops_monitor_links','ops_monitors','ops_readings','push_deliveries','push_preferences','push_subscriptions']);
+ assert.deepEqual(rows.filter(r=>!r.presentAtCapture&&!r.optionalLazy).map(r=>r.table).sort(),['biz_clients','biz_cost_allocations','biz_costs','biz_deals','biz_events','biz_receivables','content_cards','content_events','crm_accounts','crm_campaign_items','crm_campaigns','crm_contacts','crm_events','crm_goals','crm_imports','crm_inbound','crm_purchases','crm_send_days','ops_monitor_links','ops_monitors','ops_readings','praxis_access_requests','praxis_invites','push_deliveries','push_preferences','push_subscriptions']);
  for(const r of rows){assert.ok(r.target);assert.ok(r.columns.length);assert.ok(r.cutoverPolicy);}
 });
 test('conteúdo tem os campos, índices e destinos dos dois motores', async t => {
@@ -118,5 +118,38 @@ test('as dez tabelas do CRM preservam colunas, centavos, índices únicos e dest
     assert.deepEqual(row.indexes.filter(i => i.unique && !i.columns.includes('id')).map(i => i.columns.join(',')).sort(),
       def.keys.map(cols => cols.join(',')).sort());
     for (const col of row.columns.filter(c => c.name.endsWith('_cents'))) assert.equal(col.sqlType,'INTEGER');
+  }
+});
+
+test('tabelas de identidade da porta de entrada (praxis_users, praxis_invites, praxis_access_requests) batem com o SQLite', async () => {
+  const { createTestDb } = await import('../test-support/helpers.mjs');
+  const { initAuthSchema } = await import('../praxisAuth.js');
+  const db = createTestDb();
+  try {
+    initAuthSchema(db);
+    const expectedTargets = [
+      ['praxis_users', 'authUsers/{stableUserId}', true],
+      ['praxis_invites', 'authInvites/{inviteId}', false],
+      ['praxis_access_requests', 'accessRequests/{requestId}', false],
+    ];
+    for (const [table, target, presentAtCapture] of expectedTargets) {
+      const row = manifest().tables.find((t) => t.table === table);
+      assert.ok(row, table);
+      assert.equal(row.group, 'identity', table);
+      assert.equal(row.target, target, table);
+      assert.equal(row.presentAtCapture, presentAtCapture, table);
+      assert.deepEqual(
+        row.columns.map((c) => [c.name, c.sqlType, c.nullable, c.defaultSql, c.pkPosition]),
+        db.pragma(`table_info(${table})`).map((c) => [c.name, c.type, !c.notnull, c.dflt_value, c.pk]),
+        table,
+      );
+      assert.deepEqual(
+        row.indexes.map((i) => [i.name, i.unique, i.columns]),
+        db.pragma(`index_list(${table})`).map((i) => [i.name, Boolean(i.unique), db.pragma(`index_info(${i.name})`).map((c) => c.name)]),
+        table,
+      );
+    }
+  } finally {
+    db.close();
   }
 });

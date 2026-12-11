@@ -12,7 +12,12 @@ import Database from 'better-sqlite3';
 import { LEGACY_OWNER } from '../praxisAuth.js';
 import { TenantScopeError, assertUserId } from './tenantDb.js';
 
-const CONTROL_ONLY_TABLES = new Set(['praxis_users', 'praxis_sessions']);
+const CONTROL_ONLY_TABLES = new Set([
+  'praxis_users',
+  'praxis_sessions',
+  'praxis_invites',
+  'praxis_access_requests',
+]);
 const quote = (name) => `"${String(name).replace(/"/g, '""')}"`;
 
 function schemaObjects(db) {

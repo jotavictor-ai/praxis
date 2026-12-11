@@ -19,6 +19,7 @@ const excluidos = [
   'crm_campaigns.preview_nonce', 'crm_imports.file_hash',
   'finance_fixed_confirmation_requests.payload_hash', 'finance_obligation_confirmations.payload_hash',
   'finance_obligation_requests.payload_hash', 'finance_payments.intent_key', 'finance_transactions.intent_key',
+  'praxis_access_requests.contact_key', 'praxis_invites.token_hash',
   'praxis_sessions', 'praxis_sessions.token', 'praxis_users.password_hash',
   'push_subscriptions', 'push_subscriptions.auth', 'push_subscriptions.endpoint', 'push_subscriptions.p256dh',
 ];
@@ -55,6 +56,8 @@ test('nomes novos de credenciais são negados em tabelas e colunas antes de qual
     assert.equal(exportableName('tasks', nome), false, nome);
   }
   assert.equal(exportableName('praxis_users'), false);
+  assert.equal(exportableName('praxis_invites'), false);
+  assert.equal(exportableName('praxis_access_requests'), false);
   assert.equal(exportableName('push_deliveries', 'devices_json'), false);
   assert.equal(exportableName('finance_subscriptions'), true);
 });

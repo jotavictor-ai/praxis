@@ -91,10 +91,20 @@ Nas integrações financeiras, `POST /api/finance/ingest/pluggy` aceita a sessã
 
 | Método | Caminho | Acesso com login web ativo | Arquivo |
 | --- | --- | --- | --- |
+| GET | `/api/access/invites` | Sessão obrigatória | [api/routes/access.js](../api/routes/access.js) |
+| POST | `/api/access/invites` | Sessão obrigatória | [api/routes/access.js](../api/routes/access.js) |
+| DELETE | `/api/access/invites/:id` | Sessão obrigatória | [api/routes/access.js](../api/routes/access.js) |
+| GET | `/api/access/requests` | Sessão obrigatória | [api/routes/access.js](../api/routes/access.js) |
+| DELETE | `/api/access/requests/:id` | Sessão obrigatória | [api/routes/access.js](../api/routes/access.js) |
+| POST | `/api/auth/access-request` | Sem sessão | [api/routes/portaPublic.js](../api/routes/portaPublic.js) |
 | GET | `/api/auth/config` | Sem sessão | [api/praxisAuth.js](../api/praxisAuth.js) |
+| POST | `/api/auth/demo` | Sem sessão | [api/routes/portaPublic.js](../api/routes/portaPublic.js) |
+| GET | `/api/auth/invite/:token` | Sem sessão | [api/routes/portaPublic.js](../api/routes/portaPublic.js) |
+| POST | `/api/auth/invite/:token/accept` | Sem sessão | [api/routes/portaPublic.js](../api/routes/portaPublic.js) |
 | POST | `/api/auth/login` | Sem sessão prévia, exige senha | [api/praxisAuth.js](../api/praxisAuth.js) |
 | POST | `/api/auth/logout` | Sem sessão | [api/praxisAuth.js](../api/praxisAuth.js) |
 | GET | `/api/auth/me` | Sessão obrigatória | [api/praxisAuth.js](../api/praxisAuth.js) |
+| POST | `/api/auth/onboarding` | Sessão obrigatória | [api/praxisAuth.js](../api/praxisAuth.js) |
 | GET | `/api/business/activity` | Sessão ou chave de agente | [api/routes/business.js](../api/routes/business.js) |
 | GET | `/api/business/clients` | Sessão ou chave de agente | [api/routes/business.js](../api/routes/business.js) |
 | POST | `/api/business/clients` | Sessão ou chave de agente (ana, alfred) | [api/routes/business.js](../api/routes/business.js) |

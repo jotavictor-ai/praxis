@@ -21,7 +21,43 @@ export function normalizeUsername(value) {
   const name = typeof value === 'string' ? value.trim().toLowerCase() : '';
   return USERNAME_PATTERN.test(name) ? name : '';
 }
-const SESSION_DAYS = 30;
+export const SESSION_DAYS = 30;
+const FIRST_STEPS_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+const ONBOARDING_ACTIONS = new Set(['complete', 'skip', 'dismiss_first_steps']);
+const VALID_ONBOARDING_STATUSES = new Set(['legacy', 'pending', 'done', 'demo']);
+
+export function isVisitorDemoUser(user) {
+  return Boolean(user && Boolean(user.is_demo) && !user.legacy_owner && user.demo_expires_at);
+}
+
+export function buildOnboardingPayload(user, now = Date.now()) {
+  const rawStatus = user?.onboarding_status;
+  const status = VALID_ONBOARDING_STATUSES.has(rawStatus) ? rawStatus : 'legacy';
+  let firstSteps = 'hidden';
+  if (status === 'done' && !user?.first_steps_dismissed_at && user?.onboarding_completed_at) {
+    const completedMs = Date.parse(user.onboarding_completed_at);
+    if (Number.isFinite(completedMs) && now - completedMs < FIRST_STEPS_WINDOW_MS) {
+      firstSteps = 'show';
+    }
+  }
+  return { status, first_steps: firstSteps };
+}
+
+export function serializeAuthUser(user, now = Date.now()) {
+  const isDemo = Boolean(user.is_demo);
+  const serialized = {
+    id: user.user_id || user.id,
+    username: user.username,
+    display_name: user.display_name,
+    legacy_owner: Boolean(user.legacy_owner),
+    is_demo: isDemo,
+    onboarding: buildOnboardingPayload(user, now),
+  };
+  if (isDemo) {
+    serialized.demo_expires_at = user.demo_expires_at ?? null;
+  }
+  return serialized;
+}
 
 export function isWebAuthEnabled() {
   const raw = String(process.env.PRAXIS_WEB_AUTH ?? '1').toLowerCase();
@@ -65,11 +101,55 @@ export function initAuthSchema(db) {
   if (!columns.includes('is_demo')) {
     db.exec('ALTER TABLE praxis_users ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0');
   }
+  if (!columns.includes('onboarding_status')) {
+    db.exec("ALTER TABLE praxis_users ADD COLUMN onboarding_status TEXT NOT NULL DEFAULT 'legacy'");
+  }
+  if (!columns.includes('onboarding_completed_at')) {
+    db.exec('ALTER TABLE praxis_users ADD COLUMN onboarding_completed_at TEXT');
+  }
+  if (!columns.includes('first_steps_dismissed_at')) {
+    db.exec('ALTER TABLE praxis_users ADD COLUMN first_steps_dismissed_at TEXT');
+  }
+  if (!columns.includes('demo_expires_at')) {
+    db.exec('ALTER TABLE praxis_users ADD COLUMN demo_expires_at TEXT');
+  }
   // Quem já usava a Praxis antes das contas segue dono do banco de sempre.
   db.prepare(`
     UPDATE praxis_users SET legacy_owner = 1
     WHERE username = ? AND NOT EXISTS (SELECT 1 FROM praxis_users WHERE legacy_owner = 1)
   `).run(DEFAULT_USERNAME);
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS praxis_invites (
+      id TEXT PRIMARY KEY,
+      token_hash TEXT NOT NULL UNIQUE,
+      name_hint TEXT DEFAULT '',
+      created_by TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      used_at TEXT,
+      used_by TEXT,
+      revoked_at TEXT,
+      request_id TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_praxis_invites_created_at ON praxis_invites(created_at);
+    CREATE INDEX IF NOT EXISTS idx_praxis_invites_request_id ON praxis_invites(request_id);
+
+    CREATE TABLE IF NOT EXISTS praxis_access_requests (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      contact TEXT NOT NULL,
+      contact_key TEXT NOT NULL,
+      interests TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'new',
+      invite_id TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_praxis_access_requests_contact_key
+      ON praxis_access_requests(contact_key, status, created_at);
+    CREATE INDEX IF NOT EXISTS idx_praxis_access_requests_status_created
+      ON praxis_access_requests(status, created_at);
+  `);
 }
 
 /** Cria uma conta do beta. Os dados dela nascem vazios, em banco próprio, no primeiro acesso. */
@@ -141,7 +221,9 @@ export function getSessionFromRequest(db, req) {
   const token = sessionToken(req);
   if (!token) return null;
   const row = db.prepare(`
-    SELECT s.id AS session_id, s.user_id, s.expires_at, u.username, u.display_name, u.legacy_owner, u.is_demo
+    SELECT s.id AS session_id, s.user_id, s.expires_at,
+           u.username, u.display_name, u.legacy_owner, u.is_demo,
+           u.onboarding_status, u.onboarding_completed_at, u.first_steps_dismissed_at, u.demo_expires_at
     FROM praxis_sessions s
     JOIN praxis_users u ON u.id = s.user_id
     WHERE s.token = ? AND datetime(s.expires_at) > datetime('now')
@@ -149,6 +231,10 @@ export function getSessionFromRequest(db, req) {
   if (!row) return null;
   // Conta demo e titular legado ao mesmo tempo abriria o banco e a agenda do titular: recusada.
   if (row.legacy_owner && row.is_demo) return null;
+  if (row.is_demo && row.demo_expires_at) {
+    const expiresMs = Date.parse(row.demo_expires_at);
+    if (Number.isFinite(expiresMs) && expiresMs <= Date.now()) return null;
+  }
   return { ...row, legacy_owner: Boolean(row.legacy_owner), is_demo: Boolean(row.is_demo) };
 }
 
@@ -178,24 +264,35 @@ function purgeExpiredSessions(db) {
   db.prepare("DELETE FROM praxis_sessions WHERE datetime(expires_at) <= datetime('now')").run();
 }
 
-export function createSession(db, userId, res, { secureCookie }) {
-  purgeExpiredSessions(db);
-  const token = randomBytes(32).toString('hex');
-  const sessionId = randomBytes(16).toString('hex');
-  const expires = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000).toISOString();
-  db.prepare(
-    'INSERT INTO praxis_sessions (id, user_id, token, expires_at) VALUES (?, ?, ?, ?)'
-  ).run(sessionId, userId, token, expires);
-
+export function setSessionCookie(res, token, { secureCookie, maxAgeSeconds = SESSION_DAYS * 24 * 60 * 60 }) {
   const cookieParts = [
     `${SESSION_COOKIE}=${encodeURIComponent(token)}`,
     'Path=/',
     'HttpOnly',
     'SameSite=Lax',
-    `Max-Age=${SESSION_DAYS * 24 * 60 * 60}`,
+    `Max-Age=${Math.max(0, Math.floor(maxAgeSeconds))}`,
   ];
   if (secureCookie) cookieParts.push('Secure');
   res.setHeader('Set-Cookie', cookieParts.join('; '));
+}
+
+export function createSession(db, userId, res, { secureCookie, expiresAt } = {}) {
+  purgeExpiredSessions(db);
+  const token = randomBytes(32).toString('hex');
+  const sessionId = randomBytes(16).toString('hex');
+  const nowMs = Date.now();
+  let expiresMs = nowMs + SESSION_DAYS * 24 * 60 * 60 * 1000;
+  if (expiresAt !== undefined && expiresAt !== null) {
+    const parsed = expiresAt instanceof Date ? expiresAt.getTime() : (typeof expiresAt === 'number' ? expiresAt : Date.parse(expiresAt));
+    if (Number.isFinite(parsed)) expiresMs = parsed;
+  }
+  const expires = new Date(expiresMs).toISOString();
+  db.prepare(
+    'INSERT INTO praxis_sessions (id, user_id, token, expires_at) VALUES (?, ?, ?, ?)',
+  ).run(sessionId, userId, token, expires);
+
+  const maxAgeSeconds = Math.max(0, Math.floor((expiresMs - nowMs) / 1000));
+  setSessionCookie(res, token, { secureCookie, maxAgeSeconds });
   return token;
 }
 
@@ -222,11 +319,18 @@ export const PUBLIC_API_PATHS = new Set([
   '/api/health',
   '/api/auth/login',
   '/api/auth/config',
+  '/api/auth/demo',
+  '/api/auth/access-request',
   '/api/webhooks/capture-text',
 ]);
 
 /** Rotas públicas que gravam dado: entram sempre na conta do dono legado (captura do Telegram do João). */
 const PUBLIC_LEGACY_PATHS = new Set(['/api/webhooks/capture-text']);
+
+function isPublicApiRoute(route) {
+  if (PUBLIC_API_PATHS.has(route)) return true;
+  return /^\/api\/auth\/invite\/[^/]+(?:\/accept)?$/.test(route);
+}
 
 /**
  * @param {object} options
@@ -244,7 +348,7 @@ export function createApiAuthMiddleware({ db, apiKey, runAs = null }) {
     const route = req.path.toLowerCase().replace(/\/$/, '');
     if (route !== '/api' && !route.startsWith('/api/')) return next();
     if (PUBLIC_LEGACY_PATHS.has(route)) return scoped(req, LEGACY_OWNER, next);
-    if (PUBLIC_API_PATHS.has(route)) return next();
+    if (isPublicApiRoute(route)) return next();
 
     const webAuth = isWebAuthEnabled();
     const keyRequired = !webAuth && ['1', 'true', 'yes'].includes(String(process.env.FORJA_AUTH_REQUIRED || '').toLowerCase());
@@ -312,33 +416,95 @@ export const loginRateLimiter = rateLimit({
   message: { error: 'Too many login attempts. Try again later.' },
 });
 
-export function registerAuthRoutes(app, db, { secureCookie = true } = {}) {
+export function registerAuthRoutes(app, db, { secureCookie = true, onVisitorDemoLogout = null } = {}) {
   app.get('/api/auth/config', (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const webAuthEnabled = isWebAuthEnabled();
     res.json({
-      webAuthEnabled: isWebAuthEnabled(),
+      webAuthEnabled,
       loginAvailable: Boolean(db.prepare('SELECT id FROM praxis_users LIMIT 1').get()),
+      publicDemo: webAuthEnabled && String(process.env.PRAXIS_PUBLIC_DEMO ?? '1').trim() !== '0',
+      accessRequests: String(process.env.PRAXIS_ACCESS_REQUESTS ?? '1').trim() !== '0',
     });
   });
 
   app.get('/api/auth/me', (req, res) => {
+    res.set('Cache-Control', 'no-store');
     if (!isWebAuthEnabled()) {
       return res.json({
-        user: { username: 'local', display_name: 'Local dev', legacy_owner: true, is_demo: false },
+        user: {
+          username: 'local',
+          display_name: 'Local dev',
+          legacy_owner: true,
+          is_demo: false,
+          onboarding: { status: 'legacy', first_steps: 'hidden' },
+        },
         auth: 'open',
       });
     }
     const session = getSessionFromRequest(db, req);
     if (!session) return rejectSession(db, req, res);
     res.json({
-      user: {
-        id: session.user_id,
-        username: session.username,
-        display_name: session.display_name,
-        legacy_owner: Boolean(session.legacy_owner),
-        is_demo: Boolean(session.is_demo),
-      },
+      user: serializeAuthUser(session),
       auth: 'session',
     });
+  });
+
+  app.post('/api/auth/onboarding', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!isWebAuthEnabled()) {
+      return res.status(409).json({
+        error: 'O onboarding não se aplica a esta conta.',
+        code: 'not_applicable',
+      });
+    }
+    const session = getSessionFromRequest(db, req);
+    if (!session) return rejectSession(db, req, res);
+
+    const action = typeof req.body?.action === 'string' ? req.body.action.trim() : '';
+    if (!ONBOARDING_ACTIONS.has(action)) {
+      return res.status(400).json({
+        error: 'Ação de onboarding inválida.',
+        code: 'invalid_action',
+      });
+    }
+
+    const user = db.prepare(`
+      SELECT id, onboarding_status, onboarding_completed_at, first_steps_dismissed_at
+      FROM praxis_users WHERE id = ?
+    `).get(session.user_id);
+    if (!user) return rejectSession(db, req, res);
+
+    if (user.onboarding_status === 'legacy' || user.onboarding_status === 'demo') {
+      return res.status(409).json({
+        error: 'O onboarding não se aplica a esta conta.',
+        code: 'not_applicable',
+      });
+    }
+
+    const nowIso = new Date().toISOString();
+    if (action === 'complete' || action === 'skip') {
+      if (user.onboarding_status === 'pending') {
+        db.prepare(`
+          UPDATE praxis_users
+          SET onboarding_status = 'done',
+              onboarding_completed_at = COALESCE(onboarding_completed_at, ?)
+          WHERE id = ?
+        `).run(nowIso, user.id);
+      }
+    } else if (action === 'dismiss_first_steps') {
+      db.prepare(`
+        UPDATE praxis_users
+        SET first_steps_dismissed_at = COALESCE(first_steps_dismissed_at, ?)
+        WHERE id = ?
+      `).run(nowIso, user.id);
+    }
+
+    const updated = db.prepare(`
+      SELECT id, onboarding_status, onboarding_completed_at, first_steps_dismissed_at
+      FROM praxis_users WHERE id = ?
+    `).get(user.id);
+    return res.json({ onboarding: buildOnboardingPayload(updated) });
   });
 
   function limitLoginForAccount(req, res, next) {
@@ -369,9 +535,9 @@ export function registerAuthRoutes(app, db, { secureCookie = true } = {}) {
     if (!user && !typedLoginName(req)) {
       return res.status(503).json({ error: 'Login not configured. Set PRAXIS_APP_PASSWORD on the server.' });
     }
-    // Mesma resposta e mesmo custo para usuário que não existe e para senha errada.
+    // Mesma resposta e mesmo custo para usuário que não existe, senha errada ou demonstração descartável.
     const matches = bcrypt.compareSync(normalized, user ? user.password_hash : UNKNOWN_USER_HASH);
-    if (!user || !matches) {
+    if (!user || !matches || isVisitorDemoUser(user)) {
       res.locals.authFailure = 'senha_incorreta';
       return res.status(401).json({ error: 'Invalid password' });
     }
@@ -380,19 +546,33 @@ export function registerAuthRoutes(app, db, { secureCookie = true } = {}) {
       return res.status(403).json({ error: 'Conta com configuração inválida.', code: 'account_flags_conflict' });
     }
     createSession(db, user.id, res, { secureCookie });
+    res.set('Cache-Control', 'no-store');
     res.json({
-      user: {
-        id: user.id,
-        username: user.username,
-        display_name: user.display_name,
-        legacy_owner: Boolean(user.legacy_owner),
-        is_demo: Boolean(user.is_demo),
-      },
+      user: serializeAuthUser(user),
       auth: 'session',
     });
   });
 
   app.post('/api/auth/logout', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (typeof onVisitorDemoLogout === 'function') {
+      const token = sessionToken(req);
+      if (token) {
+        const sessionUser = db.prepare(`
+          SELECT u.id, u.legacy_owner, u.is_demo, u.demo_expires_at
+          FROM praxis_sessions s
+          JOIN praxis_users u ON u.id = s.user_id
+          WHERE s.token = ?
+        `).get(token);
+        if (isVisitorDemoUser(sessionUser)) {
+          try {
+            onVisitorDemoLogout(sessionUser.id);
+          } catch (error) {
+            console.error('[demo] falha ao encerrar demonstração no logout:', sessionUser.id.slice(0, 8), error?.code || error?.name || 'Error');
+          }
+        }
+      }
+    }
     revokeSession(db, req);
     clearSessionCookie(res, { secureCookie });
     res.json({ success: true });

@@ -10,7 +10,8 @@ const SAFE_ID = /^[A-Za-z0-9_.:-]{6,64}$/;
 /** Atores que o backend reconhece numa chamada por chave (matrizes, conteúdo e retorno do CRM). */
 const LOGGED_ACTORS = Object.freeze([...AGENT_ACTORS, 'iris', 'whatsapp-control']);
 const ROUTE_WORDS = new Set([
-  'api', 'auth', 'login', 'logout', 'me', 'config', 'health', 'export', 'ops', 'backup-meta',
+  'api', 'auth', 'login', 'logout', 'me', 'config', 'onboarding', 'demo', 'access-request',
+  'invite', 'accept', 'access', 'requests', 'invites', 'health', 'export', 'ops', 'backup-meta',
   'agent-board', 'governance',
   'search', 'categories', 'purchases', 'projects', 'business', 'money', 'content', 'crm',
   'infra', 'finance', 'captures', 'transcribe', 'webhooks', 'capture-text', 'tasks', 'ideas',

@@ -140,6 +140,15 @@ export function createTenantDb({ open, bootDb = null } = {}) {
     seal() { sealed = true; },
     isSealed: () => sealed,
     openedUserIds: () => [...opened.keys()],
+    /** Fecha a conexão aberta de uma conta (nunca o banco de controle/boot). */
+    closeUser(userId) {
+      const id = assertUserId(userId);
+      const target = opened.get(id);
+      if (!target || target === bootDb) return false;
+      try { target.close(); } catch { /* já fechado */ }
+      opened.delete(id);
+      return true;
+    },
     closeAll() {
       for (const target of opened.values()) { try { target.close(); } catch { /* já fechado */ } }
       opened.clear();

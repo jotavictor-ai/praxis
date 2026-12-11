@@ -22,6 +22,10 @@ import { createPushClock, createReminderRunner } from './services/routine/pushCl
 import { createRequestLog, resolveApiVersion } from './lib/requestLog.js';
 import { createTenantDb } from './lib/tenantDb.js';
 import { createUserDbs } from './lib/userDbs.js';
+import { cleanupExpiredDemos, deleteVisitorDemoAccount } from './lib/demoAccounts.js';
+import { cleanupExpiredAccessRequests } from './lib/accessRequests.js';
+import { registerPortaPublicRoutes } from './routes/portaPublic.js';
+import { createAccessRouter } from './routes/access.js';
 import { createTasksRouter, registerIdeaToTaskRoute } from './routes/tasks.js';
 import { createHabitsRouter, registerHabitLogRoutes } from './routes/habits.js';
 import { createWellnessRouter } from './routes/wellness.js';
@@ -235,9 +239,10 @@ ensureDefaultUser(controlDb);
 
 // Um banco por pessoa: as rotas recebem `db`, que sempre aponta para o banco de quem o servidor
 // identificou na requisição. Enquanto o servidor sobe (sem requisição), aponta para o banco legado.
+const dataDir = process.env.PRAXIS_DATA_DIR || path.join(__dirname, 'data');
 const userDbs = createUserDbs({
   controlDb,
-  dataDir: process.env.PRAXIS_DATA_DIR || path.join(__dirname, 'data'),
+  dataDir,
   prepare: (target) => prepareUserData(target, { personalSeeds: false }),
 });
 const tenant = createTenantDb({ bootDb: controlDb, open: userDbs.open });
@@ -293,8 +298,39 @@ const legacyOnly = (code, message) => (req, res, next) => {
   return res.status(404).json({ error: message, code });
 };
 
-registerAuthRoutes(app, controlDb, { secureCookie: COOKIE_SECURE });
+const closeAccountConnections = (userId) => {
+  if (!userId || userId === LEGACY_OWNER) return;
+  storageRuntime.closeOwner(userId);
+  tenant.closeUser(userId);
+};
+const runPortaCleanup = () => {
+  try {
+    cleanupExpiredDemos(controlDb, { dataDir, closeConnections: closeAccountConnections });
+    cleanupExpiredAccessRequests(controlDb);
+  } catch (error) {
+    console.error('[porta] limpeza periódica falhou:', error?.code || error?.name || 'Error');
+  }
+};
+runPortaCleanup();
+
+const provisionUserDb = (userId, displayName) => {
+  const userDb = tenant.dbFor(userId);
+  userDb.prepare("UPDATE user_settings SET full_name = ? WHERE id = 'default'").run(displayName);
+};
+
+registerAuthRoutes(app, controlDb, {
+  secureCookie: COOKIE_SECURE,
+  onVisitorDemoLogout: (userId) => deleteVisitorDemoAccount(controlDb, userId, { dataDir, closeConnections: closeAccountConnections }),
+});
+registerPortaPublicRoutes(app, {
+  controlDb,
+  dataDir,
+  secureCookie: COOKIE_SECURE,
+  closeConnections: closeAccountConnections,
+  provisionUserDb,
+});
 app.use(createApiAuthMiddleware({ db: controlDb, runAs: tenant.runAs, apiKey: FORJA_API_KEY }));
+app.use('/api/access', createAccessRouter({ controlDb }));
 
 function stripPriorityPrefix(title) {
   if (typeof title !== 'string') return title;
@@ -373,6 +409,7 @@ registerParseVoiceRoutes(app, {
   geminiApiKey: GEMINI_API_KEY,
   appTimeZone: APP_TIME_ZONE,
   isDemoScope,
+  isLegacyScope: (req) => isLegacyScope() && !isDemoScope(req),
 });
 // Conta sem agenda ligada: o dia dela simplesmente não tem eventos (a tela não precisa tratar erro).
 app.get('/api/calendar/today', (req, res, next) => (isLegacyScope() ? next() : res.json([])));
@@ -419,6 +456,8 @@ const server = app.listen(PORT, HOST, () => {
     rolling = true;
     try { await forEachOwnerAsync('virada do dia', () => dayRollover.run('tick')); } finally { rolling = false; }
   }, 60 * 1000).unref());
+  // Limpeza em processo de demonstrações descartáveis vencidas (e pedidos antigos na A4).
+  clocks.push(setInterval(runPortaCleanup, 10 * 60 * 1000).unref());
 });
 
 installGracefulShutdown({

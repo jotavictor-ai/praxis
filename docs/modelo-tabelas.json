@@ -264,14 +264,16 @@
     "fonte": "api/captureQueue.js"
   },
   "praxis_users": {
-    "finalidade": "Identidade, nome de entrada, vínculo com o titular legado e marca de conta de demonstração.",
-    "gravacao": "Inicialização do titular, criação administrativa de contas e semente da demo.",
+    "finalidade": "Identidade, nome de entrada, vínculo com o titular legado, marca de demonstração, validade de visitante e estado de onboarding.",
+    "gravacao": "Inicialização do titular, criação de contas por convite, demonstração por visitante, onboarding e semente da demo.",
     "principais": [
       "id",
       "username",
       "display_name",
       "legacy_owner",
-      "is_demo"
+      "is_demo",
+      "onboarding_status",
+      "demo_expires_at"
     ],
     "fonte": "api/praxisAuth.js"
   },
@@ -285,6 +287,36 @@
       "created_date"
     ],
     "fonte": "api/praxisAuth.js"
+  },
+  "praxis_invites": {
+    "finalidade": "Convites de uso único emitidos pelo titular, armazenados apenas pelo hash SHA-256 do token.",
+    "gravacao": "Gestão de convites do titular e aceite atômico de convite.",
+    "principais": [
+      "id",
+      "token_hash",
+      "name_hint",
+      "expires_at",
+      "used_at",
+      "used_by",
+      "revoked_at",
+      "request_id"
+    ],
+    "fonte": "api/lib/invites.js"
+  },
+  "praxis_access_requests": {
+    "finalidade": "Fila pública de pedidos de acesso com deduplicação por contato normalizado e vínculo ao convite gerado.",
+    "gravacao": "Recepção pública de pedidos de acesso, gestão do titular e limpeza periódica.",
+    "principais": [
+      "id",
+      "name",
+      "contact",
+      "contact_key",
+      "interests",
+      "created_at",
+      "status",
+      "invite_id"
+    ],
+    "fonte": "api/lib/accessRequests.js"
   },
   "finance_accounts": {
     "finalidade": "Contas, instituição e classificação pessoal ou empresarial.",
