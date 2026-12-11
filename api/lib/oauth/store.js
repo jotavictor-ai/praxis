@@ -11,13 +11,17 @@ import {
   parseCimdUrl,
   validateCimdDocument,
 } from './cimd.js';
+import { SCOPES_SUPPORTED } from './config.js';
 import { classifyRedirectUri, firstHttpsRedirectHost } from './redirects.js';
-import { hashToken } from './tokens.js';
+import { constantTimeEqual, hashToken } from './tokens.js';
 
 const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F-\u009F]+/g;
 const MAX_DISPLAY_NAME_LENGTH = 60;
 const MAX_DCR_CLIENT_NAME_LENGTH = 100;
 const MAX_REDIRECT_URIS = 20;
+export const REQUEST_TTL_MS = 10 * 60 * 1000;
+export const AUTH_CODE_TTL_MS = 5 * 60 * 1000;
+const SUPPORTED_SCOPE_SET = new Set(SCOPES_SUPPORTED);
 
 export const ALLOWED_TOKEN_AUTH_METHODS = Object.freeze([
   'none',
@@ -337,3 +341,274 @@ export function touchClientLastUsed(db, clientId, { now } = {}) {
   const nowIso = new Date(resolveNowMs(now)).toISOString();
   db.prepare('UPDATE praxis_oauth_clients SET last_used_at = ? WHERE client_id = ?').run(nowIso, clientId);
 }
+
+export function loadUserById(db, userId) {
+  if (typeof userId !== 'string' || !userId) return null;
+  const row = db.prepare(`
+    SELECT id, username, display_name, legacy_owner, is_demo, demo_expires_at
+    FROM praxis_users
+    WHERE id = ?
+  `).get(userId);
+  if (!row) return null;
+  return {
+    ...row,
+    legacy_owner: Boolean(row.legacy_owner),
+    is_demo: Boolean(row.is_demo),
+  };
+}
+
+export function buildRedirectUrl(baseUri, params) {
+  const url = new URL(baseUri);
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') {
+      url.searchParams.set(key, String(value));
+    }
+  }
+  return url.toString();
+}
+
+export function createAuthorizationRequest(
+  db,
+  { clientId, redirectUri, scope = null, state = null, codeChallenge, resource, now },
+) {
+  const nowMs = resolveNowMs(now);
+  const createdAt = new Date(nowMs).toISOString();
+  const expiresAt = new Date(nowMs + REQUEST_TTL_MS).toISOString();
+  const id = randomBytes(18).toString('base64url');
+  const csrf = randomBytes(24).toString('base64url');
+
+  db.prepare(`
+    INSERT INTO praxis_oauth_requests (
+      id, client_id, user_id, redirect_uri, scope, state,
+      code_challenge, resource, csrf, status, created_at, expires_at
+    ) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+  `).run(
+    id,
+    clientId,
+    redirectUri,
+    scope,
+    state,
+    codeChallenge,
+    resource,
+    csrf,
+    createdAt,
+    expiresAt,
+  );
+
+  return { id, csrf, created_at: createdAt, expires_at: expiresAt };
+}
+
+export function openAuthorizationRequest(db, requestId, user, { now } = {}) {
+  const nowMs = resolveNowMs(now);
+
+  return db.transaction(() => {
+    const row = db.prepare(`
+      SELECT id, client_id, user_id, redirect_uri, scope, state,
+             code_challenge, resource, csrf, status, created_at, expires_at
+      FROM praxis_oauth_requests
+      WHERE id = ?
+    `).get(requestId);
+
+    if (!row) {
+      throw new OAuthStoreError(404, 'request_not_found', 'Não achamos este pedido de conexão.');
+    }
+    if (row.user_id !== null && row.user_id !== user.id) {
+      throw new OAuthStoreError(404, 'request_not_found', 'Não achamos este pedido de conexão.');
+    }
+    if (row.status !== 'pending') {
+      throw new OAuthStoreError(409, 'request_used', 'Este pedido de conexão já foi usado.');
+    }
+    const expiresMs = Date.parse(row.expires_at);
+    if (!Number.isFinite(expiresMs) || expiresMs <= nowMs) {
+      throw new OAuthStoreError(410, 'request_expired', 'Este pedido de conexão expirou.');
+    }
+
+    if (row.user_id === null) {
+      const claim = db.prepare(`
+        UPDATE praxis_oauth_requests
+        SET user_id = ?
+        WHERE id = ? AND user_id IS NULL AND status = 'pending'
+      `).run(user.id, requestId);
+
+      if (claim.changes === 0) {
+        const fresh = db.prepare('SELECT user_id, status FROM praxis_oauth_requests WHERE id = ?').get(requestId);
+        if (!fresh || fresh.user_id !== user.id) {
+          throw new OAuthStoreError(404, 'request_not_found', 'Não achamos este pedido de conexão.');
+        }
+        if (fresh.status !== 'pending') {
+          throw new OAuthStoreError(409, 'request_used', 'Este pedido de conexão já foi usado.');
+        }
+      }
+    }
+
+    const client = getClientById(db, row.client_id);
+    if (!client) {
+      throw new OAuthStoreError(404, 'request_not_found', 'Não achamos este pedido de conexão.');
+    }
+
+    const redirectInfo = classifyRedirectUri(row.redirect_uri);
+    if (!redirectInfo.ok) {
+      throw new OAuthStoreError(404, 'request_not_found', 'Não achamos este pedido de conexão.');
+    }
+
+    const requestedScopes = typeof row.scope === 'string' && row.scope.trim()
+      ? row.scope.trim().split(/\s+/).filter(Boolean)
+      : null;
+
+    return {
+      client: formatClientForScreen(client),
+      redirect: { kind: redirectInfo.kind, label: redirectInfo.label },
+      requested_scopes: requestedScopes,
+      account: {
+        display_name: user.display_name || user.username || '',
+        is_owner: Boolean(user.legacy_owner),
+      },
+      csrf: row.csrf,
+      expires_at: row.expires_at,
+    };
+  })();
+}
+
+function validateDecisionScopes(scopes, requestedScopeStr, isOwner) {
+  if (!Array.isArray(scopes) || scopes.length === 0) {
+    throw new OAuthStoreError(400, 'invalid_scope', 'Os escopos informados não são válidos para esta conta.');
+  }
+
+  const requestedSet = typeof requestedScopeStr === 'string' && requestedScopeStr.trim()
+    ? new Set(requestedScopeStr.trim().split(/\s+/).filter(Boolean))
+    : null;
+
+  const unique = [];
+  const seen = new Set();
+  for (const rawScope of scopes) {
+    if (typeof rawScope !== 'string') {
+      throw new OAuthStoreError(400, 'invalid_scope', 'Os escopos informados não são válidos para esta conta.');
+    }
+    const scope = rawScope.trim();
+    if (!scope || !SUPPORTED_SCOPE_SET.has(scope)) {
+      throw new OAuthStoreError(400, 'invalid_scope', 'Os escopos informados não são válidos para esta conta.');
+    }
+    if (requestedSet && !requestedSet.has(scope)) {
+      throw new OAuthStoreError(400, 'invalid_scope', 'Os escopos informados não são válidos para esta conta.');
+    }
+    if (scope === 'governance:read' && !isOwner) {
+      throw new OAuthStoreError(400, 'invalid_scope', 'Os escopos informados não são válidos para esta conta.');
+    }
+    if (!seen.has(scope)) {
+      seen.add(scope);
+      unique.push(scope);
+    }
+  }
+
+  if (unique.length === 0) {
+    throw new OAuthStoreError(400, 'invalid_scope', 'Os escopos informados não são válidos para esta conta.');
+  }
+  return unique;
+}
+
+export function decideAuthorizationRequest(
+  db,
+  requestId,
+  user,
+  { approve, scopes, csrfHeader, now } = {},
+) {
+  if (typeof approve !== 'boolean') {
+    throw new OAuthStoreError(400, 'invalid_request', 'Decisão inválida.');
+  }
+  const nowMs = resolveNowMs(now);
+  const nowIso = new Date(nowMs).toISOString();
+
+  return db.transaction(() => {
+    const row = db.prepare(`
+      SELECT id, client_id, user_id, redirect_uri, scope, state,
+             code_challenge, resource, csrf, status, created_at, expires_at
+      FROM praxis_oauth_requests
+      WHERE id = ?
+    `).get(requestId);
+
+    if (!row) {
+      throw new OAuthStoreError(404, 'request_not_found', 'Não achamos este pedido de conexão.');
+    }
+    if (row.user_id !== null && row.user_id !== user.id) {
+      throw new OAuthStoreError(404, 'request_not_found', 'Não achamos este pedido de conexão.');
+    }
+    if (row.status !== 'pending') {
+      throw new OAuthStoreError(409, 'request_used', 'Este pedido de conexão já foi usado.');
+    }
+    const expiresMs = Date.parse(row.expires_at);
+    if (!Number.isFinite(expiresMs) || expiresMs <= nowMs) {
+      throw new OAuthStoreError(410, 'request_expired', 'Este pedido de conexão expirou.');
+    }
+    if (typeof csrfHeader !== 'string' || !constantTimeEqual(csrfHeader, row.csrf)) {
+      throw new OAuthStoreError(403, 'csrf_invalid', 'Não foi possível validar o pedido de conexão.');
+    }
+
+    if (!approve) {
+      const denied = db.prepare(`
+        UPDATE praxis_oauth_requests
+        SET status = 'denied', user_id = COALESCE(user_id, ?)
+        WHERE id = ? AND status = 'pending' AND (user_id IS NULL OR user_id = ?)
+      `).run(user.id, requestId, user.id);
+
+      if (denied.changes === 0) {
+        throw new OAuthStoreError(409, 'request_used', 'Este pedido de conexão já foi usado.');
+      }
+
+      return {
+        redirect: buildRedirectUrl(row.redirect_uri, {
+          error: 'access_denied',
+          ...(row.state ? { state: row.state } : {}),
+        }),
+      };
+    }
+
+    const grantedScopes = validateDecisionScopes(scopes, row.scope, Boolean(user.legacy_owner));
+    const scopeStr = grantedScopes.join(' ');
+
+    const approved = db.prepare(`
+      UPDATE praxis_oauth_requests
+      SET status = 'approved', user_id = COALESCE(user_id, ?)
+      WHERE id = ? AND status = 'pending' AND (user_id IS NULL OR user_id = ?)
+    `).run(user.id, requestId, user.id);
+
+    if (approved.changes === 0) {
+      throw new OAuthStoreError(409, 'request_used', 'Este pedido de conexão já foi usado.');
+    }
+
+    const code = randomBytes(32).toString('base64url');
+    const codeHash = hashToken(code);
+    const codeExpiresAt = new Date(nowMs + AUTH_CODE_TTL_MS).toISOString();
+
+    db.prepare(`
+      INSERT INTO praxis_oauth_codes (
+        code_hash, client_id, user_id, redirect_uri, scope,
+        code_challenge, resource, family_id, expires_at, used_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL)
+    `).run(
+      codeHash,
+      row.client_id,
+      user.id,
+      row.redirect_uri,
+      scopeStr,
+      row.code_challenge,
+      row.resource,
+      codeExpiresAt,
+    );
+
+    db.prepare(`
+      INSERT INTO praxis_oauth_grants (user_id, client_id, scope, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(user_id, client_id) DO UPDATE SET
+        scope = excluded.scope,
+        updated_at = excluded.updated_at
+    `).run(user.id, row.client_id, scopeStr, nowIso, nowIso);
+
+    return {
+      redirect: buildRedirectUrl(row.redirect_uri, {
+        code,
+        ...(row.state ? { state: row.state } : {}),
+      }),
+    };
+  })();
+}
+
