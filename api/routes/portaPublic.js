@@ -9,8 +9,9 @@ import {
   serializeAuthUser,
   setSessionCookie,
 } from '../praxisAuth.js';
-import { createVisitorDemo, isPublicDemoEnabled, removeUserDbFiles } from '../lib/demoAccounts.js';
+import { createVisitorDemo, isAccessRequestsEnabled, isPublicDemoEnabled, removeUserDbFiles } from '../lib/demoAccounts.js';
 import { acceptInviteToken, findOpenInviteByToken, InviteFlowError } from '../lib/invites.js';
+import { AccessRequestError, submitAccessRequest } from '../lib/accessRequests.js';
 import { createDualRateLimiter } from '../lib/portaLimits.js';
 
 export function registerPortaPublicRoutes(app, {
@@ -23,6 +24,7 @@ export function registerPortaPublicRoutes(app, {
   now = () => Date.now(),
   demoLimiter = createDualRateLimiter({ windowMs: 10 * 60 * 1000, maxPerClient: 5, maxGlobal: 30, now }),
   inviteLimiter = createDualRateLimiter({ windowMs: 10 * 60 * 1000, maxPerClient: 10, maxGlobal: 60, now }),
+  requestsLimiter = createDualRateLimiter({ windowMs: 60 * 60 * 1000, maxPerClient: 5, maxGlobal: 30, now }),
 }) {
   app.post('/api/auth/demo', (req, res) => {
     res.set('Cache-Control', 'no-store');
@@ -149,6 +151,40 @@ export function registerPortaPublicRoutes(app, {
       return res.status(500).json({
         error: 'Não foi possível concluir o cadastro agora. Tente novamente.',
         code: 'invite_accept_failed',
+      });
+    }
+  });
+
+  app.post('/api/auth/access-request', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!isAccessRequestsEnabled()) {
+      return res.status(403).json({
+        error: 'Os pedidos de acesso estão pausados no momento.',
+        code: 'requests_disabled',
+      });
+    }
+
+    const limit = requestsLimiter.consume(req);
+    if (!limit.allowed) {
+      res.set('Retry-After', String(limit.retryAfterSeconds));
+      return res.status(429).json({
+        error: 'Muitos pedidos enviados agora. Tente novamente mais tarde.',
+        code: 'requests_busy',
+        retry_after_seconds: limit.retryAfterSeconds,
+      });
+    }
+
+    try {
+      submitAccessRequest(controlDb, req.body || {}, { now: now() });
+      return res.status(201).json({ ok: true });
+    } catch (error) {
+      if (error instanceof AccessRequestError) {
+        return res.status(error.status).json({ error: error.message, code: error.code });
+      }
+      console.error('[access-request] falha ao registrar pedido:', error?.code || error?.name || 'Error');
+      return res.status(500).json({
+        error: 'Não foi possível registrar seu pedido agora. Tente novamente.',
+        code: 'access_request_failed',
       });
     }
   });

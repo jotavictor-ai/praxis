@@ -12,6 +12,10 @@ import {
   listInvites,
   revokeInvite,
 } from '../lib/invites.js';
+import {
+  deleteAccessRequest,
+  listAccessRequests,
+} from '../lib/accessRequests.js';
 
 export function createAccessRouter({ controlDb, now = () => Date.now() }) {
   const router = Router();
@@ -31,6 +35,18 @@ export function createAccessRouter({ controlDb, now = () => Date.now() }) {
       });
     }
     return next();
+  });
+
+  router.get('/requests', (_req, res) => {
+    res.json({ requests: listAccessRequests(controlDb) });
+  });
+
+  router.delete('/requests/:id', (req, res) => {
+    const removed = deleteAccessRequest(controlDb, req.params.id);
+    if (!removed) {
+      return res.status(404).json({ error: 'Pedido de acesso não encontrado.', code: 'not_found' });
+    }
+    return res.json({ ok: true });
   });
 
   router.get('/invites', (_req, res) => {

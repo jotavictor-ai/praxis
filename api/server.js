@@ -23,6 +23,7 @@ import { createRequestLog, resolveApiVersion } from './lib/requestLog.js';
 import { createTenantDb } from './lib/tenantDb.js';
 import { createUserDbs } from './lib/userDbs.js';
 import { cleanupExpiredDemos, deleteVisitorDemoAccount } from './lib/demoAccounts.js';
+import { cleanupExpiredAccessRequests } from './lib/accessRequests.js';
 import { registerPortaPublicRoutes } from './routes/portaPublic.js';
 import { createAccessRouter } from './routes/access.js';
 import { createTasksRouter, registerIdeaToTaskRoute } from './routes/tasks.js';
@@ -305,6 +306,7 @@ const closeAccountConnections = (userId) => {
 const runPortaCleanup = () => {
   try {
     cleanupExpiredDemos(controlDb, { dataDir, closeConnections: closeAccountConnections });
+    cleanupExpiredAccessRequests(controlDb);
   } catch (error) {
     console.error('[porta] limpeza periódica falhou:', error?.code || error?.name || 'Error');
   }

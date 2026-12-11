@@ -134,6 +134,21 @@ export function initAuthSchema(db) {
     );
     CREATE INDEX IF NOT EXISTS idx_praxis_invites_created_at ON praxis_invites(created_at);
     CREATE INDEX IF NOT EXISTS idx_praxis_invites_request_id ON praxis_invites(request_id);
+
+    CREATE TABLE IF NOT EXISTS praxis_access_requests (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      contact TEXT NOT NULL,
+      contact_key TEXT NOT NULL,
+      interests TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'new',
+      invite_id TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_praxis_access_requests_contact_key
+      ON praxis_access_requests(contact_key, status, created_at);
+    CREATE INDEX IF NOT EXISTS idx_praxis_access_requests_status_created
+      ON praxis_access_requests(status, created_at);
   `);
 }
 
@@ -305,6 +320,7 @@ export const PUBLIC_API_PATHS = new Set([
   '/api/auth/login',
   '/api/auth/config',
   '/api/auth/demo',
+  '/api/auth/access-request',
   '/api/webhooks/capture-text',
 ]);
 
