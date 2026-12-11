@@ -251,13 +251,31 @@ export function validateCimdDocument(expectedClientId, doc) {
   if (doc.client_name !== undefined && typeof doc.client_name !== 'string') {
     throw new CimdError('CIMD_INVALID_DOCUMENT', 'client_name inválido no documento CIMD.');
   }
-  if (doc.client_uri !== undefined && doc.client_uri !== null) {
+  if (doc.client_uri !== undefined && doc.client_uri !== null && doc.client_uri !== '') {
     if (typeof doc.client_uri !== 'string' || doc.client_uri.length > 2048 || CONTROL_CHAR_RE.test(doc.client_uri)) {
       throw new CimdError('CIMD_INVALID_DOCUMENT', 'client_uri inválido no documento CIMD.');
     }
+    try {
+      const parsed = new URL(doc.client_uri);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+        throw new CimdError('CIMD_INVALID_DOCUMENT', 'client_uri deve usar http ou https.');
+      }
+    } catch (err) {
+      if (err instanceof CimdError) throw err;
+      throw new CimdError('CIMD_INVALID_DOCUMENT', 'client_uri inválido no documento CIMD.');
+    }
   }
-  if (doc.logo_uri !== undefined && doc.logo_uri !== null) {
+  if (doc.logo_uri !== undefined && doc.logo_uri !== null && doc.logo_uri !== '') {
     if (typeof doc.logo_uri !== 'string' || doc.logo_uri.length > 2048 || CONTROL_CHAR_RE.test(doc.logo_uri)) {
+      throw new CimdError('CIMD_INVALID_DOCUMENT', 'logo_uri inválido no documento CIMD.');
+    }
+    try {
+      const parsed = new URL(doc.logo_uri);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+        throw new CimdError('CIMD_INVALID_DOCUMENT', 'logo_uri deve usar http ou https.');
+      }
+    } catch (err) {
+      if (err instanceof CimdError) throw err;
       throw new CimdError('CIMD_INVALID_DOCUMENT', 'logo_uri inválido no documento CIMD.');
     }
   }
@@ -312,6 +330,7 @@ export async function fetchCimdDocument(
       url,
       {
         method: 'GET',
+        agent: false,
         lookup,
         timeout: timeoutMs,
         signal: controller.signal,

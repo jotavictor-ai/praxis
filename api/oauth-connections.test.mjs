@@ -79,11 +79,18 @@ test('A6 connections: exige sessão (403 needs_session, demo_account, mcp_not_en
   let nowMs = Date.parse('2026-12-11T18:00:00.000Z');
   const base = await startConnApp(t, { controlDb: db, now: () => nowMs });
 
-  // Chave de agente -> 403 needs_session
+  // Chave de agente -> 403 needs_session (GET e DELETE)
   const byKey = await fetch(`${base}/api/oauth/connections`, { headers: { 'x-test-auth': 'api_key' } });
   assert.equal(byKey.status, 403);
   assert.equal(byKey.headers.get('cache-control'), 'no-store');
   assert.equal((await byKey.json()).code, 'needs_session');
+
+  const delByKey = await fetch(`${base}/api/oauth/connections/pxc_qualquer`, {
+    method: 'DELETE',
+    headers: { 'x-test-auth': 'api_key' },
+  });
+  assert.equal(delByKey.status, 403);
+  assert.equal((await delByKey.json()).code, 'needs_session');
 
   // Demo -> 403 demo_account
   const byDemo = await fetch(`${base}/api/oauth/connections`, { headers: { 'x-test-auth': 'session:demo-1' } });
@@ -197,4 +204,15 @@ test('A6 connections: lista por conta com last_used_at isolado e DELETE revoga t
   })).json();
   assert.equal(memberList.connections.length, 1);
   assert.equal(memberList.connections[0].client_id, cimdId);
+
+  // Reconexão do mesmo cliente pelo titular após desconectar volta com last_used_at=null (sem herdar uso antigo)
+  const tReconnect = new Date(tUsedMs + 60_000).toISOString();
+  db.prepare(
+    'INSERT INTO praxis_oauth_grants (user_id, client_id, scope, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+  ).run('owner-1', cimdId, 'routine:read', tReconnect, tReconnect);
+  const reconnectedList = await (await fetch(`${base}/api/oauth/connections`, {
+    headers: { 'x-test-auth': 'session:owner-1' },
+  })).json();
+  const reconnectedCimd = reconnectedList.connections.find((c) => c.client_id === cimdId);
+  assert.equal(reconnectedCimd.last_used_at, null, 'reconexão não deve herdar last_used_at de token revogado anterior');
 });

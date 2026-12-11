@@ -49,6 +49,7 @@ function sendAuthorizeErrorPage(res, status, code, message) {
   const safeMessage = escapeHtml(message);
   res.set('Cache-Control', 'no-store');
   res.set('X-Content-Type-Options', 'nosniff');
+  res.set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
   res.type('text/html; charset=utf-8');
   return res.status(status).send(
     `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Praxis · Conexão de IA</title></head><body data-error-code="${safeCode}"><h1>Não foi possível iniciar a conexão</h1><p>${safeMessage}</p></body></html>`,
@@ -285,121 +286,129 @@ export function createOAuthRouter({
   const requireSession = createSessionGuard(controlDb, now);
 
   router.use(requireMcpEnabled);
+  router.use((_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
 
   router.get('/authorize', async (req, res) => {
-    res.set('Cache-Control', 'no-store');
-
-    const limit = activeLimiters.consumeAuthorize(req);
-    if (!limit.allowed) {
-      res.set('Retry-After', String(limit.retryAfterSeconds));
-      return sendAuthorizeErrorPage(
-        res,
-        429,
-        'too_many_requests',
-        'Muitas tentativas de conexão em pouco tempo. Tente novamente em instantes.',
-      );
-    }
-
-    const clientIdParam = singleQueryString(req.query, 'client_id');
-    const redirectUriParam = singleQueryString(req.query, 'redirect_uri');
-    if (!clientIdParam.ok || !clientIdParam.value.trim()) {
-      return sendAuthorizeErrorPage(res, 400, 'invalid_client', 'Identificador da IA ausente ou inválido.');
-    }
-    if (!redirectUriParam.ok || !redirectUriParam.value.trim()) {
-      return sendAuthorizeErrorPage(res, 400, 'invalid_redirect_uri', 'Endereço de retorno ausente ou inválido.');
-    }
-
-    const clientId = clientIdParam.value.trim();
-    const redirectUri = redirectUriParam.value;
-    const redirectCheck = classifyRedirectUri(redirectUri);
-    if (!redirectCheck.ok) {
-      return sendAuthorizeErrorPage(res, 400, 'invalid_redirect_uri', 'Endereço de retorno não permitido.');
-    }
-
-    let client;
     try {
-      client = await resolveClient(controlDb, clientId, { now, fetchCimd });
-    } catch (error) {
-      if (error instanceof CimdError) {
-        return sendAuthorizeErrorPage(res, 400, 'invalid_client', 'Não foi possível validar o documento da IA.');
+      res.set('Cache-Control', 'no-store');
+
+      const limit = activeLimiters.consumeAuthorize(req);
+      if (!limit.allowed) {
+        res.set('Retry-After', String(limit.retryAfterSeconds));
+        return sendAuthorizeErrorPage(
+          res,
+          429,
+          'too_many_requests',
+          'Muitas tentativas de conexão em pouco tempo. Tente novamente em instantes.',
+        );
       }
-      return sendAuthorizeErrorPage(res, 400, 'invalid_client', 'Não foi possível validar o cliente.');
-    }
 
-    if (!client) {
-      return sendAuthorizeErrorPage(res, 400, 'invalid_client', 'Cliente OAuth não encontrado.');
-    }
-
-    const matchedRedirect = findMatchingRedirectUri(client.redirect_uris, redirectUri);
-    if (!matchedRedirect) {
-      return sendAuthorizeErrorPage(res, 400, 'invalid_redirect_uri', 'Endereço de retorno não registrado para este cliente.');
-    }
-
-    // A partir daqui o retorno foi validado: erros voltam ao cliente pela redirect_uri com state.
-    const stateParam = singleQueryString(req.query, 'state');
-    const safeState = stateParam.ok && stateParam.value.length <= MAX_STATE_LENGTH ? stateParam.value : '';
-    if (!stateParam.ok || stateParam.value.length > MAX_STATE_LENGTH) {
-      return redirectWithOAuthError(res, redirectUri, 'invalid_request', 'Parâmetro state inválido.', '');
-    }
-
-    const responseTypeParam = singleQueryString(req.query, 'response_type');
-    if (!responseTypeParam.ok || !responseTypeParam.value) {
-      return redirectWithOAuthError(res, redirectUri, 'invalid_request', 'response_type é obrigatório.', safeState);
-    }
-    if (responseTypeParam.value !== 'code') {
-      return redirectWithOAuthError(res, redirectUri, 'unsupported_response_type', 'Apenas response_type=code é suportado.', safeState);
-    }
-
-    const targetResource = mcpResource();
-    const resourceParam = singleQueryString(req.query, 'resource');
-    if (!resourceParam.ok) {
-      return redirectWithOAuthError(res, redirectUri, 'invalid_target', 'Parâmetro resource inválido.', safeState);
-    }
-    if (resourceParam.value && resourceParam.value !== targetResource) {
-      return redirectWithOAuthError(res, redirectUri, 'invalid_target', 'Recurso solicitado não corresponde a este servidor MCP.', safeState);
-    }
-
-    const challengeMethodParam = singleQueryString(req.query, 'code_challenge_method');
-    const challengeParam = singleQueryString(req.query, 'code_challenge');
-    if (!challengeMethodParam.ok || challengeMethodParam.value !== 'S256') {
-      return redirectWithOAuthError(res, redirectUri, 'invalid_request', 'PKCE exige code_challenge_method=S256.', safeState);
-    }
-    if (!challengeParam.ok || !isValidCodeChallenge(challengeParam.value)) {
-      return redirectWithOAuthError(res, redirectUri, 'invalid_request', 'code_challenge ausente ou inválido.', safeState);
-    }
-
-    const scopeParam = singleQueryString(req.query, 'scope');
-    if (!scopeParam.ok) {
-      return redirectWithOAuthError(res, redirectUri, 'invalid_scope', 'Parâmetro scope inválido.', safeState);
-    }
-    let normalizedScope = null;
-    if (scopeParam.value.trim()) {
-      const requested = scopeParam.value.trim().split(/\s+/).filter(Boolean);
-      const unique = [];
-      const seen = new Set();
-      for (const s of requested) {
-        if (!SUPPORTED_SCOPE_SET.has(s)) {
-          return redirectWithOAuthError(res, redirectUri, 'invalid_scope', 'Um ou mais escopos solicitados não são suportados.', safeState);
-        }
-        if (!seen.has(s)) {
-          seen.add(s);
-          unique.push(s);
-        }
+      const clientIdParam = singleQueryString(req.query, 'client_id');
+      const redirectUriParam = singleQueryString(req.query, 'redirect_uri');
+      if (!clientIdParam.ok || !clientIdParam.value.trim()) {
+        return sendAuthorizeErrorPage(res, 400, 'invalid_client', 'Identificador da IA ausente ou inválido.');
       }
-      normalizedScope = unique.join(' ');
+      if (!redirectUriParam.ok || !redirectUriParam.value.trim()) {
+        return sendAuthorizeErrorPage(res, 400, 'invalid_redirect_uri', 'Endereço de retorno ausente ou inválido.');
+      }
+
+      const clientId = clientIdParam.value.trim();
+      const redirectUri = redirectUriParam.value;
+      const redirectCheck = classifyRedirectUri(redirectUri);
+      if (!redirectCheck.ok) {
+        return sendAuthorizeErrorPage(res, 400, 'invalid_redirect_uri', 'Endereço de retorno não permitido.');
+      }
+
+      let client;
+      try {
+        client = await resolveClient(controlDb, clientId, { now, fetchCimd });
+      } catch (error) {
+        if (error instanceof CimdError) {
+          return sendAuthorizeErrorPage(res, 400, 'invalid_client', 'Não foi possível validar o documento da IA.');
+        }
+        return sendAuthorizeErrorPage(res, 400, 'invalid_client', 'Não foi possível validar o cliente.');
+      }
+
+      if (!client) {
+        return sendAuthorizeErrorPage(res, 400, 'invalid_client', 'Cliente OAuth não encontrado.');
+      }
+
+      const matchedRedirect = findMatchingRedirectUri(client.redirect_uris, redirectUri);
+      if (!matchedRedirect) {
+        return sendAuthorizeErrorPage(res, 400, 'invalid_redirect_uri', 'Endereço de retorno não registrado para este cliente.');
+      }
+
+      // A partir daqui o retorno foi validado: erros voltam ao cliente pela redirect_uri com state.
+      const stateParam = singleQueryString(req.query, 'state');
+      const safeState = stateParam.ok && stateParam.value.length <= MAX_STATE_LENGTH ? stateParam.value : '';
+      if (!stateParam.ok || stateParam.value.length > MAX_STATE_LENGTH) {
+        return redirectWithOAuthError(res, redirectUri, 'invalid_request', 'Parâmetro state inválido.', '');
+      }
+
+      const responseTypeParam = singleQueryString(req.query, 'response_type');
+      if (!responseTypeParam.ok || !responseTypeParam.value) {
+        return redirectWithOAuthError(res, redirectUri, 'invalid_request', 'response_type é obrigatório.', safeState);
+      }
+      if (responseTypeParam.value !== 'code') {
+        return redirectWithOAuthError(res, redirectUri, 'unsupported_response_type', 'Apenas response_type=code é suportado.', safeState);
+      }
+
+      const targetResource = mcpResource();
+      const resourceParam = singleQueryString(req.query, 'resource');
+      if (!resourceParam.ok) {
+        return redirectWithOAuthError(res, redirectUri, 'invalid_target', 'Parâmetro resource inválido.', safeState);
+      }
+      if (resourceParam.value && resourceParam.value !== targetResource) {
+        return redirectWithOAuthError(res, redirectUri, 'invalid_target', 'Recurso solicitado não corresponde a este servidor MCP.', safeState);
+      }
+
+      const challengeMethodParam = singleQueryString(req.query, 'code_challenge_method');
+      const challengeParam = singleQueryString(req.query, 'code_challenge');
+      if (!challengeMethodParam.ok || challengeMethodParam.value !== 'S256') {
+        return redirectWithOAuthError(res, redirectUri, 'invalid_request', 'PKCE exige code_challenge_method=S256.', safeState);
+      }
+      if (!challengeParam.ok || !isValidCodeChallenge(challengeParam.value)) {
+        return redirectWithOAuthError(res, redirectUri, 'invalid_request', 'code_challenge ausente ou inválido.', safeState);
+      }
+
+      const scopeParam = singleQueryString(req.query, 'scope');
+      if (!scopeParam.ok) {
+        return redirectWithOAuthError(res, redirectUri, 'invalid_scope', 'Parâmetro scope inválido.', safeState);
+      }
+      let normalizedScope = null;
+      if (scopeParam.value.trim()) {
+        const requested = scopeParam.value.trim().split(/\s+/).filter(Boolean);
+        const unique = [];
+        const seen = new Set();
+        for (const s of requested) {
+          if (!SUPPORTED_SCOPE_SET.has(s)) {
+            return redirectWithOAuthError(res, redirectUri, 'invalid_scope', 'Um ou mais escopos solicitados não são suportados.', safeState);
+          }
+          if (!seen.has(s)) {
+            seen.add(s);
+            unique.push(s);
+          }
+        }
+        normalizedScope = unique.join(' ');
+      }
+
+      const pending = createAuthorizationRequest(controlDb, {
+        clientId: client.client_id,
+        redirectUri,
+        scope: normalizedScope,
+        state: safeState || null,
+        codeChallenge: challengeParam.value,
+        resource: targetResource,
+        now,
+      });
+
+      return res.redirect(302, `/conectar-ia/autorizar?pedido=${encodeURIComponent(pending.id)}`);
+    } catch {
+      return sendAuthorizeErrorPage(res, 500, 'server_error', 'Não foi possível iniciar a conexão agora.');
     }
-
-    const pending = createAuthorizationRequest(controlDb, {
-      clientId: client.client_id,
-      redirectUri,
-      scope: normalizedScope,
-      state: safeState || null,
-      codeChallenge: challengeParam.value,
-      resource: targetResource,
-      now,
-    });
-
-    return res.redirect(302, `/conectar-ia/autorizar?pedido=${encodeURIComponent(pending.id)}`);
   });
 
   router.get('/requests/:id', requireSession, (req, res) => {
@@ -532,13 +541,24 @@ export function createOAuthRouter({
     res.set('Cache-Control', 'no-store');
 
     const authInfo = extractClientAuth(req);
+    const limit = activeLimiters.consumeRevoke(req, authInfo.ok ? authInfo.clientId : '');
+    if (!limit.allowed) {
+      res.set('Retry-After', String(limit.retryAfterSeconds));
+      return sendOAuthProtocolError(
+        res,
+        429,
+        'too_many_requests',
+        'Limite de revogações atingido. Tente novamente em instantes.',
+      );
+    }
+
     let expectedClientId = null;
     if (!authInfo.ok) {
       return sendOAuthProtocolError(res, authInfo.status, authInfo.error, authInfo.description, {
         basicHeader: authInfo.basicHeader,
       });
     }
-    if (authInfo.methodUsed !== 'none') {
+    if (authInfo.methodUsed !== 'none' || authInfo.clientId) {
       const authResult = authenticateClient(controlDb, authInfo);
       if (!authResult.ok) {
         return sendOAuthProtocolError(res, authResult.status, authResult.error, authResult.description, {
@@ -546,8 +566,6 @@ export function createOAuthRouter({
         });
       }
       expectedClientId = authResult.client.client_id;
-    } else if (authInfo.clientId) {
-      expectedClientId = authInfo.clientId;
     }
 
     const token = formString(req.body, 'token');

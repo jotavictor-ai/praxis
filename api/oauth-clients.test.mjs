@@ -184,18 +184,22 @@ test('A3 CIMD: exige https na porta 443, não segue redirecionamento, limita 64 
   t.after(() => new Promise((resolve) => localServer.close(resolve)));
   const { port } = localServer.address();
 
-  const localTransport = (url, opts, cb) => http.request(
-    {
-      host: '127.0.0.1',
-      port,
-      path: `${url.pathname}${url.search}`,
-      method: opts.method,
-      headers: opts.headers,
-      timeout: opts.timeout,
-      signal: opts.signal,
-    },
-    cb,
-  );
+  const seenRequestOpts = [];
+  const localTransport = (url, opts, cb) => {
+    seenRequestOpts.push(opts);
+    return http.request(
+      {
+        host: '127.0.0.1',
+        port,
+        path: `${url.pathname}${url.search}`,
+        method: opts.method,
+        headers: opts.headers,
+        timeout: opts.timeout,
+        signal: opts.signal,
+      },
+      cb,
+    );
+  };
 
   // Não segue redirecionamento
   await assert.rejects(
@@ -203,6 +207,7 @@ test('A3 CIMD: exige https na porta 443, não segue redirecionamento, limita 64 
     (err) => err && err.code === 'CIMD_REDIRECT_FORBIDDEN',
   );
   assert.equal(redirectTargetHits, 0, 'nunca pode seguir o destino do redirecionamento');
+  assert.equal(seenRequestOpts[0].agent, false, 'CIMD deve desativar pool keep-alive (agent: false) para sempre passar pelo lookup');
 
   // Tamanho > 64 KB
   await assert.rejects(
@@ -244,6 +249,23 @@ test('A3 CIMD: valida client_id igual à URL, redirect_uris obrigatório e cache
   );
   assert.throws(
     () => validateCimdDocument(clientId, { client_id: clientId, redirect_uris: ['javascript:alert(1)'] }),
+    (err) => err && err.code === 'CIMD_INVALID_DOCUMENT',
+  );
+  // client_uri / logo_uri com esquema perigoso falha
+  assert.throws(
+    () => validateCimdDocument(clientId, {
+      client_id: clientId,
+      redirect_uris: ['https://chatgpt.com/cb'],
+      client_uri: 'javascript:alert(1)',
+    }),
+    (err) => err && err.code === 'CIMD_INVALID_DOCUMENT',
+  );
+  assert.throws(
+    () => validateCimdDocument(clientId, {
+      client_id: clientId,
+      redirect_uris: ['https://chatgpt.com/cb'],
+      logo_uri: 'data:image/svg+xml,<svg/>',
+    }),
     (err) => err && err.code === 'CIMD_INVALID_DOCUMENT',
   );
 

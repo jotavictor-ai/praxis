@@ -104,6 +104,11 @@ export function createOAuthLimiters({ now = () => Date.now() } = {}) {
     max: 60,
     now,
   });
+  const revokePerClient = createKeyedLimiter({
+    windowMs: MINUTE_MS,
+    max: 60,
+    now,
+  });
 
   function consumeRegister(req) {
     const visitorKey = clientKeyFromRequest(req);
@@ -135,17 +140,27 @@ export function createOAuthLimiters({ now = () => Date.now() } = {}) {
     return res.allowed ? { allowed: true } : { allowed: false, scope: 'client', retryAfterSeconds: res.retryAfterSeconds };
   }
 
+  function consumeRevoke(req, maybeClientId) {
+    const key = typeof maybeClientId === 'string' && maybeClientId.trim()
+      ? `client:${maybeClientId.trim()}`
+      : `visitor:${clientKeyFromRequest(req || {})}`;
+    const res = revokePerClient.consume(key);
+    return res.allowed ? { allowed: true } : { allowed: false, scope: 'client', retryAfterSeconds: res.retryAfterSeconds };
+  }
+
   function reset() {
     registerPerVisitor.reset();
     registerGlobal.reset();
     authorizePerVisitor.reset();
     tokenPerClient.reset();
+    revokePerClient.reset();
   }
 
   return {
     consumeRegister,
     consumeAuthorize,
     consumeToken,
+    consumeRevoke,
     reset,
   };
 }

@@ -97,6 +97,7 @@ test('A4 authorize: valida cliente e retorno antes de redirecionar; erros depois
   assert.equal(badClient.status, 400);
   assert.equal(badClient.headers.get('location'), null);
   assert.equal(badClient.headers.get('cache-control'), 'no-store');
+  assert.match(badClient.headers.get('content-security-policy') || '', /default-src 'none'/);
   assert.match(badClient.headers.get('content-type') || '', /text\/html/);
 
   const badRedirect = await fetch(
@@ -105,6 +106,16 @@ test('A4 authorize: valida cliente e retorno antes de redirecionar; erros depois
   );
   assert.equal(badRedirect.status, 400);
   assert.equal(badRedirect.headers.get('location'), null);
+
+  // response_type diferente de code -> unsupported_response_type no retorno
+  const badRespType = await fetch(
+    `${base}/api/oauth/authorize?response_type=token&client_id=${encodeURIComponent(client.client_id)}&redirect_uri=${encodeURIComponent('https://chatgpt.com/cb')}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=st_rt`,
+    { redirect: 'manual' },
+  );
+  assert.equal(badRespType.status, 302);
+  const rtLoc = new URL(badRespType.headers.get('location'));
+  assert.equal(rtLoc.searchParams.get('error'), 'unsupported_response_type');
+  assert.equal(rtLoc.searchParams.get('state'), 'st_rt');
 
   // 2. Erro DEPOIS de validar cliente e retorno -> 302 no retorno com state
   // resource diferente -> invalid_target
@@ -195,13 +206,28 @@ test('A4 requests/:id e decision: só sessão, demo/não liberada, vínculo ao 1
 
   const req1 = await createRequest('routine:read routine:write governance:read offline_access');
 
-  // Chave de agente -> 403 needs_session
+  // Chave de agente -> 403 needs_session (GET e POST decision)
   const byKey = await fetch(`${base}/api/oauth/requests/${req1}`, {
     headers: { 'x-test-auth': 'api_key' },
   });
   assert.equal(byKey.status, 403);
   assert.equal(byKey.headers.get('cache-control'), 'no-store');
   assert.equal((await byKey.json()).code, 'needs_session');
+
+  const decByKey = await fetch(`${base}/api/oauth/requests/${req1}/decision`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-test-auth': 'api_key' },
+    body: JSON.stringify({ approve: true, scopes: ['routine:read'] }),
+  });
+  assert.equal(decByKey.status, 403);
+  assert.equal((await decByKey.json()).code, 'needs_session');
+
+  // Pedido inexistente -> 404 request_not_found
+  const missingReq = await fetch(`${base}/api/oauth/requests/id_que_nao_existe`, {
+    headers: { 'x-test-auth': 'session:owner-1' },
+  });
+  assert.equal(missingReq.status, 404);
+  assert.equal((await missingReq.json()).code, 'request_not_found');
 
   // Conta demo -> 403 demo_account
   const byDemo = await fetch(`${base}/api/oauth/requests/${req1}`, {

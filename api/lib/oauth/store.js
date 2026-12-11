@@ -647,10 +647,19 @@ function buildTokenResponseFromPair(db, pair, scopeStr) {
   };
 }
 
+function isClientGrantTypeAllowed(client, grantType) {
+  const registered = client?.metadata?.grant_types;
+  if (!Array.isArray(registered) || registered.length === 0) return true;
+  return registered.includes(grantType);
+}
+
 export function exchangeAuthorizationCode(
   db,
   { client, code, codeVerifier, redirectUri, resource, now },
 ) {
+  if (!isClientGrantTypeAllowed(client, 'authorization_code')) {
+    throw new OAuthStoreError(400, 'unauthorized_client', 'Cliente não autorizado para authorization_code.');
+  }
   if (typeof code !== 'string' || !code || code.length > MAX_TOKEN_LENGTH) {
     throw new OAuthStoreError(400, 'invalid_grant', 'Código de autorização inválido.');
   }
@@ -755,6 +764,9 @@ export function exchangeRefreshToken(
   db,
   { client, refreshToken, scope, resource, now },
 ) {
+  if (!isClientGrantTypeAllowed(client, 'refresh_token')) {
+    throw new OAuthStoreError(400, 'unauthorized_client', 'Cliente não autorizado para refresh_token.');
+  }
   if (typeof refreshToken !== 'string' || !refreshToken || refreshToken.length > MAX_TOKEN_LENGTH) {
     throw new OAuthStoreError(400, 'invalid_grant', 'Refresh token inválido.');
   }
@@ -886,7 +898,9 @@ export function listUserConnections(db, userId) {
       (
         SELECT MAX(t.last_used_at)
         FROM praxis_oauth_tokens t
-        WHERE t.user_id = g.user_id AND t.client_id = g.client_id
+        WHERE t.user_id = g.user_id
+          AND t.client_id = g.client_id
+          AND t.created_at >= g.created_at
       ) AS last_used_at
     FROM praxis_oauth_grants g
     LEFT JOIN praxis_oauth_clients c ON c.client_id = g.client_id

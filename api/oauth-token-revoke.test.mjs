@@ -423,6 +423,35 @@ test('A5 autenticação do cliente (post/basic), limite de token (60/min) e POST
   assert.equal(okBasic.status, 200);
   const basicTokens = await okBasic.json();
 
+  // POST /revoke com client_id de cliente confidencial SEM segredo -> 401 invalid_client (RFC 7009 §2.1)
+  const revNoSecret = await postForm(base, '/api/oauth/revoke', {
+    token: postTokens.access_token,
+    client_id: postReg.client.client_id,
+  });
+  assert.equal(revNoSecret.status, 401);
+  assert.equal((await revNoSecret.json()).error, 'invalid_client');
+  // Token não foi revogado sem a credencial do cliente confidencial
+  assert.ok(verifyAccessToken(db, postTokens.access_token, { resource: RESOURCE, now: nowMs + 500 }));
+
+  // grant_type não suportado e resource inválido no refresh_token
+  const unsupportedGrant = await postForm(base, '/api/oauth/token', {
+    grant_type: 'client_credentials',
+    client_id: postReg.client.client_id,
+    client_secret: postReg.response.client_secret,
+  });
+  assert.equal(unsupportedGrant.status, 400);
+  assert.equal((await unsupportedGrant.json()).error, 'unsupported_grant_type');
+
+  const wrongTargetRefresh = await postForm(base, '/api/oauth/token', {
+    grant_type: 'refresh_token',
+    refresh_token: postTokens.refresh_token,
+    client_id: postReg.client.client_id,
+    client_secret: postReg.response.client_secret,
+    resource: 'https://outro.exemplo/api/mcp',
+  });
+  assert.equal(wrongTargetRefresh.status, 400);
+  assert.equal((await wrongTargetRefresh.json()).error, 'invalid_target');
+
   // POST /revoke com access token revoga a família (access e refresh caem)
   const revAccess = await postForm(base, '/api/oauth/revoke', { token: postTokens.access_token });
   assert.equal(revAccess.status, 200);
@@ -448,6 +477,20 @@ test('A5 autenticação do cliente (post/basic), limite de token (60/min) e POST
   assert.equal(revUnknown.headers.get('cache-control'), 'no-store');
 
   // Limite de /token: 60 por minuto por cliente -> 61ª dá 429 com Retry-After
+  const { client: noRefreshClient } = registerDcrClient(db, {
+    client_name: 'Sem Refresh Grant',
+    redirect_uris: ['https://noref.exemplo/cb'],
+    grant_types: ['authorization_code'],
+    token_endpoint_auth_method: 'none',
+  }, { now: () => nowMs });
+  const unauthGrant = await postForm(base, '/api/oauth/token', {
+    grant_type: 'refresh_token',
+    refresh_token: 'pxr_qualquer',
+    client_id: noRefreshClient.client_id,
+  });
+  assert.equal(unauthGrant.status, 400);
+  assert.equal((await unauthGrant.json()).error, 'unauthorized_client');
+
   const { client: limClient } = registerDcrClient(db, {
     client_name: 'Limitado',
     redirect_uris: ['https://lim.exemplo/cb'],
