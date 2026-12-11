@@ -286,6 +286,9 @@ test('Ver mais traz a página seguinte pelo cursor, sem repetir item, e some qua
 test('chip de autor que só tem gravação na segunda página aparece pela sondagem e filtra', async ({ browser }) => {
   // Depois das 8 notas extras, a primeira página (10) não tem nenhuma gravação do Jota: as duas dele estão na segunda.
   const { context, page } = await openSession(browser, DESKTOP);
+  // A contagem começa depois de a primeira carga assentar: sem esta espera, as leituras da tela aberta pelo
+  // login ainda saem depois de o observador entrar e somam com as da recarga (medido: duas sondagens por autor).
+  await expect(rows(page)).toHaveCount(10);
   const seen = watchActivity(page);
   await page.reload();
   await expect(rows(page)).toHaveCount(10);
