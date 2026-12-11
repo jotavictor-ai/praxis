@@ -5,6 +5,8 @@
 import { Router } from 'express';
 import { requireMcpEnabled } from '../lib/oauth/config.js';
 import { createMcpBearerAuth, createMcpRateLimiter } from '../lib/mcp/auth.js';
+import { buildDefaultTools } from '../lib/mcp/catalog.js';
+import { handleMcpHttpRequest } from '../lib/mcp/server.js';
 
 function methodNotAllowed(_req, res) {
   res.set('Allow', 'POST');
@@ -12,17 +14,13 @@ function methodNotAllowed(_req, res) {
   return res.status(405).json({ error: 'method_not_allowed' });
 }
 
-function defaultNotImplemented(_req, res) {
-  res.set('Cache-Control', 'no-store');
-  return res.status(501).json({ error: 'not_implemented' });
-}
-
 export function createMcpRouter({
   controlDb,
-  tenant: _tenant,
-  services: _services,
+  tenant,
+  services,
   now = () => Date.now(),
   handlePost = null,
+  tools = null,
   rateLimits = {},
 } = {}) {
   const router = Router();
@@ -30,6 +28,7 @@ export function createMcpRouter({
 
   const bearerAuth = createMcpBearerAuth({ controlDb, now });
   const limiter = createMcpRateLimiter({ ...rateLimits, now });
+  const resolvedTools = tools ?? buildDefaultTools();
 
   router.get('/', methodNotAllowed);
   router.delete('/', methodNotAllowed);
@@ -51,8 +50,10 @@ export function createMcpRouter({
     }
     return next();
   }, (req, res, next) => {
-    const handler = typeof handlePost === 'function' ? handlePost : defaultNotImplemented;
-    return Promise.resolve(handler(req, res, next)).catch(next);
+    const run = typeof handlePost === 'function'
+      ? () => handlePost(req, res, next)
+      : () => handleMcpHttpRequest(req, res, { tenant, services, tools: resolvedTools, now });
+    return Promise.resolve(run()).catch(next);
   });
 
   router.all('/', methodNotAllowed);
