@@ -400,3 +400,44 @@ test('A2 (servidor real): visitante vê só tarefas da semente, travas da demo v
   assert.equal(ownerTasks.status, 200);
   assert.equal(ownerTasks.json.some((item) => item.title === 'Segredo particular do titular'), true);
 });
+
+test('F5 (servidor real): dois visitantes com mesmo x-forwarded-for e x-vercel-forwarded-for distintos têm chaves separadas', async (t) => {
+  const password = `titular-${crypto.randomBytes(6).toString('hex')}`;
+  const apiKey = `chave-${crypto.randomBytes(6).toString('hex')}`;
+  const api = await startSandboxApi({ apiKey, password, prefix: 'praxis-porta-demo-f5-' });
+  t.after(api.stop);
+
+  const vercelEgress = '54.233.10.20';
+  const visitorA = {
+    'x-forwarded-for': vercelEgress,
+    'x-vercel-forwarded-for': '198.51.100.11',
+  };
+  const visitorB = {
+    'x-forwarded-for': vercelEgress,
+    'x-vercel-forwarded-for': '198.51.100.22',
+  };
+
+  for (let i = 0; i < 5; i += 1) {
+    const res = await httpJson(api.base, 'POST', '/api/auth/demo', {
+      headers: visitorA,
+      body: {},
+    });
+    assert.equal(res.status, 201, `visitante A tentativa ${i + 1}`);
+  }
+
+  const blockedA = await httpJson(api.base, 'POST', '/api/auth/demo', {
+    headers: visitorA,
+    body: {},
+  });
+  assert.equal(blockedA.status, 429);
+  assert.equal(blockedA.json.code, 'demo_busy');
+  assert.ok(Number.isInteger(blockedA.json.retry_after_seconds) && blockedA.json.retry_after_seconds > 0);
+  assert.equal(Number(blockedA.headers.get('retry-after')), blockedA.json.retry_after_seconds);
+
+  const allowedB = await httpJson(api.base, 'POST', '/api/auth/demo', {
+    headers: visitorB,
+    body: {},
+  });
+  assert.equal(allowedB.status, 201);
+  assert.equal(allowedB.json.user.display_name, 'Alex Mendes');
+});

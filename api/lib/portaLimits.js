@@ -1,17 +1,27 @@
 /**
  * Limitadores em memória (por cliente + global) para as rotas públicas da porta de entrada.
  *
- * O cabeçalho X-Forwarded-For é sinal fraco (pode ser variado por um cliente); por isso cada
- * rota também tem um teto global que é a trava real do processo.
+ * Na cadeia Vercel → Traefik → API, o Traefik (sem trustedIPs) substitui X-Forwarded-For pelo IP
+ * de saída da Vercel, enquanto X-Vercel-Forwarded-For preserva o IP do visitante. Ainda assim,
+ * x-vercel-forwarded-for e x-forwarded-for são sinais fracos: quem chama o host da VPS direto
+ * pode forjá-los. Por isso os tetos globais e o máximo de demos ativas continuam sendo a trava
+ * real do processo.
  */
 
-export function clientKeyFromRequest(req) {
-  const forwarded = req.headers?.['x-forwarded-for'];
-  const raw = Array.isArray(forwarded) ? forwarded[0] : forwarded;
+function firstForwardedIp(headerValue) {
+  const raw = Array.isArray(headerValue) ? headerValue[0] : headerValue;
   if (typeof raw === 'string' && raw.trim()) {
     const first = raw.split(',')[0].trim();
     if (first) return first.slice(0, 128);
   }
+  return '';
+}
+
+export function clientKeyFromRequest(req) {
+  const vercelIp = firstForwardedIp(req.headers?.['x-vercel-forwarded-for']);
+  if (vercelIp) return vercelIp;
+  const forwardedIp = firstForwardedIp(req.headers?.['x-forwarded-for']);
+  if (forwardedIp) return forwardedIp;
   const fallback = req.ip || req.socket?.remoteAddress || 'unknown';
   return String(fallback).trim().slice(0, 128) || 'unknown';
 }

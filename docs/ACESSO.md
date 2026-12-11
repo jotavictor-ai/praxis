@@ -63,7 +63,7 @@ Todas as rotas novas respondem com `Cache-Control: no-store`. Tokens de convite,
 
 ## Limites de taxa e capacidade
 
-Chave por cliente: primeiro endereço em `X-Forwarded-For` quando presente, senão `req.ip` (sinal fraco; o teto global do processo é a trava principal). Ao estourar, as rotas respondem `429` com `retry_after_seconds` no JSON e cabeçalho `Retry-After`.
+Chave por cliente: primeiro endereço em `X-Vercel-Forwarded-For` quando presente, depois primeiro endereço em `X-Forwarded-For` e, por fim, `req.ip` / `socket.remoteAddress`, porque na cadeia Vercel → Traefik → API o Traefik sobrescreve `X-Forwarded-For` com o IP de saída da Vercel. Ainda é sinal fraco (quem chama a VPS direto pode forjar cabeçalhos), então o teto global e o máximo de demos ativas continuam sendo a trava principal; ao estourar, as rotas respondem `429` com `retry_after_seconds` no JSON e cabeçalho `Retry-After`.
 
 | Rota | Por cliente | Global | Código `429` | Teto de capacidade |
 | --- | --- | --- | --- | --- |
