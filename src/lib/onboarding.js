@@ -163,9 +163,46 @@ function normalizeTimeHHMM(value) {
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 }
 
+const FALLBACK_TIME_PATTERN = /(?:^|\s)((?:(?:[àa]s|à)\s+)?(\d{1,2})(?::(\d{2})|h(\d{2})?))(?=$|\s|[.,!?)\]])/gi;
+
+function extractFallbackTime(rawTitle) {
+  const text = rawTitle.normalize('NFC');
+  for (const match of text.matchAll(FALLBACK_TIME_PATTERN)) {
+    const expression = match[1];
+    const hour = Number(match[2]);
+    const minute = Number(match[3] ?? match[4] ?? 0);
+    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) continue;
+
+    const matchIndex = match.index ?? 0;
+    const beforeRaw = text.slice(0, matchIndex);
+    const hasPreposition = /^(?:[àa]s|à)\s/i.test(expression);
+    const isColonFormat = match[3] !== undefined;
+    if (!hasPreposition && !isColonFormat && /(?:^|\s)(?:por|durante)$/i.test(beforeRaw.trimEnd())) {
+      continue;
+    }
+
+    const before = beforeRaw.trimEnd();
+    const after = text.slice(matchIndex + match[0].length).trimStart();
+    let title;
+    if (before && after) {
+      title = /^[.,!?)\]]/.test(after) ? `${before}${after}` : `${before} ${after}`;
+    } else {
+      title = before || after;
+    }
+    title = title.replace(/\s+/g, ' ').trim();
+    if (!title) return { title: text, time: null };
+
+    return {
+      title,
+      time: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`,
+    };
+  }
+  return { title: text, time: null };
+}
+
 /**
  * Separador de reserva quando a praxIA falha ou passa de 8 s:
- * quebra por linha, vírgula, ponto e vírgula e " e " entre ações; limpa espaços; até 10 itens.
+ * quebra por linha, vírgula, ponto e vírgula e " e " entre ações; extrai hora válida; limpa espaços; até 10 itens.
  */
 export function splitFallbackTasks(text, maxItems = MAX_ONBOARDING_TASKS) {
   if (typeof text !== 'string' || !text.trim()) return [];
@@ -179,13 +216,15 @@ export function splitFallbackTasks(text, maxItems = MAX_ONBOARDING_TASKS) {
       const cleaned = rawPart
         .replace(/^[-•*]\s+/, '')
         .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, 180);
+        .trim();
       if (!cleaned || /^e$/i.test(cleaned)) continue;
+      const { title, time } = extractFallbackTime(cleaned);
+      const finalTitle = title.slice(0, 180).trim();
+      if (!finalTitle) continue;
       items.push({
-        title: cleaned,
+        title: finalTitle,
         date: null,
-        time: null,
+        time,
         priority: 'medium',
       });
       if (items.length >= maxItems) return items;
