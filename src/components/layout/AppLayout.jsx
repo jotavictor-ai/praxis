@@ -26,6 +26,10 @@ import { motionCssVars, tweenFast } from '@/lib/motion';
 import { mobileNavItems, primaryNavItems } from '@/lib/praxisNav';
 import { prefetchWhenIdle } from '@/lib/routePrefetch';
 
+// Porta de entrada: cada peça baixa só para quem precisa dela.
+const OnboardingGate = React.lazy(() => import('@/components/onboarding/OnboardingGate'));
+const DemoTour = React.lazy(() => import('@/components/tour/DemoTour'));
+
 const IDLE_PREFETCH = [...new Set([...mobileNavItems, ...primaryNavItems].map((item) => item.path))];
 
 export default function AppLayout() {
@@ -38,6 +42,8 @@ export default function AppLayout() {
   const location = useLocation();
   const { user } = useAuth();
   const isLogin = location.pathname === '/login';
+  const onboardingPending = user?.onboarding?.status === 'pending';
+  const isDemo = Boolean(user?.is_demo);
   const today = useFortalezaToday();
   const streakQuery = useQuery({ queryKey: ['dayStreak', today], queryFn: praxisApi.insights.dayStreak, staleTime: 60_000 });
 
@@ -151,7 +157,18 @@ export default function AppLayout() {
         {!isLogin ? <MobileBottomNav /> : null}
         <GlobalSearch open={searchOpen} onOpenChange={setSearchOpen} />
         <PraxiaDrawer open={praxiaOpen} onClose={() => setPraxiaOpen(false)} />
-        <WhatsNewDialog />
+        {/* Conta nova (onboarding) e demonstração (tour) não recebem o aviso de primeira visita por cima. */}
+        {!onboardingPending && !isDemo ? <WhatsNewDialog /> : null}
+        {onboardingPending ? (
+          <Suspense fallback={null}>
+            <OnboardingGate />
+          </Suspense>
+        ) : null}
+        {isDemo && !onboardingPending ? (
+          <Suspense fallback={null}>
+            <DemoTour />
+          </Suspense>
+        ) : null}
         <PendingIntentPrompt />
       </div>
       </DuplicateChoiceProvider>

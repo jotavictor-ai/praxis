@@ -252,6 +252,22 @@ export const praxisApi = {
       });
     },
     logout: () => request('/api/auth/logout', { method: 'POST', body: '{}' }),
+    // Porta de entrada (contrato FROZEN da obra lp). Rotas públicas ficam sob /api/auth/:
+    // SESSION_FREE, então um 401 aqui não derruba a sessão de quem está no app.
+    demo: () => request('/api/auth/demo', { method: 'POST', body: '{}' }),
+    accessRequest: (payload) => request('/api/auth/access-request', { method: 'POST', body: JSON.stringify(payload || {}) }),
+    checkInvite: (token) => request(`/api/auth/invite/${encodeURIComponent(token)}`, { fresh: true }),
+    acceptInvite: (token, payload) => request(`/api/auth/invite/${encodeURIComponent(token)}/accept`, { method: 'POST', body: JSON.stringify(payload || {}) }),
+    onboarding: (action) => request('/api/auth/onboarding', { method: 'POST', body: JSON.stringify({ action }) }),
+  },
+
+  // Convites e pedidos de acesso: só a sessão web do titular (chave de agente recebe 403 needs_session).
+  access: {
+    listRequests: () => request('/api/access/requests', { fresh: true }),
+    dismissRequest: (id) => request(`/api/access/requests/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    listInvites: () => request('/api/access/invites', { fresh: true }),
+    createInvite: (payload) => request('/api/access/invites', { method: 'POST', body: JSON.stringify(payload || {}) }),
+    revokeInvite: (id) => request(`/api/access/invites/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   },
 
   ...tasksApiModule(request),

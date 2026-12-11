@@ -150,6 +150,27 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  /** Demonstração por visitante: o servidor cria a conta de exemplo e já devolve a sessão. */
+  const startDemo = async () => {
+    const session = await praxisApi.auth.demo();
+    onLoginSuccess(session);
+    return session;
+  };
+
+  /** Convite aceito: a conta nasce com a sessão aberta e o onboarding pendente. */
+  const acceptInvite = async (token, payload) => {
+    const session = await praxisApi.auth.acceptInvite(token, payload);
+    onLoginSuccess(session);
+    return session;
+  };
+
+  /** action: complete | skip | dismiss_first_steps. Atualiza user.onboarding com a resposta do servidor. */
+  const updateOnboarding = async (action) => {
+    const result = await praxisApi.auth.onboarding(action);
+    if (result?.onboarding) setUser((current) => (current ? { ...current, onboarding: result.onboarding } : current));
+    return result;
+  };
+
   const checkAppState = () => {};
 
   return (
@@ -167,6 +188,9 @@ export const AuthProvider = ({ children }) => {
       checkUserAuth,
       checkAppState,
       onLoginSuccess,
+      startDemo,
+      acceptInvite,
+      updateOnboarding,
     }}>
       {children}
     </AuthContext.Provider>

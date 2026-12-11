@@ -3,6 +3,8 @@
 export const routeLoaders = {
   landing: () => import('@/pages/Landing'),
   login: () => import('@/pages/Login'),
+  requestAccess: () => import('@/pages/public/RequestAccess'),
+  acceptInvite: () => import('@/pages/public/AcceptInvite'),
   layout: () => import('@/components/layout/AppLayout'),
   '/': () => import('@/pages/Dashboard'),
   '/habitos-tarefas': () => import('@/pages/HabitsTasks'),

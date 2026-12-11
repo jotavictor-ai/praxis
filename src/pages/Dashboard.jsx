@@ -1,10 +1,13 @@
 import { useDuplicateChoice } from '@/components/shared/DuplicateChoice';
-import React, { useEffect, useState } from "react";
+import React, { Suspense, lazy, useEffect, useState } from "react";
 import { Link, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import { praxisApi } from "@/api/praxisClient";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import DayStrip from "@/components/dashboard/DayStrip";
 import NowBlock from "@/components/dashboard/NowBlock";
+import { useAuth } from "@/lib/AuthContext";
+
+const FirstStepsCard = lazy(() => import("@/components/dashboard/FirstStepsCard"));
 import DayTrack from "@/components/dashboard/DayTrack";
 import HabitsGlance from "@/components/dashboard/HabitsGlance";
 import ToolsPanel from "@/components/dashboard/ToolsPanel";
@@ -48,6 +51,7 @@ import { useBusyTasks } from "@/lib/taskBusy";
 import { reportTaskWriteFailure } from "@/lib/taskStatus";
 
 export default function Dashboard() {
+  const { user: authUser } = useAuth();
   // Entrada animada só na primeira visita da sessão; nas seguintes o Hoje aparece direto.
   const [revealOnce] = useState(shouldRevealDashboard);
   const navigate = useNavigate();
@@ -393,9 +397,15 @@ export default function Dashboard() {
         />
       </div>
 
+      {authUser?.onboarding?.first_steps === "show" ? (
+        <Suspense fallback={null}>
+          <FirstStepsCard />
+        </Suspense>
+      ) : null}
+
       <div className="grid grid-cols-1 items-start gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(380px,0.6fr)] xl:gap-6">
         <div className="min-w-0 space-y-4 sm:space-y-5">
-          <div className="praxis-dashboard-reveal" style={{ "--praxis-reveal-delay": "30ms" }}>
+          <div className="praxis-dashboard-reveal" data-tour="hoje-agora" style={{ "--praxis-reveal-delay": "30ms" }}>
             <NowBlock
               task={nowPlan.now}
               next={nowPlan.next}

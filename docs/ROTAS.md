@@ -10,6 +10,9 @@ A raiz mostra a apresentação para quem chega e o Hoje para quem já entrou. As
 
 | Caminho | Tela ou destino | Quando aparece |
 | --- | --- | --- |
+| `/pedir-acesso` | `RequestAccess` | Aplicativo |
+| `/convite/:token` | `AcceptInvite` | Aplicativo |
+| `*` | `PageNotFound` | Aplicativo |
 | `/` | `Landing` | Entrada pública |
 | `/entrar` | `Login` | Entrada pública |
 | `/entrar` | Redireciona para `/` | Após entrar |

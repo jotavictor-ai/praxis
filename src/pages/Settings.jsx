@@ -45,7 +45,10 @@ const SETTINGS_SECTIONS = [
   { id: 'agentes', label: 'Agentes' },
   { id: 'notificacoes', label: 'Notificações' },
   { id: 'privacidade', label: 'Privacidade e Dados' },
+  { id: 'convites', label: 'Convites', ownerOnly: true },
 ];
+
+const AccessInvitesCard = React.lazy(() => import('@/components/settings/AccessInvitesCard'));
 
 function loadImageFromFile(file) {
   return new Promise((resolve, reject) => {
@@ -88,7 +91,8 @@ async function compressAvatar(file) {
 
 export default function Settings() {
   const queryClient = useQueryClient();
-  const { logout } = useAuth();
+  const { logout, user: authUser } = useAuth();
+  const isOwner = Boolean(authUser?.legacy_owner);
 
   const userQuery = useQuery({ queryKey: ['me'], queryFn: () => praxisApi.user.getSettings() });
   const { data: user } = userQuery;
@@ -205,7 +209,7 @@ export default function Settings() {
       {/* Atalhos para as seções da página: links comuns, sem papel de aba. */}
       <nav aria-label="Seções de Configurações" className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none]">
         <ul className="flex w-max gap-2">
-          {SETTINGS_SECTIONS.map((section) => (
+          {SETTINGS_SECTIONS.filter((section) => !section.ownerOnly || isOwner).map((section) => (
             <li key={section.id}>
               <a
                 href={`#settings-${section.id}`}
@@ -462,6 +466,15 @@ export default function Settings() {
           </CardContent>
         </Card>
       </section>
+
+      {/* 6. Convites e pedidos de acesso (só o titular) */}
+      {isOwner ? (
+        <section id="settings-convites" className="scroll-mt-20 space-y-4">
+          <React.Suspense fallback={null}>
+            <AccessInvitesCard />
+          </React.Suspense>
+        </section>
+      ) : null}
     </div>
   );
 }
