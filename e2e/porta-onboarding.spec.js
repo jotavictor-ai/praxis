@@ -349,3 +349,63 @@ test('5. 390 e 1440 sem rolagem lateral, CTA visível no celular e erro de cria�
   await expectNoSidewaysScroll(page, 'Hoje com primeiros passos em 1440');
   await maybeShot(page, 'hoje-first-steps-1440');
 });
+
+test('6. passo 3 com o texto exato do placeholder (vírgulas) mostra etiqueta 15:00 e salva dentista com time 15:00', async ({ page }) => {
+  await loginReal(page);
+
+  // Limpa tarefas deixadas por testes anteriores para provar criação real desta rodada (evita 409 de duplicata).
+  const existingTasks = await (await page.request.get('/api/tasks?limit=50')).json();
+  for (const task of existingTasks) {
+    const del = await page.request.delete(`/api/tasks/${task.id}`);
+    expect(del.ok(), `limpar tarefa ${task.id} → ${del.status()}`).toBe(true);
+  }
+  expect(await (await page.request.get('/api/tasks?limit=50')).json()).toHaveLength(0);
+
+  await patchMe(page, {
+    display_name: 'Maria Souza',
+    legacy_owner: false,
+    onboarding: { status: 'pending', first_steps: 'hidden' },
+  });
+  await stubOnboarding(page, {
+    onboarding: { status: 200, body: { onboarding: { status: 'done', first_steps: 'show' } } },
+  });
+
+  await page.goto('/');
+
+  const dialog = page.getByTestId('onboarding-gate');
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Pular', exact: true }).click();
+  await expect(dialog.getByRole('heading', { name: 'Escolha até 3 hábitos para começar' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Pular', exact: true }).click();
+  await expect(dialog.getByRole('heading', { name: 'O que precisa sair hoje?' })).toBeVisible();
+
+  await dialog.getByPlaceholder(/responder o orçamento/i).fill(
+    'responder o orçamento, pagar a luz, ligar para o dentista às 15h',
+  );
+  await dialog.getByRole('button', { name: 'Organizar', exact: true }).click();
+
+  await expect(dialog.getByText('Ficou assim. Desmarque o que não for para hoje.')).toBeVisible();
+  const draftItems = dialog.locator('ul > li');
+  await expect(draftItems).toHaveCount(3);
+  await expect(draftItems.nth(2).getByRole('textbox')).toHaveValue('ligar para o dentista');
+  await expect(draftItems.nth(2).getByText('15:00', { exact: true })).toBeVisible();
+
+  await dialog.getByRole('button', { name: 'Salvar no meu dia', exact: true }).click();
+  await expect(dialog.getByRole('heading', { name: 'Pronto. Seu dia começa aqui.' })).toBeVisible();
+
+  const tasks = await (await page.request.get('/api/tasks?limit=50')).json();
+  expect(tasks).toHaveLength(3);
+  const dentist = tasks.find((t) => t.title.toLowerCase().includes('dentista'));
+  expect(dentist, 'tarefa do dentista criada na API').toBeTruthy();
+  expect(dentist.time).toBe('15:00');
+  expect(dentist.title.toLowerCase()).not.toContain('às 15h');
+  expect(dentist.title).toBe('ligar para o dentista');
+  expect(dentist.date).toBe(TODAY);
+
+  const others = tasks.filter((t) => t.id !== dentist.id);
+  expect(others).toHaveLength(2);
+  for (const task of others) {
+    expect(task.time ?? null).toBeNull();
+    expect(task.date).toBe(TODAY);
+  }
+});

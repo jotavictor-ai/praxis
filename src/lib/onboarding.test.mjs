@@ -128,19 +128,76 @@ test('separador de reserva quebra linha, vírgula, ponto e vírgula e " e ", lim
     '  Responder o orçamento, pagar a luz; ligar para o dentista às 15h e revisar contrato\n- enviar boleto\n\n  , ; ',
   );
   assert.deepEqual(
-    items.map((item) => item.title),
+    items.map((item) => ({ title: item.title, time: item.time })),
     [
-      'Responder o orçamento',
-      'pagar a luz',
-      'ligar para o dentista às 15h',
-      'revisar contrato',
-      'enviar boleto',
+      { title: 'Responder o orçamento', time: null },
+      { title: 'pagar a luz', time: null },
+      { title: 'ligar para o dentista', time: '15:00' },
+      { title: 'revisar contrato', time: null },
+      { title: 'enviar boleto', time: null },
     ],
   );
 
   const many = Array.from({ length: 15 }, (_, i) => `Ação ${i + 1}`).join('\n');
   assert.equal(splitFallbackTasks(many).length, 10);
   assert.deepEqual(splitFallbackTasks('  \n , ; '), []);
+});
+
+test('separador de reserva extrai hora válida, limpa o título e ignora números que não são hora', () => {
+  const placeholder = splitFallbackTasks(
+    'responder o orçamento, pagar a luz, ligar para o dentista às 15h',
+  );
+  assert.deepEqual(placeholder, [
+    { title: 'responder o orçamento', date: null, time: null, priority: 'medium' },
+    { title: 'pagar a luz', date: null, time: null, priority: 'medium' },
+    { title: 'ligar para o dentista', date: null, time: '15:00', priority: 'medium' },
+  ]);
+
+  const validCases = [
+    ['ligar para o dentista às 15h', 'ligar para o dentista', '15:00'],
+    ['ligar para o dentista as 15h', 'ligar para o dentista', '15:00'],
+    ['ligar para o dentista às 15h30', 'ligar para o dentista', '15:30'],
+    ['ligar para o dentista às 15:30', 'ligar para o dentista', '15:30'],
+    ['ligar para o dentista 15h', 'ligar para o dentista', '15:00'],
+    ['ligar para o dentista 15h30', 'ligar para o dentista', '15:30'],
+    ['ligar para o dentista 15:30', 'ligar para o dentista', '15:30'],
+    ['ligar para o dentista 9h', 'ligar para o dentista', '09:00'],
+    ['ligar para o dentista às 9h', 'ligar para o dentista', '09:00'],
+    ['fechar caixa às 0h', 'fechar caixa', '00:00'],
+    ['backup 00:00', 'backup', '00:00'],
+    ['revisar planilha às 23h59', 'revisar planilha', '23:59'],
+    ['enviar relatório 23:59', 'enviar relatório', '23:59'],
+    ['às 15h ligar para o dentista', 'ligar para o dentista', '15:00'],
+    ['ligar às 15h para o dentista', 'ligar para o dentista', '15:00'],
+    ['pagar as contas Às 15H', 'pagar as contas', '15:00'],
+  ];
+
+  for (const [input, expectedTitle, expectedTime] of validCases) {
+    const [item] = splitFallbackTasks(input);
+    assert.equal(item.title, expectedTitle, `título extraído para "${input}"`);
+    assert.equal(item.time, expectedTime, `hora extraída para "${input}"`);
+    assert.equal(/(?:^|\s)[àa]s$/i.test(item.title), false, `sem "às/as" sobrando em "${input}"`);
+    assert.equal(/\s{2,}/.test(item.title), false, `sem espaço duplo em "${input}"`);
+  }
+
+  const nonTimeCases = [
+    'comprar 2 litros de leite',
+    'ler 10 páginas',
+    'pagar 150 reais',
+    'ler as 10 páginas',
+    'estudar por 2h',
+    'reunião às 24h',
+    'reunião às 25h',
+    'reunião às 24:00',
+    'reunião às 15h60',
+    'reunião às 15:60',
+  ];
+
+  for (const input of nonTimeCases) {
+    const [item] = splitFallbackTasks(input);
+    assert.equal(item.title, input, `título intacto para "${input}"`);
+    assert.equal(item.time, null, `sem hora para "${input}"`);
+  }
 });
 
 test('montagem do pedido de tarefa usa data de hoje em America/Fortaleza e ignora category do parseVoice', () => {
@@ -291,6 +348,43 @@ test('parseTasksWithTimeout usa resposta da praxIA quando vem no prazo e cai no 
     heuristicMergedLines.items.map((item) => item.title),
     ['Responder orçamento', 'Pagar a luz', 'Ligar para o dentista'],
   );
+
+  const heuristicMergedCommasWithTime = await parseTasksWithTimeout(
+    'responder o orçamento, pagar a luz, ligar para o dentista às 15h',
+    async () => ({
+      parser: 'heuristic',
+      items: [{
+        type: 'task',
+        title: 'Responder o orçamento, pagar a luz, ligar para o dentista',
+        date: null,
+        time: '15:00',
+      }],
+    }),
+    { timeoutMs: 50 },
+  );
+  assert.equal(heuristicMergedCommasWithTime.usedFallback, false);
+  assert.deepEqual(heuristicMergedCommasWithTime.items, [
+    { title: 'responder o orçamento', date: null, time: null, priority: 'medium' },
+    { title: 'pagar a luz', date: null, time: null, priority: 'medium' },
+    { title: 'ligar para o dentista', date: null, time: '15:00', priority: 'medium' },
+  ]);
+
+  const multiFromServer = await parseTasksWithTimeout(
+    'responder o orçamento, pagar a luz, ligar para o dentista às 15h',
+    async () => ({
+      parser: 'llm',
+      items: [
+        { type: 'task', title: 'Responder o orçamento', date: '2026-12-11', time: null, priority: 'high' },
+        { type: 'task', title: 'Ligar para o dentista', date: '2026-12-11', time: '15:00', priority: 'medium' },
+      ],
+    }),
+    { timeoutMs: 50 },
+  );
+  assert.equal(multiFromServer.usedFallback, false);
+  assert.deepEqual(multiFromServer.items, [
+    { title: 'Responder o orçamento', date: '2026-12-11', time: null, priority: 'high' },
+    { title: 'Ligar para o dentista', date: '2026-12-11', time: '15:00', priority: 'medium' },
+  ]);
 });
 
 test('createPendingOnboardingItems não perde itens já criados em erro parcial e evita duplicar ao tentar de novo', async () => {
