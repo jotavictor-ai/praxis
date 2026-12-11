@@ -8,6 +8,19 @@
  */
 export const changelog = [
   {
+    id: '2026-12-master-polish',
+    date: '2026-12-11',
+    title: 'Praxis de cara nova',
+    items: [
+      'Visual novo em todas as telas: preto, dourado e roxo para a praxIA e o Modo Foco.',
+      'A praxIA ganhou um atalho no topo: abra as perguntas sem sair da tela em que você está.',
+      'Em Configurações, escolha quais módulos aparecem no menu. Frentes sai do menu padrão e volta por lá quando quiser.',
+      'Negócios e CRM dizem de onde vem cada número: data da última carga e aviso quando o quadro dos agentes não foi lido.',
+      'Finanças: carteira em grade no computador e formulários para dívida, assinatura, orçamento e meta.',
+      'Nova Central de Agentes em Configurações, com as áreas em que cada agente é conferido e as que ainda não são.',
+    ],
+  },
+  {
     id: '2026-12-quadro-agentes',
     date: '2026-12-10',
     title: 'Quadro dos agentes em Negócios',
