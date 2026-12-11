@@ -9,7 +9,7 @@ import { Lightbulb, Plus, Trash2, Sparkles, Archive, ArrowRightCircle, Star, Sea
 import { praxisApi } from '@/api/praxisClient';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -143,15 +143,16 @@ export default function Ideas() {
         title="Ideias"
         description="Guarde agora, decida depois."
         action={(
-          <Button onClick={() => setShowIdeaForm(true)} className="min-h-11 rounded-full px-4 transition-transform motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none">
-            <Plus className="mr-1.5 h-4 w-4" /> Nova ideia
+          <Button shape="pill" onClick={() => setShowIdeaForm(true)} className="px-4 transition-transform motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none">
+            <Plus className="h-4 w-4" aria-hidden />
+            <span>Nova ideia</span>
           </Button>
         )}
       >
         {ideasQuery.data && <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1.4fr)_repeat(2,minmax(0,0.6fr))]">
-          <StatTile emphasis="hero" className="border-primary/25 bg-primary/[0.06] sm:col-span-1" label="Ideias ativas" value={counts.capturada + counts.promissora} period="Capturadas e promissoras" />
-          <StatTile label="Capturadas" value={counts.capturada} />
-          <StatTile label="Promissoras" value={counts.promissora} tone="amber" />
+          <StatTile emphasis="hero" tone="gold" className="sm:col-span-1" label="Ideias ativas" value={counts.capturada + counts.promissora} period="Capturadas e promissoras" />
+          <StatTile label="Capturadas" value={counts.capturada} tone="info" />
+          <StatTile label="Promissoras" value={counts.promissora} tone="gold" />
           <p className="col-span-2 border-t border-border/70 pt-3 text-xs text-muted-foreground sm:col-span-3">
             <strong className="mr-1 font-display text-base text-foreground tabular-nums">{counts.virou_tarefa}</strong> viraram tarefa
             <span className="mx-3 text-border">/</span>
@@ -215,7 +216,7 @@ export default function Ideas() {
             <PraxisSplit
               aside={(
                 <>
-                  <Card className="border-primary/20 bg-primary/[0.04]">
+                  <Card className="praxis-panel">
                     <CardContent className="space-y-3 p-5">
                       <p className="praxis-kicker-row text-primary">
                         <Sparkles className="h-3.5 w-3.5" aria-hidden />
@@ -249,14 +250,21 @@ export default function Ideas() {
                 {sortedIdeas.map((idea) => {
                   const status = idea.idea_status || 'capturada';
                   const canPromote = status !== 'virou_tarefa' && status !== 'arquivada';
+                  const statusTone = status === 'promissora'
+                    ? 'gold'
+                    : status === 'virou_tarefa'
+                      ? 'success'
+                      : status === 'arquivada'
+                        ? 'neutral'
+                        : 'info';
                   return (
-                    <Card key={idea.id} className={`border-border/80 bg-card/90 shadow-sm transition-colors hover:border-primary/30 ${status === 'promissora' ? 'border-l-2 border-l-primary' : ''}`}>
+                    <Card key={idea.id} className="praxis-panel transition-colors hover:border-white/15">
                       <CardContent className="space-y-4 p-4 sm:p-5">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0 flex-1 space-y-2.5">
-                            <Badge variant="outline" className={status === 'promissora' ? 'border-primary/30 bg-primary/10 text-primary' : 'text-muted-foreground'}>
+                            <StatusBadge tone={statusTone} dot={status === 'promissora'}>
                               {IDEA_STATUS_LABELS[status] || status}
-                            </Badge>
+                            </StatusBadge>
                             <p className="praxis-card-title break-words text-lg leading-snug text-foreground">
                               {cleanIdeaTitle(idea.title)}
                             </p>

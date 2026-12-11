@@ -43,7 +43,7 @@ export default function DataExportCard() {
           disabled={download.isPending} onClick={() => download.mutate()}>
           {download.isPending ? 'Preparando arquivo…' : 'Baixar arquivo JSON'}
         </Button>
-        {download.isError && <p role="alert" className="text-sm text-amber-200">Não foi possível exportar seus dados. Tente de novo.</p>}
+        {download.isError && <p role="alert" className="text-sm text-warning-foreground">Não foi possível exportar seus dados. Tente de novo.</p>}
         <p role="status" className="text-sm text-muted-foreground empty:hidden">
           {download.isSuccess && 'Download iniciado (' + formatBytes(download.data).replace('.', ',') + ').'}
         </p>

@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PraxisEmptyState, PraxisListSkeleton, SectionHeader } from "@/components/layout/PraxisPage";
+import { StatusBadge } from "@/components/shared/StatusBadge";
 import { ChoiceChip } from "@/components/finance/SpendSheet";
 import {
   budgetTone,
@@ -27,14 +28,95 @@ import { cn } from "@/lib/utils";
 
 const BAR_FILL = {
   ok: "bg-primary",
-  near: "bg-orange-400",
-  over: "bg-red-400",
+  near: "bg-warning",
+  over: "bg-destructive",
   neutral: "bg-primary/45",
 };
 
 function useInvalidateFinance() {
   const queryClient = useQueryClient();
   return () => queryClient.invalidateQueries({ queryKey: ["finance"] });
+}
+
+function BudgetDialog({ open, onClose }) {
+  const invalidate = useInvalidateFinance();
+  const { hidden } = useHideMoney();
+  const [category, setCategory] = useState(BUDGET_CATEGORIES[0] || "Alimentação");
+  const [limit, setLimit] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    setCategory(BUDGET_CATEGORIES[0] || "Alimentação");
+    setLimit("");
+  }, [open]);
+
+  const mutation = useMutation({
+    mutationFn: ({ cat, monthly_limit }) => praxisApi.finance.budgets.save({ category: cat, monthly_limit }),
+    onSuccess: () => {
+      toast.success("Orçamento salvo");
+      invalidate();
+      onClose();
+    },
+    onError: (err) => toast.error(err?.message || "Não deu para salvar o orçamento"),
+  });
+
+  function submit(e) {
+    e.preventDefault();
+    const parsed = parseMoneyInput(limit);
+    if (!(parsed >= 0)) {
+      toast.error("Informe um limite válido. Ex.: 600 ou 600,00");
+      return;
+    }
+    mutation.mutate({ cat: category, monthly_limit: parsed });
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Orçamento por categoria</DialogTitle>
+          <DialogDescription>Defina o teto mensal para acompanhar o consumo sem surpresas.</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-4">
+          <label className="block space-y-1.5 text-sm">
+            <span className="font-medium">Categoria</span>
+            <Select value={category} onValueChange={setCategory}>
+              <SelectTrigger className="h-11 rounded-xl">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {BUDGET_CATEGORIES.map((cat) => (
+                  <SelectItem key={cat} value={cat}>
+                    {cat}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </label>
+          <label className="block space-y-1.5 text-sm">
+            <span className="font-medium">Limite mensal</span>
+            <Input
+              type={hidden ? "password" : "text"}
+              autoComplete="off"
+              inputMode="decimal"
+              value={limit}
+              onChange={(e) => setLimit(e.target.value.replace(/[^\d.,]/g, ""))}
+              placeholder="600,00"
+              className="h-11 rounded-xl tabular-nums"
+            />
+          </label>
+          <div className="flex justify-end gap-2 pt-1">
+            <Button type="button" variant="ghost" shape="pill" onClick={onClose}>
+              Cancelar
+            </Button>
+            <Button type="submit" shape="pill" className="px-5" disabled={mutation.isPending}>
+              {mutation.isPending ? "Salvando…" : "Salvar orçamento"}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 function LimitEditor({ category, limit, onDone }) {
@@ -158,8 +240,8 @@ function CategoryRow({ row, maxSpent, money, editing, onEdit, onDone }) {
             <p
               className={cn(
                 "text-xs tabular-nums text-muted-foreground",
-                tone === "near" && hasLimit && "text-orange-200",
-                over > 0 && "font-medium text-red-300",
+                tone === "near" && hasLimit && "text-warning-foreground",
+                over > 0 && "font-medium text-destructive",
               )}
             >
               {status || `${row.tx_count} ${row.tx_count === 1 ? "lançamento" : "lançamentos"}`}
@@ -182,6 +264,7 @@ function CategoryRow({ row, maxSpent, money, editing, onEdit, onDone }) {
 
 function MonthSection({ currentMonth, month: monthProp, onMonthChange, money }) {
   const [localMonth, setLocalMonth] = useState(currentMonth);
+  const [budgetOpen, setBudgetOpen] = useState(false);
   const month = monthProp || localMonth;
   const setMonth = (update) => {
     const next = typeof update === "function" ? update(month) : update;
@@ -216,6 +299,18 @@ function MonthSection({ currentMonth, month: monthProp, onMonthChange, money }) 
       <SectionHeader
         title="Gasto por categoria"
         icon={ChartPie}
+        action={
+          <Button
+            type="button"
+            variant="outline"
+            shape="pill"
+            className="h-10 border-white/10 bg-white/[0.03] px-3.5 text-xs sm:text-sm"
+            onClick={() => setBudgetOpen(true)}
+          >
+            <Plus className="h-4 w-4" aria-hidden />
+            <span>Definir orçamento</span>
+          </Button>
+        }
         trailing={
           <div className="flex items-center justify-between gap-0.5 sm:justify-start">
             <Button
@@ -309,6 +404,7 @@ function MonthSection({ currentMonth, month: monthProp, onMonthChange, money }) 
           </>
         )}
       </div>
+      <BudgetDialog open={budgetOpen} onClose={() => setBudgetOpen(false)} />
     </section>
   );
 }
@@ -388,7 +484,7 @@ function FixedDialog({ open, fixed, onClose }) {
             <span className="font-medium">Nome</span>
             <Input value={form.name} onChange={(e) => set("name")(e.target.value)} placeholder="Faculdade" className="h-11 rounded-xl" />
           </label>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="block space-y-1.5 text-sm">
               <span className="font-medium">Valor</span>
               <Input
@@ -451,8 +547,8 @@ function FixedDialog({ open, fixed, onClose }) {
                 disabled={remove.isPending}
                 onClick={() => remove.mutate()}
               >
-                <Trash2 className="mr-1.5 h-4 w-4" aria-hidden />
-                Apagar
+                <Trash2 className="h-4 w-4" aria-hidden />
+                <span>Apagar</span>
               </Button>
             ) : (
               <span />
@@ -517,8 +613,8 @@ function FixedSection({ money }) {
             className="h-10 rounded-full border-white/10 bg-white/[0.03] px-4"
             onClick={() => setDialog({ open: true, fixed: null })}
           >
-            <Plus className="mr-1.5 h-4 w-4" aria-hidden />
-            Adicionar
+            <Plus className="h-4 w-4" aria-hidden />
+            <span>Adicionar</span>
           </Button>
         }
       />
@@ -551,7 +647,7 @@ function FixedSection({ money }) {
                   className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-xl px-2 text-left transition-colors hover:bg-white/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span className="w-10 shrink-0 text-center">
-                    <span className="block font-mono text-sm font-semibold tabular-nums">{item.due_day ?? "—"}</span>
+                    <span className="block font-mono text-sm font-semibold tabular-nums">{item.due_day ?? "-"}</span>
                     <span className="block text-[11px] text-muted-foreground">{item.due_day ? "dia" : "sem dia"}</span>
                   </span>
                   <span className="min-w-0 flex-1">
@@ -573,7 +669,7 @@ function FixedSection({ money }) {
                     className={cn(
                       "mr-1 inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-2.5 text-sm font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
                       item.paid_this_month
-                        ? "bg-emerald-400/10 text-emerald-200"
+                        ? "bg-success/12 text-success-foreground"
                         : "text-muted-foreground hover:bg-white/[0.06] hover:text-foreground",
                     )}
                   >
@@ -591,7 +687,122 @@ function FixedSection({ money }) {
   );
 }
 
+const EMPTY_GOAL = { title: "", target_amount: "", current_amount: "", due_date: "" };
+
+function FinanceGoalDialog({ open, goal, onClose }) {
+  const invalidate = useInvalidateFinance();
+  const { hidden } = useHideMoney();
+  const [form, setForm] = useState(EMPTY_GOAL);
+
+  useEffect(() => {
+    if (!open) return;
+    setForm(
+      goal
+        ? {
+            title: goal.title || "",
+            target_amount: String(goal.target_amount ?? "").replace(".", ","),
+            current_amount: String(goal.current_amount ?? 0).replace(".", ","),
+            due_date: goal.due_date || "",
+          }
+        : EMPTY_GOAL,
+    );
+  }, [open, goal]);
+
+  const mutation = useMutation({
+    mutationFn: (data) => (goal ? praxisApi.finance.goals.update(goal.id, data) : praxisApi.finance.goals.create(data)),
+    onSuccess: () => {
+      toast.success(goal ? "Meta financeira atualizada" : "Meta financeira criada");
+      invalidate();
+      onClose();
+    },
+    onError: (err) => toast.error(err?.message || "Não deu para salvar a meta"),
+  });
+
+  function submit(e) {
+    e.preventDefault();
+    const title = form.title.trim();
+    const target = parseMoneyInput(form.target_amount);
+    const current = form.current_amount.trim() ? parseMoneyInput(form.current_amount) : 0;
+    if (!title) return toast.error("Informe o nome da meta");
+    if (!(target > 0)) return toast.error("Valor alvo inválido. Ex.: 5000 ou 5000,00");
+    if (!(current >= 0)) return toast.error("Valor atual inválido");
+    mutation.mutate({
+      title,
+      target_amount: target,
+      current_amount: current,
+      due_date: form.due_date || null,
+      status: current >= target ? "done" : "active",
+    });
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{goal ? "Editar meta financeira" : "Nova meta financeira"}</DialogTitle>
+          <DialogDescription>Acompanhe reserva de emergência, quitação ou objetivo de economia.</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-4">
+          <label className="block space-y-1.5 text-sm">
+            <span className="font-medium">Nome da meta</span>
+            <Input
+              value={form.title}
+              onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+              placeholder="Reserva de emergência"
+              className="h-11 rounded-xl"
+            />
+          </label>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="block space-y-1.5 text-sm">
+              <span className="font-medium">Valor alvo</span>
+              <Input
+                type={hidden ? "password" : "text"}
+                autoComplete="off"
+                inputMode="decimal"
+                value={form.target_amount}
+                onChange={(e) => setForm((f) => ({ ...f, target_amount: e.target.value.replace(/[^\d.,]/g, "") }))}
+                placeholder="5000,00"
+                className="h-11 rounded-xl tabular-nums"
+              />
+            </label>
+            <label className="block space-y-1.5 text-sm">
+              <span className="font-medium">Já guardado</span>
+              <Input
+                type={hidden ? "password" : "text"}
+                autoComplete="off"
+                inputMode="decimal"
+                value={form.current_amount}
+                onChange={(e) => setForm((f) => ({ ...f, current_amount: e.target.value.replace(/[^\d.,]/g, "") }))}
+                placeholder="0,00"
+                className="h-11 rounded-xl tabular-nums"
+              />
+            </label>
+          </div>
+          <label className="block space-y-1.5 text-sm">
+            <span className="font-medium">Prazo (opcional)</span>
+            <Input
+              type="date"
+              value={form.due_date}
+              onChange={(e) => setForm((f) => ({ ...f, due_date: e.target.value }))}
+              className="h-11 rounded-xl"
+            />
+          </label>
+          <div className="flex justify-end gap-2 pt-1">
+            <Button type="button" variant="ghost" shape="pill" onClick={onClose}>
+              Cancelar
+            </Button>
+            <Button type="submit" shape="pill" className="px-5" disabled={mutation.isPending}>
+              {mutation.isPending ? "Salvando…" : "Salvar meta"}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function GoalsSection({ money }) {
+  const [dialog, setDialog] = useState({ open: false, goal: null });
   const goalsQuery = useQuery({
     queryKey: ["finance", "goals"],
     queryFn: () => praxisApi.finance.goals.list(),
@@ -600,47 +811,75 @@ function GoalsSection({ money }) {
   const read = buildSectionRead([goalsQuery]);
   return (
     <section className="space-y-4">
-      <SectionHeader title="Metas de economia" icon={Target} count={goals.length} />
+      <SectionHeader
+        title="Metas de economia"
+        icon={Target}
+        count={goals.length}
+        action={
+          <Button
+            type="button"
+            variant="outline"
+            shape="pill"
+            className="h-10 border-white/10 bg-white/[0.03] px-3.5 text-xs sm:text-sm"
+            onClick={() => setDialog({ open: true, goal: null })}
+          >
+            <Plus className="h-4 w-4" aria-hidden />
+            <span>Nova meta</span>
+          </Button>
+        }
+      />
       <StaleCopyNote read={read} />
       {read.status === "error" ? <SectionLoadError what="as metas de economia" read={read} /> : read.status === "loading" ? (
         <PraxisListSkeleton rows={2} />
       ) : !goals.length ? (
-        <PraxisEmptyState compact icon={Target} title="Sem meta ainda" description="As metas registradas pelo Midas aparecem aqui." actionLabel="Atualizar metas" onAction={() => goalsQuery.refetch()} />
+        <PraxisEmptyState
+          compact
+          icon={Target}
+          title="Sem meta financeira ainda"
+          description="Crie sua primeira meta de reserva ou economia manualmente ou acompanhe metas registradas pelos agentes."
+          action={
+            <Button type="button" shape="pill" onClick={() => setDialog({ open: true, goal: null })}>
+              <Plus className="h-4 w-4" aria-hidden />
+              <span>Criar primeira meta</span>
+            </Button>
+          }
+        />
       ) : (
-        // grid-cols-1 = minmax(0, 1fr): a coluna nunca cresce além do container por causa do conteúdo
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {goals.map((goal) => {
             const done = goal.status === "done";
             return (
-              <li key={goal.id} className="praxis-panel min-w-0 space-y-3 rounded-2xl p-4">
-                <div className="flex min-w-0 items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">{goal.title}</p>
-                    <p className="text-xs tabular-nums text-muted-foreground [overflow-wrap:anywhere]">
-                      {money(goal.current_amount)} de {money(goal.target_amount)}
-                      {goal.due_date ? ` · até ${formatDay(goal.due_date)}` : ""}
-                    </p>
+              <li key={goal.id} className="min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setDialog({ open: true, goal })}
+                  className="praxis-panel w-full min-w-0 space-y-3 rounded-2xl p-4 text-left transition-colors hover:border-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <div className="flex min-w-0 items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-semibold">{goal.title}</p>
+                      <p className="text-xs tabular-nums text-muted-foreground [overflow-wrap:anywhere]">
+                        {money(goal.current_amount)} de {money(goal.target_amount)}
+                        {goal.due_date ? ` · até ${formatDay(goal.due_date)}` : ""}
+                      </p>
+                    </div>
+                    <StatusBadge tone={done ? "success" : "gold"} className="shrink-0 tabular-nums">
+                      {done ? "Concluída" : `${goal.progress}%`}
+                    </StatusBadge>
                   </div>
-                  <span
-                    className={cn(
-                      "shrink-0 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums",
-                      done ? "bg-emerald-400/15 text-emerald-200" : "bg-white/[0.06] text-secondary-foreground",
-                    )}
-                  >
-                    {done ? "feita" : `${goal.progress}%`}
-                  </span>
-                </div>
-                <div className="h-2 overflow-hidden rounded-full bg-white/[0.06]" aria-hidden>
-                  <div
-                    className={cn("praxis-progress-fill rounded-full", done ? "bg-emerald-400" : "bg-primary")}
-                    style={{ "--p": Math.min(100, goal.progress || 0) / 100 }}
-                  />
-                </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-white/[0.06]" aria-hidden>
+                    <div
+                      className={cn("praxis-progress-fill rounded-full", done ? "bg-success" : "bg-primary")}
+                      style={{ "--p": Math.min(100, goal.progress || 0) / 100 }}
+                    />
+                  </div>
+                </button>
               </li>
             );
           })}
         </ul>
       )}
+      <FinanceGoalDialog open={dialog.open} goal={dialog.goal} onClose={() => setDialog({ open: false, goal: null })} />
     </section>
   );
 }

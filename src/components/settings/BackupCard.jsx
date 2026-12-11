@@ -19,8 +19,8 @@ function Resultado({ ultimo, diarios }) {
   return (
     <div className="space-y-2">
       <p className="font-medium">{titulo}</p>
-      {falhou && <p>{ultimo.reason || 'Não foi possível verificar o arquivo.'}</p>}
-      {ultimo.stale && <p className="text-amber-200">A última cópia tem mais de 36 horas.</p>}
+      {falhou && <p className="text-destructive">{ultimo.reason || 'Não foi possível verificar o arquivo.'}</p>}
+      {ultimo.stale && <p className="text-warning-foreground">A última cópia tem mais de 36 horas.</p>}
       <p className="text-muted-foreground tabular-nums">
         {falhou ? 'Última tentativa em ' : 'Cópia de '}{dataLocal(ultimo.at)}
       </p>

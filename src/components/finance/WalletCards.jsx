@@ -1,26 +1,15 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronLeft, ChevronRight, Palette } from "lucide-react";
+import { Check, CreditCard, Landmark, Palette } from "lucide-react";
 import { toast } from "sonner";
 import { praxisApi } from "@/api/praxisClient";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
+import { StatusBadge } from "@/components/shared/StatusBadge";
 import SourceChip from "@/components/finance/SourceChip";
 import { accountBrand, brandOptionsFor, brandSurfaceStyle } from "@/lib/financeBrand";
 import { CARD_SITUATION_LABELS, formatDay } from "@/lib/finance";
-import {
-  STACK_CARD_WIDTH,
-  STACK_MAX_STEP,
-  STACK_MAX_VISIBLE,
-  stackStep,
-  stackStepIndex,
-  stackVisibleCount,
-  stackWindow,
-} from "@/lib/walletStack";
 import { cn } from "@/lib/utils";
-
-// Fatia do cartão de trás: padding esquerdo (16) + respiro antes do cartão da frente (8)
-const PEEK_TEXT_INSET = 24;
 
 function prefersReducedMotion() {
   return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -52,7 +41,7 @@ function useUpdateAccount() {
   });
 }
 
-function BrandPicker({ card, onUpdate, busy }) {
+function BrandPicker({ card, onUpdate, busy, desktopDiscreet = false }) {
   const account = card.account;
   const options = brandOptionsFor(account);
   const current = account?.brand_color || null;
@@ -78,8 +67,12 @@ function BrandPicker({ card, onUpdate, busy }) {
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="pointer-events-auto relative z-10 -mr-2 -mt-2 flex h-10 w-10 items-center justify-center rounded-full transition-[background-color,transform] duration-150 ease-out hover:bg-black/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current active:scale-[0.96]"
+          className={cn(
+            "pointer-events-auto relative z-10 -mr-1.5 -mt-1.5 flex h-9 w-9 items-center justify-center rounded-full transition-[background-color,opacity,transform] duration-150 ease-out hover:bg-black/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current active:scale-[0.96] motion-reduce:transition-none",
+            desktopDiscreet && "lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:focus-visible:opacity-100",
+          )}
           aria-label={`Cor e final do cartão ${card.name}`}
+          title="Cor e final do cartão"
         >
           <Palette className="h-4 w-4" aria-hidden />
         </button>
@@ -152,11 +145,11 @@ const CARD_SITUATION_SPOKEN = {
   min_open: "Mínimo em aberto",
 };
 
-// Selo sólido com texto escuro: lê AA em qualquer cor de cartão. Rolar é decisão, então neutro; só o mínimo em aberto alerta.
+// Selo de alto contraste sobre qualquer cor de cartão usando tokens semânticos da Praxis.
 const SEAL_CLASS = {
-  paid: "bg-emerald-100 text-emerald-900",
-  min_paid_rolled: "bg-amber-50 text-stone-800",
-  min_open: "bg-amber-300 text-amber-950",
+  paid: "border-success/45 bg-background/90 text-success-foreground",
+  min_paid_rolled: "border-white/20 bg-background/90 text-secondary-foreground",
+  min_open: "border-warning/50 bg-background/90 text-warning-foreground",
 };
 
 function SituationSeal({ situation }) {
@@ -164,7 +157,7 @@ function SituationSeal({ situation }) {
   return (
     <span
       className={cn(
-        "rounded-full px-2 py-0.5 text-[11px] font-semibold leading-none",
+        "inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold leading-none",
         SEAL_CLASS[situation],
       )}
     >
@@ -173,11 +166,14 @@ function SituationSeal({ situation }) {
   );
 }
 
-function BankCard({ card, money, active, onSelect, onUpdate, busy, className, peekWidth }) {
+function isCreditCard(card) {
+  return card?.typeLabel === "Crédito" || card?.account?.kind === "credit";
+}
+
+function BankCard({ card, money, active, onSelect, onUpdate, busy, className, desktopGrid = false }) {
   const { brand } = card;
   const muted = { color: brand.muted };
-  // Atrás na pilha só a fatia aparece: o nome trunca dentro dela (reticências visíveis).
-  const nameStyle = peekWidth ? { maxWidth: Math.max(0, peekWidth - PEEK_TEXT_INSET) } : undefined;
+  const isCredit = isCreditCard(card);
   const billLine = card.bill ? `Fatura ${money(card.bill.total)} · pago ${money(card.bill.paid ?? 0)}` : null;
   const limitLine = card.limitAvailable != null ? `Limite livre ${money(card.limitAvailable)}` : null;
   const situation = card.situation || (card.bill?.paidOff ? "paid" : null);
@@ -190,57 +186,68 @@ function BankCard({ card, money, active, onSelect, onUpdate, busy, className, pe
   ]
     .filter(Boolean)
     .join(". ");
+
+  const amountNum = Number(card.amount || 0);
+
   return (
     <div
       data-active={active ? "true" : "false"}
       className={cn(
-        "praxis-bank-card relative flex h-[184px] w-72 select-none flex-col justify-between overflow-hidden rounded-[20px] p-4",
+        "praxis-bank-card group relative flex min-w-0 select-none flex-col justify-between overflow-hidden rounded-[20px] p-4",
+        desktopGrid ? "min-h-[192px] w-full" : "h-[192px] w-full",
         brand.neutral && "praxis-bank-card-neutral",
         className,
       )}
       style={brandSurfaceStyle(brand)}
     >
-      <button
-        type="button"
-        onClick={onSelect}
-        aria-pressed={active}
-        aria-label={spoken}
-        className="absolute inset-0 rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-current"
-      />
+      {onSelect ? (
+        <button
+          type="button"
+          onClick={onSelect}
+          aria-pressed={active}
+          aria-label={spoken}
+          className="absolute inset-0 rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-current"
+        />
+      ) : null}
+
       <div className="pointer-events-none relative flex items-start justify-between gap-2">
-        <div className="min-w-0" style={nameStyle}>
+        <div className="min-w-0 flex-1">
           {card.bankLabel ? (
             <p className="truncate text-[11px] font-medium leading-tight" style={muted}>
               {card.bankLabel}
             </p>
           ) : null}
-          <p className="praxis-card-title truncate text-[15px] leading-tight">{card.name}</p>
+          <p className="praxis-card-title truncate text-[15px] leading-snug">{card.name}</p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <span className="text-[11px] font-medium" style={muted}>
             {card.typeLabel}
           </span>
-          {active && onUpdate && card.accountId ? <BrandPicker card={card} onUpdate={onUpdate} busy={busy} /> : null}
+          {(active || desktopGrid) && onUpdate && card.accountId ? (
+            <BrandPicker card={card} onUpdate={onUpdate} busy={busy} desktopDiscreet={desktopGrid} />
+          ) : null}
         </div>
       </div>
-      <div className="pointer-events-none relative">
-        <div className="flex min-h-[18px] items-center gap-1.5">
+
+      <div className="pointer-events-none relative my-2 space-y-1">
+        <div className="flex min-h-[20px] flex-wrap items-center gap-1.5">
           <p className="praxis-stat-label" style={muted}>
             {card.amountLabel}
           </p>
           <SituationSeal situation={situation} />
         </div>
-        <p className="praxis-stat-value truncate">
+        <p className={cn("praxis-stat-value break-words text-2xl", amountNum === 0 && "opacity-70")}>
           {money(card.amount)}
         </p>
-        {billLine || limitLine ? (
-          <div className="mt-0.5 space-y-px text-[11px] font-medium leading-tight tabular-nums" style={muted}>
-            {billLine ? <p className="truncate">{billLine}</p> : null}
-            {limitLine ? <p className="truncate">{limitLine}</p> : null}
+        {isCredit && (billLine || limitLine) ? (
+          <div className="space-y-0.5 pt-0.5 text-[11px] font-medium leading-snug tabular-nums" style={muted}>
+            {billLine ? <p className="break-words">{billLine}</p> : null}
+            {limitLine ? <p className="break-words">{limitLine}</p> : null}
           </div>
         ) : null}
       </div>
-      <div className="pointer-events-none relative flex min-h-4 items-center justify-between gap-2 text-xs">
+
+      <div className="pointer-events-none relative flex min-h-4 flex-wrap items-center justify-between gap-2 text-xs">
         {card.last4 ? (
           <span className="font-mono tabular-nums tracking-[0.14em]" style={muted}>
             <span className="sr-only">Final </span>
@@ -248,7 +255,9 @@ function BankCard({ card, money, active, onSelect, onUpdate, busy, className, pe
             {card.last4}
           </span>
         ) : (
-          <span />
+          <span className="text-[11px] tabular-nums" style={muted}>
+            {card.asOf ? `${card.asOfLabel} ${formatDay(card.asOf)}` : "Sem data do último saldo"}
+          </span>
         )}
         {card.dueLabel ? <span className="font-medium tabular-nums">{card.dueLabel}</span> : null}
       </div>
@@ -256,75 +265,7 @@ function BankCard({ card, money, active, onSelect, onUpdate, busy, className, pe
   );
 }
 
-/**
- * Desktop: até 4 cartões em leque — o ativo na frente (direita) e os próximos atrás,
- * cada fatia com ≥ 56px. Os demais ficam a um "›" de distância.
- */
-function CardStack({ cards, activeIndex, onSelect, renderCard, className }) {
-  const ref = useRef(null);
-  const [width, setWidth] = useState(0);
-
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return undefined;
-    setWidth(el.getBoundingClientRect().width);
-    if (typeof ResizeObserver === "undefined") return undefined;
-    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  const count = stackVisibleCount(width, cards.length);
-  const step = stackStep(width, count);
-  const visible = stackWindow(cards.length, activeIndex, count);
-
-  return (
-    <div
-      ref={ref}
-      className={cn("relative h-[196px] w-full", className)}
-      style={{ maxWidth: STACK_CARD_WIDTH + STACK_MAX_STEP * (STACK_MAX_VISIBLE - 1) }}
-    >
-      {visible.map((cardIndex, slot) => {
-        const card = cards[cardIndex];
-        const isActive = cardIndex === activeIndex;
-        return (
-          <div
-            key={card.key}
-            className="praxis-bank-slot absolute left-0 top-2"
-            style={{ transform: `translate3d(${slot * step}px, 0, 0)`, zIndex: slot + 1 }}
-          >
-            {renderCard(card, {
-              active: isActive,
-              peekWidth: isActive ? undefined : step,
-              onSelect: () => onSelect(card.key),
-            })}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function StackNav({ total, activeIndex, onStep, className }) {
-  const buttonClass =
-    "flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground transition-transform duration-150 ease-out hover:bg-white/[0.06] hover:text-foreground active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none";
-  return (
-    <div className={cn("items-center gap-0.5", className)}>
-      <button type="button" className={buttonClass} onClick={() => onStep(-1)} aria-label="Cartão anterior">
-        <ChevronLeft className="h-4 w-4" aria-hidden />
-      </button>
-      <span className="min-w-[3.25rem] text-center text-xs tabular-nums text-muted-foreground">
-        <span className="sr-only">Cartão </span>
-        {activeIndex + 1}/{total}
-      </span>
-      <button type="button" className={buttonClass} onClick={() => onStep(1)} aria-label="Próximo cartão">
-        <ChevronRight className="h-4 w-4" aria-hidden />
-      </button>
-    </div>
-  );
-}
-
-/** Celular: carrossel com snap; o cartão mais centralizado vira o ativo. */
+/** Celular e tablet (< lg): carrossel com snap; o cartão mais centralizado vira o ativo. */
 function CardCarousel({ cards, activeKey, onSelect, renderCard, className }) {
   const scroller = useRef(null);
   const frame = useRef(0);
@@ -358,10 +299,10 @@ function CardCarousel({ cards, activeKey, onSelect, renderCard, className }) {
       aria-label="Cartões"
     >
       {cards.map((card) => (
-        <div key={card.key} data-key={card.key} className="w-[min(84%,20rem)] shrink-0 snap-center">
+        <div key={card.key} data-key={card.key} className="w-[min(86%,20rem)] shrink-0 snap-center">
           {renderCard(card, {
             active: card.key === activeKey,
-            className: "w-full",
+            desktopGrid: false,
             onSelect: (event) => {
               onSelect(card.key);
               event?.currentTarget?.closest("[data-key]")?.scrollIntoView({
@@ -386,59 +327,118 @@ export default function WalletCards({ cards, money }) {
 
   const select = useCallback((key) => setActiveKey(key), []);
 
+  const { bankAccounts, creditCards } = useMemo(() => {
+    const bank = [];
+    const credit = [];
+    for (const card of cards) {
+      if (isCreditCard(card)) credit.push(card);
+      else bank.push(card);
+    }
+    return { bankAccounts: bank, creditCards: credit };
+  }, [cards]);
+
   if (!active) return null;
 
-  const stepActive = (delta) => setActiveKey(cards[stackStepIndex(cards.length, activeIndex, delta)].key);
-
-  const renderCard = (card, { active: isActive, onSelect, className, peekWidth }) => (
+  const renderCard = (card, { active: isActive, onSelect, className, desktopGrid }) => (
     <BankCard
       card={card}
       money={money}
       active={isActive}
+      desktopGrid={desktopGrid}
       onSelect={onSelect}
       className={className}
-      peekWidth={peekWidth}
       busy={updateAccount.isPending}
       onUpdate={(data) => updateAccount.mutate({ id: card.accountId, data })}
     />
   );
 
   return (
-    <div className="min-w-0 space-y-2">
-      <CardStack
-        className="hidden sm:block"
-        cards={cards}
-        activeIndex={activeIndex}
-        onSelect={select}
-        renderCard={renderCard}
-      />
-      <CardCarousel
-        className="sm:hidden"
-        cards={cards}
-        activeKey={active.key}
-        onSelect={select}
-        renderCard={renderCard}
-      />
-      <div className="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-muted-foreground" aria-live="polite">
-        <span className="font-medium text-foreground">{active.name}</span>
-        <span aria-hidden>·</span>
-        <span className="tabular-nums">
-          {active.asOf ? `${active.asOfLabel} ${formatDay(active.asOf)}` : "Sem data do último saldo"}
-        </span>
-        <SourceChip source={active.source} />
-        {cards.length > 1 ? (
-          <span className="ml-auto tabular-nums sm:hidden" aria-hidden>
-            {activeIndex + 1}/{cards.length}
+    <div className="min-w-0 space-y-4">
+      {/* Desktop (lg+): dois grupos limpos e escaneáveis sem sobreposição nem truncamento */}
+      <div className="hidden space-y-5 lg:block">
+        {bankAccounts.length ? (
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Landmark className="h-4 w-4 text-success-foreground" aria-hidden />
+                <h3 className="text-sm font-semibold text-foreground">Contas</h3>
+                <StatusBadge tone="success">Saldo disponível</StatusBadge>
+              </div>
+              <span className="text-xs tabular-nums text-muted-foreground">
+                {bankAccounts.length} {bankAccounts.length === 1 ? "conta" : "contas"}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2 xl:grid-cols-3">
+              {bankAccounts.map((card) => (
+                <div key={card.key} className="min-w-0 space-y-1.5">
+                  {renderCard(card, { active: card.key === active.key, desktopGrid: true })}
+                  <div className="flex flex-wrap items-center gap-1.5 px-1 text-xs text-muted-foreground">
+                    <span className="tabular-nums">
+                      {card.asOf ? `${card.asOfLabel} ${formatDay(card.asOf)}` : "Sem data"}
+                    </span>
+                    <SourceChip source={card.source} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {creditCards.length ? (
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <CreditCard className="h-4 w-4 text-info-foreground" aria-hidden />
+                <h3 className="text-sm font-semibold text-foreground">Cartões de crédito</h3>
+                <StatusBadge tone="warning">Fatura</StatusBadge>
+                <StatusBadge tone="info">Limite livre</StatusBadge>
+              </div>
+              <span className="text-xs tabular-nums text-muted-foreground">
+                {creditCards.length} {creditCards.length === 1 ? "cartão" : "cartões"}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2 xl:grid-cols-3">
+              {creditCards.map((card) => (
+                <div key={card.key} className="min-w-0 space-y-1.5">
+                  {renderCard(card, { active: card.key === active.key, desktopGrid: true })}
+                  <div className="flex flex-wrap items-center gap-1.5 px-1 text-xs text-muted-foreground">
+                    <span className="tabular-nums">
+                      {card.asOf ? `${card.asOfLabel} ${formatDay(card.asOf)}` : "Sem data"}
+                    </span>
+                    <SourceChip source={card.source} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      {/* Mobile e tablet (< lg): carrossel com snap suave e indicador 1/N */}
+      <div className="space-y-2 lg:hidden">
+        <CardCarousel
+          cards={cards}
+          activeKey={active.key}
+          onSelect={select}
+          renderCard={renderCard}
+        />
+        <div
+          className="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-muted-foreground"
+          aria-live="polite"
+        >
+          <span className="font-medium text-foreground">{active.name}</span>
+          <span aria-hidden>·</span>
+          <span className="tabular-nums">
+            {active.asOf ? `${active.asOfLabel} ${formatDay(active.asOf)}` : "Sem data do último saldo"}
           </span>
-        ) : null}
-        {cards.length > STACK_MAX_VISIBLE ? (
-          <StackNav
-            className="ml-auto hidden sm:flex"
-            total={cards.length}
-            activeIndex={activeIndex}
-            onStep={stepActive}
-          />
-        ) : null}
+          <SourceChip source={active.source} />
+          {cards.length > 1 ? (
+            <span className="ml-auto font-mono text-xs tabular-nums text-foreground/80">
+              <span className="sr-only">Cartão </span>
+              {activeIndex + 1}/{cards.length}
+            </span>
+          ) : null}
+        </div>
       </div>
     </div>
   );

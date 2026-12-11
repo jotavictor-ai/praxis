@@ -22,7 +22,7 @@ function round2(n) {
   return Math.round(n * 100) / 100;
 }
 
-/** Chip selecionável — mesma pílula das abas de Finanças, tamanho de toque. */
+/** Chip selecionável: mesma pílula das abas de Finanças, tamanho de toque. */
 export function ChoiceChip({ selected, onClick, children, icon: Icon, className }) {
   return (
     <button
@@ -179,7 +179,7 @@ export default function SpendSheet({ open, onOpenChange, accounts = [], today })
               />
             </div>
             {error ? (
-              <span id="spend-amount-error" className="block text-sm text-amber-200">
+              <span id="spend-amount-error" className="block text-sm text-warning-foreground">
                 {error}
               </span>
             ) : null}
