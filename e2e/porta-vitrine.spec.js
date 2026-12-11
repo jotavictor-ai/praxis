@@ -251,3 +251,80 @@ test.describe('Frente B · Vitrine · Páginas públicas e /entrar (B2)', () => 
     await assertNoHorizontalOverflow(page, '/entrar 360');
   });
 });
+
+test.describe('Frente B · Vitrine · Head, SEO e busca (B3)', () => {
+  test('head, Open Graph, Twitter, canonical, JSON-LD, noscript, robots.txt e sitemap.xml sem violacao CSP', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__cspViolations = [];
+      document.addEventListener('securitypolicyviolation', (event) => {
+        window.__cspViolations.push(`${event.effectiveDirective}: ${event.blockedURI}`);
+      });
+    });
+    await stubPorta(page);
+    await page.goto('/');
+
+    const title = 'Praxis · Seu dia organizado, pela praxIA ou por você';
+    const description =
+      'Tarefas, hábitos, foco e dinheiro num app só. Fale o que está na cabeça e a praxIA monta o seu dia. Teste sem cadastro.';
+
+    await expect(page).toHaveTitle(title);
+    expect(description.length).toBeLessThanOrEqual(155);
+
+    const meta = await page.evaluate(() => {
+      const getMeta = (sel) => document.querySelector(sel)?.getAttribute('content') || '';
+      const ldScript = document.querySelector('script[type="application/ld+json"]');
+      const noscript = document.querySelector('noscript');
+      return {
+        description: getMeta('meta[name="description"]'),
+        canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href') || '',
+        ogTitle: getMeta('meta[property="og:title"]'),
+        ogDescription: getMeta('meta[property="og:description"]'),
+        ogImage: getMeta('meta[property="og:image"]'),
+        ogUrl: getMeta('meta[property="og:url"]'),
+        ogType: getMeta('meta[property="og:type"]'),
+        ogLocale: getMeta('meta[property="og:locale"]'),
+        twitterCard: getMeta('meta[name="twitter:card"]'),
+        jsonLdRaw: ldScript?.textContent || '',
+        noscriptHtml: noscript?.innerHTML || '',
+        cspViolations: window.__cspViolations || [],
+      };
+    });
+
+    expect(meta.description).toBe(description);
+    expect(meta.canonical).toBe('https://dopraxis.vercel.app/');
+    expect(meta.ogTitle).toBe(title);
+    expect(meta.ogDescription).toBe(description);
+    expect(meta.ogImage).toBe('https://dopraxis.vercel.app/landing/og.png');
+    expect(meta.ogUrl).toBe('https://dopraxis.vercel.app/');
+    expect(meta.ogType).toBe('website');
+    expect(meta.ogLocale).toBe('pt_BR');
+    expect(meta.twitterCard).toBe('summary_large_image');
+
+    const ld = JSON.parse(meta.jsonLdRaw);
+    expect(ld['@type']).toBe('SoftwareApplication');
+    expect(ld.name).toBe('Praxis');
+    expect(ld.applicationCategory).toBe('ProductivityApplication');
+    expect(ld.operatingSystem).toBe('Web');
+    expect(ld.inLanguage).toBe('pt-BR');
+    expect(ld.description).toBe(description);
+    expect(ld.offers).toBeUndefined();
+    expect(ld.aggregateRating).toBeUndefined();
+
+    expect(meta.noscriptHtml).toContain('Seu dia organizado.');
+    expect(meta.noscriptHtml).toContain('Fale o que está na cabeça e a praxIA monta o seu dia');
+    expect(meta.cspViolations).toEqual([]);
+
+    const robotsRes = await page.request.get('/robots.txt');
+    expect(robotsRes.status()).toBe(200);
+    const robotsTxt = await robotsRes.text();
+    expect(robotsTxt).toContain('User-agent: *');
+    expect(robotsTxt).toContain('Allow: /');
+    expect(robotsTxt).toContain('Sitemap: https://dopraxis.vercel.app/sitemap.xml');
+
+    const sitemapRes = await page.request.get('/sitemap.xml');
+    expect(sitemapRes.status()).toBe(200);
+    const sitemapXml = await sitemapRes.text();
+    expect(sitemapXml).toContain('<loc>https://dopraxis.vercel.app/</loc>');
+    expect(sitemapXml).toContain('<loc>https://dopraxis.vercel.app/pedir-acesso</loc>');
+  });
+});
