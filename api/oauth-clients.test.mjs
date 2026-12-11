@@ -1,0 +1,435 @@
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import test from 'node:test';
+import Database from 'better-sqlite3';
+import express from 'express';
+import { ensureOAuthTables } from './lib/oauth/schema.js';
+import { hashToken } from './lib/oauth/tokens.js';
+import {
+  createSafeLookup,
+  fetchCimdDocument,
+  isBlockedIp,
+  isCimdClientId,
+  validateCimdDocument,
+} from './lib/oauth/cimd.js';
+import {
+  formatClientForScreen,
+  resolveClient,
+  sanitizeClientDisplayName,
+} from './lib/oauth/store.js';
+import { createOAuthLimiters } from './lib/oauth/limits.js';
+import { createOAuthRouter } from './routes/oauth.js';
+
+function withEnv(t, entries) {
+  const prev = {};
+  for (const [key, value] of Object.entries(entries)) {
+    prev[key] = process.env[key];
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+  t.after(() => {
+    for (const [key, value] of Object.entries(prev)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+}
+
+function setupDb(t) {
+  const db = new Database(':memory:');
+  t.after(() => db.close());
+  ensureOAuthTables(db);
+  return db;
+}
+
+async function startOAuthApp(t, { controlDb, now, fetchCimd } = {}) {
+  const app = express();
+  app.use(express.json());
+  app.use('/api/oauth', createOAuthRouter({ controlDb, now, fetchCimd }));
+  const server = http.createServer(app);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const { port } = server.address();
+  return `http://127.0.0.1:${port}`;
+}
+
+test('A3 CIMD: trava de IP com lookup real recusa 127.0.0.1, 10.0.0.1, 169.254.169.254, ::1 e ::ffff:127.0.0.1', async () => {
+  // Conferência direta das faixas privadas/reservadas/mapeadas e de IPs públicos válidos
+  for (const blocked of [
+    '127.0.0.1',
+    '10.0.0.1',
+    '172.16.0.1',
+    '192.168.1.10',
+    '169.254.169.254',
+    '100.64.0.1',
+    '0.0.0.0',
+    '224.0.0.1',
+    '240.0.0.1',
+    '::1',
+    '::',
+    'fc00::1',
+    'fd00::1',
+    'fe80::1',
+    'ff02::1',
+    '::ffff:127.0.0.1',
+    '::ffff:7f00:1',
+    '::ffff:10.0.0.1',
+    '::ffff:169.254.169.254',
+    '2001:db8::1',
+  ]) {
+    assert.equal(isBlockedIp(blocked), true, `deveria bloquear ${blocked}`);
+  }
+
+  for (const allowed of ['93.184.216.34', '1.1.1.1', '2606:2800:220:1:248:1893:25c8:1946']) {
+    assert.equal(isBlockedIp(allowed), false, `deveria liberar IP público ${allowed}`);
+  }
+
+  // Lookup real do SO (node:dns lookup padrão) envolvido por createSafeLookup
+  const safeLookup = createSafeLookup();
+  for (const host of ['127.0.0.1', '10.0.0.1', '169.254.169.254', '::1', '::ffff:127.0.0.1']) {
+    await assert.rejects(
+      () => new Promise((resolve, reject) => {
+        safeLookup(host, { all: true }, (err, res) => (err ? reject(err) : resolve(res)));
+      }),
+      (err) => err && err.code === 'CIMD_BLOCKED_IP',
+      `safeLookup real deveria bloquear ${host}`,
+    );
+    await assert.rejects(
+      () => new Promise((resolve, reject) => {
+        safeLookup(host, {}, (err, addr, fam) => (err ? reject(err) : resolve({ addr, fam })));
+      }),
+      (err) => err && err.code === 'CIMD_BLOCKED_IP',
+      `safeLookup real (all=false) deveria bloquear ${host}`,
+    );
+  }
+
+  // Conexão real via fetchCimdDocument com hostname localhost usa safeLookup real e bloqueia antes de conectar
+  await assert.rejects(
+    () => fetchCimdDocument('https://localhost/client.json'),
+    (err) => err && err.code === 'CIMD_BLOCKED_IP',
+  );
+  await assert.rejects(
+    () => fetchCimdDocument('https://127.0.0.1/client.json'),
+    (err) => err && err.code === 'CIMD_BLOCKED_IP',
+  );
+  await assert.rejects(
+    () => fetchCimdDocument('https://[::ffff:127.0.0.1]/client.json'),
+    (err) => err && err.code === 'CIMD_BLOCKED_IP',
+  );
+});
+
+test('A3 CIMD: exige https na porta 443, não segue redirecionamento, limita 64 KB e timeout de 3 s', async (t) => {
+  assert.equal(isCimdClientId('https://chatgpt.com/.well-known/oauth-client.json'), true);
+  assert.equal(isCimdClientId('pxc_abc123'), false);
+
+  // Porta diferente de 443 e esquema não-https recusados
+  await assert.rejects(
+    () => fetchCimdDocument('https://chatgpt.com:8443/client.json'),
+    (err) => err && err.code === 'CIMD_INVALID_URL',
+  );
+  await assert.rejects(
+    () => fetchCimdDocument('http://chatgpt.com/client.json'),
+    (err) => err && err.code === 'CIMD_INVALID_URL',
+  );
+  await assert.rejects(
+    () => fetchCimdDocument('https://chatgpt.com/client.json#frag'),
+    (err) => err && err.code === 'CIMD_INVALID_URL',
+  );
+
+  // Servidor HTTP local real para testar 302 (sem seguir), >64 KB e timeout
+  let redirectTargetHits = 0;
+  const localServer = http.createServer((req, res) => {
+    if (req.url === '/redirect.json') {
+      res.writeHead(302, { Location: 'https://ia.exemplo/destino.json' });
+      res.end();
+      return;
+    }
+    if (req.url === '/destino.json') {
+      redirectTargetHits += 1;
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        client_id: 'https://ia.exemplo/redirect.json',
+        client_name: 'Redirecionada',
+        redirect_uris: ['https://ia.exemplo/cb'],
+      }));
+      return;
+    }
+    if (req.url === '/grande.json') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        client_id: 'https://ia.exemplo/grande.json',
+        client_name: 'Grande',
+        redirect_uris: ['https://ia.exemplo/cb'],
+        padding: 'x'.repeat(70 * 1024),
+      }));
+      return;
+    }
+    if (req.url === '/lento.json') {
+      // Nunca responde dentro do timeout de teste
+      return;
+    }
+    if (req.url === '/ok.json') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        client_id: 'https://ia.exemplo/ok.json',
+        client_name: 'IA Exemplo',
+        redirect_uris: ['https://ia.exemplo/cb'],
+      }));
+      return;
+    }
+    res.writeHead(404).end();
+  });
+
+  await new Promise((resolve) => localServer.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => localServer.close(resolve)));
+  const { port } = localServer.address();
+
+  const localTransport = (url, opts, cb) => http.request(
+    {
+      host: '127.0.0.1',
+      port,
+      path: `${url.pathname}${url.search}`,
+      method: opts.method,
+      headers: opts.headers,
+      timeout: opts.timeout,
+      signal: opts.signal,
+    },
+    cb,
+  );
+
+  // Não segue redirecionamento
+  await assert.rejects(
+    () => fetchCimdDocument('https://ia.exemplo/redirect.json', { requestImpl: localTransport }),
+    (err) => err && err.code === 'CIMD_REDIRECT_FORBIDDEN',
+  );
+  assert.equal(redirectTargetHits, 0, 'nunca pode seguir o destino do redirecionamento');
+
+  // Tamanho > 64 KB
+  await assert.rejects(
+    () => fetchCimdDocument('https://ia.exemplo/grande.json', { requestImpl: localTransport }),
+    (err) => err && err.code === 'CIMD_TOO_LARGE',
+  );
+
+  // Timeout (testado com 150 ms injetado; padrão é 3000 ms)
+  await assert.rejects(
+    () => fetchCimdDocument('https://ia.exemplo/lento.json', { requestImpl: localTransport, timeoutMs: 150 }),
+    (err) => err && err.code === 'CIMD_TIMEOUT',
+  );
+
+  // Sucesso com documento válido
+  const doc = await fetchCimdDocument('https://ia.exemplo/ok.json', { requestImpl: localTransport });
+  assert.equal(doc.client_id, 'https://ia.exemplo/ok.json');
+  assert.equal(doc.client_name, 'IA Exemplo');
+});
+
+test('A3 CIMD: valida client_id igual à URL, redirect_uris obrigatório e cacheia por 24 h em praxis_oauth_clients', async (t) => {
+  const db = setupDb(t);
+  let nowMs = Date.parse('2026-12-11T18:00:00.000Z');
+  const clientId = 'https://chatgpt.com/.well-known/oauth-client.json';
+
+  // client_id divergente falha
+  assert.throws(
+    () => validateCimdDocument(clientId, {
+      client_id: 'https://outro.exemplo/client.json',
+      client_name: 'Falso',
+      redirect_uris: ['https://chatgpt.com/cb'],
+    }),
+    (err) => err && err.code === 'CIMD_INVALID_DOCUMENT',
+  );
+
+  // redirect_uris vazio ou com esquema proibido falha
+  assert.throws(
+    () => validateCimdDocument(clientId, { client_id: clientId, redirect_uris: [] }),
+    (err) => err && err.code === 'CIMD_INVALID_DOCUMENT',
+  );
+  assert.throws(
+    () => validateCimdDocument(clientId, { client_id: clientId, redirect_uris: ['javascript:alert(1)'] }),
+    (err) => err && err.code === 'CIMD_INVALID_DOCUMENT',
+  );
+
+  let fetchCalls = 0;
+  const fetchCimd = async (url) => {
+    fetchCalls += 1;
+    return {
+      client_id: url,
+      client_name: `ChatGPT\u0007 v${fetchCalls} ${'A'.repeat(80)}`,
+      redirect_uris: ['https://chatgpt.com/connector_platform_oauth_redirect'],
+    };
+  };
+
+  // Primeira busca popula o cache
+  const c1 = await resolveClient(db, clientId, { now: () => nowMs, fetchCimd });
+  assert.equal(fetchCalls, 1);
+  assert.equal(c1.kind, 'cimd');
+  assert.equal(c1.client_id, clientId);
+  const screen1 = formatClientForScreen(c1);
+  assert.equal(screen1.client_id_host, 'chatgpt.com');
+  assert.equal(screen1.name.length, 60);
+  assert.equal(/[\u0000-\u001F\u007F-\u009F]/.test(screen1.name), false);
+
+  // 23h59 depois: usa cache sem buscar de novo
+  nowMs += (24 * 60 * 60 - 60) * 1000;
+  const c2 = await resolveClient(db, clientId, { now: () => nowMs, fetchCimd });
+  assert.equal(fetchCalls, 1);
+  assert.equal(c2.name, c1.name);
+
+  // 24h01 depois: refaz a busca e atualiza fetched_at
+  nowMs += 120 * 1000;
+  const c3 = await resolveClient(db, clientId, { now: () => nowMs, fetchCimd });
+  assert.equal(fetchCalls, 2);
+  assert.match(c3.name, /^ChatGPT v2/);
+});
+
+test('A3 DCR (POST /api/oauth/register): registra public/confidential, guarda só hash do segredo, valida campos e aplica limites', async (t) => {
+  withEnv(t, { PRAXIS_MCP: '1' });
+  const db = setupDb(t);
+  let nowMs = Date.parse('2026-12-11T18:00:00.000Z');
+  const base = await startOAuthApp(t, { controlDb: db, now: () => nowMs });
+
+  // 1. Cliente público (none): sem segredo
+  const resPublic = await fetch(`${base}/api/oauth/register`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '203.0.113.10' },
+    body: JSON.stringify({
+      client_name: 'Minha\u0000 IA\n ' + 'B'.repeat(70),
+      redirect_uris: ['https://app.exemplo.com/oauth/cb', 'http://127.0.0.1/cb'],
+      token_endpoint_auth_method: 'none',
+    }),
+  });
+  assert.equal(resPublic.status, 201);
+  assert.equal(resPublic.headers.get('cache-control'), 'no-store');
+  const pubBody = await resPublic.json();
+  assert.match(pubBody.client_id, /^pxc_[A-Za-z0-9_-]+$/);
+  assert.equal(pubBody.client_secret, undefined);
+  assert.equal(pubBody.token_endpoint_auth_method, 'none');
+
+  const pubClient = await resolveClient(db, pubBody.client_id, { now: () => nowMs });
+  const pubScreen = formatClientForScreen(pubClient);
+  assert.equal(pubScreen.name.length, 60);
+  assert.equal(/[\u0000-\u001F\u007F-\u009F]/.test(pubScreen.name), false);
+  assert.equal(pubScreen.client_id_host, 'app.exemplo.com');
+
+  // 2. Cliente confidencial (client_secret_post): devolve segredo uma vez, guarda só hash
+  const resPost = await fetch(`${base}/api/oauth/register`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '203.0.113.10' },
+    body: JSON.stringify({
+      client_name: 'Cliente Post',
+      redirect_uris: ['cursor://oauth/callback'],
+      token_endpoint_auth_method: 'client_secret_post',
+    }),
+  });
+  assert.equal(resPost.status, 201);
+  const postBody = await resPost.json();
+  assert.ok(typeof postBody.client_secret === 'string' && postBody.client_secret.length >= 32);
+  assert.equal(postBody.client_secret_expires_at, 0);
+
+  const rowPost = db.prepare('SELECT * FROM praxis_oauth_clients WHERE client_id = ?').get(postBody.client_id);
+  assert.equal(rowPost.client_secret_hash, hashToken(postBody.client_secret));
+  for (const [col, val] of Object.entries(rowPost)) {
+    if (val == null) continue;
+    assert.equal(String(val).includes(postBody.client_secret), false, `segredo cru vazou em ${col}`);
+  }
+
+  // Sem retorno https -> client_id_host nulo
+  const postScreen = formatClientForScreen(await resolveClient(db, postBody.client_id, { now: () => nowMs }));
+  assert.equal(postScreen.client_id_host, null);
+
+  // 3. Cliente confidencial (client_secret_basic)
+  const resBasic = await fetch(`${base}/api/oauth/register`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '203.0.113.10' },
+    body: JSON.stringify({
+      client_name: 'Cliente Basic',
+      redirect_uris: ['https://basic.exemplo/cb'],
+      token_endpoint_auth_method: 'client_secret_basic',
+    }),
+  });
+  assert.equal(resBasic.status, 201);
+  const basicBody = await resBasic.json();
+  assert.ok(typeof basicBody.client_secret === 'string' && basicBody.client_secret.length >= 32);
+
+  // 4. Validações: redirect_uri inválido, auth method inválido, client_name > 100
+  const badRedirect = await fetch(`${base}/api/oauth/register`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '203.0.113.11' },
+    body: JSON.stringify({ client_name: 'Ruim', redirect_uris: ['http://evil.com/cb'] }),
+  });
+  assert.equal(badRedirect.status, 400);
+  assert.equal((await badRedirect.json()).error, 'invalid_redirect_uri');
+
+  const badMethod = await fetch(`${base}/api/oauth/register`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '203.0.113.11' },
+    body: JSON.stringify({
+      client_name: 'Ruim',
+      redirect_uris: ['https://ok.exemplo/cb'],
+      token_endpoint_auth_method: 'private_key_jwt',
+    }),
+  });
+  assert.equal(badMethod.status, 400);
+  assert.equal((await badMethod.json()).error, 'invalid_client_metadata');
+
+  const longName = await fetch(`${base}/api/oauth/register`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '203.0.113.11' },
+    body: JSON.stringify({
+      client_name: 'X'.repeat(101),
+      redirect_uris: ['https://ok.exemplo/cb'],
+    }),
+  });
+  assert.equal(longName.status, 400);
+  assert.equal((await longName.json()).error, 'invalid_client_metadata');
+
+  // 5. Limite por visitante: 10 por hora -> 11ª dá 429 com Retry-After
+  for (let i = 0; i < 10; i += 1) {
+    const r = await fetch(`${base}/api/oauth/register`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '198.51.100.77' },
+      body: JSON.stringify({ client_name: `Bot ${i}`, redirect_uris: ['https://bot.exemplo/cb'] }),
+    });
+    assert.equal(r.status, 201, `requisição ${i + 1} deveria passar`);
+  }
+  const rateLimited = await fetch(`${base}/api/oauth/register`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '198.51.100.77' },
+    body: JSON.stringify({ client_name: 'Bot 11', redirect_uris: ['https://bot.exemplo/cb'] }),
+  });
+  assert.equal(rateLimited.status, 429);
+  assert.equal(rateLimited.headers.get('cache-control'), 'no-store');
+  const retryAfter = Number(rateLimited.headers.get('retry-after'));
+  assert.ok(Number.isFinite(retryAfter) && retryAfter >= 1);
+
+  // Depois de 1 hora, o mesmo visitante volta a registrar
+  nowMs += 60 * 60 * 1000 + 1000;
+  const afterWindow = await fetch(`${base}/api/oauth/register`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '198.51.100.77' },
+    body: JSON.stringify({ client_name: 'Bot depois', redirect_uris: ['https://bot.exemplo/cb'] }),
+  });
+  assert.equal(afterWindow.status, 201);
+
+  assert.equal(sanitizeClientDisplayName('\u0000\u001F\t  ', 'fallback.com'), 'fallback.com');
+});
+
+test('A3 limites: register trava em 200 por dia no total mesmo com visitantes distintos', () => {
+  let nowMs = Date.parse('2026-12-11T18:00:00.000Z');
+  const limiters = createOAuthLimiters({ now: () => nowMs });
+
+  for (let i = 0; i < 200; i += 1) {
+    const ip = `203.0.113.${Math.floor(i / 5) + 1}`;
+    const res = limiters.consumeRegister({ headers: { 'x-vercel-forwarded-for': ip } });
+    assert.equal(res.allowed, true, `registro global ${i + 1} deveria passar`);
+  }
+
+  const blocked = limiters.consumeRegister({ headers: { 'x-vercel-forwarded-for': '198.51.100.250' } });
+  assert.equal(blocked.allowed, false);
+  assert.equal(blocked.scope, 'global');
+  assert.ok(blocked.retryAfterSeconds >= 1);
+
+  // Após 24 h, o teto global libera
+  nowMs += 24 * 60 * 60 * 1000 + 1000;
+  const released = limiters.consumeRegister({ headers: { 'x-vercel-forwarded-for': '198.51.100.250' } });
+  assert.equal(released.allowed, true);
+});
+
