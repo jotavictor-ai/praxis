@@ -195,12 +195,12 @@ test('duas contas: cada uma só vê e só mexe no que é seu', async (t) => {
     assert.equal((fs.statSync(fileB).mode & 0o077), 0, 'o arquivo da conta não é legível por outros usuários do sistema');
     const other = new Database(fileB, { readonly: true });
     t.after(() => { control.close(); other.close(); });
-    const shape = (db) => db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('praxis_users','praxis_sessions') ORDER BY name")
+    const shape = (db) => db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('praxis_users','praxis_sessions','praxis_invites','praxis_access_requests') ORDER BY name")
       .pluck().all().map((name) => `${name}(${db.prepare(`PRAGMA table_info("${name}")`).all().map((c) => c.name).sort().join(',')})`);
     assert.deepEqual(shape(other), shape(control));
     assert.deepEqual(other.prepare('SELECT title FROM tasks').pluck().all(), ['Compromisso da Bia']);
     assert.equal(control.prepare("SELECT count(*) FROM tasks WHERE title = 'Compromisso da Bia'").pluck().get(), 0);
-    assert.equal(other.prepare("SELECT count(*) FROM sqlite_master WHERE name IN ('praxis_users','praxis_sessions')").pluck().get(), 0);
+    assert.equal(other.prepare("SELECT count(*) FROM sqlite_master WHERE name IN ('praxis_users','praxis_sessions','praxis_invites','praxis_access_requests')").pluck().get(), 0);
     assert.equal(other.prepare('SELECT count(*) FROM finance_debts').pluck().get(), 0);
   });
 

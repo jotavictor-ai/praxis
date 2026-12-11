@@ -18,7 +18,7 @@ Ao mudar o esquema, atualize o manifesto e a ficha da tabela. Rode `node scripts
 
 <!-- docs-gen:inicio tabelas -->
 
-O manifesto contém 83 tabelas e 878 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
+O manifesto contém 85 tabelas e 900 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
 
 ### Rotina
 
@@ -271,16 +271,20 @@ O manifesto contém 83 tabelas e 878 colunas. O registro de storage também ofer
 
 | Tabela | Para que serve | Quem grava | Campos principais | Acesso no código |
 | --- | --- | --- | --- | --- |
+| `praxis_access_requests` | Fila pública de pedidos de acesso com deduplicação por contato normalizado e vínculo ao convite gerado. | [Recepção pública de pedidos de acesso, gestão do titular e limpeza periódica.](../api/lib/accessRequests.js) | `id`, `name`, `contact`, `contact_key`, `interests`, `created_at`, `status`, `invite_id` | Controle SQLite |
+| `praxis_invites` | Convites de uso único emitidos pelo titular, armazenados apenas pelo hash SHA-256 do token. | [Gestão de convites do titular e aceite atômico de convite.](../api/lib/invites.js) | `id`, `token_hash`, `name_hint`, `expires_at`, `used_at`, `used_by`, `revoked_at`, `request_id` | Controle SQLite |
 | `praxis_sessions` | Associação das sessões do navegador a uma conta e a uma validade. | [Autenticação ao abrir ou revogar a sessão.](../api/praxisAuth.js) | `id`, `user_id`, `expires_at`, `created_date` | Controle SQLite |
-| `praxis_users` | Identidade, nome de entrada, vínculo com o titular legado e marca de conta de demonstração. | [Inicialização do titular, criação administrativa de contas e semente da demo.](../api/praxisAuth.js) | `id`, `username`, `display_name`, `legacy_owner`, `is_demo` | Controle SQLite |
+| `praxis_users` | Identidade, nome de entrada, vínculo com o titular legado, marca de demonstração, validade de visitante e estado de onboarding. | [Inicialização do titular, criação de contas por convite, demonstração por visitante, onboarding e semente da demo.](../api/praxisAuth.js) | `id`, `username`, `display_name`, `legacy_owner`, `is_demo`, `onboarding_status`, `demo_expires_at` | Controle SQLite |
 
 <details>
 <summary>Todas as colunas e tipos SQLite deste grupo</summary>
 
 | Tabela | Colunas e tipos |
 | --- | --- |
+| `praxis_access_requests` | `id TEXT`, `name TEXT`, `contact TEXT`, `contact_key TEXT`, `interests TEXT`, `created_at TEXT`, `status TEXT`, `invite_id TEXT` |
+| `praxis_invites` | `id TEXT`, `token_hash TEXT`, `name_hint TEXT`, `created_by TEXT`, `created_at TEXT`, `expires_at TEXT`, `used_at TEXT`, `used_by TEXT`, `revoked_at TEXT`, `request_id TEXT` |
 | `praxis_sessions` | `id TEXT`, `user_id TEXT`, `token TEXT`, `expires_at TEXT`, `created_date TEXT` |
-| `praxis_users` | `id TEXT`, `username TEXT`, `password_hash TEXT`, `display_name TEXT`, `created_date TEXT`, `legacy_owner INTEGER`, `is_demo INTEGER` |
+| `praxis_users` | `id TEXT`, `username TEXT`, `password_hash TEXT`, `display_name TEXT`, `created_date TEXT`, `legacy_owner INTEGER`, `is_demo INTEGER`, `onboarding_status TEXT`, `onboarding_completed_at TEXT`, `first_steps_dismissed_at TEXT`, `demo_expires_at TEXT` |
 
 </details>
 
