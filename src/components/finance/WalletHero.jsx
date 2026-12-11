@@ -121,7 +121,7 @@ export function WalletHero({ overview, hide, onOrganize }) {
                 <SourceFreshnessBadge source="Simulado · Demo" updatedLabel={bankStamp || undefined} simulated />
               ) : bankStamp ? (
                 <SourceFreshnessBadge
-                  source="Pluggy · Argos"
+                  source="Pluggy"
                   updatedLabel={bankStamp}
                   state={bankStale ? "stale" : "fresh"}
                 />

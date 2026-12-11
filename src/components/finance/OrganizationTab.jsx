@@ -731,7 +731,8 @@ function FinanceGoalDialog({ open, goal, onClose }) {
       target_amount: target,
       current_amount: current,
       due_date: form.due_date || null,
-      status: current >= target ? "done" : "active",
+      // Editar valores não muda a situação escolhida (pausada fica pausada); só atingir o alvo conclui.
+      status: current >= target ? "done" : goal && goal.status !== "done" ? goal.status || "active" : "active",
     });
   }
 
