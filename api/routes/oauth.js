@@ -17,9 +17,11 @@ import {
   buildRedirectUrl,
   createAuthorizationRequest,
   decideAuthorizationRequest,
+  disconnectUserClient,
   exchangeAuthorizationCode,
   exchangeRefreshToken,
   getClientById,
+  listUserConnections,
   loadUserById,
   OAuthStoreError,
   openAuthorizationRequest,
@@ -32,11 +34,6 @@ import { constantTimeEqual, hashToken } from '../lib/oauth/tokens.js';
 const SUPPORTED_SCOPE_SET = new Set(SCOPES_SUPPORTED);
 const MAX_STATE_LENGTH = 512;
 const FORM_URLENCODED = express.urlencoded({ extended: false, limit: '16kb' });
-
-function notImplemented(_req, res) {
-  res.set('Cache-Control', 'no-store');
-  return res.status(501).json({ error: 'not_implemented' });
-}
 
 function escapeHtml(text) {
   return String(text)
@@ -560,8 +557,26 @@ export function createOAuthRouter({
     return res.status(200).json({ ok: true });
   });
 
-  router.get('/connections', notImplemented);
-  router.delete('/connections/:clientId', notImplemented);
+  router.get('/connections', requireSession, (req, res) => {
+    try {
+      const connections = listUserConnections(controlDb, req.oauthUser.id);
+      return res.json({
+        endpoint: mcpResource(),
+        connections,
+      });
+    } catch (error) {
+      return sendSessionStoreError(res, error, 'Não foi possível carregar suas conexões.');
+    }
+  });
+
+  router.delete('/connections/:clientId', requireSession, (req, res) => {
+    try {
+      disconnectUserClient(controlDb, req.oauthUser.id, req.params.clientId, { now });
+      return res.json({ ok: true });
+    } catch (error) {
+      return sendSessionStoreError(res, error, 'Não foi possível desconectar esta IA.');
+    }
+  });
 
   return router;
 }

@@ -14,7 +14,7 @@ import {
 import { isAccountAllowed, mcpResource, SCOPES_SUPPORTED } from './config.js';
 import { verifyPkceS256 } from './pkce.js';
 import { classifyRedirectUri, firstHttpsRedirectHost } from './redirects.js';
-import { constantTimeEqual, hashToken, issueTokenPair, revokeFamily } from './tokens.js';
+import { constantTimeEqual, hashToken, issueTokenPair, revokeFamily, revokeUserClient } from './tokens.js';
 
 const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F-\u009F]+/g;
 const MAX_DISPLAY_NAME_LENGTH = 60;
@@ -873,5 +873,74 @@ export function revokeTokenByValue(db, token, { expectedClientId = null, now } =
   }
   return revokeFamily(db, row.family_id, { now: resolveNowMs(now) });
 }
+
+export function listUserConnections(db, userId) {
+  const rows = db.prepare(`
+    SELECT
+      g.client_id,
+      g.scope,
+      g.created_at,
+      c.name AS client_name,
+      c.kind AS client_kind,
+      c.redirect_uris AS client_redirect_uris,
+      (
+        SELECT MAX(t.last_used_at)
+        FROM praxis_oauth_tokens t
+        WHERE t.user_id = g.user_id AND t.client_id = g.client_id
+      ) AS last_used_at
+    FROM praxis_oauth_grants g
+    LEFT JOIN praxis_oauth_clients c ON c.client_id = g.client_id
+    WHERE g.user_id = ?
+    ORDER BY g.created_at DESC, g.client_id ASC
+  `).all(userId);
+
+  return rows.map((row) => {
+    let fallback = row.client_id;
+    if (row.client_kind === 'cimd') {
+      try {
+        fallback = new URL(row.client_id).hostname.toLowerCase();
+      } catch {
+        fallback = 'Aplicativo IA';
+      }
+    } else if (row.client_redirect_uris) {
+      try {
+        fallback = firstHttpsRedirectHost(JSON.parse(row.client_redirect_uris)) || 'Aplicativo IA';
+      } catch {
+        fallback = 'Aplicativo IA';
+      }
+    }
+    return {
+      client_id: row.client_id,
+      name: sanitizeClientDisplayName(row.client_name ?? '', fallback),
+      scopes: typeof row.scope === 'string' && row.scope.trim()
+        ? row.scope.trim().split(/\s+/).filter(Boolean)
+        : [],
+      created_at: row.created_at,
+      last_used_at: row.last_used_at ?? null,
+    };
+  });
+}
+
+export function disconnectUserClient(db, userId, clientId, { now } = {}) {
+  const nowMs = resolveNowMs(now);
+  const nowIso = new Date(nowMs).toISOString();
+
+  return db.transaction(() => {
+    db.prepare('DELETE FROM praxis_oauth_grants WHERE user_id = ? AND client_id = ?').run(userId, clientId);
+    const revokedTokens = revokeUserClient(db, userId, clientId, { now: nowMs });
+    db.prepare(`
+      UPDATE praxis_oauth_codes
+      SET used_at = COALESCE(used_at, ?)
+      WHERE user_id = ? AND client_id = ? AND used_at IS NULL
+    `).run(nowIso, userId, clientId);
+    db.prepare(`
+      UPDATE praxis_oauth_requests
+      SET status = 'denied'
+      WHERE user_id = ? AND client_id = ? AND status = 'pending'
+    `).run(userId, clientId);
+    return { ok: true, revoked_tokens: revokedTokens };
+  })();
+}
+
 
 
