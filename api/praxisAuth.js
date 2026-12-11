@@ -232,24 +232,35 @@ function purgeExpiredSessions(db) {
   db.prepare("DELETE FROM praxis_sessions WHERE datetime(expires_at) <= datetime('now')").run();
 }
 
-export function createSession(db, userId, res, { secureCookie }) {
-  purgeExpiredSessions(db);
-  const token = randomBytes(32).toString('hex');
-  const sessionId = randomBytes(16).toString('hex');
-  const expires = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000).toISOString();
-  db.prepare(
-    'INSERT INTO praxis_sessions (id, user_id, token, expires_at) VALUES (?, ?, ?, ?)'
-  ).run(sessionId, userId, token, expires);
-
+export function setSessionCookie(res, token, { secureCookie, maxAgeSeconds = SESSION_DAYS * 24 * 60 * 60 }) {
   const cookieParts = [
     `${SESSION_COOKIE}=${encodeURIComponent(token)}`,
     'Path=/',
     'HttpOnly',
     'SameSite=Lax',
-    `Max-Age=${SESSION_DAYS * 24 * 60 * 60}`,
+    `Max-Age=${Math.max(0, Math.floor(maxAgeSeconds))}`,
   ];
   if (secureCookie) cookieParts.push('Secure');
   res.setHeader('Set-Cookie', cookieParts.join('; '));
+}
+
+export function createSession(db, userId, res, { secureCookie, expiresAt } = {}) {
+  purgeExpiredSessions(db);
+  const token = randomBytes(32).toString('hex');
+  const sessionId = randomBytes(16).toString('hex');
+  const nowMs = Date.now();
+  let expiresMs = nowMs + SESSION_DAYS * 24 * 60 * 60 * 1000;
+  if (expiresAt !== undefined && expiresAt !== null) {
+    const parsed = expiresAt instanceof Date ? expiresAt.getTime() : (typeof expiresAt === 'number' ? expiresAt : Date.parse(expiresAt));
+    if (Number.isFinite(parsed)) expiresMs = parsed;
+  }
+  const expires = new Date(expiresMs).toISOString();
+  db.prepare(
+    'INSERT INTO praxis_sessions (id, user_id, token, expires_at) VALUES (?, ?, ?, ?)',
+  ).run(sessionId, userId, token, expires);
+
+  const maxAgeSeconds = Math.max(0, Math.floor((expiresMs - nowMs) / 1000));
+  setSessionCookie(res, token, { secureCookie, maxAgeSeconds });
   return token;
 }
 
@@ -276,6 +287,7 @@ export const PUBLIC_API_PATHS = new Set([
   '/api/health',
   '/api/auth/login',
   '/api/auth/config',
+  '/api/auth/demo',
   '/api/webhooks/capture-text',
 ]);
 
@@ -366,11 +378,15 @@ export const loginRateLimiter = rateLimit({
   message: { error: 'Too many login attempts. Try again later.' },
 });
 
-export function registerAuthRoutes(app, db, { secureCookie = true } = {}) {
+export function registerAuthRoutes(app, db, { secureCookie = true, onVisitorDemoLogout = null } = {}) {
   app.get('/api/auth/config', (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const webAuthEnabled = isWebAuthEnabled();
     res.json({
-      webAuthEnabled: isWebAuthEnabled(),
+      webAuthEnabled,
       loginAvailable: Boolean(db.prepare('SELECT id FROM praxis_users LIMIT 1').get()),
+      publicDemo: webAuthEnabled && String(process.env.PRAXIS_PUBLIC_DEMO ?? '1').trim() !== '0',
+      accessRequests: String(process.env.PRAXIS_ACCESS_REQUESTS ?? '1').trim() !== '0',
     });
   });
 
@@ -481,9 +497,9 @@ export function registerAuthRoutes(app, db, { secureCookie = true } = {}) {
     if (!user && !typedLoginName(req)) {
       return res.status(503).json({ error: 'Login not configured. Set PRAXIS_APP_PASSWORD on the server.' });
     }
-    // Mesma resposta e mesmo custo para usuário que não existe e para senha errada.
+    // Mesma resposta e mesmo custo para usuário que não existe, senha errada ou demonstração descartável.
     const matches = bcrypt.compareSync(normalized, user ? user.password_hash : UNKNOWN_USER_HASH);
-    if (!user || !matches) {
+    if (!user || !matches || isVisitorDemoUser(user)) {
       res.locals.authFailure = 'senha_incorreta';
       return res.status(401).json({ error: 'Invalid password' });
     }
@@ -500,6 +516,25 @@ export function registerAuthRoutes(app, db, { secureCookie = true } = {}) {
   });
 
   app.post('/api/auth/logout', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (typeof onVisitorDemoLogout === 'function') {
+      const token = sessionToken(req);
+      if (token) {
+        const sessionUser = db.prepare(`
+          SELECT u.id, u.legacy_owner, u.is_demo, u.demo_expires_at
+          FROM praxis_sessions s
+          JOIN praxis_users u ON u.id = s.user_id
+          WHERE s.token = ?
+        `).get(token);
+        if (isVisitorDemoUser(sessionUser)) {
+          try {
+            onVisitorDemoLogout(sessionUser.id);
+          } catch (error) {
+            console.error('[demo] falha ao encerrar demonstração no logout:', sessionUser.id.slice(0, 8), error?.code || error?.name || 'Error');
+          }
+        }
+      }
+    }
     revokeSession(db, req);
     clearSessionCookie(res, { secureCookie });
     res.json({ success: true });

@@ -28,6 +28,14 @@ export function createSqliteConnections({ pathFor, prepare = () => {}, timeoutMs
     }
     return db;
   }
+  function closeOwner(owner) {
+    const id = assertUserId(owner);
+    const db = open.get(id);
+    if (!db) return false;
+    try { db.close(); } catch { /* já fechada */ }
+    open.delete(id);
+    return true;
+  }
   function closeAll() {
     closed = true;
     let count = 0;
@@ -38,5 +46,5 @@ export function createSqliteConnections({ pathFor, prepare = () => {}, timeoutMs
     open.clear();
     return count;
   }
-  return { get, closeAll, openOwners: () => [...open.keys()], isClosed: () => closed };
+  return { get, closeOwner, closeAll, openOwners: () => [...open.keys()], isClosed: () => closed };
 }
