@@ -52,13 +52,15 @@ export default function ContentBoard({ cards, profile, stage, chooseStage, clear
     {!cards.length && empty}
     <PillTabs className="md:hidden" label="Etapas do conteúdo" items={tabs} value={active.id} onChange={chooseStage} tabId={tabId} panelId="pecas-da-etapa"/>
     <div className="hidden max-w-full overflow-x-auto pb-1 md:block">
-      <div className={stage ? 'max-w-sm' : 'grid grid-cols-[repeat(7,minmax(9rem,1fr))] items-start gap-2'}>
+      <div className={stage ? 'space-y-3' : 'grid grid-cols-[repeat(7,minmax(9rem,1fr))] items-start gap-2'}>
         {visible.map(group => <section key={group.id} aria-label={group.label} className="min-w-0 space-y-3">
           <div className="flex min-h-11 items-center gap-2 border-b border-border px-1" style={{ borderBottomColor: stageColor(group.id) }}>
             <Dot stage={group.id}/><h3 className="text-sm font-semibold">{group.label}</h3>
             <span className="ml-auto text-xs tabular-nums text-muted-foreground">{group.cards.length}</span>
           </div>
-          {group.cards.map(card => <PieceCard key={card.id} card={card} open={open}/>)}
+          <div className={stage ? 'grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3' : 'space-y-3'}>
+            {group.cards.map(card => <PieceCard key={card.id} card={card} open={open}/>)}
+          </div>
         </section>)}
       </div>
       {cards.length > 0 && stage && !active.cards.length && <div className="mt-4">{empty}</div>}

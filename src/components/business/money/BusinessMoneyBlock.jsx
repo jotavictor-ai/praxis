@@ -43,7 +43,7 @@ export default function BusinessMoneyBlock({ hidden, onGoTab, noReading }) {
       <div data-testid="visao-dinheiro-numeros" className="space-y-4">
         <div className="rounded-xl bg-background/30 p-3" data-testid="dinheiro-numero-resultado" data-reading={result.cents === null ? 'none' : 'value'}>
           <p className="praxis-stat-label">{result.label}</p>
-          <p className={cn('praxis-stat-value mt-1 text-3xl', !hidden && result.cents < 0 && 'text-red-300', !hidden && result.cents > 0 && 'text-emerald-300')}>
+          <p className={cn('praxis-stat-value mt-1 text-3xl', !hidden && result.cents < 0 && 'text-destructive', !hidden && result.cents > 0 && 'text-success-foreground')}>
             {result.cents === null ? <NoData className="text-lg" /> : <Money cents={result.cents} hidden={hidden} />}
           </p>
           {result.cents === null && <p className="mt-1 text-xs text-muted-foreground">{result.note}</p>}

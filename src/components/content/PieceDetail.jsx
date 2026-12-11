@@ -55,7 +55,11 @@ export default function PieceDetail({ id, close }) {
     description={form ? form.card.title : card ? '@' + card.profile + ' · ' + FORMATS[card.format] : 'Detalhes e histórico da peça.'}>
     <SectionRead read={buildSectionRead([query])} what="a ficha da peça">
       {card && (form?.action === 'edit' ? <>
-        {form.card.approved && <p className="mb-4 text-sm text-muted-foreground">Alterar esta ficha pede uma nova aprovação.</p>}
+        {form.card.approved && (
+          <p className="mb-4 rounded-xl border border-warning/35 bg-warning/[0.08] px-3.5 py-2.5 text-sm text-warning-foreground">
+            Alterar esta ficha invalida a aprovação atual (rev. {form.card.revision}) e pede uma nova aprovação.
+          </p>
+        )}
         <PieceForm card={form.card} save={save} busy={write.isPending} cancel={cancel} error={error}/>
       </> : form ? <ActionForm action={form.action} card={form.card} save={save} busy={write.isPending} cancel={cancel} error={error}/>
       : <PieceInfo card={card}>

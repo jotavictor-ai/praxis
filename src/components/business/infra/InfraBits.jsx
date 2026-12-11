@@ -36,12 +36,12 @@ export function useNow(intervalMs = 60_000) {
  * sem leitura em cinza e com marca vazada (anel): sem leitura nunca parece verde, nem pela forma.
  */
 export const STATE_TONES = Object.freeze({
-  ok: { text: 'text-domain-wellness', dot: 'bg-domain-wellness', box: 'border-domain-wellness/20 bg-domain-wellness/[0.04]' },
-  atencao: { text: 'text-domain-gold', dot: 'bg-domain-gold', box: 'border-domain-gold/25 bg-domain-gold/[0.045]' },
-  falha: { text: 'text-red-300', dot: 'bg-red-400', box: 'border-red-400/25 bg-red-400/[0.045]' },
+  ok: { text: 'text-success-foreground', dot: 'bg-success', box: 'border-success/30 bg-success/[0.06]' },
+  atencao: { text: 'text-warning-foreground', dot: 'bg-warning', box: 'border-warning/30 bg-warning/[0.06]' },
+  falha: { text: 'text-destructive', dot: 'bg-destructive', box: 'border-destructive/30 bg-destructive/[0.06]' },
   sem_leitura: {
-    text: 'text-stone-400',
-    dot: 'bg-transparent ring-[1.5px] ring-inset ring-stone-400',
+    text: 'text-muted-foreground',
+    dot: 'bg-transparent ring-[1.5px] ring-inset ring-muted-foreground',
     box: 'border-white/10 bg-white/[0.02]',
   },
 });

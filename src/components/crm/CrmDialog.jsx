@@ -75,7 +75,7 @@ export default function CrmDialog({dialog,onClose,onCreated}) {
           <Field title="Papel na conta" name="role" defaultValue={c?.role}/><Check title="Contato principal" name="is_primary" value={c?.is_primary}/>
           <Check title="Contato bloqueado" name="blocked" value={c?.blocked}/></>}
         {type === 'vinculo' && <LinkField account={a}/>}
-        {error && <p role="alert" className="text-sm text-amber-200">{error}</p>}
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
           <SmallButton disabled={mutation.isPending} onClick={onClose}>Cancelar</SmallButton>
           <Button type="submit" disabled={mutation.isPending} className="min-h-11 rounded-full">{labels[type]}</Button></div>
