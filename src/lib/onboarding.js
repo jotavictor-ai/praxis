@@ -246,6 +246,64 @@ export function buildOnboardingTaskPayload(item, options = {}) {
   return payload;
 }
 
+/**
+ * Chama parseVoice com limite de tempo (8 s por padrão).
+ * Se falhar, estourar o prazo ou devolver lista vazia, cai no separador de reserva.
+ */
+export async function parseTasksWithTimeout(
+  text,
+  parseVoiceFn,
+  { timeoutMs = PARSE_VOICE_TIMEOUT_MS, maxItems = MAX_ONBOARDING_TASKS } = {},
+) {
+  const cleanText = String(text ?? '').trim();
+  if (!cleanText) return { items: [], usedFallback: false };
+
+  let timerId = null;
+  const timeoutPromise = new Promise((_, reject) => {
+    timerId = setTimeout(() => reject(new Error('parse_voice_timeout')), timeoutMs);
+  });
+
+  try {
+    const response = await Promise.race([
+      Promise.resolve().then(() => parseVoiceFn(cleanText)),
+      timeoutPromise,
+    ]);
+    const normalized = normalizeParsedVoiceItems(response?.items, maxItems);
+    if (normalized.length > 0) {
+      return { items: normalized, usedFallback: false };
+    }
+    return { items: splitFallbackTasks(cleanText, maxItems), usedFallback: true };
+  } catch {
+    return { items: splitFallbackTasks(cleanText, maxItems), usedFallback: true };
+  } finally {
+    if (timerId !== null) clearTimeout(timerId);
+  }
+}
+
+/**
+ * Cria itens em sequência sem perder o que já foi gravado e sem duplicar em retentativas.
+ * Conflito 409 (já existente) conta como criado para não travar a conta nova.
+ */
+export async function createPendingOnboardingItems(items, alreadyCreatedKeys, createFn, keyOf) {
+  const createdKeys = new Set(alreadyCreatedKeys || []);
+  for (let index = 0; index < items.length; index += 1) {
+    const item = items[index];
+    const key = keyOf(item, index);
+    if (createdKeys.has(key)) continue;
+    try {
+      await createFn(item, index);
+      createdKeys.add(key);
+    } catch (error) {
+      if (error?.status === 409) {
+        createdKeys.add(key);
+        continue;
+      }
+      return { ok: false, createdKeys, failedIndex: index, error };
+    }
+  }
+  return { ok: true, createdKeys, failedIndex: -1, error: null };
+}
+
 export function firstNameOf(user) {
   const full = String(user?.display_name || '').trim() || String(user?.username || '').trim();
   if (!full) return '';

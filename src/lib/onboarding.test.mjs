@@ -15,8 +15,10 @@ import {
   buildOnboardingModulesMap,
   buildOnboardingTaskPayload,
   computeFirstStepsProgress,
+  createPendingOnboardingItems,
   firstNameOf,
   normalizeParsedVoiceItems,
+  parseTasksWithTimeout,
   readFirstStepsMarks,
   splitFallbackTasks,
   toggleOnboardingHabit,
@@ -231,4 +233,74 @@ test('marcas locais de primeiros passos ficam isoladas por conta e calculam prog
   assert.equal(skippedOnly.task, false);
   assert.equal(skippedOnly.doneCount, 0);
   assert.equal(skippedOnly.allDone, false);
+});
+
+test('parseTasksWithTimeout usa resposta da praxIA quando vem no prazo e cai no separador de reserva em erro ou timeout', async () => {
+  const fast = await parseTasksWithTimeout(
+    'Responder orçamento e pagar a luz',
+    async () => ({
+      items: [
+        { type: 'task', title: 'Responder orçamento', date: null, time: '15:00', category: 'farmacia', priority: 'high' },
+      ],
+    }),
+    { timeoutMs: 50 },
+  );
+  assert.equal(fast.usedFallback, false);
+  assert.deepEqual(fast.items, [
+    { title: 'Responder orçamento', date: null, time: '15:00', priority: 'high' },
+  ]);
+
+  const timedOut = await parseTasksWithTimeout(
+    'Pagar a luz, ligar para o dentista e revisar contrato',
+    () => new Promise(() => {}),
+    { timeoutMs: 15 },
+  );
+  assert.equal(timedOut.usedFallback, true);
+  assert.deepEqual(
+    timedOut.items.map((item) => item.title),
+    ['Pagar a luz', 'ligar para o dentista', 'revisar contrato'],
+  );
+
+  const failed = await parseTasksWithTimeout(
+    'Comprar pão\nPagar boleto',
+    async () => { throw new Error('503'); },
+    { timeoutMs: 50 },
+  );
+  assert.equal(failed.usedFallback, true);
+  assert.deepEqual(failed.items.map((item) => item.title), ['Comprar pão', 'Pagar boleto']);
+
+  const emptyFromApi = await parseTasksWithTimeout(
+    'Enviar proposta; ligar cliente',
+    async () => ({ items: [] }),
+    { timeoutMs: 50 },
+  );
+  assert.equal(emptyFromApi.usedFallback, true);
+  assert.deepEqual(emptyFromApi.items.map((item) => item.title), ['Enviar proposta', 'ligar cliente']);
+});
+
+test('createPendingOnboardingItems não perde itens já criados em erro parcial e evita duplicar ao tentar de novo', async () => {
+  const sent = [];
+  let failOnce = true;
+  const createFn = async (item) => {
+    sent.push(item.key);
+    if (item.key === 'b' && failOnce) {
+      failOnce = false;
+      throw Object.assign(new Error('Falha temporária'), { status: 500 });
+    }
+    if (item.key === 'c') {
+      throw Object.assign(new Error('Duplicado'), { status: 409 });
+    }
+    return { id: item.key };
+  };
+
+  const items = [{ key: 'a' }, { key: 'b' }, { key: 'c' }];
+  const firstAttempt = await createPendingOnboardingItems(items, new Set(), createFn, (item) => item.key);
+  assert.equal(firstAttempt.ok, false);
+  assert.deepEqual([...firstAttempt.createdKeys], ['a']);
+  assert.deepEqual(sent, ['a', 'b']);
+
+  const retryAttempt = await createPendingOnboardingItems(items, firstAttempt.createdKeys, createFn, (item) => item.key);
+  assert.equal(retryAttempt.ok, true);
+  assert.deepEqual([...retryAttempt.createdKeys], ['a', 'b', 'c']);
+  assert.deepEqual(sent, ['a', 'b', 'b', 'c']);
 });
