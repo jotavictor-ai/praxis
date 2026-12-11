@@ -460,17 +460,23 @@ for (const size of [SIZES[0], SIZES[1]]) {
     // A última aba deixou de ser Infra quando a aba Quadro entrou depois dela (efc42cb): o teste usa a última aba real.
     const { context, page } = await openSession(browser, size, { path: '/negocios?aba=quadro' });
     const list = page.getByRole('tablist', { name: 'Áreas de Negócios' });
-    const last = await tab(page, 'Quadro').boundingBox();
-    expect(last.x, 'Quadro começa dentro da janela').toBeGreaterThanOrEqual(0);
-    expect(last.x + last.width, 'Quadro termina dentro da janela').toBeLessThanOrEqual(size.viewport.width);
-    const listBox = await list.boundingBox();
-    expect(last.x + last.width, 'Quadro inteira dentro da fileira').toBeLessThanOrEqual(listBox.x + listBox.width + 0.5);
+    // As contagens das abas chegam depois da primeira pintura e alargam a fileira; a tela reposiciona a aba ativa
+    // no quadro seguinte. A medida espera esse assentamento (medido: 391 px contra 360 numa leitura única).
+    await expect(async () => {
+      const last = await tab(page, 'Quadro').boundingBox();
+      expect(last.x, 'Quadro começa dentro da janela').toBeGreaterThanOrEqual(0);
+      expect(last.x + last.width, 'Quadro termina dentro da janela').toBeLessThanOrEqual(size.viewport.width);
+      const listBox = await list.boundingBox();
+      expect(last.x + last.width, 'Quadro inteira dentro da fileira').toBeLessThanOrEqual(listBox.x + listBox.width + 0.5);
+    }).toPass({ timeout: 5_000 });
     await expect(list).toHaveAttribute('data-fade-right', 'false');
     await expect(list).toHaveAttribute('data-fade-left', 'true');
 
     await page.goto('/negocios?aba=dinheiro');
-    const money = await tab(page, 'Dinheiro').boundingBox();
-    expect(money.x + money.width, 'Dinheiro inteira na janela').toBeLessThanOrEqual(size.viewport.width);
+    await expect(async () => {
+      const money = await tab(page, 'Dinheiro').boundingBox();
+      expect(money.x + money.width, 'Dinheiro inteira na janela').toBeLessThanOrEqual(size.viewport.width);
+    }).toPass({ timeout: 5_000 });
     await expect(list).toHaveAttribute('data-fade-right', 'true');
 
     await page.goto('/negocios');

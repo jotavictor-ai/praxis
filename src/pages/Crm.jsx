@@ -69,7 +69,8 @@ function Summary({ query: q, allAccounts, isDemo }) {
               simulated={isDemo}
             />
           </div>
-          <StatGrid className="mt-0 grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Destaque ocupa duas colunas: 2+1+1+1 no desktop; no celular o último indicador ocupa a linha inteira, sem sobrar órfão. */}
+          <StatGrid className="mt-0 grid-cols-2 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
             <StatTile
               emphasis="hero"
               icon={s.overdue_count > 0 ? AlertCircle : CheckCircle2}
@@ -101,7 +102,7 @@ function Summary({ query: q, allAccounts, isDemo }) {
               label="Esfriaram no Radar"
               value={s.cooled_count ?? 'Sem dado'}
               period={s.cooled_count == null ? 'Aguardando base do Radar' : `Valor em jogo: ${money(s.at_stake_cents)}`}
-              className="min-w-0"
+              className="col-span-2 min-w-0 lg:col-span-1"
             />
           </StatGrid>
           {s.missing_months.length > 0 && (

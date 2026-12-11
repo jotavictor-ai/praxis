@@ -162,7 +162,8 @@ function CommandHero({ overview, activeDeals, infraRead, infraOverview, boardRea
 
   return (
     <div data-testid="mc-command-hero" className="mt-3">
-      <StatGrid className="mt-0 grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Destaque ocupa duas colunas: 2+1+1+1 no desktop; no celular o último indicador ocupa a linha inteira, sem sobrar órfão. */}
+      <StatGrid className="mt-0 grid-cols-2 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
         <StatTile
           emphasis="hero"
           icon={Briefcase}
@@ -194,7 +195,7 @@ function CommandHero({ overview, activeDeals, infraRead, infraOverview, boardRea
           label={pendingMetric.label}
           value={pendingMetric.value}
           period={pendingMetric.period}
-          className="min-w-0"
+          className="col-span-2 min-w-0 lg:col-span-1"
         />
       </StatGrid>
     </div>
