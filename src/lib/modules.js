@@ -31,16 +31,19 @@ export const DEFAULT_ENABLED_MODULES = Object.freeze(
 const STORAGE_PREFIX = 'praxis:modules:';
 const EVENT_NAME = 'praxis:modules-changed';
 
+/** Chave da conta ativa; sem conta confirmada não há chave, e nada é lido nem gravado (evita vazar entre contas). */
 function storageKey() {
-  const account = activeAccount() || 'default';
-  return `${STORAGE_PREFIX}${account}`;
+  const account = activeAccount();
+  return account ? `${STORAGE_PREFIX}${account}` : null;
 }
 
 export function readEnabledModules() {
   const defaults = { ...DEFAULT_ENABLED_MODULES };
   if (typeof window === 'undefined') return defaults;
   try {
-    const raw = window.localStorage.getItem(storageKey());
+    const key = storageKey();
+    if (!key) return defaults;
+    const raw = window.localStorage.getItem(key);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return defaults;
@@ -65,7 +68,8 @@ export function writeEnabledModules(nextMap) {
   }
   if (typeof window !== 'undefined') {
     try {
-      window.localStorage.setItem(storageKey(), JSON.stringify(merged));
+      const key = storageKey();
+      if (key) window.localStorage.setItem(key, JSON.stringify(merged));
       window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: merged }));
     } catch { /* ignore storage quota */ }
   }

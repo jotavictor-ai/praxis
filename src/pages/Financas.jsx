@@ -55,6 +55,8 @@ import SpendSheet, { ChoiceChip } from "@/components/finance/SpendSheet";
 import MovementsTab from "@/components/finance/MovementsTab";
 import OrganizationTab from "@/components/finance/OrganizationTab";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/lib/AuthContext";
+import { usesNeutralLabels } from "@/lib/demoUser";
 
 function invalidateFinance(queryClient) {
   queryClient.invalidateQueries({ queryKey: ["finance"] });
@@ -67,8 +69,8 @@ const INSTALLMENTS_SHORT = 5;
 const DEBT_KINDS = [
   { id: "card", label: "Cartão" },
   { id: "loan", label: "Empréstimo" },
-  { id: "person", label: "Pessoa" },
-  { id: "bill", label: "Conta atrasada" },
+  { id: "family", label: "Pessoa" },
+  { id: "other", label: "Conta atrasada" },
 ];
 
 function semanticDebtTone(status, apr) {
@@ -112,6 +114,9 @@ function ProgressBar({ value, max, className }) {
 }
 
 export default function Financas() {
+  const { user } = useAuth();
+  // Nome do banco é do titular; demo e outras contas veem um rótulo neutro.
+  const balanceLabel = usesNeutralLabels(user) ? "Saldo da conta principal" : "Saldo do Inter";
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const { tab, section } = resolveFinanceTab(searchParams.get("aba"));
@@ -267,7 +272,7 @@ export default function Financas() {
         note: "saldo conferido no app",
       }),
     onSuccess: () => {
-      toast.success("Saldo do Inter atualizado");
+      toast.success(`${balanceLabel} atualizado`);
       setCaixaOpen(false);
       invalidateFinance(queryClient);
     },
@@ -1027,13 +1032,13 @@ export default function Financas() {
       <Dialog open={caixaOpen} onOpenChange={setCaixaOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Saldo do Inter agora</DialogTitle>
+            <DialogTitle>{balanceLabel} agora</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">O que o app mostra hoje. Esse número trava por cima da foto antiga.</p>
           <Input
             type={hide.hidden ? "password" : "text"}
             autoComplete="off"
-            aria-label="Saldo do Inter"
+            aria-label={balanceLabel}
             inputMode="decimal"
             value={caixaAmount}
             onChange={(e) => setCaixaAmount(e.target.value)}

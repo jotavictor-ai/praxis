@@ -115,7 +115,42 @@ function resolveInfraIndicator(infraRead, infraOverview) {
   };
 }
 
-function CommandHero({ overview, activeDeals, infraRead, infraOverview, boardData }) {
+/**
+ * Valores a confirmar são do João; itens abertos no quadro são do kanban dos agentes.
+ * Sem leitura do quadro, o indicador não soma zero no lugar dele nem afirma que está tudo em dia.
+ */
+function resolvePendingIndicator(unconfirmed, boardRead, boardData) {
+  const valuesPart = unconfirmed > 0
+    ? `${unconfirmed} ${unconfirmed === 1 ? 'valor a confirmar' : 'valores a confirmar'}`
+    : 'Nenhum valor a confirmar';
+  const boardOk = isReadable(boardRead)
+    && boardData?.available === true
+    && Number.isFinite(boardData?.summary?.open_count);
+  if (!boardOk) {
+    const boardPart = boardRead?.status === 'loading' ? 'Lendo o quadro dos agentes' : 'Sem leitura do quadro dos agentes';
+    return {
+      label: 'Valores a confirmar',
+      value: unconfirmed,
+      period: `${valuesPart} · ${boardPart}`,
+      tone: unconfirmed > 0 ? 'warning' : undefined,
+      icon: ClipboardList,
+    };
+  }
+  const boardOpen = boardData.summary.open_count;
+  const total = unconfirmed + boardOpen;
+  const boardPart = boardOpen === 0
+    ? 'Quadro dos agentes sem item aberto'
+    : `${boardOpen} ${boardOpen === 1 ? 'item aberto' : 'itens abertos'} no quadro dos agentes`;
+  return {
+    label: 'A confirmar e no quadro',
+    value: total,
+    period: `${valuesPart} · ${boardPart}`,
+    tone: total > 0 ? 'warning' : 'success',
+    icon: total > 0 ? ClipboardList : CheckCircle2,
+  };
+}
+
+function CommandHero({ overview, activeDeals, infraRead, infraOverview, boardRead, boardData }) {
   const counts = overview?.counts;
   const portfolio = counts?.deals_portfolio ?? 0;
   const opportunities = counts?.deals_opportunities ?? 0;
@@ -123,14 +158,7 @@ function CommandHero({ overview, activeDeals, infraRead, infraOverview, boardDat
   const infraMetric = resolveInfraIndicator(infraRead, infraOverview);
 
   const unconfirmed = countUnconfirmedDeals(overview);
-  const boardOpen = boardData?.available && Number.isFinite(boardData?.summary?.open_count)
-    ? boardData.summary.open_count
-    : 0;
-  const pendingTotal = unconfirmed + boardOpen;
-  const pendingParts = [
-    unconfirmed > 0 ? `${unconfirmed} ${unconfirmed === 1 ? 'valor a confirmar' : 'valores a confirmar'}` : null,
-    boardOpen > 0 ? `${boardOpen} no quadro` : null,
-  ].filter(Boolean);
+  const pendingMetric = resolvePendingIndicator(unconfirmed, boardRead, boardData);
 
   return (
     <div data-testid="mc-command-hero" className="mt-3">
@@ -161,11 +189,11 @@ function CommandHero({ overview, activeDeals, infraRead, infraOverview, boardDat
           className="min-w-0"
         />
         <StatTile
-          icon={pendingTotal > 0 ? ClipboardList : CheckCircle2}
-          tone={pendingTotal > 0 ? 'warning' : 'success'}
-          label="Decisões pendentes"
-          value={pendingTotal}
-          period={pendingTotal > 0 ? pendingParts.join(' · ') : 'Tudo confirmado'}
+          icon={pendingMetric.icon}
+          tone={pendingMetric.tone}
+          label={pendingMetric.label}
+          value={pendingMetric.value}
+          period={pendingMetric.period}
           className="min-w-0"
         />
       </StatGrid>
@@ -197,6 +225,7 @@ export default function Negocios() {
   });
   const read = buildSectionRead([overviewQuery, clientsQuery]);
   const infraRead = buildSectionRead([infraQuery]);
+  const boardRead = buildSectionRead([boardQuery]);
   const infraOverview = useMemo(() => currentInfra(infraQuery.data, now), [infraQuery.data, now]);
   const archiveRead = buildSectionRead([archiveQuery]);
   const overview = overviewQuery.data;
@@ -338,6 +367,7 @@ export default function Negocios() {
               activeDeals={activeDeals}
               infraRead={infraRead}
               infraOverview={infraOverview}
+              boardRead={boardRead}
               boardData={boardQuery.data}
             />
           ) : (

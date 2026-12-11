@@ -14,8 +14,9 @@ export default function BusinessTabs({ tab, onChange, badges }) {
         return {
           ...item,
           badge: hasBadge ? badge : undefined,
+          // Com contagem, o leitor de tela ouve o número junto do nome da aba.
           buttonProps: {
-            'aria-label': item.label,
+            'aria-label': hasBadge ? `${item.label}, ${badge}` : item.label,
           },
         };
       }),

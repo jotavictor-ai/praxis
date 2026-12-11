@@ -25,6 +25,7 @@ import PraxiaAvatar, { praxiaStateLabel } from '@/components/praxia/PraxiaAvatar
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { getCategoriesForUser } from '@/lib/categories';
 import { useAuth } from '@/lib/AuthContext';
+import { usesNeutralLabels } from '@/lib/demoUser';
 
 const PHASE_COPY = {
   sending: { icon: Upload, title: 'Enviando áudio…', hint: 'Conexão com o servidor.' },
@@ -35,7 +36,7 @@ const PHASE_COPY = {
 
 export default function VoiceCapture() {
   const { user } = useAuth();
-  const isLegacyOwner = !user || (!user.is_demo && user.legacy_owner !== false);
+  const isLegacyOwner = !usesNeutralLabels(user);
   const categories = React.useMemo(() => {
     const map = getCategoriesForUser(user);
     if (!isLegacyOwner) return map;

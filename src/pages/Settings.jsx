@@ -19,7 +19,6 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { PageHero, SectionHeading, StatTile } from '@/components/layout/PraxisPage';
-import PillTabs from '@/components/layout/PillTabs';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SectionRead } from '@/components/shared/SectionRead';
 import { StatusBadge } from '@/components/shared/StatusBadge';
@@ -87,22 +86,13 @@ async function compressAvatar(file) {
   throw new Error('A foto ficou grande demais. Tenta uma imagem menor ou já cortada em quadrado.');
 }
 
-function scrollToSettingsSection(id) {
-  const el = document.getElementById(`settings-${id}`);
-  if (!el) return;
-  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
-}
-
 export default function Settings() {
   const queryClient = useQueryClient();
   const { logout } = useAuth();
 
   const userQuery = useQuery({ queryKey: ['me'], queryFn: () => praxisApi.user.getSettings() });
   const { data: user } = userQuery;
-  const [activeSection, setActiveSection] = useState('perfil');
   const [fullName, setFullName] = useState('');
-  const [listDensity, setListDensity] = useState('comfortable');
   const [pomodoroFocus, setPomodoroFocus] = useState('25');
   const [pomodoroBreak, setPomodoroBreak] = useState('5');
   const [avatarUrl, setAvatarUrl] = useState(null);
@@ -113,7 +103,6 @@ export default function Settings() {
 
   useEffect(() => {
     if (user?.full_name !== undefined) setFullName(user.full_name || '');
-    if (user?.list_density) setListDensity(user.list_density);
     if (user?.pomodoro_focus) setPomodoroFocus(String(user.pomodoro_focus));
     if (user?.pomodoro_break) setPomodoroBreak(String(user.pomodoro_break));
     setAvatarUrl(user?.avatar_url || null);
@@ -196,7 +185,7 @@ export default function Settings() {
   };
 
   const profileDirty = Boolean(
-    user && (fullName.trim() !== (user.full_name || '').trim() || listDensity !== (user.list_density || 'comfortable')),
+    user && fullName.trim() !== (user.full_name || '').trim(),
   );
 
   return (
@@ -213,16 +202,20 @@ export default function Settings() {
         description="Personalize sua rotina, escolha quais módulos ficam visíveis no menu e acompanhe as permissões dos agentes."
       />
 
-      <nav aria-label="Seções de Configurações">
-        <PillTabs
-          label="Seções de Configurações"
-          items={SETTINGS_SECTIONS}
-          value={activeSection}
-          onChange={(id) => {
-            setActiveSection(id);
-            scrollToSettingsSection(id);
-          }}
-        />
+      {/* Atalhos para as seções da página: links comuns, sem papel de aba. */}
+      <nav aria-label="Seções de Configurações" className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none]">
+        <ul className="flex w-max gap-2">
+          {SETTINGS_SECTIONS.map((section) => (
+            <li key={section.id}>
+              <a
+                href={`#settings-${section.id}`}
+                className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full border border-border bg-card/60 px-3.5 text-sm font-medium text-secondary-foreground transition-colors duration-150 hover:border-foreground/30 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+              >
+                {section.label}
+              </a>
+            </li>
+          ))}
+        </ul>
       </nav>
 
       {/* 1. Perfil e Aparência */}
@@ -277,7 +270,7 @@ export default function Settings() {
                   className="space-y-3"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    saveProfile.mutate({ full_name: fullName.trim() || user?.full_name, list_density: listDensity });
+                    saveProfile.mutate({ full_name: fullName.trim() || user?.full_name });
                   }}
                 >
                   <div className="space-y-1.5">
@@ -289,18 +282,6 @@ export default function Settings() {
                       placeholder="Seu nome"
                       className="h-11 bg-secondary/50"
                     />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="settings-density" className="text-xs text-muted-foreground">Densidade das listas</Label>
-                    <Select value={listDensity} onValueChange={setListDensity}>
-                      <SelectTrigger id="settings-density" className="h-11 bg-secondary/50">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="comfortable">Confortável (padrão)</SelectItem>
-                        <SelectItem value="compact">Compacta (mais itens por tela)</SelectItem>
-                      </SelectContent>
-                    </Select>
                   </div>
                   <Button
                     type="submit"

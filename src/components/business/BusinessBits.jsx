@@ -14,6 +14,8 @@ import {
 } from '@/lib/business';
 import { stageColor } from '@/lib/businessStageColors';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/lib/AuthContext';
+import { usesNeutralLabels } from '@/lib/demoUser';
 
 export const ROW_SURFACE =
   'rounded-xl border border-white/[0.06] bg-[#141820]/70 transition-[background-color,border-color] duration-150 ease-out hover:border-white/15 hover:bg-[#181d27]';
@@ -43,9 +45,10 @@ export function StageTag({ stage, className }) {
 }
 
 export function ConfirmedMoney({ deal }) {
+  const { user } = useAuth();
   return Number(deal.money_confirmed) === 1 && (
     <span className="inline-flex items-center gap-1 rounded-full border border-white/10 px-1.5 text-[10px] text-stone-300">
-      <Check className="size-3" aria-hidden /> Confirmado por Jota
+      <Check className="size-3" aria-hidden /> {usesNeutralLabels(user) ? 'Confirmado pelo titular' : 'Confirmado por Jota'}
     </span>
   );
 }

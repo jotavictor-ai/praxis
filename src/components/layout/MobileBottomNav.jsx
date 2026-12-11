@@ -1,7 +1,8 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
-import { mobileNavItems } from "@/lib/praxisNav";
+import { filterMobileNav, mobileNavItems } from "@/lib/praxisNav";
+import { readEnabledModules, subscribeEnabledModules } from "@/lib/modules";
 import { prefetchHandlers } from "@/lib/routePrefetch";
 
 const linkClass = ({ isActive }) =>
@@ -23,6 +24,12 @@ function legacyDestination(location) {
 export default function MobileBottomNav() {
   const location = useLocation();
   const legacy = legacyDestination(location);
+  const [enabledModules, setEnabledModules] = useState(() => readEnabledModules());
+  useEffect(() => {
+    setEnabledModules(readEnabledModules());
+    return subscribeEnabledModules(setEnabledModules);
+  }, []);
+  const items = filterMobileNav(mobileNavItems, enabledModules);
 
   return (
     <>
@@ -35,7 +42,7 @@ export default function MobileBottomNav() {
         aria-label="Navegação principal"
       >
         <div className="praxis-nav-island pointer-events-auto mx-auto flex h-16 max-w-md items-stretch gap-1 rounded-[22px] p-1.5">
-          {mobileNavItems.map((item) => {
+          {items.map((item) => {
             const Icon = item.icon;
             const isActive = location.pathname === item.path || (!item.end && location.pathname.startsWith(`${item.path}/`)) || legacy === item.path;
             return (

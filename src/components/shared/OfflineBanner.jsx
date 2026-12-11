@@ -58,7 +58,8 @@ export default function OfflineBanner() {
       className="mb-4 flex min-h-11 flex-wrap items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-300"
     >
       <WifiOff className="h-4 w-4 shrink-0" aria-hidden />
-      <span className="min-w-0 flex-1">{message}</span>
+      {/* A frase guarda largura mínima: o link e a hora descem de linha em vez de espremer o texto em uma coluna. */}
+      <span className="min-w-0 flex-1 basis-48">{message}</span>
       {serverError && !stale.stale && getOfflineStatus().lastSyncAt && (
         <button type="button" onClick={showServerCopy} className="min-h-11 shrink-0 rounded-md px-2 underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">Ver cópia local</button>
       )}

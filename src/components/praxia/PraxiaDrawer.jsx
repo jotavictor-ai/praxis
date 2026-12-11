@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, CalendarDays, CheckCheck, ListTodo, Mic, Sparkles, Timer, X } from 'lucide-react';
@@ -6,6 +6,7 @@ import { praxisApi } from '@/api/praxisClient';
 import { useFortalezaToday } from '@/hooks/useFortalezaToday';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import PraxiaAvatar, { praxiaStateLabel } from './PraxiaAvatar';
 
@@ -39,16 +40,25 @@ function contextForPath(pathname) {
 }
 
 /**
- * Folha contextual da praxIA acessível em qualquer aba.
+ * Folha contextual da praxIA acessível em qualquer aba, sobre o Sheet (diálogo do Radix): move o foco
+ * para dentro, prende o Tab, fecha com Esc e devolve o foco a quem abriu.
  * Usa exclusivamente fatos reais da conta via POST /api/praxia/ask e não inventa números nem ações.
  */
 export default function PraxiaDrawer({ open, onClose }) {
   const { pathname } = useLocation();
   const today = useFortalezaToday();
   const ctx = useMemo(() => contextForPath(pathname), [pathname]);
+  // A pergunta escolhida vale enquanto a rota não muda: trocou de rota, volta ao padrão da tela.
   const [selectedId, setSelectedId] = useState(null);
+  const [seenPath, setSeenPath] = useState(pathname);
+  if (seenPath !== pathname) {
+    setSeenPath(pathname);
+    setSelectedId(null);
+  }
   const activeId = selectedId && QUESTION_META[selectedId] ? selectedId : ctx.defaultQ;
   const activeQuestion = QUESTION_META[activeId];
+  // A gaveta abre por botões fora de um Trigger do Radix: guarda quem abriu para devolver o foco ao fechar.
+  const returnFocusRef = useRef(null);
 
   const askQuery = useQuery({
     queryKey: ['praxia', 'drawer', today, activeId],
@@ -57,8 +67,6 @@ export default function PraxiaDrawer({ open, onClose }) {
     retry: false,
     refetchOnWindowFocus: false,
   });
-
-  if (!open) return null;
 
   const avatarState = askQuery.isFetching
     ? 'consultando'
@@ -69,32 +77,37 @@ export default function PraxiaDrawer({ open, onClose }) {
         : 'disponivel';
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="praxIA contextual">
-      <button
-        type="button"
-        className="fixed inset-0 bg-black/65 backdrop-blur-sm"
-        onClick={onClose}
-        aria-label="Fechar praxIA"
-        tabIndex={-1}
-      />
-      <div className="praxis-ai-panel relative z-10 flex h-full w-full max-w-md flex-col border-l border-ai/25 bg-card shadow-elev-3">
+    <Sheet open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
+      <SheetContent
+        side="right"
+        hideClose
+        onOpenAutoFocus={() => {
+          returnFocusRef.current = document.activeElement;
+        }}
+        onCloseAutoFocus={(event) => {
+          const opener = returnFocusRef.current;
+          if (opener && opener.isConnected && typeof opener.focus === 'function') {
+            event.preventDefault();
+            opener.focus();
+          }
+        }}
+        className="praxis-ai-panel flex h-full w-full max-w-md flex-col gap-0 border-l border-ai/25 bg-card p-0 shadow-elev-3 sm:max-w-md"
+      >
         <header className="flex items-center gap-3 border-b border-border/80 px-5 py-4">
           <PraxiaAvatar state={avatarState} size="md" showStatusDot />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <h2 className="praxis-title text-base font-semibold text-foreground">praxIA</h2>
+              <SheetTitle className="praxis-title text-base font-semibold text-foreground">praxIA</SheetTitle>
               <StatusBadge tone="ai">{ctx.area}</StatusBadge>
             </div>
-            <p className="mt-0.5 text-xs text-muted-foreground">{praxiaStateLabel(avatarState)} · leitura real dos seus registros</p>
+            <SheetDescription className="mt-0.5 text-xs text-muted-foreground">{praxiaStateLabel(avatarState)} · leitura real dos seus registros</SheetDescription>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
+          <SheetClose
             aria-label="Fechar"
-            className="praxis-touch-target flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
+            className="praxis-touch-target flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <X className="h-5 w-5" />
-          </button>
+            <X className="h-5 w-5" aria-hidden />
+          </SheetClose>
         </header>
 
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
@@ -182,7 +195,7 @@ export default function PraxiaDrawer({ open, onClose }) {
             </Link>
           </Button>
         </footer>
-      </div>
-    </div>
+      </SheetContent>
+    </Sheet>
   );
 }

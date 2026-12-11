@@ -131,7 +131,8 @@ test('a troca de foto de perfil aceita Tab e Enter', async ({ page }) => {
   await expect(page.getByText('Perfil', { exact: true })).toBeVisible();
   // O Chromium precisa armar a captura do seletor antes da ativação nativa por Enter.
   const seletorAberto = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Últimas atualizações' }).focus();
+  // A navegação por seções foi acrescentada no Master Polish 2.0 (81b864e): o Tab passa pelos links dela antes da foto.
+  await page.getByRole('navigation', { name: 'Seções de Configurações' }).getByRole('link').last().focus();
   await page.keyboard.press('Tab');
   const arquivo = page.locator('input[type="file"]');
   await expect(arquivo).toBeFocused({ timeout: 2500 });
@@ -142,20 +143,26 @@ test('a troca de foto de perfil aceita Tab e Enter', async ({ page }) => {
 
 for (const emSessao of [false, true]) {
   test(`sessões de hoje oferecem nova tentativa ${emSessao ? 'durante a sessão' : 'ao preparar o foco'}`, async ({ page }) => {
-    const leitura = await controlarLeitura(page, '**/api/focus/daily?*', [{ total_seconds: 780, sessions: 2 }]);
+    // 5d34bc3 passou a ler todos os dias sem ?date= e, ao preparar, mostra o bloco do histórico com o quadro Hoje.
+    const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza' }).format(new Date());
+    const leitura = await controlarLeitura(page, '**/api/focus/daily*', [{ date: hoje, total_seconds: 780, sessions: 2 }]);
     try {
       await page.goto('/foco');
       await expect(page.getByRole('heading', { name: 'Modo Foco' })).toBeVisible();
       if (emSessao) await page.getByRole('button', { name: /^Iniciar / }).click();
       leitura.liberar();
-      const erro = page.getByRole('alert').filter({ hasText: 'as sessões de hoje' });
+      const erro = page.getByRole('alert').filter({ hasText: emSessao ? 'as sessões de hoje' : 'o histórico de foco' });
       await expect(erro).toBeVisible({ timeout: 4500 });
       if (emSessao) await expect(page.getByRole('button', { name: 'Pausar' })).toBeVisible();
       leitura.recuperar();
       await erro.getByRole('button', { name: 'Tentar novamente' }).click();
-      const sessoes = page.locator('.praxis-stat-tile').filter({ hasText: 'Sessões hoje' });
-      await expect(sessoes.locator('.praxis-stat-value')).toHaveText('2');
-      if (!emSessao) await expect(page.getByText('13 min', { exact: true })).toBeVisible();
+      if (emSessao) {
+        const sessoes = page.locator('.praxis-stat-tile').filter({ hasText: 'Sessões hoje' });
+        await expect(sessoes.locator('.praxis-stat-value')).toHaveText('2');
+      } else {
+        const hojeTile = page.locator('.praxis-stat-tile').filter({ hasText: /^Hoje/ });
+        await expect(hojeTile.locator('.praxis-stat-value')).toHaveText('13 min');
+      }
     } finally {
       leitura.liberar();
     }

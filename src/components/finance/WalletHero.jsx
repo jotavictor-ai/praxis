@@ -9,6 +9,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { COMMITMENT_KIND_LABELS, formatShortDay } from "@/lib/finance";
 import { fortalezaStamp, midasLabel } from "@/lib/financeClock";
 import { cn } from "@/lib/utils";
+import { isDemoUser } from "@/lib/demoUser";
 
 export function HideMoneyButton({ hide, className }) {
   const Icon = hide.hidden ? EyeOff : Eye;
@@ -88,7 +89,7 @@ function CommitmentsList({ overview, money, onOrganize }) {
 /** Caixa livre é o número principal; o valor seguro e a reserva dão contexto sem competir. */
 export function WalletHero({ overview, hide, onOrganize }) {
   const { user } = useAuth();
-  const isDemo = Boolean(user?.is_demo || user?.username === "demo");
+  const isDemo = isDemoUser(user);
   const { money } = hide;
   const bankStamp = fortalezaStamp(overview.bank_data_as_of);
   const bankStale = (overview.bank_shown || []).some((entry) => entry.stale);
@@ -120,7 +121,7 @@ export function WalletHero({ overview, hide, onOrganize }) {
                 <SourceFreshnessBadge source="Simulado · Demo" updatedLabel={bankStamp || undefined} simulated />
               ) : bankStamp ? (
                 <SourceFreshnessBadge
-                  source="Pluggy · Argos"
+                  source="Pluggy"
                   updatedLabel={bankStamp}
                   state={bankStale ? "stale" : "fresh"}
                 />

@@ -83,8 +83,8 @@ function readStoredSession() {
         ? Number(data.remainingSec)
         : durationSec;
     const remainingSec = isRunning && endsAt
-      ? Math.max(0, Math.ceil((endsAt - Date.now()) / 1000))
-      : Math.max(0, pausedRemainingSec);
+      ? Math.min(durationSec, Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)))
+      : Math.min(durationSec, Math.max(0, pausedRemainingSec));
     return {
       v: 1,
       inSession: true,
@@ -509,6 +509,14 @@ export default function Focus() {
       if (!endsAt) return;
 
       let remainingMs = endsAt - Date.now();
+      // Relógio do aparelho voltou: o restante nunca passa da fase; reancora no último restante visto.
+      const phaseMs = (isBreakRef.current ? breakDurationRef.current : focusDurationRef.current) * 60_000;
+      if (remainingMs > phaseMs) {
+        remainingMs = Math.min(phaseMs, Math.max(0, remainingSecRef.current ?? phaseMs / 1000) * 1000);
+        endsAt = Date.now() + remainingMs;
+        endsAtRef.current = endsAt;
+        if (focusSegmentStartRef.current > Date.now()) focusSegmentStartRef.current = Date.now();
+      }
 
       // Catch up multiple phase flips if tab was backgrounded a long time
       let guard = 0;

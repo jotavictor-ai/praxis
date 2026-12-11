@@ -420,3 +420,23 @@ test('o saldo do Inter começa na conta certa e só grava um valor explícito', 
     await context.close();
   }
 });
+
+test('nova dívida do tipo Pessoa grava o tipo family que a API conhece', async ({ browser }) => {
+  const { context, page } = await openSession(browser, PHONE, { path: '/financas?aba=dividas' });
+  try {
+    await page.getByRole('button', { name: 'Nova dívida' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Nova dívida' });
+    await dialog.getByPlaceholder('Ex.: Empréstimo, acordo ou cartão').fill('Acerto com a Ana E2E');
+    await dialog.getByPlaceholder('350,00').fill('350');
+    await dialog.getByRole('combobox').first().click();
+    await page.getByRole('option', { name: 'Pessoa', exact: true }).click();
+    const posted = page.waitForResponse(r => r.url().endsWith('/api/finance/debts') && r.request().method() === 'POST');
+    await dialog.getByRole('button', { name: 'Adicionar dívida' }).click();
+    expect((await posted).ok()).toBe(true);
+    const saved = (await api(page, 'GET', '/api/finance/debts')).find((d) => d.title === 'Acerto com a Ana E2E');
+    expect(saved, 'a dívida foi gravada').toBeTruthy();
+    expect(saved.kind).toBe('family');
+  } finally {
+    await context.close();
+  }
+});

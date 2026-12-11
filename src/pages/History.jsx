@@ -11,7 +11,7 @@ import { buildSectionRead } from '@/lib/readState';
 import PillTabs from '@/components/layout/PillTabs';
 import { format, subDays } from 'date-fns';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
-import { Timer, Flame, Smile, CalendarDays, Sparkles, UserCheck } from 'lucide-react';
+import { Timer, Flame, Smile, CalendarDays, UserCheck } from 'lucide-react';
 import { PageHero, PraxisEmptyState, StatGrid, StatTile } from '@/components/layout/PraxisPage';
 import YearHeatmap from '@/components/dashboard/YearHeatmap';
 import { HistorySkeleton } from '@/components/layout/PageSkeletons';
@@ -100,7 +100,7 @@ export default function History() {
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-3" aria-label="Legenda dos registros">
           <span className="text-xs text-muted-foreground">Camadas do histórico:</span>
           <StatusBadge tone="gold" icon={UserCheck}>Ações manuais</StatusBadge>
-          <StatusBadge tone="ai" icon={Sparkles}>praxIA e Modo Foco</StatusBadge>
+          <StatusBadge tone="ai" icon={Timer}>Modo Foco</StatusBadge>
           <StatusBadge tone="success" icon={Flame}>Marcos de rotina</StatusBadge>
         </div>
       </PageHero>
@@ -196,7 +196,7 @@ export default function History() {
                     <Timer className="h-4 w-4 text-ai-foreground" aria-hidden />
                     Sessões de Foco
                   </CardTitle>
-                  <StatusBadge tone="ai" icon={Sparkles}>praxIA e Modo Foco</StatusBadge>
+                  <StatusBadge tone="ai" icon={Timer}>Modo Foco</StatusBadge>
                 </div>
               </CardHeader>
               <CardContent>

@@ -835,7 +835,8 @@ export default function HabitsTasks({ destination = null }) {
       onClick={() => setOptionsOpen((v) => !v)}
     >
       <SlidersHorizontal className="h-4 w-4" aria-hidden />
-      {label}
+      {/* Abaixo de 380px fica só o ícone (o nome segue para leitor de tela): as ações cabem ao lado do título. */}
+      <span className="max-[379px]:sr-only">{label}</span>
     </Button>
   );
 
@@ -857,13 +858,15 @@ export default function HabitsTasks({ destination = null }) {
               onClick={() => { setEditingHabit(null); setShowHabitForm(true); }}
               className="praxis-touch-target h-11 rounded-full px-4"
               variant="outline"
+              aria-label="Novo hábito"
             >
-              <Plus className="mr-1.5 h-4 w-4" /> Hábito
+              <Plus className="mr-1.5 h-4 w-4" aria-hidden /> Hábito
             </Button>}
           </div>
         )}
       >
-        {isReadable(tasksRead) && isReadable(habitsRead) && <StatGrid className="grid-cols-1 sm:grid-cols-4">
+        {/* Na tela conjunta do celular o painel do dia já mostra esse progresso: o hero some abaixo de sm para o primeiro check subir. */}
+        {isReadable(tasksRead) && isReadable(habitsRead) && <StatGrid className={cn('grid-cols-1 sm:grid-cols-4', !destination && 'hidden sm:grid')}>
           <StatTile emphasis="hero" label="Progresso de hoje" value={dayTotal ? `${dayDone} de ${dayTotal}` : 'Sem previsão'} period={`${today.slice(8, 10)}/${today.slice(5, 7)} · hábitos e tarefas`} />
           <StatTile label="Hábitos" value={activeHabitsDueToday.length ? `${completedHabits}/${activeHabitsDueToday.length}` : 'Sem previsão'} className="hidden sm:block" />
           <StatTile label="Tarefas" value={dayTasks.length ? `${dayTasks.filter(isTaskDone).length}/${dayTasks.length}` : 'Sem previsão'} className="hidden sm:block" />
@@ -1201,6 +1204,9 @@ export default function HabitsTasks({ destination = null }) {
         {(view === 'all' || view === 'habits') && lens === 'list' && (
           <section className="min-w-0 space-y-3">
             {destination ? (habitOptionsVisible ? areaChips : null) : (
+              // Na aba Hábitos da tela conjunta, no celular, o título repete a aba, a contagem repete o painel
+              // do dia e o botão repete o Hábito do topo: some abaixo de sm para o primeiro check subir.
+              <div className={cn(view === 'habits' && 'hidden sm:block')}>
               <SectionHeader
                 title="Hábitos"
                 icon={Flame}
@@ -1222,6 +1228,7 @@ export default function HabitsTasks({ destination = null }) {
                   </Button>
                 ) : null}
               />
+              </div>
             )}
 
             {activeHabitsDueToday.length > 0 && (

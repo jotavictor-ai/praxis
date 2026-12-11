@@ -228,15 +228,14 @@ function LivePreview() {
                   <p className="mt-2 text-sm font-semibold leading-snug sm:text-base">Revisar orçamento do mês</p>
                   <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">45 min de foco · prioridade alta</p>
                 </div>
-                <motion.button
-                  type="button"
+                {/* Prévia sem ação: ícone, não botão. */}
+                <span
+                  role="img"
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_0_30px_hsl(var(--primary)/0.24)]"
                   aria-label="Iniciar foco"
-                  whileHover={reduceMotion ? undefined : { scale: 1.08 }}
-                  whileTap={reduceMotion ? undefined : { scale: 0.94 }}
                 >
                   <Play className="ml-0.5 h-4 w-4 fill-current" aria-hidden />
-                </motion.button>
+                </span>
               </div>
             </motion.div>
 

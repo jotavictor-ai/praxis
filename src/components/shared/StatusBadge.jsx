@@ -44,7 +44,7 @@ export function StatusBadge({ tone = 'neutral', dot = false, icon: Icon, childre
 /**
  * Selo padronizado de origem e frescor de dados (ex.: "Pluggy · Argos · há 1h", "Power BI · Atlas", "Simulado · Demo").
  */
-export function SourceFreshnessBadge({ source, updatedLabel, state = 'fresh', simulated = false, className }) {
+export function SourceFreshnessBadge({ source, updatedLabel, state = 'fresh', simulated = false, className, ...props }) {
   const tone = simulated
     ? 'ai'
     : state === 'stale'
@@ -59,7 +59,7 @@ export function SourceFreshnessBadge({ source, updatedLabel, state = 'fresh', si
   if (!parts.length) return null;
 
   return (
-    <StatusBadge tone={tone} dot className={cn('max-w-full font-normal', className)}>
+    <StatusBadge tone={tone} dot className={cn('max-w-full font-normal', className)} {...props}>
       {parts.join(' · ')}
     </StatusBadge>
   );

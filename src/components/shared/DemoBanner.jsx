@@ -1,13 +1,14 @@
 import React from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { isDemoUser } from '@/lib/demoUser';
 
 /**
  * Faixa discreta e honesta exibida apenas em contas de demonstração (user.is_demo).
  * Deixa explícito que os dados são sintéticos e que ações externas estão bloqueadas no servidor.
  */
 export default function DemoBanner({ user, className }) {
-  const isDemo = Boolean(user?.is_demo || user?.username === 'demo');
+  const isDemo = isDemoUser(user);
   if (!isDemo) return null;
 
   return (

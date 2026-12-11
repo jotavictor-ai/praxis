@@ -82,7 +82,7 @@
     --accent: 158 52% 45%;
     --accent-foreground: 0 0% 98%;
     --destructive: 0 82% 65%;
-    --destructive-foreground: 0 0% 98%;
+    --destructive-foreground: 240 12% 7%;
     --border: 240 6% 18%;
     --input: 240 6% 19%;
     --ring: 40 58% 62%;
@@ -179,7 +179,7 @@
     --accent: 158 52% 45%;
     --accent-foreground: 0 0% 98%;
     --destructive: 0 82% 65%;
-    --destructive-foreground: 0 0% 98%;
+    --destructive-foreground: 240 12% 7%;
     --border: 240 6% 18%;
     --input: 240 6% 19%;
     --ring: 40 58% 62%;
@@ -486,7 +486,7 @@
   }
 
   .praxis-stat-tile--hero .praxis-stat-value {
-    @apply text-3xl leading-[1.08] sm:text-4xl;
+    @apply text-4xl leading-[1.08] sm:text-5xl;
   }
 
   .praxis-title,

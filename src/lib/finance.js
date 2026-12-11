@@ -143,13 +143,6 @@ export function formatDay(ymd) {
   return `${d}/${m}${y ? `/${y.slice(2)}` : ''}`;
 }
 
-export function debtTone(status, apr) {
-  if (status === 'clean') return 'text-muted-foreground';
-  if (status === 'blocked' || apr === 'high') return 'text-amber-200';
-  if (status === 'waiting') return 'text-muted-foreground';
-  return 'text-foreground';
-}
-
 export function financeSummaryPhrase(caixa, invested) {
   const c = Number(caixa || 0);
   const inv = Number(invested || 0);

@@ -87,7 +87,7 @@ export default function NowBlock({
         aria-hidden
       />
       <CardContent className="relative p-4 sm:p-6">
-        <div className="flex flex-col gap-4 sm:gap-5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex flex-col gap-3 sm:gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0 max-w-3xl flex-1">
             {/* Rótulo e selos na mesma linha: no celular cada linha a menos sobe o primeiro hábito. */}
             <div className="flex flex-wrap items-center gap-2">
@@ -115,13 +115,14 @@ export default function NowBlock({
               {task.priority === 'high' ? (
                 <StatusBadge tone="danger">Prioridade alta</StatusBadge>
               ) : null}
-              <CategoryBadge category={task.category} user={user} />
+              {/* No celular a área fica só no ícone (nome para leitor de tela): os selos cabem numa linha e o primeiro hábito sobe. */}
+              <CategoryBadge category={task.category} user={user} className="max-sm:px-1.5 max-sm:[&>span:last-child]:sr-only" />
               {staleBadge}
             </div>
 
             {/* Título longo corta em duas linhas no celular; inteiro, ele está na trilha logo abaixo. */}
             <h2
-              className="praxis-title mt-3 line-clamp-2 text-2xl font-semibold leading-[1.12] sm:mt-4 sm:line-clamp-3 sm:text-4xl sm:leading-[1.05] sm:tracking-[-0.04em]"
+              className="praxis-title mt-2 line-clamp-2 text-2xl font-semibold leading-[1.12] sm:mt-4 sm:line-clamp-3 sm:text-4xl sm:leading-[1.05] sm:tracking-[-0.04em]"
               title={title}
             >
               {task.title}
@@ -133,7 +134,7 @@ export default function NowBlock({
             )}
           </div>
 
-          <div className="flex shrink-0 flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:gap-2 lg:max-w-[360px] lg:justify-end">
+          <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-2 lg:max-w-[360px] lg:justify-end">
             <div className="flex gap-2 sm:contents">
               <Button
                 type="button"
@@ -190,7 +191,7 @@ export default function NowBlock({
 
         {next ? (
           <p
-            className="mt-3 flex min-w-0 items-center gap-2 border-t border-white/[0.06] pt-3 text-sm text-muted-foreground sm:mt-5 sm:pt-4"
+            className="mt-2.5 flex min-w-0 items-center gap-2 border-t border-white/[0.06] pt-2.5 text-sm text-muted-foreground sm:mt-5 sm:pt-4"
             data-testid="now-next"
           >
             <ArrowRight className="h-3.5 w-3.5 shrink-0 text-primary/80" aria-hidden />
