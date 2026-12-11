@@ -8,6 +8,21 @@
   --praxia-cycle: 9s;
 }
 
+/* Mantem color nao transparente para o navegador contabilizar as duas linhas do h1 no LCP,
+   enquanto o preenchimento gradiente dourado para ametista segue identico. */
+.landing-hero-gradient {
+  color: hsl(var(--primary));
+  background-image: linear-gradient(
+    100deg,
+    hsl(var(--primary)),
+    hsl(var(--gold-soft)),
+    hsl(var(--ai-foreground))
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
 .landing-browser-frame {
   border-radius: 1.5rem;
   border: 1px solid hsl(0 0% 100% / 0.1);

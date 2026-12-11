@@ -16,8 +16,25 @@ test.describe('Frente B · Vitrine · Landing (B1)', () => {
     { name: '390', width: 390, height: 844 },
     { name: '1440', width: 1440, height: 900 },
   ]) {
-    test(`Landing em ${vp.name}: h1, sem overflow, scrollY 0 apos 3s, abas e perguntas`, async ({ page }) => {
+    test(`Landing em ${vp.name}: h1, sem overflow, scrollY 0 apos 3s, abas, teclado, imagens e perguntas`, async ({ page }) => {
       await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.addInitScript(() => {
+        window.__lcpEntries = [];
+        try {
+          new PerformanceObserver((list) => {
+            for (const entry of list.getEntries()) {
+              window.__lcpEntries.push({
+                tag: entry.element?.tagName || '',
+                inH1: Boolean(entry.element?.closest?.('h1')),
+                size: entry.size,
+              });
+            }
+          }).observe({ type: 'largest-contentful-paint', buffered: true });
+        } catch {
+          // navegador sem suporte
+        }
+      });
+
       const requestedImages = [];
       page.on('request', (req) => {
         if (req.url().includes('/landing/')) requestedImages.push(req.url());
@@ -29,6 +46,7 @@ test.describe('Frente B · Vitrine · Landing (B1)', () => {
       await expect(h1).toBeVisible();
       await expect(h1).toContainText('Seu dia organizado.');
       await expect(h1).toContainText('Pela praxIA ou por você.');
+      await expect(h1).toHaveCSS('opacity', '1');
 
       await assertNoHorizontalOverflow(page, `Landing ${vp.name}`);
 
@@ -36,13 +54,60 @@ test.describe('Frente B · Vitrine · Landing (B1)', () => {
       const scrollY = await page.evaluate(() => window.scrollY);
       expect(scrollY, `scrollY apos 3s em ${vp.name}`).toBe(0);
 
+      // Conferencia de LCP antes de qualquer rolagem ou captura fullPage
       if (vp.width === 390) {
         const desktopImgs = requestedImages.filter((u) => u.includes('-desktop-'));
         expect(desktopImgs, '390 nunca baixa imagem de desktop').toEqual([]);
+
+        const lcp = await page.evaluate(() => window.__lcpEntries.at(-1) || null);
+        expect(lcp, 'LCP medido em 390').not.toBeNull();
+        expect(lcp.tag === 'H1' || lcp.inH1, `LCP em 390 deve ser h1, veio ${JSON.stringify(lcp)}`).toBe(true);
       }
 
+      // Conferencia de imagens: width/height, fetchpriority unico no topo, zero -desktop- em 390
+      const imgAudit = await page.evaluate(() => {
+        const imgs = [...document.querySelectorAll('main img')];
+        return imgs.map((img) => ({
+          src: img.getAttribute('src') || '',
+          width: img.getAttribute('width'),
+          height: img.getAttribute('height'),
+          fetchpriority: img.getAttribute('fetchpriority'),
+          loading: img.getAttribute('loading'),
+          decoding: img.getAttribute('decoding'),
+          naturalWidth: img.naturalWidth,
+          inHero: Boolean(img.closest('#topo')),
+        }));
+      });
+      expect(imgAudit.length).toBeGreaterThanOrEqual(2);
+      for (const img of imgAudit) {
+        expect(img.width, `${img.src}: width`).toBeTruthy();
+        expect(img.height, `${img.src}: height`).toBeTruthy();
+        if (img.fetchpriority !== 'high') {
+          expect(img.loading, `${img.src}: loading lazy`).toBe('lazy');
+          expect(img.decoding, `${img.src}: decoding async`).toBe('async');
+        }
+      }
+      const highPriorityImgs = imgAudit.filter((i) => i.fetchpriority === 'high');
+      expect(highPriorityImgs).toHaveLength(1);
+      expect(highPriorityImgs[0].inHero).toBe(true);
+      expect(highPriorityImgs[0].naturalWidth).toBeGreaterThan(0);
+
+      // Animacao CSS ativa no cartao da praxIA (no-preference)
+      const motion = await page.evaluate(() => {
+        const chunk = document.querySelector('.landing-praxia-chunk-1');
+        const item = document.querySelector('.landing-praxia-item-0');
+        return {
+          chunkAnim: chunk ? getComputedStyle(chunk).animationName : 'none',
+          itemAnim: item ? getComputedStyle(item).animationName : 'none',
+        };
+      });
+      expect(motion.chunkAnim).not.toBe('none');
+      expect(motion.itemAnim).not.toBe('none');
+
+      // Troca de aba muda aria-selected e imagem; no celular rola so o conteiner horizontal
       const tabHoje = page.locator('#tab-hoje');
       const tabFinancas = page.locator('#tab-financas');
+      const tabPraxia = page.locator('#tab-praxia');
       await expect(tabHoje).toHaveAttribute('aria-selected', 'true');
       await expect(tabFinancas).toHaveAttribute('aria-selected', 'false');
 
@@ -55,6 +120,30 @@ test.describe('Frente B · Vitrine · Landing (B1)', () => {
       expect(imgAfter).not.toBe(imgBefore);
       await expect(panel.locator('img')).toHaveAttribute('alt', 'Tela Finanças do Praxis com dados de exemplo');
 
+      // Navegacao por setas do teclado nas abas
+      await tabFinancas.focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(page.locator('#tab-negocios')).toHaveAttribute('aria-selected', 'true');
+
+      if (vp.width === 390) {
+        // Centraliza a faixa de abas no viewport e dispara o toque no fim da faixa sem scrollIntoView da pagina.
+        await page.locator('#por-dentro [role="tablist"]').evaluate((el) => {
+          const top = el.getBoundingClientRect().top + window.scrollY - 120;
+          window.scrollTo({ top, behavior: 'instant' });
+        });
+        const yBeforeTap = await page.evaluate(() => window.scrollY);
+        await tabPraxia.dispatchEvent('click');
+        await expect(tabPraxia).toHaveAttribute('aria-selected', 'true');
+        await page.waitForTimeout(350);
+        const scrollState = await page.evaluate(() => ({
+          y: window.scrollY,
+          stripLeft: document.querySelector('#por-dentro [role="tablist"]')?.scrollLeft ?? 0,
+        }));
+        expect(Math.abs(scrollState.y - yBeforeTap), 'toque em aba nao rola a pagina').toBeLessThanOrEqual(2);
+        expect(scrollState.stripLeft, 'faixa horizontal rolou no celular').toBeGreaterThan(0);
+      }
+
+      // Perguntas: acordeao abre e fecha
       const firstQuestion = page.getByRole('button', { name: 'Preciso criar conta para testar?' });
       await expect(firstQuestion).toHaveAttribute('aria-expanded', 'false');
       await firstQuestion.click();
@@ -71,6 +160,29 @@ test.describe('Frente B · Vitrine · Landing (B1)', () => {
       }
     });
   }
+
+  test('cartao da praxIA mostra estado final parado com prefers-reduced-motion: reduce', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await stubPorta(page);
+    await page.goto('/');
+
+    const state = await page.evaluate(() => {
+      const ready = document.querySelector('.landing-praxia-status-ready');
+      const busy = document.querySelector('.landing-praxia-status-busy');
+      const items = [...document.querySelectorAll('.landing-praxia-item')];
+      return {
+        readyOpacity: ready ? getComputedStyle(ready).opacity : null,
+        busyOpacity: busy ? getComputedStyle(busy).opacity : null,
+        itemsOpacity: items.map((el) => getComputedStyle(el).opacity),
+        itemsAnim: items.map((el) => getComputedStyle(el).animationName),
+      };
+    });
+    expect(state.readyOpacity).toBe('1');
+    expect(state.busyOpacity).toBe('0');
+    expect(state.itemsOpacity).toEqual(['1', '1', '1']);
+    expect(state.itemsAnim).toEqual(['none', 'none', 'none']);
+  });
 
   test('Experimentar faz um unico POST /api/auth/demo, mostra estado de espera e vai para /', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -98,6 +210,7 @@ test.describe('Frente B · Vitrine · Landing (B1)', () => {
     const loadingBtn = page.locator('#topo').getByRole('button', { name: 'Abrindo a demonstração…' });
     await expect(loadingBtn).toBeDisabled();
     await expect(loadingBtn).toHaveAttribute('aria-busy', 'true');
+    await assertNoHorizontalOverflow(page, 'Landing 390 durante demoLoading');
 
     releaseDemo();
     await page.waitForURL((url) => url.pathname === '/');
@@ -123,6 +236,17 @@ test.describe('Frente B · Vitrine · Landing (B1)', () => {
     await expect(cta).toContainText('Experimentar agora');
   });
 
+  test('Experimentar com 403 demo_disabled esconde Experimentar e promove Pedir convite', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await stubPorta(page, {
+      demo: { status: 403, body: errorBody('demo_disabled', 'Desativada') },
+    });
+    await page.goto('/');
+    await page.locator('#topo').getByRole('button', { name: 'Experimentar agora' }).click();
+    await expect(page.getByRole('button', { name: /Experimentar/i })).toHaveCount(0);
+    await expect(page.locator('#topo').getByRole('link', { name: 'Pedir convite' })).toHaveAttribute('data-primary', 'true');
+  });
+
   test('publicDemo falso esconde Experimentar e promove Pedir convite', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await stubPorta(page, {
@@ -138,13 +262,39 @@ test.describe('Frente B · Vitrine · Landing (B1)', () => {
 });
 
 test.describe('Frente B · Vitrine · Páginas públicas e /entrar (B2)', () => {
-  test('/pedir-acesso: validacao local sem API, envio com honeypot vazio, sucesso e 503', async ({ page }) => {
+  test('/pedir-acesso: validacao local sem API, honeypot escondido, envio, sucesso, 503 e larguras', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     const calls = await stubPorta(page);
     await page.goto('/pedir-acesso');
 
     await expect(page.getByRole('heading', { name: 'Peça seu convite', level: 1 })).toBeVisible();
     await assertNoHorizontalOverflow(page, '/pedir-acesso 360');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await assertNoHorizontalOverflow(page, '/pedir-acesso 390');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await assertNoHorizontalOverflow(page, '/pedir-acesso 1440');
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    // Armadilha website escondida de verdade
+    const honeypot = await page.evaluate(() => {
+      const input = document.querySelector('input[name="website"]');
+      const wrapper = input?.parentElement;
+      const rect = input?.getBoundingClientRect();
+      return {
+        exists: Boolean(input),
+        tabIndex: input?.tabIndex,
+        autoComplete: input?.getAttribute('autocomplete'),
+        ariaHidden: wrapper?.getAttribute('aria-hidden'),
+        offscreen: Boolean(rect && rect.right <= 0),
+      };
+    });
+    expect(honeypot).toEqual({
+      exists: true,
+      tabIndex: -1,
+      autoComplete: 'off',
+      ariaHidden: 'true',
+      offscreen: true,
+    });
 
     // Validacao no navegador sem chamar a API
     await page.getByRole('button', { name: 'Pedir convite' }).click();
@@ -184,7 +334,7 @@ test.describe('Frente B · Vitrine · Páginas públicas e /entrar (B2)', () => 
     ).toBeVisible();
   });
 
-  test('/convite/<token>: name_hint, usuario sugerido, weak_password do servidor e 404', async ({ page }) => {
+  test('/convite/<token>: name_hint, usuario sugerido, weak_password do servidor, 404 e larguras', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     const calls = await stubPorta(page, {
       checkInvite: {
@@ -200,6 +350,11 @@ test.describe('Frente B · Vitrine · Páginas públicas e /entrar (B2)', () => 
 
     await expect(page.getByRole('heading', { name: 'Você foi convidado para o Praxis', level: 1 })).toBeVisible();
     await assertNoHorizontalOverflow(page, '/convite 360');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await assertNoHorizontalOverflow(page, '/convite 390');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await assertNoHorizontalOverflow(page, '/convite 1440');
+    await page.setViewportSize({ width: 390, height: 844 });
 
     const nameInput = page.getByLabel('Como quer ser chamado?');
     const userInput = page.getByLabel('Usuário');
@@ -208,9 +363,12 @@ test.describe('Frente B · Vitrine · Páginas públicas e /entrar (B2)', () => 
     await expect(userInput).toHaveValue('maria');
     await expect(page.getByText('O convite vale até 18/12.')).toBeVisible();
 
-    // Sugestao automatica acompanha o nome ate a pessoa editar o usuario
+    // Sugestao automatica acompanha o nome ate a pessoa editar o usuario manualmente
     await nameInput.fill('João Victor');
     await expect(userInput).toHaveValue('joao.victor');
+    await userInput.fill('jota.custom');
+    await nameInput.fill('Maria Clara');
+    await expect(userInput).toHaveValue('jota.custom');
 
     // Mostrar e esconder senha
     const togglePass = page.getByRole('button', { name: 'Mostrar senha' });
@@ -233,10 +391,10 @@ test.describe('Frente B · Vitrine · Páginas públicas e /entrar (B2)', () => 
     await expect(page.getByRole('heading', { name: 'Esse convite não vale mais', level: 1 })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Experimentar a demonstração' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Voltar para o início' })).toBeVisible();
-    await assertNoHorizontalOverflow(page, '/convite 404 360');
+    await assertNoHorizontalOverflow(page, '/convite 404 390');
   });
 
-  test('/entrar mostra texto e links novos mantendo campos e sem overflow em 360', async ({ page }) => {
+  test('/entrar mostra texto e links novos mantendo campos e sem overflow em 360, 390 e 1440', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     await stubPorta(page);
     await page.goto('/entrar');
@@ -249,6 +407,12 @@ test.describe('Frente B · Vitrine · Páginas públicas e /entrar (B2)', () => 
     await expect(page.getByRole('button', { name: 'Experimentar sem cadastro' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Pedir convite' })).toHaveAttribute('href', '/pedir-acesso');
     await assertNoHorizontalOverflow(page, '/entrar 360');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await assertNoHorizontalOverflow(page, '/entrar 390');
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await assertNoHorizontalOverflow(page, '/entrar 1440');
   });
 });
 

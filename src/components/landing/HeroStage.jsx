@@ -60,7 +60,6 @@ export default function HeroStage() {
               alt="Tela Hoje do Praxis com dados de exemplo"
               width={960}
               height={600}
-              decoding="async"
               {...HIGH_PRIORITY}
               className="block h-auto w-full"
             />
@@ -107,7 +106,6 @@ export default function HeroStage() {
               alt="Tela Hoje do Praxis com dados de exemplo"
               width={390}
               height={844}
-              decoding="async"
               {...HIGH_PRIORITY}
               className="block h-auto w-full"
             />

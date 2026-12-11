@@ -80,9 +80,32 @@ function WhenNearViewport({ children, placeholder }) {
 function VoiceDemoPlaceholder() {
   return (
     <div
-      className="min-h-[340px] rounded-3xl border border-ai/15 bg-background/50"
+      className="relative flex min-h-[340px] flex-col items-center justify-center rounded-3xl border border-ai/20 bg-background/60 p-6 text-center sm:p-8"
       aria-hidden
-    />
+    >
+      <span className="inline-flex items-center gap-2 rounded-full border border-ai/35 bg-ai/14 px-3 py-1.5 text-xs font-medium text-ai-foreground">
+        <Mic className="h-3.5 w-3.5" aria-hidden />
+        praxIA ouvindo
+      </span>
+      <div className="mt-6 flex h-16 w-16 items-center justify-center rounded-full border border-ai/30 bg-background/90 shadow-[0_0_40px_hsl(var(--ai)/0.18)]">
+        <Mic className="h-6 w-6 text-primary" aria-hidden />
+      </div>
+      <p className="mt-5 max-w-md text-xs leading-relaxed text-foreground/80 sm:text-sm">
+        &ldquo;Preciso revisar o orçamento, responder dois clientes, estudar 40 minutos e treinar às 19h.&rdquo;
+      </p>
+      <div className="mt-6 grid w-full grid-cols-3 gap-2 text-center text-xs text-muted-foreground">
+        {[
+          ['2', 'tarefas'],
+          ['1', 'foco'],
+          ['1', 'treino'],
+        ].map(([value, label]) => (
+          <div key={label} className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-2.5">
+            <span className="block text-sm font-semibold tabular-nums text-foreground">{value}</span>
+            {label}
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -189,14 +212,14 @@ export default function Landing() {
                 Tarefas, hábitos, foco e dinheiro
               </div>
 
-              <h1 className="praxis-title text-[clamp(3.15rem,12vw,3.85rem)] font-extrabold leading-[1.03] tracking-[-0.04em] lg:text-[3.35rem] xl:text-[3.65rem]">
+              <h1 className="praxis-title text-[clamp(3.25rem,12.8vw,3.85rem)] font-extrabold leading-[1.04] tracking-[-0.04em] lg:text-[3rem] xl:text-[3.25rem]">
                 Seu dia organizado.
-                <span className="mt-1.5 block bg-[linear-gradient(100deg,hsl(var(--primary)),hsl(var(--gold-soft)),hsl(var(--ai-foreground)))] bg-clip-text text-transparent">
+                <span className="landing-hero-gradient mt-1.5 block">
                   Pela praxIA ou por você.
                 </span>
               </h1>
 
-              <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:mt-6 sm:text-lg sm:leading-8">
+              <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-muted-foreground sm:mt-6 sm:text-lg sm:leading-8">
                 Fale o que está na cabeça e a praxIA monta o seu dia: tarefa com hora, hábito na rotina e conta para pagar. Prefere organizar na mão? Também funciona.
               </p>
 
