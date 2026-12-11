@@ -322,6 +322,11 @@ export const PUBLIC_API_PATHS = new Set([
   '/api/auth/demo',
   '/api/auth/access-request',
   '/api/webhooks/capture-text',
+  '/api/mcp',
+  '/api/oauth/authorize',
+  '/api/oauth/token',
+  '/api/oauth/register',
+  '/api/oauth/revoke',
 ]);
 
 /** Rotas públicas que gravam dado: entram sempre na conta do dono legado (captura do Telegram do João). */

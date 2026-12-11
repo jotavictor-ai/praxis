@@ -12,6 +12,10 @@ import {
   LEGACY_OWNER,
 } from './praxisAuth.js';
 import { ensureOAuthTables } from './lib/oauth/schema.js';
+import { requireMcpEnabled } from './lib/oauth/config.js';
+import { createWellKnownRouter } from './routes/wellKnown.js';
+import { createOAuthRouter } from './routes/oauth.js';
+import { createMcpRouter } from './routes/mcp.js';
 import { initializeDatabase, resolveDbPath } from './lib/dbInit.js';
 import { CATEGORIES, enrichCategory } from './lib/categories.js';
 import { createCalendarServices } from './lib/calendarSync.js';
@@ -46,7 +50,7 @@ import { createReviewSummaryRouter, createWeeklyReviewsRouter } from './routes/w
 import { registerParseVoiceRoutes } from './routes/parseVoice.js';
 import { registerOpsRoutes, createCategoriesRouter } from './routes/ops.js';
 import { registerCaptureRoutes } from './routes/captures.js';
-import { initCaptureQueueSchema } from './captureQueue.js';
+import { initCaptureQueueSchema, enqueueTextCapture } from './captureQueue.js';
 import { initPurchaseSchema } from './purchaseList.js';
 import { initFinanceSchema, seedFinanceIfEmpty } from './finance.js';
 import { createFinanceRouter } from './routes/finance.js';
@@ -79,6 +83,10 @@ import { createGoalsService } from './services/routine/goals.js';
 import { createGamificationService } from './services/routine/gamification.js';
 import { createHabitsService, createHabitLogsService } from './services/routine/habits.js';
 import { createTasksService } from './services/routine/tasks.js';
+import { createFinanceReadsService } from './services/finance/reads.js';
+import { crmReads as createCrmReadsService } from './services/crm/read.js';
+import { reviewSummary } from './services/reviewSummary.js';
+import { buildGovernanceSnapshot } from './services/governance.js';
 import { installGracefulShutdown } from './lib/shutdown.js';
 import { finalErrorHandler } from './lib/finalErrorHandler.js';
 
@@ -331,8 +339,11 @@ registerPortaPublicRoutes(app, {
   closeConnections: closeAccountConnections,
   provisionUserDb,
 });
+app.use('/.well-known', createWellKnownRouter({ controlDb, now: () => Date.now() }));
+app.use(['/api/oauth', '/api/mcp'], requireMcpEnabled);
 app.use(createApiAuthMiddleware({ db: controlDb, runAs: tenant.runAs, apiKey: FORJA_API_KEY }));
 app.use('/api/access', createAccessRouter({ controlDb }));
+app.use('/api/oauth', createOAuthRouter({ controlDb, now: () => Date.now() }));
 
 function stripPriorityPrefix(title) {
   if (typeof title !== 'string') return title;
@@ -380,10 +391,12 @@ app.use('/api/search', createSearchRouter(storageRuntime.storage));
 app.use('/api/categories', createCategoriesRouter(CATEGORIES));
 registerOpsRoutes(app, { apiDir: __dirname, storage: storageRuntime.storage });
 app.use('/api/purchases', createPurchasesRouter({ purchases }));
-app.use('/api/projects', createProjectsRouter({ projects: createProjectsService({ storage: storageRuntime.storage }), guidance: createGuidanceService({ storage: storageRuntime.storage }), getLocalDateString }));
+const projects = createProjectsService({ storage: storageRuntime.storage });
+app.use('/api/projects', createProjectsRouter({ projects, guidance: createGuidanceService({ storage: storageRuntime.storage }), getLocalDateString }));
 // Mission Control (negócios): clientes, negócios e histórico; autor da gravação só nestas rotas.
 app.use('/api/business/money', createBusinessMoneyRouter({ money: createBusinessMoneyService({ storage: storageRuntime.storage, today: () => getLocalDateString() }) }));
-app.use('/api/business', createBusinessRouter({ business: createBusinessService({ storage: storageRuntime.storage, today: () => getLocalDateString() }) }));
+const business = createBusinessService({ storage: storageRuntime.storage, today: () => getLocalDateString() });
+app.use('/api/business', createBusinessRouter({ business }));
 app.use('/api/content', createContentRouter({ storage: storageRuntime.storage, tasks }));
 const crmRuntime = {
   storage: storageRuntime.storage,
@@ -423,6 +436,37 @@ registerPraxiaRoutes(app, { insights: insightsService, getLocalDateString, gemin
 app.use('/api/gamification', createGamificationRouter({ gamification }));
 app.use('/api/weekly-reviews', createWeeklyReviewsRouter({ weeklyReviews }));
 app.use('/api/review', createReviewSummaryRouter({ storage: storageRuntime.storage }));
+const services = {
+  tasks,
+  habits,
+  habitLogs,
+  goals,
+  purchases,
+  projects,
+  business,
+  focus,
+  financeReads: createFinanceReadsService({ storage: storageRuntime.storage }),
+  crmReads: createCrmReadsService(storageRuntime.storage, crmRuntime.now),
+  reviewSummary: ({ period = 'week', date, source, today } = {}) => {
+    const resolvedToday = today ?? getLocalDateString();
+    return reviewSummary(storageRuntime.storage, {
+      period,
+      date: date ?? resolvedToday,
+      source,
+      today: resolvedToday,
+    });
+  },
+  buildGovernanceSnapshot: ({ owner, isDemo = false } = {}) =>
+    buildGovernanceSnapshot({ storage: storageRuntime.storage, owner, isDemo }),
+  enqueueTextCapture: (firstArg, secondArg) => (
+    secondArg !== undefined
+      ? enqueueTextCapture(firstArg, secondArg)
+      : enqueueTextCapture(db, firstArg)
+  ),
+  getLocalDateString,
+  isDemoScope,
+};
+app.use('/api/mcp', createMcpRouter({ controlDb, tenant, services, now: () => Date.now() }));
 // Fim da cadeia: erro sem tratamento responde JSON curto, nunca a página HTML com a pilha.
 app.use(finalErrorHandler);
 

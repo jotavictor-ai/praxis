@@ -91,6 +91,10 @@ Nas integrações financeiras, `POST /api/finance/ingest/pluggy` aceita a sessã
 
 | Método | Caminho | Acesso com login web ativo | Arquivo |
 | --- | --- | --- | --- |
+| GET | `/.well-known/oauth-authorization-server` | Sem sessão | [api/routes/wellKnown.js](../api/routes/wellKnown.js) |
+| GET | `/.well-known/oauth-protected-resource` | Sem sessão | [api/routes/wellKnown.js](../api/routes/wellKnown.js) |
+| GET | `/.well-known/oauth-protected-resource/api/mcp` | Sem sessão | [api/routes/wellKnown.js](../api/routes/wellKnown.js) |
+| GET | `/.well-known/openid-configuration` | Sem sessão | [api/routes/wellKnown.js](../api/routes/wellKnown.js) |
 | GET | `/api/access/invites` | Sessão obrigatória | [api/routes/access.js](../api/routes/access.js) |
 | POST | `/api/access/invites` | Sessão obrigatória | [api/routes/access.js](../api/routes/access.js) |
 | DELETE | `/api/access/invites/:id` | Sessão obrigatória | [api/routes/access.js](../api/routes/access.js) |
@@ -251,6 +255,17 @@ Nas integrações financeiras, `POST /api/finance/ingest/pluggy` aceita a sessã
 | GET | `/api/insights/day-streak` | Sessão ou chave de agente | [api/routes/insights.js](../api/routes/insights.js) |
 | GET | `/api/insights/weekly` | Sessão ou chave de agente | [api/routes/insights.js](../api/routes/insights.js) |
 | GET | `/api/insights/year-map` | Sessão ou chave de agente | [api/routes/insights.js](../api/routes/insights.js) |
+| DELETE | `/api/mcp` | Sem sessão | [api/routes/mcp.js](../api/routes/mcp.js) |
+| GET | `/api/mcp` | Sem sessão | [api/routes/mcp.js](../api/routes/mcp.js) |
+| POST | `/api/mcp` | Sem sessão | [api/routes/mcp.js](../api/routes/mcp.js) |
+| GET | `/api/oauth/authorize` | Sem sessão | [api/routes/oauth.js](../api/routes/oauth.js) |
+| GET | `/api/oauth/connections` | Sessão ou chave de agente | [api/routes/oauth.js](../api/routes/oauth.js) |
+| DELETE | `/api/oauth/connections/:clientId` | Sessão ou chave de agente | [api/routes/oauth.js](../api/routes/oauth.js) |
+| POST | `/api/oauth/register` | Sem sessão | [api/routes/oauth.js](../api/routes/oauth.js) |
+| GET | `/api/oauth/requests/:id` | Sessão ou chave de agente | [api/routes/oauth.js](../api/routes/oauth.js) |
+| POST | `/api/oauth/requests/:id/decision` | Sessão ou chave de agente | [api/routes/oauth.js](../api/routes/oauth.js) |
+| POST | `/api/oauth/revoke` | Sem sessão | [api/routes/oauth.js](../api/routes/oauth.js) |
+| POST | `/api/oauth/token` | Sem sessão | [api/routes/oauth.js](../api/routes/oauth.js) |
 | GET | `/api/ops/agent-board` | Sessão ou chave de agente | [api/routes/ops.js](../api/routes/ops.js) |
 | GET | `/api/ops/backup-meta` | Sessão ou chave de agente | [api/routes/ops.js](../api/routes/ops.js) |
 | GET | `/api/ops/governance` | Sessão ou chave de agente | [api/routes/ops.js](../api/routes/ops.js) |
