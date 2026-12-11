@@ -11,9 +11,10 @@ import {
   parseCimdUrl,
   validateCimdDocument,
 } from './cimd.js';
-import { SCOPES_SUPPORTED } from './config.js';
+import { isAccountAllowed, mcpResource, SCOPES_SUPPORTED } from './config.js';
+import { verifyPkceS256 } from './pkce.js';
 import { classifyRedirectUri, firstHttpsRedirectHost } from './redirects.js';
-import { constantTimeEqual, hashToken } from './tokens.js';
+import { constantTimeEqual, hashToken, issueTokenPair, revokeFamily } from './tokens.js';
 
 const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F-\u009F]+/g;
 const MAX_DISPLAY_NAME_LENGTH = 60;
@@ -21,6 +22,8 @@ const MAX_DCR_CLIENT_NAME_LENGTH = 100;
 const MAX_REDIRECT_URIS = 20;
 export const REQUEST_TTL_MS = 10 * 60 * 1000;
 export const AUTH_CODE_TTL_MS = 5 * 60 * 1000;
+export const REFRESH_REUSE_GRACE_MS = 60 * 1000;
+const MAX_TOKEN_LENGTH = 512;
 const SUPPORTED_SCOPE_SET = new Set(SCOPES_SUPPORTED);
 
 export const ALLOWED_TOKEN_AUTH_METHODS = Object.freeze([
@@ -611,4 +614,264 @@ export function decideAuthorizationRequest(
     };
   })();
 }
+
+function isUserActiveForOAuth(db, userId, nowMs) {
+  const user = loadUserById(db, userId);
+  if (!user) return false;
+  if (user.is_demo) return false;
+  if (user.demo_expires_at) {
+    const expMs = Date.parse(user.demo_expires_at);
+    if (Number.isFinite(expMs) && expMs <= nowMs) return false;
+  }
+  return isAccountAllowed(user);
+}
+
+function buildTokenResponseFromPair(db, pair, scopeStr) {
+  const scopes = scopeStr ? scopeStr.split(/\s+/).filter(Boolean) : [];
+  const hasOfflineAccess = scopes.includes('offline_access');
+  if (!hasOfflineAccess) {
+    db.prepare('DELETE FROM praxis_oauth_tokens WHERE token_hash = ?').run(hashToken(pair.refresh_token));
+    return {
+      access_token: pair.access_token,
+      token_type: 'Bearer',
+      expires_in: pair.expires_in,
+      scope: pair.scope,
+    };
+  }
+  return {
+    access_token: pair.access_token,
+    token_type: 'Bearer',
+    expires_in: pair.expires_in,
+    refresh_token: pair.refresh_token,
+    scope: pair.scope,
+  };
+}
+
+export function exchangeAuthorizationCode(
+  db,
+  { client, code, codeVerifier, redirectUri, resource, now },
+) {
+  if (typeof code !== 'string' || !code || code.length > MAX_TOKEN_LENGTH) {
+    throw new OAuthStoreError(400, 'invalid_grant', 'Código de autorização inválido.');
+  }
+  if (typeof redirectUri !== 'string' || !redirectUri) {
+    throw new OAuthStoreError(400, 'invalid_request', 'redirect_uri é obrigatório.');
+  }
+  if (typeof codeVerifier !== 'string' || !codeVerifier) {
+    throw new OAuthStoreError(400, 'invalid_request', 'code_verifier é obrigatório.');
+  }
+
+  const nowMs = resolveNowMs(now);
+  const nowIso = new Date(nowMs).toISOString();
+  const targetResource = mcpResource();
+  const codeHash = hashToken(code);
+
+  // Retornar objeto em vez de lançar dentro da transação garante que revokeFamily persista no commit.
+  const outcome = db.transaction(() => {
+    const codeRow = db.prepare(`
+      SELECT code_hash, client_id, user_id, redirect_uri, scope,
+             code_challenge, resource, family_id, expires_at, used_at
+      FROM praxis_oauth_codes
+      WHERE code_hash = ?
+    `).get(codeHash);
+
+    if (!codeRow) {
+      return { ok: false, status: 400, code: 'invalid_grant', description: 'Código de autorização inválido.' };
+    }
+
+    if (codeRow.used_at !== null && codeRow.used_at !== undefined) {
+      if (codeRow.family_id) {
+        revokeFamily(db, codeRow.family_id, { now: nowMs });
+      }
+      return { ok: false, status: 400, code: 'invalid_grant', description: 'Código de autorização já utilizado.' };
+    }
+
+    const expiresMs = Date.parse(codeRow.expires_at);
+    if (!Number.isFinite(expiresMs) || expiresMs <= nowMs) {
+      return { ok: false, status: 400, code: 'invalid_grant', description: 'Código de autorização expirado.' };
+    }
+
+    if (codeRow.client_id !== client.client_id) {
+      return { ok: false, status: 400, code: 'invalid_grant', description: 'Código não pertence a este cliente.' };
+    }
+
+    if (codeRow.redirect_uri !== redirectUri) {
+      return { ok: false, status: 400, code: 'invalid_grant', description: 'redirect_uri não corresponde ao pedido.' };
+    }
+
+    if (!verifyPkceS256(codeVerifier, codeRow.code_challenge)) {
+      return { ok: false, status: 400, code: 'invalid_grant', description: 'Falha na verificação PKCE.' };
+    }
+
+    if (resource && (resource !== targetResource || resource !== codeRow.resource)) {
+      return { ok: false, status: 400, code: 'invalid_target', description: 'Recurso solicitado não corresponde ao servidor MCP.' };
+    }
+    if (codeRow.resource !== targetResource) {
+      return { ok: false, status: 400, code: 'invalid_target', description: 'Recurso do código não corresponde ao servidor MCP.' };
+    }
+
+    if (!isUserActiveForOAuth(db, codeRow.user_id, nowMs)) {
+      return { ok: false, status: 400, code: 'invalid_grant', description: 'Conta sem permissão para conexão MCP.' };
+    }
+
+    const familyId = randomBytes(16).toString('hex');
+    const claimed = db.prepare(`
+      UPDATE praxis_oauth_codes
+      SET used_at = ?, family_id = ?
+      WHERE code_hash = ? AND used_at IS NULL
+    `).run(nowIso, familyId, codeHash);
+
+    if (claimed.changes === 0) {
+      const fresh = db.prepare('SELECT family_id FROM praxis_oauth_codes WHERE code_hash = ?').get(codeHash);
+      if (fresh?.family_id) {
+        revokeFamily(db, fresh.family_id, { now: nowMs });
+      }
+      return { ok: false, status: 400, code: 'invalid_grant', description: 'Código de autorização já utilizado.' };
+    }
+
+    const pair = issueTokenPair(db, {
+      userId: codeRow.user_id,
+      clientId: codeRow.client_id,
+      scope: codeRow.scope,
+      resource: codeRow.resource,
+      familyId,
+      now: nowMs,
+    });
+
+    touchClientLastUsed(db, client.client_id, { now: nowMs });
+    return {
+      ok: true,
+      response: buildTokenResponseFromPair(db, pair, codeRow.scope),
+    };
+  })();
+
+  if (!outcome.ok) {
+    throw new OAuthStoreError(outcome.status, outcome.code, outcome.description);
+  }
+  return outcome.response;
+}
+
+export function exchangeRefreshToken(
+  db,
+  { client, refreshToken, scope, resource, now },
+) {
+  if (typeof refreshToken !== 'string' || !refreshToken || refreshToken.length > MAX_TOKEN_LENGTH) {
+    throw new OAuthStoreError(400, 'invalid_grant', 'Refresh token inválido.');
+  }
+
+  const nowMs = resolveNowMs(now);
+  const nowIso = new Date(nowMs).toISOString();
+  const targetResource = mcpResource();
+  const tokenHash = hashToken(refreshToken);
+
+  if (resource && resource !== targetResource) {
+    throw new OAuthStoreError(400, 'invalid_target', 'Recurso solicitado não corresponde ao servidor MCP.');
+  }
+
+  const outcome = db.transaction(() => {
+    const row = db.prepare(`
+      SELECT token_hash, kind, family_id, client_id, user_id, scope,
+             resource, expires_at, rotated_at, revoked_at
+      FROM praxis_oauth_tokens
+      WHERE token_hash = ?
+    `).get(tokenHash);
+
+    if (!row || row.kind !== 'refresh' || row.client_id !== client.client_id) {
+      return { ok: false, status: 400, code: 'invalid_grant', description: 'Refresh token inválido.' };
+    }
+
+    if (row.revoked_at !== null && row.revoked_at !== undefined) {
+      return { ok: false, status: 400, code: 'invalid_grant', description: 'Refresh token revogado.' };
+    }
+
+    if (row.rotated_at !== null && row.rotated_at !== undefined) {
+      const rotatedMs = Date.parse(row.rotated_at);
+      const elapsedMs = nowMs - rotatedMs;
+      if (!Number.isFinite(rotatedMs) || elapsedMs > REFRESH_REUSE_GRACE_MS) {
+        revokeFamily(db, row.family_id, { now: nowMs });
+      }
+      return { ok: false, status: 400, code: 'invalid_grant', description: 'Refresh token já rotacionado.' };
+    }
+
+    const expiresMs = Date.parse(row.expires_at);
+    if (!Number.isFinite(expiresMs) || expiresMs <= nowMs) {
+      return { ok: false, status: 400, code: 'invalid_grant', description: 'Refresh token expirado.' };
+    }
+
+    if (row.resource !== targetResource || (resource && resource !== row.resource)) {
+      return { ok: false, status: 400, code: 'invalid_target', description: 'Recurso do token não corresponde ao servidor MCP.' };
+    }
+
+    if (!isUserActiveForOAuth(db, row.user_id, nowMs)) {
+      return { ok: false, status: 400, code: 'invalid_grant', description: 'Conta sem permissão para conexão MCP.' };
+    }
+
+    let effectiveScope = row.scope;
+    if (typeof scope === 'string' && scope.trim()) {
+      const grantedSet = new Set(row.scope.split(/\s+/).filter(Boolean));
+      const requested = scope.trim().split(/\s+/).filter(Boolean);
+      const unique = [];
+      const seen = new Set();
+      for (const s of requested) {
+        if (!grantedSet.has(s)) {
+          return { ok: false, status: 400, code: 'invalid_scope', description: 'Escopo excede a concessão original.' };
+        }
+        if (!seen.has(s)) {
+          seen.add(s);
+          unique.push(s);
+        }
+      }
+      effectiveScope = unique.join(' ');
+    }
+
+    const rotated = db.prepare(`
+      UPDATE praxis_oauth_tokens
+      SET rotated_at = ?, last_used_at = ?
+      WHERE token_hash = ? AND rotated_at IS NULL AND revoked_at IS NULL
+    `).run(nowIso, nowIso, tokenHash);
+
+    if (rotated.changes === 0) {
+      return { ok: false, status: 400, code: 'invalid_grant', description: 'Refresh token já rotacionado.' };
+    }
+
+    const pair = issueTokenPair(db, {
+      userId: row.user_id,
+      clientId: row.client_id,
+      scope: effectiveScope,
+      resource: row.resource,
+      familyId: row.family_id,
+      now: nowMs,
+    });
+
+    touchClientLastUsed(db, client.client_id, { now: nowMs });
+    return {
+      ok: true,
+      response: buildTokenResponseFromPair(db, pair, effectiveScope),
+    };
+  })();
+
+  if (!outcome.ok) {
+    throw new OAuthStoreError(outcome.status, outcome.code, outcome.description);
+  }
+  return outcome.response;
+}
+
+export function revokeTokenByValue(db, token, { expectedClientId = null, now } = {}) {
+  if (typeof token !== 'string' || !token || token.length > MAX_TOKEN_LENGTH) {
+    return 0;
+  }
+  const tokenHash = hashToken(token);
+  const row = db.prepare(`
+    SELECT family_id, client_id
+    FROM praxis_oauth_tokens
+    WHERE token_hash = ?
+  `).get(tokenHash);
+
+  if (!row) return 0;
+  if (expectedClientId && row.client_id !== expectedClientId) {
+    return 0;
+  }
+  return revokeFamily(db, row.family_id, { now: resolveNowMs(now) });
+}
+
 

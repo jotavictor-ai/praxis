@@ -2,7 +2,7 @@
  * Rotas OAuth 2.1 (/api/oauth/*).
  * Assinatura compatível com server.js: createOAuthRouter({ controlDb, now, ...opções de teste }).
  */
-import { Router } from 'express';
+import express, { Router } from 'express';
 import {
   isAccountAllowed,
   mcpResource,
@@ -17,15 +17,21 @@ import {
   buildRedirectUrl,
   createAuthorizationRequest,
   decideAuthorizationRequest,
+  exchangeAuthorizationCode,
+  exchangeRefreshToken,
+  getClientById,
   loadUserById,
   OAuthStoreError,
   openAuthorizationRequest,
   registerDcrClient,
   resolveClient,
+  revokeTokenByValue,
 } from '../lib/oauth/store.js';
+import { constantTimeEqual, hashToken } from '../lib/oauth/tokens.js';
 
 const SUPPORTED_SCOPE_SET = new Set(SCOPES_SUPPORTED);
 const MAX_STATE_LENGTH = 512;
+const FORM_URLENCODED = express.urlencoded({ extended: false, limit: '16kb' });
 
 function notImplemented(_req, res) {
   res.set('Cache-Control', 'no-store');
@@ -67,6 +73,147 @@ function singleQueryString(query, key) {
   if (value === undefined) return { ok: true, value: '' };
   if (typeof value !== 'string') return { ok: false, value: '' };
   return { ok: true, value };
+}
+
+function formString(body, key) {
+  const value = body?.[key];
+  if (value === undefined || value === null) return '';
+  if (typeof value !== 'string') return null;
+  return value;
+}
+
+function decodeFormComponent(raw) {
+  try {
+    return decodeURIComponent(raw.replace(/\+/g, ' '));
+  } catch {
+    return null;
+  }
+}
+
+function parseBasicCredentials(req) {
+  const authHeader = req.headers?.authorization;
+  if (typeof authHeader !== 'string' || !authHeader.trim()) {
+    return { present: false };
+  }
+  const match = /^Basic\s+([A-Za-z0-9+/=]+)$/i.exec(authHeader.trim());
+  if (!match) {
+    return { present: true, invalid: true };
+  }
+  let decoded;
+  try {
+    decoded = Buffer.from(match[1], 'base64').toString('utf8');
+  } catch {
+    return { present: true, invalid: true };
+  }
+  const sep = decoded.indexOf(':');
+  if (sep < 0) {
+    return { present: true, invalid: true };
+  }
+  const clientId = decodeFormComponent(decoded.slice(0, sep));
+  const clientSecret = decodeFormComponent(decoded.slice(sep + 1));
+  if (clientId === null || clientSecret === null || !clientId) {
+    return { present: true, invalid: true };
+  }
+  return { present: true, invalid: false, clientId, clientSecret };
+}
+
+function extractClientAuth(req) {
+  const basic = parseBasicCredentials(req);
+  if (basic.present && basic.invalid) {
+    return { ok: false, status: 401, error: 'invalid_client', description: 'Cabeçalho Basic inválido.', basicHeader: true };
+  }
+
+  const bodyClientId = formString(req.body, 'client_id');
+  const bodyClientSecret = formString(req.body, 'client_secret');
+  if (bodyClientId === null || bodyClientSecret === null) {
+    return { ok: false, status: 400, error: 'invalid_request', description: 'Credenciais do cliente malformadas.' };
+  }
+
+  if (basic.present && bodyClientSecret) {
+    return { ok: false, status: 400, error: 'invalid_request', description: 'Use apenas um método de autenticação do cliente.' };
+  }
+  if (basic.present && bodyClientId && bodyClientId !== basic.clientId) {
+    return { ok: false, status: 400, error: 'invalid_request', description: 'client_id divergente entre cabeçalho e corpo.' };
+  }
+
+  const clientId = basic.present ? basic.clientId : bodyClientId;
+  return {
+    ok: true,
+    clientId,
+    methodUsed: basic.present ? 'client_secret_basic' : (bodyClientSecret ? 'client_secret_post' : 'none'),
+    clientSecret: basic.present ? basic.clientSecret : bodyClientSecret,
+    hasBasic: basic.present,
+  };
+}
+
+function authenticateClient(controlDb, authInfo) {
+  if (!authInfo.clientId) {
+    return { ok: false, status: 401, error: 'invalid_client', description: 'client_id é obrigatório.' };
+  }
+
+  const client = getClientById(controlDb, authInfo.clientId);
+  if (!client) {
+    return {
+      ok: false,
+      status: 401,
+      error: 'invalid_client',
+      description: 'Cliente não autenticado.',
+      basicHeader: authInfo.hasBasic,
+    };
+  }
+
+  const expectedMethod = client.token_endpoint_auth_method || 'none';
+  if (expectedMethod === 'none') {
+    if (authInfo.methodUsed !== 'none') {
+      return { ok: false, status: 401, error: 'invalid_client', description: 'Cliente público não aceita segredo.' };
+    }
+    return { ok: true, client };
+  }
+
+  if (expectedMethod === 'client_secret_post') {
+    if (authInfo.methodUsed !== 'client_secret_post' || !authInfo.clientSecret || !client.client_secret_hash) {
+      return { ok: false, status: 401, error: 'invalid_client', description: 'Autenticação client_secret_post obrigatória.' };
+    }
+    if (!constantTimeEqual(hashToken(authInfo.clientSecret), client.client_secret_hash)) {
+      return { ok: false, status: 401, error: 'invalid_client', description: 'Segredo do cliente inválido.' };
+    }
+    return { ok: true, client };
+  }
+
+  if (expectedMethod === 'client_secret_basic') {
+    if (authInfo.methodUsed !== 'client_secret_basic' || !authInfo.clientSecret || !client.client_secret_hash) {
+      return {
+        ok: false,
+        status: 401,
+        error: 'invalid_client',
+        description: 'Autenticação client_secret_basic obrigatória.',
+        basicHeader: true,
+      };
+    }
+    if (!constantTimeEqual(hashToken(authInfo.clientSecret), client.client_secret_hash)) {
+      return {
+        ok: false,
+        status: 401,
+        error: 'invalid_client',
+        description: 'Segredo do cliente inválido.',
+        basicHeader: true,
+      };
+    }
+    return { ok: true, client };
+  }
+
+  return { ok: false, status: 401, error: 'invalid_client', description: 'Método de autenticação não suportado.' };
+}
+
+function sendOAuthProtocolError(res, status, error, description, { basicHeader = false } = {}) {
+  res.set('Cache-Control', 'no-store');
+  if (basicHeader) {
+    res.set('WWW-Authenticate', 'Basic realm="Praxis OAuth"');
+  }
+  return res.status(status).json({
+    error,
+    error_description: description,
+  });
 }
 
 function createSessionGuard(controlDb, now) {
@@ -281,17 +428,96 @@ export function createOAuthRouter({
     }
   });
 
-  router.post('/token', notImplemented);
+  router.post('/token', FORM_URLENCODED, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+
+    const authInfo = extractClientAuth(req);
+    const limit = activeLimiters.consumeToken(req, authInfo.ok ? authInfo.clientId : '');
+    if (!limit.allowed) {
+      res.set('Retry-After', String(limit.retryAfterSeconds));
+      return sendOAuthProtocolError(
+        res,
+        429,
+        'too_many_requests',
+        'Limite de requisições de token atingido. Tente novamente em instantes.',
+      );
+    }
+
+    if (!authInfo.ok) {
+      return sendOAuthProtocolError(res, authInfo.status, authInfo.error, authInfo.description, {
+        basicHeader: authInfo.basicHeader,
+      });
+    }
+
+    const authResult = authenticateClient(controlDb, authInfo);
+    if (!authResult.ok) {
+      return sendOAuthProtocolError(res, authResult.status, authResult.error, authResult.description, {
+        basicHeader: authResult.basicHeader,
+      });
+    }
+
+    const grantType = formString(req.body, 'grant_type');
+    if (grantType === null || !grantType) {
+      return sendOAuthProtocolError(res, 400, 'invalid_request', 'grant_type é obrigatório.');
+    }
+
+    try {
+      if (grantType === 'authorization_code') {
+        const code = formString(req.body, 'code');
+        const codeVerifier = formString(req.body, 'code_verifier');
+        const redirectUri = formString(req.body, 'redirect_uri');
+        const resource = formString(req.body, 'resource');
+        if (code === null || codeVerifier === null || redirectUri === null || resource === null) {
+          return sendOAuthProtocolError(res, 400, 'invalid_request', 'Parâmetros inválidos.');
+        }
+        const tokenPayload = exchangeAuthorizationCode(controlDb, {
+          client: authResult.client,
+          code,
+          codeVerifier,
+          redirectUri,
+          resource: resource || undefined,
+          now,
+        });
+        return res.status(200).json(tokenPayload);
+      }
+
+      if (grantType === 'refresh_token') {
+        const refreshToken = formString(req.body, 'refresh_token');
+        const scope = formString(req.body, 'scope');
+        const resource = formString(req.body, 'resource');
+        if (refreshToken === null || scope === null || resource === null) {
+          return sendOAuthProtocolError(res, 400, 'invalid_request', 'Parâmetros inválidos.');
+        }
+        const tokenPayload = exchangeRefreshToken(controlDb, {
+          client: authResult.client,
+          refreshToken,
+          scope: scope || undefined,
+          resource: resource || undefined,
+          now,
+        });
+        return res.status(200).json(tokenPayload);
+      }
+
+      return sendOAuthProtocolError(res, 400, 'unsupported_grant_type', 'grant_type não suportado.');
+    } catch (error) {
+      if (error instanceof OAuthStoreError) {
+        return sendOAuthProtocolError(res, error.status, error.code, error.description);
+      }
+      return sendOAuthProtocolError(res, 500, 'server_error', 'Erro interno ao emitir token.');
+    }
+  });
 
   router.post('/register', (req, res) => {
     res.set('Cache-Control', 'no-store');
     const limit = activeLimiters.consumeRegister(req);
     if (!limit.allowed) {
       res.set('Retry-After', String(limit.retryAfterSeconds));
-      return res.status(429).json({
-        error: 'too_many_requests',
-        error_description: 'Limite de registros atingido. Tente novamente mais tarde.',
-      });
+      return sendOAuthProtocolError(
+        res,
+        429,
+        'too_many_requests',
+        'Limite de registros atingido. Tente novamente mais tarde.',
+      );
     }
 
     try {
@@ -299,19 +525,41 @@ export function createOAuthRouter({
       return res.status(201).json(response);
     } catch (error) {
       if (error instanceof OAuthStoreError) {
-        return res.status(error.status).json({
-          error: error.code,
-          error_description: error.description,
-        });
+        return sendOAuthProtocolError(res, error.status, error.code, error.description);
       }
-      return res.status(500).json({
-        error: 'server_error',
-        error_description: 'Não foi possível registrar o cliente.',
-      });
+      return sendOAuthProtocolError(res, 500, 'server_error', 'Não foi possível registrar o cliente.');
     }
   });
 
-  router.post('/revoke', notImplemented);
+  router.post('/revoke', FORM_URLENCODED, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+
+    const authInfo = extractClientAuth(req);
+    let expectedClientId = null;
+    if (!authInfo.ok) {
+      return sendOAuthProtocolError(res, authInfo.status, authInfo.error, authInfo.description, {
+        basicHeader: authInfo.basicHeader,
+      });
+    }
+    if (authInfo.methodUsed !== 'none') {
+      const authResult = authenticateClient(controlDb, authInfo);
+      if (!authResult.ok) {
+        return sendOAuthProtocolError(res, authResult.status, authResult.error, authResult.description, {
+          basicHeader: authResult.basicHeader,
+        });
+      }
+      expectedClientId = authResult.client.client_id;
+    } else if (authInfo.clientId) {
+      expectedClientId = authInfo.clientId;
+    }
+
+    const token = formString(req.body, 'token');
+    if (typeof token === 'string' && token) {
+      revokeTokenByValue(controlDb, token, { expectedClientId, now });
+    }
+    return res.status(200).json({ ok: true });
+  });
+
   router.get('/connections', notImplemented);
   router.delete('/connections/:clientId', notImplemented);
 
