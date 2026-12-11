@@ -18,7 +18,7 @@ const ROUTE_WORDS = new Set([
   'habits', 'habit-logs', 'wellness', 'focus', 'goals', 'user', 'push', 'parse-voice',
   'calendar', 'rituals', 'praxia', 'insights', 'weekly-reviews', 'reorder', 'checklist',
   'to-task', 'pending-count', 'retry', 'preview', 'sync', 'ingest', 'accounts', 'clients',
-  'deals', 'cards', 'campaigns', 'contacts', 'events', 'monitors', 'transactions',
+  'deals', 'cards', 'campaigns', 'contacts', 'events', 'monitors', 'transactions', 'mcp',
 ]);
 
 /** Troca identificadores por ":id" para a rota não carregar dado de registro. */
@@ -58,6 +58,12 @@ function safeHeader(value) {
   return typeof text === 'string' && SAFE_ID.test(text) ? text : null;
 }
 
+function safeClientId(value) {
+  if (typeof value !== 'string') return null;
+  const cleaned = value.trim().replace(/[\x00-\x1f\x7f\s]+/g, '');
+  return cleaned ? cleaned.slice(0, 200) : null;
+}
+
 /** Ator só em chamada por chave e só se for um ator conhecido; na sessão o cabeçalho é ignorado. */
 function loggedActor(req) {
   if (req.praxisAuth?.type !== 'api_key') return null;
@@ -78,7 +84,8 @@ function resolveScope(req) {
  */
 export function createRequestLog({ version = 'dev', write = (line) => console.log(line) } = {}) {
   return (req, res, next) => {
-    if (!req.path.startsWith('/api/')) return next();
+    const requestPath = req.path;
+    if (!requestPath.startsWith('/api/')) return next();
     const started = process.hrtime.bigint();
     // Correlação: o navegador manda um id por toque; sem ele a API cria um.
     const requestId = safeHeader(req.headers['x-request-id']) || randomBytes(8).toString('hex');
@@ -89,12 +96,12 @@ export function createRequestLog({ version = 'dev', write = (line) => console.lo
     res.on('finish', () => {
       const status = res.statusCode;
       // Health do vigia a cada minuto só interessa quando falha.
-      if (req.path === '/api/health' && status < 400) return;
+      if (requestPath === '/api/health' && status < 400) return;
       const entry = {
         t: new Date().toISOString(),
         rid: requestId,
         m: req.method,
-        route: routeShape(req.path),
+        route: routeShape(requestPath),
         status,
         ms: Math.round(Number(process.hrtime.bigint() - started) / 1e6),
         class: classifyStatus(status),
@@ -102,6 +109,10 @@ export function createRequestLog({ version = 'dev', write = (line) => console.lo
         client: safeHeader(req.headers['x-praxis-client']),
         auth: req.praxisAuth?.type || 'none',
       };
+      if (req.praxisAuth?.type === 'mcp') {
+        const clientId = safeClientId(req.praxisAuth.client_id);
+        if (clientId) entry.client_id = clientId;
+      }
       const actor = loggedActor(req);
       if (actor) entry.actor = actor;
       const scope = resolveScope(req);
