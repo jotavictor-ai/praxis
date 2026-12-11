@@ -1,0 +1,123 @@
+/**
+ * Validação, classificação e comparação de redirect_uri (FROZEN seção 7, RFC 8252).
+ */
+
+const MAX_REDIRECT_URI_LENGTH = 2048;
+const CONTROL_OR_SPACE_RE = /[\u0000-\u001F\u007F-\u009F\s]/;
+const SCHEME_RE = /^[a-z][a-z0-9+.-]*$/;
+
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', '[::1]', 'localhost']);
+
+const FORBIDDEN_SCHEMES = new Set([
+  'http',
+  'javascript',
+  'data',
+  'file',
+  'vbscript',
+  'blob',
+  'about',
+  'ws',
+  'wss',
+  'ftp',
+]);
+
+function reject(reason) {
+  return { ok: false, reason };
+}
+
+export function classifyRedirectUri(uri) {
+  if (typeof uri !== 'string' || uri.length === 0 || uri.length > MAX_REDIRECT_URI_LENGTH) {
+    return reject('invalid_redirect_uri');
+  }
+  if (CONTROL_OR_SPACE_RE.test(uri)) {
+    return reject('invalid_redirect_uri');
+  }
+  if (uri.includes('#')) {
+    return reject('fragment_not_allowed');
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(uri);
+  } catch {
+    return reject('invalid_redirect_uri');
+  }
+
+  if (parsed.hash) {
+    return reject('fragment_not_allowed');
+  }
+
+  const scheme = parsed.protocol.endsWith(':')
+    ? parsed.protocol.slice(0, -1).toLowerCase()
+    : '';
+  if (!SCHEME_RE.test(scheme)) {
+    return reject('invalid_scheme');
+  }
+
+  if (scheme === 'https') {
+    const host = parsed.hostname.toLowerCase();
+    if (!host || parsed.username || parsed.password) {
+      return reject('invalid_redirect_uri');
+    }
+    return { ok: true, kind: 'https', label: host };
+  }
+
+  if (scheme === 'http') {
+    const host = parsed.hostname.toLowerCase();
+    if (!LOOPBACK_HOSTS.has(host) || parsed.username || parsed.password) {
+      return reject('http_only_loopback');
+    }
+    return { ok: true, kind: 'loopback', label: 'localhost' };
+  }
+
+  if (FORBIDDEN_SCHEMES.has(scheme)) {
+    return reject('forbidden_scheme');
+  }
+
+  return { ok: true, kind: 'app', label: scheme };
+}
+
+export function matchRedirectUri(registeredUri, requestedUri) {
+  const registered = classifyRedirectUri(registeredUri);
+  if (!registered.ok) return false;
+  const requested = classifyRedirectUri(requestedUri);
+  if (!requested.ok) return false;
+
+  if (registered.kind !== requested.kind) return false;
+
+  if (registered.kind === 'loopback') {
+    const regUrl = new URL(registeredUri);
+    const reqUrl = new URL(requestedUri);
+    return (
+      regUrl.protocol === reqUrl.protocol &&
+      regUrl.hostname.toLowerCase() === reqUrl.hostname.toLowerCase() &&
+      regUrl.pathname === reqUrl.pathname &&
+      regUrl.search === reqUrl.search
+    );
+  }
+
+  return registeredUri === requestedUri;
+}
+
+export function findMatchingRedirectUri(registeredUris, requestedUri) {
+  if (!Array.isArray(registeredUris) || typeof requestedUri !== 'string') {
+    return null;
+  }
+  for (const registeredUri of registeredUris) {
+    if (matchRedirectUri(registeredUri, requestedUri)) {
+      return registeredUri;
+    }
+  }
+  return null;
+}
+
+export function firstHttpsRedirectHost(redirectUris) {
+  if (!Array.isArray(redirectUris)) return null;
+  for (const uri of redirectUris) {
+    const info = classifyRedirectUri(uri);
+    if (info.ok && info.kind === 'https') {
+      return info.label;
+    }
+  }
+  return null;
+}
