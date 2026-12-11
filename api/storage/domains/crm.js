@@ -5,6 +5,7 @@ import { documentId } from '../schema.mjs';
 import { businessRow, businessPatch, businessQuery } from '../sqlite/businessTables.js';
 import { sqliteFinanceTable } from '../sqlite/financeTable.js';
 import { firestoreFinanceTable } from '../firestore/financeTable.js';
+import { firestoreRecent, recentLimit, sqliteRecent } from '../recentEvents.js';
 
 const ITEM_STATUSES = ['pendente', 'enviando', 'simulado', 'enviado', 'incerto', 'falhou', 'pulado'];
 function campaignSummary(rows) {
@@ -40,6 +41,7 @@ function cached(reader, writer, inTransaction) {
     list: async query => (await reader.list(query)).map(remember),
     ...(reader.summaries ? { summaries: ids => reader.summaries(ids) } : {}),
     ...(reader.page ? { page: (limit, offset) => reader.page(limit, offset) } : {}),
+    ...(reader.recent ? { recent: limit => reader.recent(limit) } : {}),
     create: async row => { await writer.create(row); return remember(row); },
     patch: async (id, fields) => {
       const before = await previous(id);
@@ -66,6 +68,7 @@ export function makeCrmDomain(name, def) {
     if (!Number.isInteger(limit) || limit < 1 || limit > 100 || !Number.isInteger(offset) || offset < 0) throw new StorageError('invalid_page');
     return [limit, offset];
   }];
+  if (name === 'crmEvents') methods.recent = ['read', recentLimit];
   if (name !== 'crmEvents') methods.patch = ['write', (id, fields) => [recordId(id), businessPatch(def, fields)]];
   if (name === 'crmContacts') methods.remove = ['write', id => [recordId(id)]];
   const sqlite = sqliteFinanceTable(def);
@@ -84,6 +87,7 @@ export function makeCrmDomain(name, def) {
         FROM crm_campaign_items ${ids ? `WHERE campaign_id IN (${ids.map(() => '?').join(',')})` : ''}
         GROUP BY campaign_id`).all(...(ids ?? [])));
       };
+      if (name === 'crmEvents') reader.recent = sqliteRecent(def, db);
       if (name === 'crmCampaigns') reader.page = async (limit, offset) => ({
         rows: db.prepare('SELECT * FROM crm_campaigns ORDER BY updated_date DESC, id DESC LIMIT ? OFFSET ?').all(limit, offset),
         total: db.prepare('SELECT COUNT(*) AS n FROM crm_campaigns').get().n,
@@ -95,6 +99,7 @@ export function makeCrmDomain(name, def) {
     },
     firestore(user, tx, client) {
       const reader = firestore(user, tx, client);
+      if (name === 'crmEvents') reader.recent = firestoreRecent(name, user, tx, reader.project);
       if (name === 'crmCampaignItems') reader.summaries = async (ids) => {
         const counts = new Map();
         for (const item of await reader.list({ account_id: null, campaign_id: null, phone: null, status: null })) {
