@@ -5,6 +5,8 @@
 import { Router } from 'express';
 import { requireMcpEnabled } from '../lib/oauth/config.js';
 import { createMcpBearerAuth, createMcpRateLimiter } from '../lib/mcp/auth.js';
+import { createMcpAuditor } from '../lib/mcp/audit.js';
+import { createMcpIdempotencyStore } from '../lib/mcp/idempotency.js';
 import { buildTools } from '../lib/mcp/tools/index.js';
 import { handleMcpHttpRequest } from '../lib/mcp/server.js';
 
@@ -12,6 +14,16 @@ function methodNotAllowed(_req, res) {
   res.set('Allow', 'POST');
   res.set('Cache-Control', 'no-store');
   return res.status(405).json({ error: 'method_not_allowed' });
+}
+
+function firstToolName(body) {
+  const list = Array.isArray(body) ? body : (body && typeof body === 'object' ? [body] : []);
+  for (const msg of list) {
+    if (msg && typeof msg === 'object' && msg.method === 'tools/call' && typeof msg.params?.name === 'string') {
+      return msg.params.name;
+    }
+  }
+  return null;
 }
 
 export function createMcpRouter({
@@ -22,6 +34,8 @@ export function createMcpRouter({
   handlePost = null,
   tools = null,
   rateLimits = {},
+  idempotency = null,
+  auditor = null,
 } = {}) {
   const router = Router();
   router.use(requireMcpEnabled);
@@ -29,6 +43,8 @@ export function createMcpRouter({
   const bearerAuth = createMcpBearerAuth({ controlDb, now });
   const limiter = createMcpRateLimiter({ ...rateLimits, now });
   const resolvedTools = tools ?? buildTools();
+  const resolvedIdempotency = idempotency ?? createMcpIdempotencyStore({ now });
+  const resolvedAuditor = auditor ?? createMcpAuditor({ controlDb, now });
 
   router.get('/', methodNotAllowed);
   router.delete('/', methodNotAllowed);
@@ -40,6 +56,14 @@ export function createMcpRouter({
       body: req.body,
     });
     if (!verdict.allowed) {
+      resolvedAuditor?.record({
+        userId: req.mcpAuth.user.id,
+        clientId: req.mcpAuth.clientId,
+        tool: firstToolName(req.body),
+        status: 'rate_limited',
+        ms: 0,
+        rid: req.requestId ?? null,
+      });
       res.set('Cache-Control', 'no-store');
       res.set('Retry-After', String(verdict.retryAfterSeconds));
       return res.status(429).json({
@@ -52,7 +76,14 @@ export function createMcpRouter({
   }, (req, res, next) => {
     const run = typeof handlePost === 'function'
       ? () => handlePost(req, res, next)
-      : () => handleMcpHttpRequest(req, res, { tenant, services, tools: resolvedTools, now });
+      : () => handleMcpHttpRequest(req, res, {
+          tenant,
+          services,
+          tools: resolvedTools,
+          idempotency: resolvedIdempotency,
+          auditor: resolvedAuditor,
+          now,
+        });
     return Promise.resolve(run()).catch(next);
   });
 
