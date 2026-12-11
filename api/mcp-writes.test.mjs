@@ -455,6 +455,8 @@ test('B4: business.events.create grava com actor="ia" e recusa dinheiro e incide
       summary: 'Tentativa proibida',
     });
     assert.equal(res.isError, true, `${forbiddenKind} deveria ser recusado`);
+    // Recusa na validação da própria ferramenta, antes de chegar à permissão de negócios
+    assert.equal(res.data?.error?.code, 'invalid_input', `${forbiddenKind}: ${JSON.stringify(res.data)}`);
   }
   const countAfter = controlDb.prepare('SELECT COUNT(*) FROM biz_events').pluck().get();
   assert.equal(countAfter, countBefore);
