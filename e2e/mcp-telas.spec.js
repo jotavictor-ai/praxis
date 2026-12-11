@@ -797,7 +797,7 @@ for (const size of VIEWPORTS) {
       await expect(chatgptRow.getByTestId('connection-unverified-badge')).toHaveCount(0);
 
       await expect(claudeRow).toContainText(
-        /Claude\s*·\s*claude\.ai\s*·\s*conectada em \d{2}\/\d{2}\/\d{4}\s*·\s*último uso ainda não usou/,
+        /Claude\s*·\s*claude\.ai\s*·\s*conectada em \d{2}\/\d{2}\/\d{4}\s*·\s*ainda não usou/,
       );
       await expect(claudeRow.getByTestId('connection-host')).toHaveText('claude.ai');
       await expect(claudeRow.getByTestId('connection-unverified-badge')).toHaveCount(0);
@@ -899,7 +899,7 @@ test('E3/C2: conexão sem host omite o domínio, plano B de cópia, estado vazio
       await expect(row.getByTestId('connection-unverified-badge')).toHaveText('Não verificada');
       await expect(row.getByTestId('connection-host')).toHaveCount(0);
       await expect(row).toContainText(
-        /Cliente local\s+Não verificada\s*·\s*conectada em \d{2}\/\d{2}\/\d{4}\s*·\s*último uso ainda não usou/,
+        /Cliente local\s+Não verificada\s*·\s*conectada em \d{2}\/\d{2}\/\d{4}\s*·\s*ainda não usou/,
       );
       await assertNoHorizontalOverflow(page, 'conexoes sem host 390px');
       await assertZeroTravessao(section, 'conexoes sem host 390px');

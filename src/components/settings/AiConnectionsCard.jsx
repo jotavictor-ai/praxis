@@ -295,17 +295,19 @@ export default function AiConnectionsCard() {
                             </time>
                           </>
                         ) : null}
-                        {' · último uso '}
                         {conn.last_used_at ? (
-                          <time
-                            dateTime={conn.last_used_at}
-                            title={lastUsedStamp ? `Em ${lastUsedStamp} (America/Fortaleza)` : undefined}
-                            className="tabular-nums"
-                          >
-                            {lastUsed}
-                          </time>
+                          <>
+                            {' · último uso '}
+                            <time
+                              dateTime={conn.last_used_at}
+                              title={lastUsedStamp ? `Em ${lastUsedStamp} (America/Fortaleza)` : undefined}
+                              className="tabular-nums"
+                            >
+                              {lastUsed}
+                            </time>
+                          </>
                         ) : (
-                          <span>{lastUsed}</span>
+                          <span>{` · ${lastUsed}`}</span>
                         )}
                       </p>
                     </div>

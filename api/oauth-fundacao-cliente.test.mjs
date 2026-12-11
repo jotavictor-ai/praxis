@@ -13,8 +13,9 @@ test('e2e/mcp-stubs.js traz exatamente os campos da FROZEN seção 3, os 7 erros
     'redirect',
     'requested_scopes',
   ]);
-  assert.deepEqual(Object.keys(MCP.request.client).sort(), ['client_id_host', 'name']);
-  assert.deepEqual(Object.keys(MCP.request.redirect).sort(), ['kind', 'label']);
+  // FROZEN 11.1 (revisão do Argos): client ganha kind e verified; redirect ganha display.
+  assert.deepEqual(Object.keys(MCP.request.client).sort(), ['client_id_host', 'kind', 'name', 'verified']);
+  assert.deepEqual(Object.keys(MCP.request.redirect).sort(), ['display', 'kind', 'label']);
   assert.deepEqual(Object.keys(MCP.request.account).sort(), ['display_name', 'is_owner']);
   assert.equal(MCP.requestNoScopes.requested_scopes, null);
 
@@ -37,12 +38,15 @@ test('e2e/mcp-stubs.js traz exatamente os campos da FROZEN seção 3, os 7 erros
   assert.match(MCP.connections.endpoint, /\/api\/mcp$/);
   assert.ok(Array.isArray(MCP.connections.connections) && MCP.connections.connections.length > 0);
   for (const conn of MCP.connections.connections) {
+    // FROZEN 11.1: cada conexão ganha host e verified.
     assert.deepEqual(Object.keys(conn).sort(), [
       'client_id',
       'created_at',
+      'host',
       'last_used_at',
       'name',
       'scopes',
+      'verified',
     ]);
     assert.ok(Array.isArray(conn.scopes));
   }
