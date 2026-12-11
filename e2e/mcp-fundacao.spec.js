@@ -31,7 +31,7 @@ async function openContext(browser, size) {
 }
 
 for (const size of VIEWPORTS) {
-  test(`Fundação MCP (${size.name}px): /conectar-ia/autorizar pede login na mesma URL, volta ao esboço sem menu e Configurações abre limpa`, async ({ browser }) => {
+  test(`Fundação MCP (${size.name}px): /conectar-ia/autorizar pede login na mesma URL, volta à tela de autorização sem menu e Configurações abre limpa`, async ({ browser }) => {
     const context = await openContext(browser, size);
     const page = await context.newPage();
     const consoleErrors = [];
@@ -57,10 +57,11 @@ for (const size of VIEWPORTS) {
       await page.getByLabel('Senha').waitFor({ timeout: 30_000 });
       expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(targetPath);
 
-      // 3. Depois de entrar, a URL continua a mesma e aparece o título do esboço, fora da casca (sem menu)
+      // 3. Depois de entrar, a URL continua a mesma e a tela de autorização aparece fora da casca (sem menu).
+      // Com PRAXIS_MCP desligada o pedido não existe: a tela mostra o estado de pedido não encontrado.
       await page.getByLabel('Senha').fill(PASSWORD);
       await page.getByRole('button', { name: /Entrar/i }).click();
-      await expect(page.getByRole('heading', { level: 1, name: 'Conectar sua IA' })).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByRole('heading', { level: 1, name: 'Não achamos este pedido de conexão.' })).toBeVisible({ timeout: 30_000 });
       expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(targetPath);
       await expect(page.locator('aside')).toHaveCount(0);
       await expect(page.locator('nav')).toHaveCount(0);
@@ -75,6 +76,8 @@ for (const size of VIEWPORTS) {
       await expect(page.getByTestId('hero-value')).toBeVisible({ timeout: 30_000 });
       await expect(page.getByRole('main').getByRole('button', { name: 'Sair da conta' })).toBeVisible();
       await page.waitForLoadState('networkidle');
+      // Chave desligada: o cartão Conexões de IA não aparece e nem chama /api/oauth/connections.
+      await expect(page.getByText('Conexões de IA')).toHaveCount(0);
       const settingsOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(settingsOverflow, `configuracoes ${size.name}px sem overflow`).toBeLessThanOrEqual(1);
 

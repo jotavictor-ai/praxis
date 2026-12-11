@@ -117,7 +117,7 @@ const json = (route, status, body) => route.fulfill({
  * Intercepta as quatro rotas de sessão do OAuth/MCP.
  * Cada chave de `overrides` aceita { status, body } (ex.: MCP_ERRORS.request_expired)
  * e troca a resposta padrão (sucesso do contrato).
- * Chaves: getRequest, decide, listConnections, disconnect.
+ * Chaves: getRequest, decide, listConnections, disconnect; e mcpEnabled: false para não ligar user.mcp_enabled.
  * Devolve `calls`, com cada pedido que chegou ({ key, method, url, headers, body }).
  */
 export async function stubMcp(page, overrides = {}) {
@@ -148,6 +148,18 @@ export async function stubMcp(page, overrides = {}) {
     /\/api\/oauth\/connections\/[^/]+$/,
     answer('disconnect', 200, MCP.disconnected),
   );
+
+  // Conexões de IA só aparece quando /api/auth/me diz que a conta pode conectar (user.mcp_enabled).
+  // Na pilha local a chave fica desligada: o stub liga o campo, a não ser que o teste passe mcpEnabled: false.
+  if (overrides.mcpEnabled !== false) {
+    await page.route(/\/api\/auth\/me(\?.*)?$/, async (route) => {
+      const response = await route.fetch();
+      let data = null;
+      try { data = await response.json(); } catch { data = null; }
+      if (!data?.user) return route.fulfill({ response });
+      return route.fulfill({ response, json: { ...data, user: { ...data.user, mcp_enabled: true } } });
+    });
+  }
 
   return calls;
 }

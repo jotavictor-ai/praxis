@@ -25,10 +25,14 @@ import {
   shouldHideConnectionsCard,
 } from '@/components/connect-ai/connectionsLogic';
 import { fortalezaStamp } from '@/lib/financeClock';
+import { useAuth } from '@/lib/AuthContext';
 
 const QUERY_KEY = ['oauth', 'connections'];
 
 export default function AiConnectionsCard() {
+  const { user } = useAuth();
+  // Só chama /api/oauth/connections quando a conta pode conectar IA (evita 404/403 no console).
+  const canConnect = Boolean(user?.mcp_enabled);
   const queryClient = useQueryClient();
   const endpointInputRef = useRef(null);
   const [copied, setCopied] = useState(false);
@@ -41,6 +45,7 @@ export default function AiConnectionsCard() {
     queryKey: QUERY_KEY,
     queryFn: () => praxisApi.oauth.listConnections(),
     retry: false,
+    enabled: canConnect,
   });
 
   const disconnectMutation = useMutation({
@@ -61,7 +66,7 @@ export default function AiConnectionsCard() {
     },
   });
 
-  if (connectionsQuery.isLoading) {
+  if (!canConnect || connectionsQuery.isLoading) {
     return null;
   }
 

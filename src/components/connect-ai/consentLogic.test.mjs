@@ -10,7 +10,37 @@ import {
   computeGrantedScopes,
   formatRedirectDestination,
   getClientInitial,
+  isNavigableRedirect,
 } from './consentLogic.js';
+
+test('isNavigableRedirect: a tela só volta para https, app ou loopback, nunca para esquema que executa na página', () => {
+  for (const url of [
+    'https://chatgpt.com/connector_platform_oauth_redirect?code=abc&state=x',
+    'cursor://anysphere.cursor-retrieval/oauth/callback?code=abc',
+    'com.exemplo.app:/oauth?code=abc',
+    'http://127.0.0.1:33418/callback?code=abc',
+    'http://localhost:6274/oauth/callback?code=abc',
+  ]) {
+    assert.equal(isNavigableRedirect(url), true, url);
+  }
+  for (const url of [
+    'javascript:alert(1)',
+    'JaVaScRiPt:alert(1)',
+    ' javascript:alert(1)',
+    'data:text/html,<script>alert(1)</script>',
+    'vbscript:msgbox(1)',
+    'blob:https://dopraxis.vercel.app/x',
+    'file:///etc/passwd',
+    'about:blank',
+    '',
+    '   ',
+    null,
+    undefined,
+    'não é endereço',
+  ]) {
+    assert.equal(isNavigableRedirect(url), false, String(url));
+  }
+});
 
 function coreOnlyModulesMap() {
   return Object.fromEntries(MODULE_CATALOG.map((mod) => [mod.id, Boolean(mod.core)]));

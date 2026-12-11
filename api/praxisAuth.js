@@ -4,6 +4,7 @@
 import { randomBytes, timingSafeEqual } from 'crypto';
 import bcrypt from 'bcryptjs';
 import rateLimit from 'express-rate-limit';
+import { isAccountAllowed, mcpEnabled } from './lib/oauth/config.js';
 
 export const SESSION_COOKIE = 'praxis_sid';
 /** Dono dos dados que já existiam antes das contas: o banco de sempre é dele. */
@@ -51,6 +52,9 @@ export function serializeAuthUser(user, now = Date.now()) {
     display_name: user.display_name,
     legacy_owner: Boolean(user.legacy_owner),
     is_demo: isDemo,
+    // A conta pode conectar a própria IA: PRAXIS_MCP ligada e conta liberada em PRAXIS_MCP_ACCOUNTS.
+    // A tela usa isso para nem chamar /api/oauth/* quando não pode (sem 404/403 no console).
+    mcp_enabled: !isDemo && mcpEnabled() && isAccountAllowed({ ...user, id: user.user_id || user.id }),
     onboarding: buildOnboardingPayload(user, now),
   };
   if (isDemo) {

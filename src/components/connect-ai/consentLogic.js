@@ -133,6 +133,23 @@ export function classifyConsentError(err) {
   return 'submit_failed';
 }
 
+const BLOCKED_REDIRECT_PROTOCOLS = new Set(['javascript:', 'data:', 'vbscript:', 'blob:', 'file:', 'about:']);
+
+/**
+ * Segunda trava do retorno: o servidor já valida o redirect_uri, mas a tela só navega para um
+ * endereço que não executa nada na página (nunca javascript:, data:, vbscript:, blob:, file: ou about:).
+ */
+export function isNavigableRedirect(url) {
+  if (typeof url !== 'string' || !url.trim()) return false;
+  let parsed;
+  try {
+    parsed = new URL(url.trim());
+  } catch {
+    return false;
+  }
+  return !BLOCKED_REDIRECT_PROTOCOLS.has(parsed.protocol.toLowerCase());
+}
+
 /** Primeira letra maiúscula do nome da IA para o círculo de identidade (sem logo na V1). */
 export function getClientInitial(name) {
   const clean = String(name || '').trim();

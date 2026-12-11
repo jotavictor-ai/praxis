@@ -258,13 +258,13 @@ Nas integrações financeiras, `POST /api/finance/ingest/pluggy` aceita a sessã
 | GET | `/api/insights/year-map` | Sessão ou chave de agente | [api/routes/insights.js](../api/routes/insights.js) |
 | DELETE | `/api/mcp` | Sem sessão | [api/routes/mcp.js](../api/routes/mcp.js) |
 | GET | `/api/mcp` | Sem sessão | [api/routes/mcp.js](../api/routes/mcp.js) |
-| POST | `/api/mcp` | Sem sessão | [api/routes/mcp.js](../api/routes/mcp.js) |
+| POST | `/api/mcp` | Token OAuth da IA conectada | [api/routes/mcp.js](../api/routes/mcp.js) |
 | GET | `/api/oauth/authorize` | Sem sessão | [api/routes/oauth.js](../api/routes/oauth.js) |
-| GET | `/api/oauth/connections` | Sessão ou chave de agente | [api/routes/oauth.js](../api/routes/oauth.js) |
-| DELETE | `/api/oauth/connections/:clientId` | Sessão ou chave de agente | [api/routes/oauth.js](../api/routes/oauth.js) |
+| GET | `/api/oauth/connections` | Sessão obrigatória | [api/routes/oauth.js](../api/routes/oauth.js) |
+| DELETE | `/api/oauth/connections/:clientId` | Sessão obrigatória | [api/routes/oauth.js](../api/routes/oauth.js) |
 | POST | `/api/oauth/register` | Sem sessão | [api/routes/oauth.js](../api/routes/oauth.js) |
-| GET | `/api/oauth/requests/:id` | Sessão ou chave de agente | [api/routes/oauth.js](../api/routes/oauth.js) |
-| POST | `/api/oauth/requests/:id/decision` | Sessão ou chave de agente | [api/routes/oauth.js](../api/routes/oauth.js) |
+| GET | `/api/oauth/requests/:id` | Sessão obrigatória | [api/routes/oauth.js](../api/routes/oauth.js) |
+| POST | `/api/oauth/requests/:id/decision` | Sessão obrigatória | [api/routes/oauth.js](../api/routes/oauth.js) |
 | POST | `/api/oauth/revoke` | Sem sessão | [api/routes/oauth.js](../api/routes/oauth.js) |
 | POST | `/api/oauth/token` | Sem sessão | [api/routes/oauth.js](../api/routes/oauth.js) |
 | GET | `/api/ops/agent-board` | Sessão ou chave de agente | [api/routes/ops.js](../api/routes/ops.js) |

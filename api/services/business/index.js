@@ -12,7 +12,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { recordId } from '../../storage/contract.js';
-import { isSessionActor, SESSION_ACTOR, AGENT_ACTORS } from './actor.js';
+import { isSessionActor, SESSION_ACTOR, AGENT_ACTORS, MCP_ACTOR } from './actor.js';
 import { authorize } from './permissions.js';
 import {
   BusinessError, invalid, CLIENT_KINDS, CLIENT_STATUSES, DEAL_TYPES, DEAL_CATEGORIES, STAGES, COMMERCIAL_STAGES,
@@ -371,7 +371,7 @@ export function createBusinessService({ storage, now = () => new Date(), today, 
    */
   async function activity({ actor, entity_type: entityType, kind, limit, before } = {}) {
     const query = { limit: activityLimit(limit) };
-    if (actor !== undefined) query.actor = oneOf(actor, [SESSION_ACTOR, ...AGENT_ACTORS], 'invalid_actor', 'Autor (actor)');
+    if (actor !== undefined) query.actor = oneOf(actor, [SESSION_ACTOR, ...AGENT_ACTORS, MCP_ACTOR], 'invalid_actor', 'Autor (actor)');
     if (entityType !== undefined) query.entity_type = oneOf(entityType, EVENT_ENTITIES, 'invalid_entity_type', 'entity_type');
     if (kind !== undefined) query.kind = oneOf(kind, EVENT_KINDS, 'invalid_event_kind', 'Tipo de evento (kind)');
     const cursor = activityCursor(before);

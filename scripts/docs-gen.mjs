@@ -3,6 +3,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Linter } from 'eslint'
 import { PERMISSIONS } from '../api/services/business/permissions.js'
+import { MCP_ACTOR } from '../api/services/business/actor.js'
 import { CONTENT_PERMISSIONS } from '../api/services/content/permissions.js'
 import { BUILT_IN, EXTRA_DOMAINS } from '../api/storage/domains/index.js'
 
@@ -93,7 +94,9 @@ const exigeSessao = /praxisAuth\??\.type\s*!==\s*['"]session['"]/
 const acaoDaMatriz = /(?:allow\(\s*|authorize\([^,]+,\s*)['"]([\w.]+)['"]/
 
 function acessoDaRota(trecho, geral, regraDoRouter, conteudo) {
-  if (regraDoRouter === 'session' || exigeSessao.test(trecho) || trecho.includes('rejectSession(')) return 'Sessão obrigatória'
+  if (regraDoRouter === 'session' || exigeSessao.test(trecho) || trecho.includes('rejectSession(') || /\brequireSession\b/.test(trecho)) return 'Sessão obrigatória'
+  // MCP: só token OAuth emitido para a IA que a pessoa autorizou (nunca sessão nem chave de agente)
+  if (/\bbearerAuth\b/.test(trecho)) return 'Token OAuth da IA conectada'
   if (trecho.includes('CAPTURE_WEBHOOK_SECRET')) return 'Credencial do webhook'
   if (trecho.includes('bcrypt.compareSync(')) return 'Sem sessão prévia, exige senha'
   if (trecho.includes('legacyOnly(')) return 'Sessão do titular ou chave de agente'
@@ -109,7 +112,8 @@ function acessoDaRota(trecho, geral, regraDoRouter, conteudo) {
     const atores = new Set(['deal.general', 'deal.money', 'deal.contract_ref', 'deal.confirm'].flatMap(chave => PERMISSIONS[chave].actors))
     return acessoDosAtores([...atores]) + ', conforme os campos'
   }
-  if (trecho.includes('business.createEvent(')) return acessoDosAtores(Object.keys(PERMISSIONS['event.create'].rules)) + ', conforme o tipo e a categoria'
+  // A IA conectada (MCP_ACTOR) cria evento só pela ferramenta do MCP, nunca por esta rota HTTP
+  if (trecho.includes('business.createEvent(')) return acessoDosAtores(Object.keys(PERMISSIONS['event.create'].rules).filter(ator => ator !== MCP_ACTOR)) + ', conforme o tipo e a categoria'
   if (acao) return acessoDosAtores(PERMISSIONS[acao].actors)
   return geral
 }

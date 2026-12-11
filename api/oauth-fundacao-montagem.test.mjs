@@ -138,12 +138,17 @@ test('F4 (PRAXIS_MCP desligada): rotas novas dão 404 e rotas existentes seguem 
 
   const businessBySession = await fetch(`${base}/api/business/overview`, { headers: { cookie } });
   assert.equal(businessBySession.status, 200);
+
+  // A conta sabe que não pode conectar IA, e a tela nem chama /api/oauth/*
+  const me = await (await fetch(`${base}/api/auth/me`, { headers: { cookie } })).json();
+  assert.equal(me.user.mcp_enabled, false);
 });
 
-test('F4 (PRAXIS_MCP ligada): POST /api/mcp com Bearer qualquer chega ao esboço (501) e rotas de sessão continuam protegidas', async (t) => {
+test('F4 (PRAXIS_MCP ligada): /api/mcp barra Bearer qualquer com 401, OAuth responde de verdade e rotas de sessão continuam protegidas', async (t) => {
   const { base, password, apiKey } = await startRealServer(t, { mcpEnabled: true });
   const cookie = await loginAsOwner(base, password);
 
+  // Token inventado não passa do portão Bearer do MCP (nunca vira sessão nem chave de agente)
   const mcpRes = await fetch(`${base}/api/mcp`, {
     method: 'POST',
     headers: {
@@ -152,26 +157,48 @@ test('F4 (PRAXIS_MCP ligada): POST /api/mcp com Bearer qualquer chega ao esboço
     },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
   });
-  assert.equal(mcpRes.status, 501);
+  assert.equal(mcpRes.status, 401);
   assert.equal(mcpRes.headers.get('cache-control'), 'no-store');
-  assert.deepEqual(await mcpRes.json(), { error: 'not_implemented' });
+  assert.match(mcpRes.headers.get('www-authenticate') || '', /resource_metadata="[^"]+\/\.well-known\/oauth-protected-resource\/api\/mcp"/);
+  assert.equal((await mcpRes.json()).error, 'invalid_token');
 
-  for (const [method, url] of [
-    ['GET', '/.well-known/oauth-authorization-server'],
-    ['GET', '/.well-known/oauth-protected-resource/api/mcp'],
-    ['POST', '/api/oauth/token'],
-  ]) {
-    const res = await fetch(`${base}${url}`, { method });
-    assert.equal(res.status, 501, `${method} ${url} deveria dar 501 ligada`);
-    assert.equal(res.headers.get('cache-control'), 'no-store');
-    assert.deepEqual(await res.json(), { error: 'not_implemented' });
+  // A chave de agente também não serve no MCP: lá só vale token OAuth de quem autorizou
+  const mcpByKey = await fetch(`${base}/api/mcp`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+  });
+  assert.equal(mcpByKey.status, 401);
+
+  // Descoberta pública responde
+  for (const url of ['/.well-known/oauth-authorization-server', '/.well-known/oauth-protected-resource/api/mcp']) {
+    const res = await fetch(`${base}${url}`);
+    assert.equal(res.status, 200, `GET ${url} deveria dar 200 ligada`);
   }
 
-  // /api/oauth/connections não é pública: anônimo leva 401, sessão chega ao esboço (501)
+  // /api/oauth/token sem cliente: erro OAuth e sem cache
+  const tokenRes = await fetch(`${base}/api/oauth/token`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: '',
+  });
+  assert.equal(tokenRes.status, 401);
+  assert.equal(tokenRes.headers.get('cache-control'), 'no-store');
+  assert.equal((await tokenRes.json()).error, 'invalid_client');
+
+  // /api/oauth/connections não é pública: anônimo leva 401, chave de agente leva 403 e a sessão do titular lê
   const connAnon = await fetch(`${base}/api/oauth/connections`);
   assert.equal(connAnon.status, 401);
+  const connKey = await fetch(`${base}/api/oauth/connections`, { headers: { authorization: `Bearer ${apiKey}` } });
+  assert.equal(connKey.status, 403);
+  assert.equal((await connKey.json()).code, 'needs_session');
   const connSession = await fetch(`${base}/api/oauth/connections`, { headers: { cookie } });
-  assert.equal(connSession.status, 501);
+  assert.equal(connSession.status, 200);
+  assert.deepEqual((await connSession.json()).connections, []);
+
+  // O titular é liberado no padrão (PRAXIS_MCP_ACCOUNTS=owner)
+  const me = await (await fetch(`${base}/api/auth/me`, { headers: { cookie } })).json();
+  assert.equal(me.user.mcp_enabled, true);
 
   // Nada mudou nas rotas existentes mesmo com PRAXIS_MCP=1
   const tasksByKey = await fetch(`${base}/api/tasks`, {

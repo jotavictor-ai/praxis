@@ -15,6 +15,7 @@ import {
   classifyConsentError,
   computeGrantedScopes,
   formatRedirectDestination,
+  isNavigableRedirect,
 } from '@/components/connect-ai/consentLogic';
 
 function ConsentBrandMark() {
@@ -148,7 +149,7 @@ export default function ConnectAiConsent() {
       const payload = approve ? { approve: true, scopes: grantedScopes } : { approve: false };
       const response = await praxisApi.oauth.decide(pedido, payload, requestData.csrf);
       const nextUrl = String(response?.redirect || '').trim();
-      if (!nextUrl) {
+      if (!nextUrl || !isNavigableRedirect(nextUrl)) {
         setSubmitError(true);
         setSubmitting(null);
         return;

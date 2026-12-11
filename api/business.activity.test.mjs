@@ -113,6 +113,8 @@ test('atividade pela API', async (t) => {
     assert.deepEqual((await activity('?kind=entrega')).json.map((i) => i.actor), ['athena']);
     assert.deepEqual((await activity('?actor=joao&entity_type=deal&kind=criado')).json.length, 3);
     assert.deepEqual((await activity('?actor=alfred')).json, []);
+    // A IA conectada pelo MCP grava como "ia": o filtro aceita o autor (lista vazia aqui, sem 400)
+    assert.deepEqual((await activity('?actor=ia')).json, []);
   });
 
   await t.test('filtro, limite ou cursor inválido: 400 com código e mensagem', async () => {
