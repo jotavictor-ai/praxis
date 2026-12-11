@@ -21,7 +21,7 @@ export function normalizeUsername(value) {
   const name = typeof value === 'string' ? value.trim().toLowerCase() : '';
   return USERNAME_PATTERN.test(name) ? name : '';
 }
-const SESSION_DAYS = 30;
+export const SESSION_DAYS = 30;
 const FIRST_STEPS_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 const ONBOARDING_ACTIONS = new Set(['complete', 'skip', 'dismiss_first_steps']);
 const VALID_ONBOARDING_STATUSES = new Set(['legacy', 'pending', 'done', 'demo']);
@@ -118,6 +118,23 @@ export function initAuthSchema(db) {
     UPDATE praxis_users SET legacy_owner = 1
     WHERE username = ? AND NOT EXISTS (SELECT 1 FROM praxis_users WHERE legacy_owner = 1)
   `).run(DEFAULT_USERNAME);
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS praxis_invites (
+      id TEXT PRIMARY KEY,
+      token_hash TEXT NOT NULL UNIQUE,
+      name_hint TEXT DEFAULT '',
+      created_by TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      used_at TEXT,
+      used_by TEXT,
+      revoked_at TEXT,
+      request_id TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_praxis_invites_created_at ON praxis_invites(created_at);
+    CREATE INDEX IF NOT EXISTS idx_praxis_invites_request_id ON praxis_invites(request_id);
+  `);
 }
 
 /** Cria uma conta do beta. Os dados dela nascem vazios, em banco próprio, no primeiro acesso. */
@@ -294,6 +311,11 @@ export const PUBLIC_API_PATHS = new Set([
 /** Rotas públicas que gravam dado: entram sempre na conta do dono legado (captura do Telegram do João). */
 const PUBLIC_LEGACY_PATHS = new Set(['/api/webhooks/capture-text']);
 
+function isPublicApiRoute(route) {
+  if (PUBLIC_API_PATHS.has(route)) return true;
+  return /^\/api\/auth\/invite\/[^/]+(?:\/accept)?$/.test(route);
+}
+
 /**
  * @param {object} options
  * @param {import('better-sqlite3').Database} options.db banco de controle (usuários e sessões)
@@ -310,7 +332,7 @@ export function createApiAuthMiddleware({ db, apiKey, runAs = null }) {
     const route = req.path.toLowerCase().replace(/\/$/, '');
     if (route !== '/api' && !route.startsWith('/api/')) return next();
     if (PUBLIC_LEGACY_PATHS.has(route)) return scoped(req, LEGACY_OWNER, next);
-    if (PUBLIC_API_PATHS.has(route)) return next();
+    if (isPublicApiRoute(route)) return next();
 
     const webAuth = isWebAuthEnabled();
     const keyRequired = !webAuth && ['1', 'true', 'yes'].includes(String(process.env.FORJA_AUTH_REQUIRED || '').toLowerCase());

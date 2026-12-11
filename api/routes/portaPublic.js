@@ -7,8 +7,10 @@ import {
   getSessionFromRequest,
   isVisitorDemoUser,
   serializeAuthUser,
+  setSessionCookie,
 } from '../praxisAuth.js';
-import { createVisitorDemo, isPublicDemoEnabled } from '../lib/demoAccounts.js';
+import { createVisitorDemo, isPublicDemoEnabled, removeUserDbFiles } from '../lib/demoAccounts.js';
+import { acceptInviteToken, findOpenInviteByToken, InviteFlowError } from '../lib/invites.js';
 import { createDualRateLimiter } from '../lib/portaLimits.js';
 
 export function registerPortaPublicRoutes(app, {
@@ -17,8 +19,10 @@ export function registerPortaPublicRoutes(app, {
   secureCookie = true,
   closeConnections = null,
   seedDemo,
+  provisionUserDb = null,
   now = () => Date.now(),
   demoLimiter = createDualRateLimiter({ windowMs: 10 * 60 * 1000, maxPerClient: 5, maxGlobal: 30, now }),
+  inviteLimiter = createDualRateLimiter({ windowMs: 10 * 60 * 1000, maxPerClient: 10, maxGlobal: 60, now }),
 }) {
   app.post('/api/auth/demo', (req, res) => {
     res.set('Cache-Control', 'no-store');
@@ -80,5 +84,72 @@ export function registerPortaPublicRoutes(app, {
       user: serializeAuthUser(created.user, currentNow),
       auth: 'session',
     });
+  });
+
+  app.get('/api/auth/invite/:token', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const limit = inviteLimiter.consume(req);
+    if (!limit.allowed) {
+      res.set('Retry-After', String(limit.retryAfterSeconds));
+      return res.status(429).json({
+        error: 'Muitas tentativas de convite. Tente novamente em alguns minutos.',
+        code: 'invite_busy',
+        retry_after_seconds: limit.retryAfterSeconds,
+      });
+    }
+
+    const invite = findOpenInviteByToken(controlDb, req.params.token, { now: now() });
+    if (!invite) {
+      return res.status(404).json({
+        error: 'Este convite não é válido ou já expirou.',
+        code: 'invite_invalid',
+      });
+    }
+    return res.json({
+      valid: true,
+      name_hint: invite.name_hint ?? '',
+      expires_at: invite.expires_at,
+    });
+  });
+
+  app.post('/api/auth/invite/:token/accept', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const limit = inviteLimiter.consume(req);
+    if (!limit.allowed) {
+      res.set('Retry-After', String(limit.retryAfterSeconds));
+      return res.status(429).json({
+        error: 'Muitas tentativas de convite. Tente novamente em alguns minutos.',
+        code: 'invite_busy',
+        retry_after_seconds: limit.retryAfterSeconds,
+      });
+    }
+
+    try {
+      const result = await acceptInviteToken(controlDb, req.params.token, req.body || {}, {
+        now,
+        provisionUserDb,
+        cleanupFailedProvision: (userId) => {
+          try { closeConnections?.(userId); } catch { /* melhor esforço */ }
+          removeUserDbFiles(dataDir, userId);
+        },
+      });
+      setSessionCookie(res, result.sessionToken, {
+        secureCookie,
+        maxAgeSeconds: result.maxAgeSeconds,
+      });
+      return res.status(201).json({
+        user: serializeAuthUser(result.user, now()),
+        auth: 'session',
+      });
+    } catch (error) {
+      if (error instanceof InviteFlowError) {
+        return res.status(error.status).json({ error: error.message, code: error.code });
+      }
+      console.error('[invite] falha ao aceitar convite:', error?.code || error?.name || 'Error');
+      return res.status(500).json({
+        error: 'Não foi possível concluir o cadastro agora. Tente novamente.',
+        code: 'invite_accept_failed',
+      });
+    }
   });
 }

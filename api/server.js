@@ -24,6 +24,7 @@ import { createTenantDb } from './lib/tenantDb.js';
 import { createUserDbs } from './lib/userDbs.js';
 import { cleanupExpiredDemos, deleteVisitorDemoAccount } from './lib/demoAccounts.js';
 import { registerPortaPublicRoutes } from './routes/portaPublic.js';
+import { createAccessRouter } from './routes/access.js';
 import { createTasksRouter, registerIdeaToTaskRoute } from './routes/tasks.js';
 import { createHabitsRouter, registerHabitLogRoutes } from './routes/habits.js';
 import { createWellnessRouter } from './routes/wellness.js';
@@ -310,6 +311,11 @@ const runPortaCleanup = () => {
 };
 runPortaCleanup();
 
+const provisionUserDb = (userId, displayName) => {
+  const userDb = tenant.dbFor(userId);
+  userDb.prepare("UPDATE user_settings SET full_name = ? WHERE id = 'default'").run(displayName);
+};
+
 registerAuthRoutes(app, controlDb, {
   secureCookie: COOKIE_SECURE,
   onVisitorDemoLogout: (userId) => deleteVisitorDemoAccount(controlDb, userId, { dataDir, closeConnections: closeAccountConnections }),
@@ -319,8 +325,10 @@ registerPortaPublicRoutes(app, {
   dataDir,
   secureCookie: COOKIE_SECURE,
   closeConnections: closeAccountConnections,
+  provisionUserDb,
 });
 app.use(createApiAuthMiddleware({ db: controlDb, runAs: tenant.runAs, apiKey: FORJA_API_KEY }));
+app.use('/api/access', createAccessRouter({ controlDb }));
 
 function stripPriorityPrefix(title) {
   if (typeof title !== 'string') return title;
