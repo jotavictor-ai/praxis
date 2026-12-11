@@ -87,7 +87,5 @@ export function createMcpRouter({
     return Promise.resolve(run()).catch(next);
   });
 
-  router.all('/', methodNotAllowed);
-
   return router;
 }
