@@ -73,6 +73,9 @@ const api = spawn(process.env.PRAXIS_API_NODE || process.execPath, ['server.js']
     FORJA_CALENDAR_ID: 'e2e-local',
     PRAXIS_DATA_DIR: path.join(apiDir, 'data'),
     FORJA_TRANSCRIBE_PYTHON: '/bin/false',
+    PRAXIS_PUBLIC_ORIGIN: process.env.PRAXIS_PUBLIC_ORIGIN || `http://127.0.0.1:${webPort}`,
+    ...(process.env.PRAXIS_MCP ? { PRAXIS_MCP: process.env.PRAXIS_MCP } : {}),
+    ...(process.env.PRAXIS_MCP_ACCOUNTS ? { PRAXIS_MCP_ACCOUNTS: process.env.PRAXIS_MCP_ACCOUNTS } : {}),
   },
 });
 const apiLogPath = path.join(sandbox, 'api.log');
@@ -92,8 +95,21 @@ const TYPES = {
   '.woff2': 'font/woff2',
 };
 
+const WELL_KNOWN_PROXY_PATHS = new Set([
+  '/.well-known/oauth-protected-resource',
+  '/.well-known/oauth-authorization-server',
+  '/.well-known/openid-configuration',
+]);
+
+function isProxiedApiPath(rawUrl) {
+  const pathname = String(rawUrl || '').split('?')[0];
+  return pathname.startsWith('/api/')
+    || WELL_KNOWN_PROXY_PATHS.has(pathname)
+    || pathname.startsWith('/.well-known/oauth-protected-resource/');
+}
+
 const web = http.createServer((req, res) => {
-  if (req.url.startsWith('/api/')) {
+  if (isProxiedApiPath(req.url)) {
     const upstream = http.request(
       { host: '127.0.0.1', port: apiPort, path: req.url, method: req.method, headers: req.headers },
       (answer) => {

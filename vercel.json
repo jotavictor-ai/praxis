@@ -21,6 +21,10 @@
   ],
   "rewrites": [
     { "source": "/api/(.*)", "destination": "https://openclaw-nbqk.srv1571554.hstgr.cloud/praxis-api/api/$1" },
+    { "source": "/.well-known/oauth-protected-resource", "destination": "https://openclaw-nbqk.srv1571554.hstgr.cloud/praxis-api/.well-known/oauth-protected-resource" },
+    { "source": "/.well-known/oauth-protected-resource/:path*", "destination": "https://openclaw-nbqk.srv1571554.hstgr.cloud/praxis-api/.well-known/oauth-protected-resource/:path*" },
+    { "source": "/.well-known/oauth-authorization-server", "destination": "https://openclaw-nbqk.srv1571554.hstgr.cloud/praxis-api/.well-known/oauth-authorization-server" },
+    { "source": "/.well-known/openid-configuration", "destination": "https://openclaw-nbqk.srv1571554.hstgr.cloud/praxis-api/.well-known/openid-configuration" },
     { "source": "/((?!assets/).*)", "destination": "/index.html" }
   ]
 }
