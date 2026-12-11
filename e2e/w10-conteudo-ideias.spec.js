@@ -69,21 +69,22 @@ for (const width of [390, 1440]) {
         } })).status()).toBe(201);
       }
       await page.goto('/conteudo?perfil=jotav.fit');
-      await expect(page.getByRole('button', { name: selected })).toBeVisible();
+      // A data fixa 2026-12-15 entrou na agenda de 7 dias (cf577bf), que repete a peça com data no nome: nome exato isola o cartão do quadro.
+      await expect(page.getByRole('button', { name: selected, exact: true })).toBeVisible();
       await expect(page.getByText('Para aprovar', { exact: true })).toBeVisible({ timeout: 5000 });
       await shot(page, 'conteudo-quadro', width);
       const search = page.getByRole('searchbox', { name: 'Buscar peças' });
       await expect(search).toBeVisible({ timeout: 5000 });
       expect((await search.boundingBox()).height).toBeGreaterThanOrEqual(44);
       await search.fill('corrida');
-      await expect(page.getByRole('button', { name: selected })).toBeVisible();
-      await expect(page.getByRole('button', { name: other })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: selected, exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: other, exact: true })).toHaveCount(0);
       await search.fill('sem resultado');
       await expect(page.getByText('Nenhuma peça para esta busca')).toBeVisible();
       await page.getByRole('button', { name: 'Limpar busca' }).click();
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      expect(await page.getByRole('button', { name: selected }).evaluate(el => parseFloat(getComputedStyle(el).transitionDuration))).toBeLessThanOrEqual(0.001);
-      await page.getByRole('button', { name: selected }).click();
+      expect(await page.getByRole('button', { name: selected, exact: true }).evaluate(el => parseFloat(getComputedStyle(el).transitionDuration))).toBeLessThanOrEqual(0.001);
+      await page.getByRole('button', { name: selected, exact: true }).click();
       const detail = page.getByRole('dialog');
       await expect(detail.getByRole('heading', { name: selected })).toBeVisible();
       await expect(detail.getByRole('progressbar', { name: 'Avanço da peça' })).toHaveAttribute('aria-valuenow', '1');

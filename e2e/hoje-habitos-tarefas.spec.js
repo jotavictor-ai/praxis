@@ -257,7 +257,8 @@ test('Não rolou registra em um toque e desfaz', async ({ browser }) => {
   await expect.poll(async () => (await habitToday(page, title))?.day_outcome).toBe('skipped');
   expect((await habitToday(page, title)).completed_today).toBe(false);
 
-  await page.getByRole('button', { name: new RegExp(`^Desfazer não rolou . ${title}$`) }).tap();
+  // f793fb8 trocou o travessão por dois-pontos no nome: "Desfazer não rolou: título".
+  await page.getByRole('button', { name: `Desfazer não rolou: ${title}`, exact: true }).tap();
   await expect.poll(async () => (await habitToday(page, title))?.day_outcome).toBe('open');
   await context.close();
 });
@@ -331,6 +332,8 @@ test('servidor fora com cópia no aparelho: a tela diz que é cópia e de que ho
 
   failing = true;
   await page.reload();
+  // 16e465f: com o servidor em erro, a cópia só aparece depois de o usuário pedir "Ver cópia local".
+  await page.getByRole('button', { name: 'Ver cópia local' }).tap();
   const note = page.getByTestId('track-stale');
   await expect(note).toBeVisible();
   await expect(note).toContainText(/Cópia salva às \d{2}:\d{2}, pode estar desatualizada\./);

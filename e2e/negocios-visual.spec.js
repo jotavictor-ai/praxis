@@ -66,7 +66,8 @@ test('cinco abas com dados, gráficos identificados, valores visíveis e detalhe
     ['visao', 'Funil de negócios', 'R$ 3,5 mil'],
     ['portfolio', 'Mensalidades por cliente', 'R$ 1.250'],
     ['oportunidades', 'Oportunidades por estágio', 'R$ 3.500'],
-    ['dinheiro', 'Dinheiro em seis meses', 'R$ 1.050'],
+    // O gráfico passou a se chamar Fluxo em seis meses no commit 2bfe83a.
+    ['dinheiro', 'Fluxo em seis meses', 'R$ 1.050'],
     ['infra', 'Monitores por grupo', 'Sites'],
   ]) {
     await page.goto('/negocios?aba=' + tab);
@@ -82,7 +83,8 @@ test('cinco abas com dados, gráficos identificados, valores visíveis e detalhe
     await withinWidth(page);
   }
   const history = panel(page).locator('figure').filter({ hasText: 'Histórico do monitor' });
-  await expect(history.locator('.recharts-line')).toHaveCount(2);
+  // O histórico do monitor trocou as linhas do Recharts por barras de estado no commit 2bfe83a: uma barra por leitura.
+  await expect(history.getByTestId('infra-historico-barras').locator('span')).toHaveCount(2);
   await history.locator('summary').click();
   await expect(history.getByRole('table')).toContainText('128 ms');
   await withinWidth(page);
@@ -148,7 +150,8 @@ test('erro em um resumo antigo permite reler a série sem perder o mês nem as m
   await expect(page.getByTestId('margem-linha').first()).toBeVisible();
   fail = false;
   await retry.getByRole('button', { name: 'Tentar novamente' }).click();
-  await expect(panel(page).getByRole('heading', { name: 'Dinheiro em seis meses' })).toBeVisible();
+  // O gráfico passou a se chamar Fluxo em seis meses no commit 2bfe83a.
+  await expect(panel(page).getByRole('heading', { name: 'Fluxo em seis meses' })).toBeVisible();
   await withinWidth(page);
 });
 

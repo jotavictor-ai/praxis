@@ -33,7 +33,8 @@ test('Finanças reserva hero, resumo e cartões durante a leitura', async ({ pag
   const skeleton = page.getByTestId('financas-skeleton');
   await expect(skeleton).toBeVisible();
   await expect(skeleton.locator('.praxis-page-hero')).toBeVisible();
-  await expect(skeleton.locator('.praxis-skel')).toHaveCount(13);
+  // O esqueleto passou a espelhar o hero da carteira e as três abas no commit 988dafc: 17 blocos.
+  await expect(skeleton.locator('.praxis-skel')).toHaveCount(17);
   await checkWidths(page, 'financas');
 });
 

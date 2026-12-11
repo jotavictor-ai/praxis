@@ -31,7 +31,9 @@ test('Revisão resume o período e abre a reflexão desde o cabeçalho, inclusiv
   await page.reload();
   await expect(page.getByTestId('hero-stat')).toContainText('Tarefas concluídas');
   await expect(page.getByTestId('hero-value')).toHaveText('1');
-  await expect(page.getByTestId('review-hero-habits')).toContainText('1/7');
+  // Semana em andamento conta só os dias já passados (6b97335): o total é o número de dias de segunda até hoje.
+  const elapsedDays = ((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
+  await expect(page.getByTestId('review-hero-habits')).toContainText(`1/${elapsedDays}`);
   await expect(page.getByTestId('review-hero-focus')).toContainText('25 min');
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2)).toBe(false);
   mkdirSync('.agent-context/prints', { recursive: true });

@@ -457,13 +457,14 @@ for (const { width, fallbackFont } of [{ width: 360, fallbackFont: false }, { wi
 
 for (const size of [SIZES[0], SIZES[1]]) {
   test(`${size.name} px: abas com esmaecimento do lado escondido e a ativa à vista por link direto`, async ({ browser }) => {
-    const { context, page } = await openSession(browser, size, { path: '/negocios?aba=infra' });
+    // A última aba deixou de ser Infra quando a aba Quadro entrou depois dela (efc42cb): o teste usa a última aba real.
+    const { context, page } = await openSession(browser, size, { path: '/negocios?aba=quadro' });
     const list = page.getByRole('tablist', { name: 'Áreas de Negócios' });
-    const infra = await tab(page, 'Infra').boundingBox();
-    expect(infra.x, 'Infra começa dentro da janela').toBeGreaterThanOrEqual(0);
-    expect(infra.x + infra.width, 'Infra termina dentro da janela').toBeLessThanOrEqual(size.viewport.width);
+    const last = await tab(page, 'Quadro').boundingBox();
+    expect(last.x, 'Quadro começa dentro da janela').toBeGreaterThanOrEqual(0);
+    expect(last.x + last.width, 'Quadro termina dentro da janela').toBeLessThanOrEqual(size.viewport.width);
     const listBox = await list.boundingBox();
-    expect(infra.x + infra.width, 'Infra inteira dentro da fileira').toBeLessThanOrEqual(listBox.x + listBox.width + 0.5);
+    expect(last.x + last.width, 'Quadro inteira dentro da fileira').toBeLessThanOrEqual(listBox.x + listBox.width + 0.5);
     await expect(list).toHaveAttribute('data-fade-right', 'false');
     await expect(list).toHaveAttribute('data-fade-left', 'true');
 
