@@ -5,7 +5,7 @@
 import { Router } from 'express';
 import { requireMcpEnabled } from '../lib/oauth/config.js';
 import { createMcpBearerAuth, createMcpRateLimiter } from '../lib/mcp/auth.js';
-import { buildDefaultTools } from '../lib/mcp/catalog.js';
+import { buildTools } from '../lib/mcp/tools/index.js';
 import { handleMcpHttpRequest } from '../lib/mcp/server.js';
 
 function methodNotAllowed(_req, res) {
@@ -28,7 +28,7 @@ export function createMcpRouter({
 
   const bearerAuth = createMcpBearerAuth({ controlDb, now });
   const limiter = createMcpRateLimiter({ ...rateLimits, now });
-  const resolvedTools = tools ?? buildDefaultTools();
+  const resolvedTools = tools ?? buildTools();
 
   router.get('/', methodNotAllowed);
   router.delete('/', methodNotAllowed);
