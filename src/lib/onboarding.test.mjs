@@ -17,6 +17,7 @@ import {
   computeFirstStepsProgress,
   createPendingOnboardingItems,
   firstNameOf,
+  isStandaloneDisplay,
   normalizeParsedVoiceItems,
   parseTasksWithTimeout,
   readFirstStepsMarks,
@@ -303,4 +304,20 @@ test('createPendingOnboardingItems não perde itens já criados em erro parcial 
   assert.equal(retryAttempt.ok, true);
   assert.deepEqual([...retryAttempt.createdKeys], ['a', 'b', 'c']);
   assert.deepEqual(sent, ['a', 'b', 'b', 'c']);
+});
+
+test('isStandaloneDisplay detecta PWA instalada via display-mode ou navigator.standalone', () => {
+  assert.equal(isStandaloneDisplay(null), false);
+  assert.equal(
+    isStandaloneDisplay({ navigator: { standalone: true }, matchMedia: () => ({ matches: false }) }),
+    true,
+  );
+  assert.equal(
+    isStandaloneDisplay({ navigator: {}, matchMedia: (q) => ({ matches: q === '(display-mode: standalone)' }) }),
+    true,
+  );
+  assert.equal(
+    isStandaloneDisplay({ navigator: { standalone: false }, matchMedia: () => ({ matches: false }) }),
+    false,
+  );
 });

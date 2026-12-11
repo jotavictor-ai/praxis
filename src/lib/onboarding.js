@@ -310,6 +310,16 @@ export function firstNameOf(user) {
   return full.split(/\s+/)[0] || '';
 }
 
+export function isStandaloneDisplay(win = typeof window !== 'undefined' ? window : null) {
+  if (!win) return false;
+  if (win.navigator?.standalone === true) return true;
+  try {
+    return Boolean(win.matchMedia?.('(display-mode: standalone)')?.matches);
+  } catch {
+    return false;
+  }
+}
+
 function defaultStorage() {
   try {
     return typeof window !== 'undefined' ? window.localStorage : null;
