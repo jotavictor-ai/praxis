@@ -8,7 +8,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Progress } from '@/components/ui/progress';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Slider } from '@/components/ui/slider';
@@ -156,31 +156,35 @@ export default function Goals() {
         action={(
           <>
             <Button
+              shape="pill"
               onClick={openQuick}
-              className="h-11 min-h-11 rounded-full px-4"
+              className="px-4"
             >
-              <Plus className="mr-1.5 h-4 w-4" /> Escrever meta
+              <Plus className="h-4 w-4" aria-hidden />
+              <span>Escrever meta</span>
             </Button>
             <Button
               type="button"
               variant="outline"
+              shape="pill"
               onClick={() => { setWizardPreset(null); setShowWizard(true); }}
-              className="h-11 min-h-11 rounded-full px-4"
+              className="px-4"
             >
-              <Wand2 className="mr-1.5 h-4 w-4" /> Criar meta guiada
+              <Wand2 className="h-4 w-4" aria-hidden />
+              <span>Criar meta guiada</span>
             </Button>
           </>
         )}
       >
         {isReadable(read) && featuredGoal && <StatGrid className="grid-cols-1 sm:grid-cols-4">
-          <StatTile emphasis="hero" label={featuredGoal.title} value={`${featuredProgress}%`}
+          <StatTile emphasis="hero" tone="gold" label={featuredGoal.title} value={`${featuredProgress}%`}
             period={featuredGoal.deadline ? `Até ${format(new Date(`${featuredGoal.deadline}T12:00:00`), 'dd/MM/yyyy')}` : 'Sem prazo definido'} />
           <div data-testid="goal-projection" className="praxis-stat-tile">
             <p className="praxis-stat-label">Projeção no prazo</p>
-            <p className="praxis-stat-value tabular-nums">{projection == null ? 'Sem projeção' : `${projection}%`}</p>
+            <p className="praxis-stat-value text-info-foreground tabular-nums">{projection == null ? 'Sem projeção' : `${projection}%`}</p>
             <p className="text-xs text-muted-foreground">Ritmo desde a criação</p>
           </div>
-          <StatTile label="Metas ativas" value={String(activeGoals.length)} valueClassName="tabular-nums" className="hidden sm:block" />
+          <StatTile label="Metas ativas" value={String(activeGoals.length)} tone="success" valueClassName="tabular-nums" className="hidden sm:block" />
         </StatGrid>}
       </PageHero>
 
@@ -236,7 +240,7 @@ export default function Goals() {
               const progress = boundedPercent(detail.percent);
               const selected = goal.id === featuredGoal?.id;
               return (
-                <Card key={goal.id} className={selected ? 'border-primary/40 bg-card' : 'border-border bg-card'}>
+                <Card key={goal.id} className={selected ? 'praxis-panel border-primary/40' : 'praxis-panel'}>
                   <CardHeader className="pb-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
@@ -244,9 +248,14 @@ export default function Goals() {
                         {goal.description ? (
                           <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{goal.description}</p>
                         ) : null}
-                        <div className="mt-1 flex flex-wrap gap-2">
-                          <Badge variant="outline" className="text-[10px]">{timeframeLabels[goal.timeframe]}</Badge>
-                          <Badge variant="outline" className="text-[10px]">{statusLabels[goal.status]}</Badge>
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          <StatusBadge tone="info" className="text-[10px]">{timeframeLabels[goal.timeframe]}</StatusBadge>
+                          <StatusBadge
+                            tone={goal.status === 'completed' ? 'success' : goal.status === 'paused' ? 'warning' : goal.status === 'active' ? 'gold' : 'neutral'}
+                            className="text-[10px]"
+                          >
+                            {statusLabels[goal.status]}
+                          </StatusBadge>
                         </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
@@ -261,7 +270,7 @@ export default function Goals() {
                         {goal.status === 'active' && (
                           <button
                             type="button"
-                            className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:bg-accent/10 hover:text-accent"
+                            className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:bg-success/12 hover:text-success-foreground"
                             aria-label="Concluir meta"
                             onClick={() => updateGoal.mutate({ id: goal.id, data: { status: 'completed' } })}
                           >

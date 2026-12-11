@@ -1,15 +1,16 @@
 import { useDuplicateChoice } from '@/components/shared/DuplicateChoice';
 import { buildSectionRead } from '@/lib/readState';
 import { SectionRead } from '@/components/shared/SectionRead';
+import { StatusBadge } from '@/components/shared/StatusBadge';
 import React, { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Layers } from 'lucide-react';
+import { Bot, Layers } from 'lucide-react';
 import { toast } from 'sonner';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { praxisApi } from '@/api/praxisClient';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { PageHero, PraxisEmptyState, PraxisListSkeleton, StatGrid, StatTile } from '@/components/layout/PraxisPage';
+import { PageHero, PraxisEmptyState, PraxisInlinePromo, PraxisListSkeleton, StatGrid, StatTile } from '@/components/layout/PraxisPage';
 import ContinuityPriorityPanel from '@/components/projects/ContinuityPriorityPanel';
 import FrontsList from '@/components/projects/FrontsList';
 import ProjectDetailDialog from '@/components/projects/ProjectDetailDialog';
@@ -28,15 +29,15 @@ export default function Projects() {
     queryFn: () => praxisApi.projects.list(),
   });
   const { data: projects = [] } = projectsQuery;
-  const focusedCount = projectsQuery.data?.filter(project => Boolean(project.focus)).length;
+  const focusedCount = projectsQuery.data?.filter((project) => Boolean(project.focus)).length;
   const read = buildSectionRead([projectsQuery]);
   const linkedId = params.get('project');
   useEffect(() => {
     if (!linkedId || !projectsQuery.data) return;
-    const project = projectsQuery.data.find(row => row.id === linkedId);
+    const project = projectsQuery.data.find((row) => row.id === linkedId);
     if (project) setOpenProject(project);
     else toast.error('Não encontrei essa frente.');
-    setParams(prev => { const next = new URLSearchParams(prev); next.delete('project'); return next; }, { replace: true });
+    setParams((prev) => { const next = new URLSearchParams(prev); next.delete('project'); return next; }, { replace: true });
   }, [linkedId, projectsQuery.data, setParams]);
 
   const {
@@ -233,16 +234,40 @@ export default function Projects() {
         kicker="Visão do momento"
         kickerIcon={Layers}
         title="Frentes"
-        action={<Button asChild variant="outline" className="min-h-11 rounded-full transition-transform motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none"><a href="#lista-frentes">Ver frentes</a></Button>}
+        action={
+          <Button asChild variant="outline" shape="pill" className="transition-transform motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none">
+            <a href="#lista-frentes">Ver frentes</a>
+          </Button>
+        }
         description="Veja o que vem primeiro e onde cada área ficou."
       >
-        {focusedCount !== undefined && <StatGrid className="sm:grid-cols-2">
-          <StatTile emphasis="hero" label="Frentes no foco" value={focusedCount} period="Escolhidas para atenção agora" />
-        </StatGrid>}
-        {projectsQuery.isPending && <div data-testid="frentes-hero-skeleton" role="status" aria-label="Carregando frentes no foco" className="mt-4 space-y-3 rounded-2xl border border-border bg-background/40 p-4">
-          <Skeleton className="h-4 w-28" /><Skeleton className="h-11 w-16" /><Skeleton className="h-3 w-40" />
-        </div>}
+        {focusedCount !== undefined && (
+          <StatGrid className="sm:grid-cols-2">
+            <StatTile emphasis="hero" tone="gold" label="Frentes no foco" value={focusedCount} period="Escolhidas para atenção agora" />
+          </StatGrid>
+        )}
+        {projectsQuery.isPending && (
+          <div data-testid="frentes-hero-skeleton" role="status" aria-label="Carregando frentes no foco" className="mt-4 space-y-3 rounded-2xl border border-border bg-background/40 p-4">
+            <Skeleton className="h-4 w-28" /><Skeleton className="h-11 w-16" /><Skeleton className="h-3 w-40" />
+          </div>
+        )}
       </PageHero>
+
+      <PraxisInlinePromo
+        icon={Bot}
+        iconClassName="text-ai-foreground"
+        className="border-ai/25 bg-ai/[0.05]"
+        title="Memória operacional dos agentes"
+        subtitle="Esta tela mantém a continuidade das frentes para seus agentes e pode ser exibida ou ocultada do menu em Configurações > Módulos."
+        trailing={(
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge tone="ai">Opcional no menu</StatusBadge>
+            <Button asChild variant="outline" size="sm" shape="pill" className="h-9 text-xs">
+              <Link to="/configuracoes">Configurações</Link>
+            </Button>
+          </div>
+        )}
+      />
 
       <div className="mt-6 space-y-6">
         <ContinuityPriorityPanel
@@ -259,7 +284,8 @@ export default function Projects() {
                 icon={Layers}
                 title="Nenhuma frente ainda"
                 description="Suas frentes aparecem aqui quando forem cadastradas."
-                actionLabel="Atualizar frentes" onAction={() => projectsQuery.refetch()}
+                actionLabel="Atualizar frentes"
+                onAction={() => projectsQuery.refetch()}
               />
             ) : (
               <FrontsList

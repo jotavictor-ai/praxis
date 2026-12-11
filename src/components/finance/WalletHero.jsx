@@ -1,9 +1,11 @@
 import React from "react";
 import { CalendarClock, ChevronRight, Clock3, Eye, EyeOff, PencilLine, Plus } from "lucide-react";
 import { PraxisEmptyState } from "@/components/layout/PraxisPage";
+import { SourceFreshnessBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useAuth } from "@/lib/AuthContext";
 import { COMMITMENT_KIND_LABELS, formatShortDay } from "@/lib/finance";
 import { fortalezaStamp, midasLabel } from "@/lib/financeClock";
 import { cn } from "@/lib/utils";
@@ -29,7 +31,7 @@ export function HideMoneyButton({ hide, className }) {
   );
 }
 
-/** Chip discreto com a hora do Midas (último ingest ok); substitui o antigo "Sincronizar" do Pierre. */
+/** Chip discreto com a hora do Midas (último ingest ok). */
 export function MidasChip({ sync, className }) {
   return (
     <span
@@ -85,32 +87,55 @@ function CommitmentsList({ overview, money, onOrganize }) {
 
 /** Caixa livre é o número principal; o valor seguro e a reserva dão contexto sem competir. */
 export function WalletHero({ overview, hide, onOrganize }) {
+  const { user } = useAuth();
+  const isDemo = Boolean(user?.is_demo || user?.username === "demo");
   const { money } = hide;
   const bankStamp = fortalezaStamp(overview.bank_data_as_of);
+  const bankStale = (overview.bank_shown || []).some((entry) => entry.stale);
   const hasSalary = Boolean(overview.next_salary_date);
+  const livreNum = Number(overview.livre || 0);
   const safe = overview.safe_to_spend ?? overview.livre;
   const stats = [
-    { label: hasSalary ? `Pode gastar até ${formatShortDay(overview.next_salary_date)}` : "Pode gastar", value: safe },
-    { label: "Reservado", value: overview.reserved },
+    {
+      label: hasSalary ? `Pode gastar até ${formatShortDay(overview.next_salary_date)}` : "Pode gastar",
+      value: safe,
+      tone: Number(safe || 0) > 0 ? "text-success-foreground" : Number(safe || 0) < 0 ? "text-destructive" : "text-muted-foreground",
+    },
+    {
+      label: "Reservado",
+      value: overview.reserved,
+      tone: Number(overview.reserved || 0) > 0 ? "text-foreground" : "text-muted-foreground",
+    },
   ];
+
   return (
-    <Card data-testid="finance-free-hero" className="min-w-0 border-primary/25 bg-primary/[0.045]">
-      <CardContent className="flex h-full flex-col justify-between gap-5 p-5 sm:p-6">
+    <Card data-testid="finance-free-hero" className="praxis-surface-elevated min-w-0">
+      <CardContent className="flex h-full flex-col justify-between gap-4 p-5 sm:p-6">
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1.5">
+          <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="praxis-stat-label text-primary">Caixa livre</h2>
+              <h2 className="praxis-stat-label text-foreground/90">Caixa livre</h2>
               <span className="text-xs tabular-nums text-muted-foreground">Em {formatShortDay(overview.today)}</span>
-              {bankStamp ? (
-                <span
-                  className="rounded-full border border-white/10 px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground"
-                  title="Dado mais antigo entre os bancos, no horário de Fortaleza"
-                >
-                  Banco: {bankStamp}
-                </span>
+              {isDemo ? (
+                <SourceFreshnessBadge source="Simulado · Demo" updatedLabel={bankStamp || undefined} simulated />
+              ) : bankStamp ? (
+                <SourceFreshnessBadge
+                  source="Pluggy · Argos"
+                  updatedLabel={bankStamp}
+                  state={bankStale ? "stale" : "fresh"}
+                />
               ) : null}
             </div>
-            <p className={cn("break-words text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl", Number(overview.livre) < 0 && "text-amber-200")}>
+            <p
+              className={cn(
+                "break-words font-display text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl",
+                livreNum < 0
+                  ? "text-destructive"
+                  : livreNum === 0
+                    ? "text-muted-foreground"
+                    : "text-foreground",
+              )}
+            >
               {money(overview.livre)}
             </p>
             {hasSalary ? (
@@ -118,10 +143,17 @@ export function WalletHero({ overview, hide, onOrganize }) {
                 <PopoverTrigger asChild>
                   <button
                     type="button"
-                    className="-ml-2 mt-1 inline-flex min-h-11 flex-wrap items-center gap-x-1 rounded-2xl px-2 text-left text-sm text-muted-foreground transition-colors duration-150 hover:bg-white/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+                    className="-ml-2 mt-1 inline-flex min-h-11 flex-wrap items-center gap-x-1.5 rounded-2xl px-2 text-left text-sm text-muted-foreground transition-colors duration-150 hover:bg-white/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
                   >
-                    Compromissos até o salário
-                    <span className="font-semibold tabular-nums text-foreground">{money(overview.committed_until_salary)}</span>
+                    <span>Compromissos até o salário</span>
+                    <span
+                      className={cn(
+                        "font-semibold tabular-nums",
+                        Number(overview.committed_until_salary || 0) > 0 ? "text-warning-foreground" : "text-muted-foreground",
+                      )}
+                    >
+                      {money(overview.committed_until_salary)}
+                    </span>
                     <ChevronRight className="h-4 w-4" aria-hidden />
                   </button>
                 </PopoverTrigger>
@@ -137,11 +169,11 @@ export function WalletHero({ overview, hide, onOrganize }) {
             ) : null}
           </div>
         </div>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-white/[0.06] pt-4">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-white/[0.07] pt-3.5">
           {stats.map((stat) => (
             <div key={stat.label} className="min-w-0 space-y-0.5">
               <dt className="text-xs text-muted-foreground">{stat.label}</dt>
-              <dd className="break-words text-sm font-semibold tabular-nums sm:text-base">
+              <dd className={cn("break-words text-sm font-semibold tabular-nums sm:text-base", stat.tone)}>
                 {money(stat.value)}
               </dd>
             </div>
@@ -155,7 +187,7 @@ export function WalletHero({ overview, hide, onOrganize }) {
 const pillClass =
   "min-h-11 rounded-full border-white/10 bg-white/[0.03] px-4 text-sm font-medium transition-transform duration-150 ease-out hover:bg-white/[0.07] active:scale-[0.96] motion-reduce:transition-none";
 
-/** Ações rápidas abaixo da pilha de cartões; "Lançar gasto" é a primária. */
+/** Ações rápidas abaixo da carteira. */
 export function WalletActions({ hide, midasSync, onUpdateBalance, onDues, onSpend }) {
   const EyeIcon = hide?.hidden ? Eye : EyeOff;
   return (
@@ -166,22 +198,22 @@ export function WalletActions({ hide, midasSync, onUpdateBalance, onDues, onSpen
           className="h-10 rounded-full px-4 text-sm font-semibold transition-transform duration-150 ease-out active:scale-[0.96] motion-reduce:transition-none"
           onClick={onSpend}
         >
-          <Plus className="mr-1.5 h-4 w-4" aria-hidden />
-          Lançar gasto
+          <Plus className="h-4 w-4" aria-hidden />
+          <span>Lançar gasto</span>
         </Button>
       ) : null}
       <Button type="button" variant="outline" className={pillClass} onClick={onUpdateBalance}>
-        <PencilLine className="mr-1.5 h-4 w-4" aria-hidden />
-        Atualizar saldo
+        <PencilLine className="h-4 w-4" aria-hidden />
+        <span>Atualizar saldo</span>
       </Button>
       <Button type="button" variant="outline" className={pillClass} onClick={onDues}>
-        <CalendarClock className="mr-1.5 h-4 w-4" aria-hidden />
-        Vencimentos
+        <CalendarClock className="h-4 w-4" aria-hidden />
+        <span>Vencimentos</span>
       </Button>
       {hide ? (
         <Button type="button" variant="outline" className={pillClass} aria-pressed={hide.hidden} onClick={hide.toggle}>
-          <EyeIcon className="mr-1.5 h-4 w-4" aria-hidden />
-          {hide.hidden ? "Mostrar valores" : "Ocultar valores"}
+          <EyeIcon className="h-4 w-4" aria-hidden />
+          <span>{hide.hidden ? "Mostrar valores" : "Ocultar valores"}</span>
         </Button>
       ) : null}
       <MidasChip sync={midasSync} />

@@ -1,13 +1,14 @@
 import React from "react";
 import { Landmark } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/shared/StatusBadge";
 import { PraxisEmptyState, SectionHeading } from "@/components/layout/PraxisPage";
 import SourceChip from "@/components/finance/SourceChip";
 import { formatDay } from "@/lib/finance";
+import { cn } from "@/lib/utils";
 
 const KIND = {
-  available: { badge: "livre", text: "Saldo em conta" },
-  invested: { badge: "auto-invest", text: "Investimento / auto-invest" },
+  available: { badge: "livre", tone: "success", text: "Saldo em conta" },
+  invested: { badge: "auto-invest", tone: "info", text: "Investimento / auto-invest" },
 };
 
 function ageText(entry) {
@@ -48,6 +49,7 @@ export default function BankShown({ entries, money, onRefresh }) {
         <ul className="space-y-2">
           {list.map((entry) => {
             const kind = KIND[entry.amount_kind] || KIND.available;
+            const amountNum = Number(entry.amount || 0);
             return (
               <li
                 key={entry.id}
@@ -57,20 +59,22 @@ export default function BankShown({ entries, money, onRefresh }) {
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-medium">{entry.name}</p>
-                    <Badge variant="outline" className="border-white/10 text-[10px] uppercase text-muted-foreground">
+                    <StatusBadge tone={kind.tone} className="text-[10px] uppercase">
                       {kind.badge}
-                    </Badge>
+                    </StatusBadge>
                     <SourceChip source={entry.source} />
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {kind.text} · {formatDay(entry.as_of)} ·{" "}
-                    <span className={entry.stale ? "font-medium text-amber-200" : undefined}>
+                    <span className={entry.stale ? "font-medium text-warning-foreground" : undefined}>
                       {ageText(entry)}
                       {entry.stale ? ", pode ter mudado" : ""}
                     </span>
                   </p>
                 </div>
-                <p className="shrink-0 text-base font-semibold tabular-nums">{money(entry.amount)}</p>
+                <p className={cn("shrink-0 text-base font-semibold tabular-nums", amountNum === 0 && "text-muted-foreground")}>
+                  {money(entry.amount)}
+                </p>
               </li>
             );
           })}

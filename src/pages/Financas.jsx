@@ -3,20 +3,21 @@ import { SectionLoadError, SectionRead, StaleCopyNote } from '@/components/share
 import React, { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Wallet } from "lucide-react";
+import { AlertTriangle, Plus, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { praxisApi } from "@/api/praxisClient";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   SectionHeading,
   PageHero,
   PraxisEmptyState,
   PraxisListSkeleton,
 } from "@/components/layout/PraxisPage";
+import { StatusBadge } from "@/components/shared/StatusBadge";
 import { FinancasSkeleton } from '@/components/layout/PageSkeletons';
 import {
   APR_LABELS,
@@ -24,7 +25,6 @@ import {
   FINANCE_SECTIONS,
   LANE_LABELS,
   SUB_STATUS_LABELS,
-  debtTone,
   formatBrl,
   formatDay,
   parseMoneyInput,
@@ -51,7 +51,7 @@ import PillTabs from '@/components/layout/PillTabs';
 import FinanceTabs, { FINANCE_PANEL_ID, financeTabId } from "@/components/finance/FinanceTabs";
 import BankShown from "@/components/finance/BankShown";
 import { CoverageNote, CoveredMoney, ManualSubtotal } from "@/components/finance/CoverageNote";
-import SpendSheet from "@/components/finance/SpendSheet";
+import SpendSheet, { ChoiceChip } from "@/components/finance/SpendSheet";
 import MovementsTab from "@/components/finance/MovementsTab";
 import OrganizationTab from "@/components/finance/OrganizationTab";
 import { cn } from "@/lib/utils";
@@ -63,6 +63,28 @@ function invalidateFinance(queryClient) {
 const sectionDomId = (id) => `financas-${id}`;
 // a lista de parcelas passa de dezenas de linhas: mostra as primeiras e abre o resto sob pedido
 const INSTALLMENTS_SHORT = 5;
+
+const DEBT_KINDS = [
+  { id: "card", label: "Cartão" },
+  { id: "loan", label: "Empréstimo" },
+  { id: "person", label: "Pessoa" },
+  { id: "bill", label: "Conta atrasada" },
+];
+
+function semanticDebtTone(status, apr) {
+  if (status === "clean") return "text-muted-foreground";
+  if (status === "blocked") return "text-destructive";
+  if (apr === "high") return "text-warning-foreground";
+  if (status === "waiting") return "text-muted-foreground";
+  return "text-foreground";
+}
+
+function debtStatusBadgeTone(status) {
+  if (status === "clean") return "success";
+  if (status === "blocked") return "danger";
+  if (status === "open") return "warning";
+  return "neutral";
+}
 
 /** Atalhos para as partes de Organização: contas, dívidas, parcelas, assinaturas e orçamento. */
 function SectionShortcuts({ section, onGo }) {
@@ -101,6 +123,28 @@ export default function Financas() {
   const caixaValue = parseMoneyInput(caixaAmount, { signed: true });
   const [spendOpen, setSpendOpen] = useState(false);
   const [allInstallments, setAllInstallments] = useState(false);
+
+  // Diálogo de nova dívida
+  const [newDebtOpen, setNewDebtOpen] = useState(false);
+  const [debtForm, setDebtForm] = useState({
+    title: "",
+    balance: "",
+    kind: "loan",
+    apr_label: "none",
+    due_date: "",
+    note: "",
+  });
+
+  // Diálogo de nova assinatura
+  const [newSubOpen, setNewSubOpen] = useState(false);
+  const [subForm, setSubForm] = useState({
+    name: "",
+    amount: "",
+    lane: "personal",
+    charge_day: "",
+    note: "",
+  });
+
   const hide = useHideMoney();
   const { money, text } = hide;
 
@@ -188,6 +232,28 @@ export default function Financas() {
           : failureMessage(err, err?.message || "Não deu para registrar"),
       );
     },
+  });
+
+  const createDebtMutation = useMutation({
+    mutationFn: (data) => praxisApi.finance.debts.create(data),
+    onSuccess: () => {
+      toast.success("Dívida adicionada");
+      setNewDebtOpen(false);
+      setDebtForm({ title: "", balance: "", kind: "loan", apr_label: "none", due_date: "", note: "" });
+      invalidateFinance(queryClient);
+    },
+    onError: (err) => toast.error(err?.message || "Não deu para criar a dívida"),
+  });
+
+  const createSubMutation = useMutation({
+    mutationFn: (data) => praxisApi.finance.subscriptions.create(data),
+    onSuccess: () => {
+      toast.success("Assinatura adicionada");
+      setNewSubOpen(false);
+      setSubForm({ name: "", amount: "", lane: "personal", charge_day: "", note: "" });
+      invalidateFinance(queryClient);
+    },
+    onError: (err) => toast.error(err?.message || "Não deu para criar a assinatura"),
   });
 
   const caixaMutation = useMutation({
@@ -290,6 +356,45 @@ export default function Financas() {
     payMutation.mutate({ id: payDebt.id, data: { ...data, intent_key: intentKeyFor(`pay:${payDebt.id}`, data) } });
   }
 
+  function submitNewDebt(e) {
+    e.preventDefault();
+    const title = debtForm.title.trim();
+    const balance = parseMoneyInput(debtForm.balance);
+    if (!title) return toast.error("Informe o nome da dívida");
+    if (!(balance > 0)) return toast.error("Informe um saldo válido. Ex.: 350 ou 350,00");
+    createDebtMutation.mutate({
+      title,
+      balance,
+      kind: debtForm.kind,
+      apr_label: debtForm.apr_label,
+      due_date: debtForm.due_date || null,
+      note: debtForm.note.trim(),
+      status: "open",
+      source: "joao",
+    });
+  }
+
+  function submitNewSub(e) {
+    e.preventDefault();
+    const name = subForm.name.trim();
+    const amount = parseMoneyInput(subForm.amount);
+    const chargeDay = subForm.charge_day.trim() ? Number(subForm.charge_day) : null;
+    if (!name) return toast.error("Informe o nome da assinatura");
+    if (!(amount > 0)) return toast.error("Informe o valor mensal. Ex.: 49,90");
+    if (chargeDay !== null && !(Number.isInteger(chargeDay) && chargeDay >= 1 && chargeDay <= 31)) {
+      return toast.error("Dia da cobrança deve ser de 1 a 31");
+    }
+    createSubMutation.mutate({
+      name,
+      amount,
+      lane: subForm.lane,
+      charge_day: chargeDay,
+      note: subForm.note.trim(),
+      status: "active",
+      source: "joao",
+    });
+  }
+
   if (read.status === 'loading') {
     return <FinancasSkeleton />;
   }
@@ -313,8 +418,10 @@ export default function Financas() {
               className="h-10 rounded-full px-4 font-semibold"
               onClick={() => setSpendOpen(true)}
             >
-              <Plus className="mr-1.5 h-4 w-4" aria-hidden />
-              Lançar<span className="hidden sm:inline">&nbsp;gasto</span>
+              <Plus className="h-4 w-4" aria-hidden />
+              <span>
+                Lançar<span className="hidden sm:inline"> gasto</span>
+              </span>
             </Button>
             <HideMoneyButton hide={hide} />
           </div>
@@ -333,17 +440,19 @@ export default function Financas() {
       >
       {tab === "resumo" ? (
       <>
-      <Card className="border-primary/25 bg-primary/[0.07]">
+      <Card className="border-warning/30 bg-warning/[0.07]">
         <CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1">
-            <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-primary/80">Próximo passo</p>
-            <p className="praxis-card-title text-lg leading-snug">{text(overview.next_step?.label)}</p>
+          <div className="min-w-0 space-y-1.5">
+            <StatusBadge tone="warning" icon={AlertTriangle}>
+              Próximo passo
+            </StatusBadge>
+            <p className="praxis-card-title text-lg leading-snug text-foreground">{text(overview.next_step?.label)}</p>
           </div>
           {overview.next_step?.kind === "cover" && overview.next_step.ref?.kind === "fixed" ? (
             <Button shape="pill"
               type="button"
               variant="outline"
-              className="h-10 shrink-0 rounded-full border-white/15 bg-white/[0.03]"
+              className="h-10 shrink-0 rounded-full border-warning/35 bg-background/50 text-warning-foreground hover:bg-warning/15"
               disabled={fixedPaidMutation.isPending}
               onClick={() => fixedPaidMutation.mutate(overview.next_step.ref.id)}
             >
@@ -372,14 +481,14 @@ export default function Financas() {
 
         <div className="space-y-8">
           <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2 lg:gap-6">
-            <Card className="flex h-full flex-col justify-between border-white/10 bg-white/[0.03]">
+            <Card className="praxis-panel flex h-full flex-col justify-between">
               <CardContent className="flex h-full flex-col justify-between space-y-4 p-5">
                 <div className="space-y-3">
                   <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
                     Entradas e saídas
                   </p>
                   {overview.invested > 0 ? (
-                    <p className="text-xs tabular-nums text-muted-foreground">
+                    <p className="text-xs tabular-nums text-info-foreground">
                       Em auto-invest {money(overview.invested)}
                     </p>
                   ) : null}
@@ -387,13 +496,13 @@ export default function Financas() {
 
                 <div className="space-y-3 border-t border-white/[0.06] pt-3" data-testid="totals-30d">
                   <div className="grid grid-cols-2 gap-3">
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-xs text-muted-foreground">Entradas (30d)</p>
-                      <p className="praxis-stat-value">
+                      <p className="praxis-stat-value text-success-foreground">
                         <CoveredMoney view={coverage} value={insights?.inflow ?? 0} money={money} />
                       </p>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-xs text-muted-foreground">Saídas (30d)</p>
                       <p className="praxis-stat-value">
                         <CoveredMoney view={coverage} value={insights?.outflow ?? 0} money={money} />
@@ -406,9 +515,9 @@ export default function Financas() {
               </CardContent>
             </Card>
 
-            <Card className="flex h-full flex-col justify-between border-white/10 bg-white/[0.03]">
+            <Card className="praxis-panel flex h-full flex-col justify-between">
               <CardContent className="flex h-full flex-col justify-between space-y-3 p-5">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
                     Categorias (30 dias)
                   </p>
@@ -429,9 +538,9 @@ export default function Financas() {
                   <div className="space-y-2.5 pt-1">
                     {topCategories.map((cat) => (
                       <div key={cat.name} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs">
+                        <div className="flex items-center justify-between gap-2 text-xs">
                           <span className="truncate text-foreground">{cat.name}</span>
-                          <span className="tabular-nums text-muted-foreground">{money(cat.amount)}</span>
+                          <span className="shrink-0 tabular-nums text-muted-foreground">{money(cat.amount)}</span>
                         </div>
                         <ProgressBar value={cat.amount} max={topCategoriesMax} />
                       </div>
@@ -443,17 +552,21 @@ export default function Financas() {
           </div>
           <section className="space-y-4">
             <SectionHeading title="Reservas deste mês" kicker="Antes de qualquer cartão" />
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Card className="border-white/10 bg-white/[0.03]">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Card className="praxis-panel">
                 <CardContent className="space-y-1 p-4">
                   <p className="praxis-stat-label">Carro</p>
-                  <p className="praxis-stat-value">{money(overview.reserved_car)}</p>
+                  <p className={cn("praxis-stat-value", Number(overview.reserved_car || 0) === 0 && "text-muted-foreground")}>
+                    {money(overview.reserved_car)}
+                  </p>
                 </CardContent>
               </Card>
-              <Card className="border-white/10 bg-white/[0.03]">
+              <Card className="praxis-panel">
                 <CardContent className="space-y-1 p-4">
                   <p className="praxis-stat-label">Viver</p>
-                  <p className="praxis-stat-value">{money(overview.reserved_live)}</p>
+                  <p className={cn("praxis-stat-value", Number(overview.reserved_live || 0) === 0 && "text-muted-foreground")}>
+                    {money(overview.reserved_live)}
+                  </p>
                 </CardContent>
               </Card>
             </div>
@@ -476,22 +589,34 @@ export default function Financas() {
           <SectionHeading
             title="Dívidas"
             kicker={`${money(overview.debts_total)} em aberto`}
+            action={
+              <Button
+                type="button"
+                variant="outline"
+                shape="pill"
+                className="h-10 border-white/10 bg-white/[0.03] px-3.5 text-xs sm:text-sm"
+                onClick={() => setNewDebtOpen(true)}
+              >
+                <Plus className="h-4 w-4" aria-hidden />
+                <span>Nova dívida</span>
+              </Button>
+            }
           />
           {openDebts.map((debt) => (
-            <Card key={debt.id} data-testid="debt-row" className="border-white/10 bg-white/[0.03]">
+            <Card key={debt.id} data-testid="debt-row" className="praxis-panel">
               <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className={cn("text-base font-semibold", debtTone(debt.status, debt.apr_label))}>
+                    <p className={cn("text-base font-semibold", semanticDebtTone(debt.status, debt.apr_label))}>
                       {debt.title}
                     </p>
-                    <Badge variant="outline" className="border-white/10 text-[10px] uppercase">
+                    <StatusBadge tone={debtStatusBadgeTone(debt.status)} className="text-[10px] uppercase">
                       {DEBT_STATUS_LABELS[debt.status] || debt.status}
-                    </Badge>
+                    </StatusBadge>
                     {debt.apr_label !== "none" ? (
-                      <Badge variant="outline" className="border-amber-400/20 text-[10px] uppercase text-amber-200">
+                      <StatusBadge tone={debt.apr_label === "high" ? "danger" : "warning"} className="text-[10px] uppercase">
                         {APR_LABELS[debt.apr_label]}
-                      </Badge>
+                      </StatusBadge>
                     ) : null}
                     <SourceChip source={debt.source} />
                   </div>
@@ -500,7 +625,7 @@ export default function Financas() {
                     {debt.note ? ` · ${text(debt.note)}` : ""}
                   </p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center justify-between gap-3 sm:justify-end">
                   <p className="text-lg font-semibold tabular-nums">{money(debt.balance)}</p>
                   <Button shape="pill" type="button" size="sm" className="h-10 rounded-full" onClick={() => openPay(debt)}>
                     Paguei
@@ -510,7 +635,13 @@ export default function Financas() {
             </Card>
           ))}
           {!openDebts.length ? (
-            <PraxisEmptyState compact title="Nenhuma dívida em aberto" actionLabel="Atualizar dívidas" onAction={() => overviewQuery.refetch()} />
+            <PraxisEmptyState
+              compact
+              title="Nenhuma dívida em aberto"
+              description="Cadastre uma pendência manualmente se precisar acompanhar pagamentos e vencimentos."
+              actionLabel="Nova dívida"
+              onAction={() => setNewDebtOpen(true)}
+            />
           ) : null}
           {cleanDebts.length ? (
             <p className="text-xs text-muted-foreground">
@@ -529,20 +660,20 @@ export default function Financas() {
               ? text(`Isso já está dentro da fatura do cartão. Não soma em cima dos ${formatBrl(overview.cards_total)} em faturas abertas.`)
               : "Isso já está dentro da fatura do cartão. Não soma de novo."}
           </p>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Card className="border-white/10 bg-white/[0.03]">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Card className="praxis-panel">
               <CardContent className="space-y-1 p-4">
                 <p className="text-xs text-muted-foreground">Ainda resta</p>
                 <p className="praxis-stat-value">{money(overview.installments_remaining)}</p>
               </CardContent>
             </Card>
-            <Card className="border-white/10 bg-white/[0.03]">
+            <Card className="praxis-panel">
               <CardContent className="space-y-1 p-4">
                 <p className="text-xs text-muted-foreground">Pesa / mês</p>
                 <p className="praxis-stat-value">{money(overview.installments_month)}</p>
               </CardContent>
             </Card>
-            <Card className="border-white/10 bg-white/[0.03]">
+            <Card className="praxis-panel">
               <CardContent className="space-y-1 p-4">
                 <p className="text-xs text-muted-foreground">Última parcela</p>
                 <p className="praxis-stat-value">
@@ -597,34 +728,60 @@ export default function Financas() {
         </div>
 
         <div id={sectionDomId("assinaturas")} className="scroll-mt-20 space-y-4">
-        <SectionHeading title="Assinaturas" kicker={isReadable(subscriptionsRead) ? `${liveSubs.length} ativas` : undefined} />
+        <SectionHeading
+          title="Assinaturas"
+          kicker={isReadable(subscriptionsRead) ? `${liveSubs.length} ativas` : undefined}
+          action={
+            <Button
+              type="button"
+              variant="outline"
+              shape="pill"
+              className="h-10 border-white/10 bg-white/[0.03] px-3.5 text-xs sm:text-sm"
+              onClick={() => setNewSubOpen(true)}
+            >
+              <Plus className="h-4 w-4" aria-hidden />
+              <span>Nova assinatura</span>
+            </Button>
+          }
+        />
         {subscriptionsRead.status === "error" ? <SectionLoadError what="as assinaturas" read={subscriptionsRead} /> : subscriptionsRead.status === "loading" ? <PraxisListSkeleton rows={2} /> : (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {[
             { title: "Trabalho", items: workSubs, total: overview.work_month },
             { title: "Pessoal", items: personalSubs, total: overview.personal_month },
           ].map((block) => (
-            <section key={block.title} className="space-y-3">
+            <section key={block.title} className="min-w-0 space-y-3">
               <SectionHeading title={block.title} kicker={money(block.total)} />
-              {!block.items.length && <PraxisEmptyState compact title="Nenhuma assinatura nesta área" actionLabel="Atualizar assinaturas" onAction={() => subscriptionsQuery.refetch()} />}
+              {!block.items.length && (
+                <PraxisEmptyState
+                  compact
+                  title="Nenhuma assinatura nesta área"
+                  actionLabel="Nova assinatura"
+                  onAction={() => {
+                    setSubForm((prev) => ({ ...prev, lane: block.title === "Trabalho" ? "work" : "personal" }));
+                    setNewSubOpen(true);
+                  }}
+                />
+              )}
               {block.items.map((sub) => (
                 <div
                   key={sub.id}
                   className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] px-4 py-3"
                 >
                   <div className="min-w-0">
-                    <p className="font-medium">{sub.name}</p>
+                    <p className="truncate font-medium">{sub.name}</p>
                     <p className="text-xs text-muted-foreground">
                       {LANE_LABELS[sub.lane]} · {SUB_STATUS_LABELS[sub.status] || sub.status}
+                      {sub.charge_day ? ` · dia ${sub.charge_day}` : ""}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-2">
                     <p className="tabular-nums font-semibold">{money(sub.amount)}</p>
                     <Button shape="pill"
                       type="button"
                       size="sm"
                       variant="ghost"
-                      className="h-10 rounded-full px-3 text-xs text-muted-foreground"
+                      className="h-10 rounded-full px-3 text-xs text-muted-foreground hover:text-destructive"
                       disabled={deleteSubMutation.isPending}
                       onClick={() => deleteSubMutation.mutate(sub.id)}
                     >
@@ -691,7 +848,7 @@ export default function Financas() {
               />
             </label>
             {payError ? (
-              <p id="pay-error" role="alert" className="text-sm text-amber-200">
+              <p id="pay-error" role="alert" className="text-sm text-warning-foreground">
                 {payError}
               </p>
             ) : null}
@@ -701,6 +858,166 @@ export default function Financas() {
               </Button>
               <Button shape="pill" type="submit" className="rounded-full" disabled={payMutation.isPending}>
                 {payMutation.isPending ? "Registrando…" : payError === UNCONFIRMED_MESSAGE ? "Tentar de novo" : "Confirmar"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={newDebtOpen} onOpenChange={setNewDebtOpen}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Nova dívida</DialogTitle>
+            <DialogDescription>Cadastre manualmente para acompanhar o saldo restante e registrar pagamentos.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={submitNewDebt} className="space-y-4">
+            <label className="block space-y-1.5 text-sm">
+              <span className="font-medium">Descrição</span>
+              <Input
+                value={debtForm.title}
+                onChange={(e) => setDebtForm((f) => ({ ...f, title: e.target.value }))}
+                placeholder="Ex.: Empréstimo, acordo ou cartão"
+                className="h-11 rounded-xl"
+              />
+            </label>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="block space-y-1.5 text-sm">
+                <span className="font-medium">Saldo em aberto</span>
+                <Input
+                  type={hide.hidden ? "password" : "text"}
+                  autoComplete="off"
+                  inputMode="decimal"
+                  value={debtForm.balance}
+                  onChange={(e) => setDebtForm((f) => ({ ...f, balance: e.target.value.replace(/[^\d.,]/g, "") }))}
+                  placeholder="350,00"
+                  className="h-11 rounded-xl tabular-nums"
+                />
+              </label>
+              <label className="block space-y-1.5 text-sm">
+                <span className="font-medium">Vencimento (opcional)</span>
+                <Input
+                  type="date"
+                  value={debtForm.due_date}
+                  onChange={(e) => setDebtForm((f) => ({ ...f, due_date: e.target.value }))}
+                  className="h-11 rounded-xl"
+                />
+              </label>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="block space-y-1.5 text-sm">
+                <span className="font-medium">Tipo</span>
+                <Select value={debtForm.kind} onValueChange={(v) => setDebtForm((f) => ({ ...f, kind: v }))}>
+                  <SelectTrigger className="h-11 rounded-xl">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {DEBT_KINDS.map((k) => (
+                      <SelectItem key={k.id} value={k.id}>{k.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </label>
+              <label className="block space-y-1.5 text-sm">
+                <span className="font-medium">Juros</span>
+                <Select value={debtForm.apr_label} onValueChange={(v) => setDebtForm((f) => ({ ...f, apr_label: v }))}>
+                  <SelectTrigger className="h-11 rounded-xl">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(APR_LABELS).map(([k, label]) => (
+                      <SelectItem key={k} value={k}>{label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </label>
+            </div>
+            <label className="block space-y-1.5 text-sm">
+              <span className="font-medium">Observação (opcional)</span>
+              <Input
+                value={debtForm.note}
+                onChange={(e) => setDebtForm((f) => ({ ...f, note: e.target.value }))}
+                placeholder="Detalhes do combinado ou parcela"
+                className="h-11 rounded-xl"
+              />
+            </label>
+            <div className="flex justify-end gap-2 pt-1">
+              <Button shape="pill" type="button" variant="ghost" onClick={() => setNewDebtOpen(false)}>
+                Cancelar
+              </Button>
+              <Button shape="pill" type="submit" className="px-5" disabled={createDebtMutation.isPending}>
+                {createDebtMutation.isPending ? "Salvando…" : "Adicionar dívida"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={newSubOpen} onOpenChange={setNewSubOpen}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Nova assinatura</DialogTitle>
+            <DialogDescription>Adicione assinaturas recorrentes para entrar na visão do mês e nos compromissos.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={submitNewSub} className="space-y-4">
+            <label className="block space-y-1.5 text-sm">
+              <span className="font-medium">Nome</span>
+              <Input
+                value={subForm.name}
+                onChange={(e) => setSubForm((f) => ({ ...f, name: e.target.value }))}
+                placeholder="Ex.: Spotify, OpenAI, academia"
+                className="h-11 rounded-xl"
+              />
+            </label>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="block space-y-1.5 text-sm">
+                <span className="font-medium">Valor mensal</span>
+                <Input
+                  type={hide.hidden ? "password" : "text"}
+                  autoComplete="off"
+                  inputMode="decimal"
+                  value={subForm.amount}
+                  onChange={(e) => setSubForm((f) => ({ ...f, amount: e.target.value.replace(/[^\d.,]/g, "") }))}
+                  placeholder="49,90"
+                  className="h-11 rounded-xl tabular-nums"
+                />
+              </label>
+              <label className="block space-y-1.5 text-sm">
+                <span className="font-medium">Dia da cobrança</span>
+                <Input
+                  inputMode="numeric"
+                  value={subForm.charge_day}
+                  onChange={(e) => setSubForm((f) => ({ ...f, charge_day: e.target.value.replace(/\D/g, "").slice(0, 2) }))}
+                  placeholder="1 a 31"
+                  className="h-11 rounded-xl tabular-nums"
+                />
+              </label>
+            </div>
+            <fieldset className="space-y-1.5 text-sm">
+              <legend className="font-medium">Área</legend>
+              <div className="flex gap-2">
+                <ChoiceChip selected={subForm.lane === "personal"} onClick={() => setSubForm((f) => ({ ...f, lane: "personal" }))}>
+                  Pessoal
+                </ChoiceChip>
+                <ChoiceChip selected={subForm.lane === "work"} onClick={() => setSubForm((f) => ({ ...f, lane: "work" }))}>
+                  Trabalho
+                </ChoiceChip>
+              </div>
+            </fieldset>
+            <label className="block space-y-1.5 text-sm">
+              <span className="font-medium">Observação (opcional)</span>
+              <Input
+                value={subForm.note}
+                onChange={(e) => setSubForm((f) => ({ ...f, note: e.target.value }))}
+                placeholder="Plano ou conta vinculada"
+                className="h-11 rounded-xl"
+              />
+            </label>
+            <div className="flex justify-end gap-2 pt-1">
+              <Button shape="pill" type="button" variant="ghost" onClick={() => setNewSubOpen(false)}>
+                Cancelar
+              </Button>
+              <Button shape="pill" type="submit" className="px-5" disabled={createSubMutation.isPending}>
+                {createSubMutation.isPending ? "Salvando…" : "Adicionar assinatura"}
               </Button>
             </div>
           </form>

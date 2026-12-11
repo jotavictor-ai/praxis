@@ -18,9 +18,9 @@ import {
 const PHASES = [
   {
     key: 'listening',
-    label: 'Praxis IA ouvindo',
+    label: 'praxIA ouvindo',
     status: 'Ouvindo seu dia…',
-    transcript: 'Hoje eu preciso terminar a landing, ligar para os clientes e treinar às 19h.',
+    transcript: 'Hoje eu preciso revisar o orçamento, responder os clientes e treinar às 19h.',
     progress: 42,
   },
   {
@@ -44,7 +44,7 @@ const WAVE = [9, 14, 8, 20, 16, 24, 12, 18, 11, 22, 15, 9, 17, 12, 20, 8];
 function PreviewBrand() {
   return (
     <div className="flex items-center gap-2">
-      <div className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#0c0c10]">
+      <div className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-background">
         <img src="/praxis-logo-112.png?v=8" alt="" width={36} height={36} loading="lazy" decoding="async" className="h-[86%] w-[86%] object-contain" />
       </div>
       <span className="praxis-title hidden text-sm font-bold sm:inline">Praxis</span>
@@ -59,7 +59,7 @@ function AnimatedWave({ active = true, compact = false }) {
         // Altura fixa e escala no eixo Y (transform), em vez de animar height.
         <motion.span
           key={`${height}-${index}`}
-          className="w-[3px] rounded-full bg-domain-gold/80"
+          className="w-[3px] rounded-full bg-ai/85"
           style={{ height }}
           initial={false}
           animate={
@@ -86,10 +86,10 @@ function StatusPill({ phase }) {
         transition={{ duration: 0.28 }}
         className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-medium ${
           phase.key === 'ready'
-            ? 'border-domain-wellness/20 bg-domain-wellness/10 text-domain-wellness'
+            ? 'border-success/30 bg-success/12 text-success-foreground'
             : phase.key === 'organizing'
-              ? 'border-primary/20 bg-primary/10 text-primary'
-              : 'border-domain-gold/20 bg-domain-gold/10 text-domain-gold'
+              ? 'border-ai/35 bg-ai/14 text-ai-foreground'
+              : 'border-primary/30 bg-primary/12 text-primary'
         }`}
       >
         <Icon className="h-3.5 w-3.5" aria-hidden />
@@ -123,8 +123,8 @@ function LivePreview() {
 
   const tasks = useMemo(
     () => [
-      { label: 'Ligar para clientes prioritários', done: phaseIndex >= 1 },
-      { label: 'Treinar planche + front lever', done: phaseIndex >= 2 },
+      { label: 'Responder clientes prioritários', done: phaseIndex >= 1 },
+      { label: 'Treino de força às 19h', done: phaseIndex >= 2 },
       { label: 'Revisar o dia às 21h', done: false },
     ],
     [phaseIndex],
@@ -145,13 +145,13 @@ function LivePreview() {
   return (
     <motion.div className="relative mx-auto w-full max-w-[720px] lg:mr-0" style={{ y: floatY }}>
       <motion.div
-        className="pointer-events-none absolute -inset-12 rounded-[3.4rem] bg-[radial-gradient(circle_at_50%_50%,hsl(var(--domain-gold)/0.16),transparent_58%)] blur-3xl"
+        className="pointer-events-none absolute -inset-12 rounded-[3.4rem] bg-[radial-gradient(circle_at_35%_40%,hsl(var(--primary)/0.14),transparent_54%),radial-gradient(circle_at_75%_65%,hsl(var(--ai)/0.16),transparent_56%)] blur-3xl"
         animate={reduceMotion ? undefined : { opacity: [0.5, 0.9, 0.55], scale: [0.98, 1.035, 0.99] }}
         transition={{ duration: 5.5, repeat: Infinity, ease: 'easeInOut' }}
       />
 
       <motion.div
-        className="landing-app-frame relative overflow-hidden rounded-[1.9rem] border border-white/[0.09] bg-[#111114]/95 shadow-[0_35px_120px_rgba(0,0,0,0.58)]"
+        className="landing-app-frame relative overflow-hidden rounded-[1.9rem] border border-white/[0.09] bg-card/95 shadow-[0_35px_120px_rgba(0,0,0,0.58)]"
         style={reduceMotion ? undefined : { rotateX, rotateY, transformPerspective: 1400 }}
         onPointerMove={handlePointerMove}
         onPointerLeave={resetPointer}
@@ -170,7 +170,7 @@ function LivePreview() {
           </div>
           <div className="flex items-center gap-2 text-[10px] font-medium text-muted-foreground">
             <motion.span
-              className="h-1.5 w-1.5 rounded-full bg-domain-wellness"
+              className="h-1.5 w-1.5 rounded-full bg-success"
               animate={reduceMotion ? undefined : { opacity: [0.45, 1, 0.45] }}
               transition={{ duration: 1.7, repeat: Infinity }}
             />
@@ -189,7 +189,7 @@ function LivePreview() {
               ].map(([label, Icon, active]) => (
                 <div
                   key={label}
-                  className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs ${active ? 'bg-domain-gold/10 text-domain-gold' : 'text-muted-foreground'}`}
+                  className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs ${active ? 'bg-primary/12 text-primary' : 'text-muted-foreground'}`}
                 >
                   <Icon className="h-4 w-4 shrink-0" aria-hidden />
                   <span className="hidden sm:inline">{label}</span>
@@ -201,36 +201,36 @@ function LivePreview() {
           <main className="min-w-0 p-4 sm:p-6">
             <div className="mb-5 flex items-start justify-between gap-4">
               <div>
-                <p className="text-[10px] font-medium text-muted-foreground">Boa tarde, Jota</p>
+                <p className="text-[10px] font-medium text-muted-foreground">Boa tarde, Alex</p>
                 <h3 className="praxis-title mt-1 text-xl font-bold sm:text-2xl">O que importa agora?</h3>
               </div>
               <motion.div
                 key={phase.progress}
                 initial={{ opacity: 0, scale: 0.94 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="hidden rounded-full border border-domain-gold/15 bg-domain-gold/[0.07] px-3 py-1.5 text-[10px] font-medium text-domain-gold sm:block"
+                className="hidden rounded-full border border-primary/20 bg-primary/[0.08] px-3 py-1.5 text-[10px] font-medium text-primary sm:block"
               >
                 {phase.progress}% do dia concluído
               </motion.div>
             </div>
 
             <motion.div
-              className="relative overflow-hidden rounded-2xl border border-domain-gold/15 bg-[linear-gradient(135deg,hsl(var(--domain-gold)/0.11),transparent_70%)] p-4 sm:p-5"
-              animate={reduceMotion ? undefined : { boxShadow: ['0 0 0 rgba(0,0,0,0)', '0 0 42px hsl(var(--domain-gold)/0.08)', '0 0 0 rgba(0,0,0,0)'] }}
+              className="relative overflow-hidden rounded-2xl border border-primary/20 bg-[linear-gradient(135deg,hsl(var(--primary)/0.12),hsl(var(--ai)/0.07)_65%,transparent)] p-4 sm:p-5"
+              animate={reduceMotion ? undefined : { boxShadow: ['0 0 0 rgba(0,0,0,0)', '0 0 42px hsl(var(--primary)/0.10)', '0 0 0 rgba(0,0,0,0)'] }}
               transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}
             >
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 text-[10px] font-medium text-domain-gold">
+                  <div className="flex items-center gap-2 text-[10px] font-medium text-primary">
                     <Flame className="h-3.5 w-3.5" aria-hidden />
                     Agora
                   </div>
-                  <p className="mt-2 text-sm font-semibold leading-snug sm:text-base">Finalizar a landing da Praxis</p>
-                  <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">90 min de foco · prioridade alta</p>
+                  <p className="mt-2 text-sm font-semibold leading-snug sm:text-base">Revisar orçamento do mês</p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">45 min de foco · prioridade alta</p>
                 </div>
                 <motion.button
                   type="button"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-domain-gold text-black shadow-[0_0_30px_hsl(var(--domain-gold)/0.22)]"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_0_30px_hsl(var(--primary)/0.24)]"
                   aria-label="Iniciar foco"
                   whileHover={reduceMotion ? undefined : { scale: 1.08 }}
                   whileTap={reduceMotion ? undefined : { scale: 0.94 }}
@@ -244,7 +244,7 @@ function LivePreview() {
               <div className="rounded-xl border border-white/[0.06] bg-white/[0.025] p-3.5">
                 <div className="mb-3 flex items-center justify-between">
                   <span className="text-[10px] font-medium text-muted-foreground">Hoje</span>
-                  <motion.span key={phaseIndex} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-[10px] tabular-nums text-domain-wellness">
+                  <motion.span key={phaseIndex} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-[10px] tabular-nums text-success-foreground">
                     {phaseIndex === 0 ? '1/5' : phaseIndex === 1 ? '2/5' : '3/5'}
                   </motion.span>
                 </div>
@@ -252,9 +252,9 @@ function LivePreview() {
                   {tasks.map((task, index) => (
                     <motion.div key={task.label} layout className="flex items-center gap-2.5 text-[10px] leading-snug sm:text-[11px]">
                       <motion.span
-                        animate={task.done ? { scale: [1, 1.18, 1], backgroundColor: 'hsl(var(--domain-wellness) / 0.15)' } : { scale: 1 }}
+                        animate={task.done ? { scale: [1, 1.18, 1], backgroundColor: 'hsl(var(--success) / 0.16)' } : { scale: 1 }}
                         transition={{ duration: 0.35, delay: index * 0.05 }}
-                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${task.done ? 'border-domain-wellness/40 text-domain-wellness' : 'border-white/15 text-transparent'}`}
+                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${task.done ? 'border-success/40 text-success-foreground' : 'border-white/15 text-transparent'}`}
                       >
                         <Check className="h-2.5 w-2.5" aria-hidden />
                       </motion.span>
@@ -269,14 +269,14 @@ function LivePreview() {
               <div className="rounded-xl border border-white/[0.06] bg-white/[0.025] p-3.5">
                 <div className="mb-3 flex items-center justify-between">
                   <span className="text-[10px] font-medium text-muted-foreground">Hábitos</span>
-                  <Repeat className="h-3.5 w-3.5 text-domain-wellness" aria-hidden />
+                  <Repeat className="h-3.5 w-3.5 text-success-foreground" aria-hidden />
                 </div>
                 <p className="praxis-title text-2xl font-bold tabular-nums">4 <span className="text-[10px] font-medium text-muted-foreground">/ 6 hoje</span></p>
                 <div className="mt-4 space-y-2.5">
                   {[
-                    ['Leitura', 75, '15 / 20 min', 'bg-domain-wellness'],
-                    ['Inglês', 50, '15 / 30 min', 'bg-domain-sky'],
-                    ['Meditação', 100, '10 / 10 min', 'bg-domain-gold'],
+                    ['Leitura', 75, '15 / 20 min', 'bg-success'],
+                    ['Inglês', 50, '15 / 30 min', 'bg-info'],
+                    ['Meditação', 100, '10 / 10 min', 'bg-primary'],
                   ].map(([label, value, detail, fill], index) => (
                     <div key={label}>
                       <div className="mb-1 flex justify-between text-[9px] text-muted-foreground">
@@ -302,14 +302,14 @@ function LivePreview() {
       </motion.div>
 
       <motion.div
-        className="absolute -left-2 top-[34%] hidden w-[260px] rounded-2xl border border-white/[0.09] bg-background/90 p-4 shadow-2xl shadow-black/40 backdrop-blur-2xl md:block lg:-left-12"
+        className="absolute -left-2 top-[34%] hidden w-[260px] rounded-2xl border border-ai/25 bg-background/92 p-4 shadow-2xl shadow-black/45 backdrop-blur-2xl md:block lg:-left-12"
         animate={reduceMotion ? undefined : { y: [0, -8, 0] }}
         transition={{ duration: 5.6, repeat: Infinity, ease: 'easeInOut' }}
       >
         <div className="flex items-center justify-between gap-3">
           <StatusPill phase={phase} />
           <motion.span
-            className={`h-2 w-2 rounded-full ${phase.key === 'ready' ? 'bg-domain-wellness' : phase.key === 'organizing' ? 'bg-primary' : 'bg-domain-gold'}`}
+            className={`h-2 w-2 rounded-full ${phase.key === 'ready' ? 'bg-success' : phase.key === 'organizing' ? 'bg-ai' : 'bg-primary'}`}
             animate={reduceMotion ? undefined : { scale: [0.7, 1.2, 0.7], opacity: [0.45, 1, 0.45] }}
             transition={{ duration: 1.3, repeat: Infinity }}
           />
@@ -332,7 +332,7 @@ function LivePreview() {
       </motion.div>
 
       <motion.div
-        className="absolute -bottom-7 right-3 hidden w-[255px] rounded-2xl border border-white/[0.09] bg-background/90 p-4 shadow-2xl shadow-black/40 backdrop-blur-2xl sm:block lg:-right-8"
+        className="absolute -bottom-7 right-3 hidden w-[255px] rounded-2xl border border-white/[0.09] bg-background/92 p-4 shadow-2xl shadow-black/45 backdrop-blur-2xl sm:block lg:-right-8"
         animate={reduceMotion ? undefined : { y: [0, 7, 0] }}
         transition={{ duration: 6.3, repeat: Infinity, ease: 'easeInOut', delay: -2.2 }}
       >
@@ -344,7 +344,7 @@ function LivePreview() {
             exit={{ opacity: 0, y: -7 }}
             transition={{ duration: 0.32 }}
           >
-            <div className={`flex items-center gap-2 text-[10px] font-medium ${phase.key === 'ready' ? 'text-domain-wellness' : phase.key === 'organizing' ? 'text-primary' : 'text-domain-gold'}`}>
+            <div className={`flex items-center gap-2 text-[10px] font-medium ${phase.key === 'ready' ? 'text-success-foreground' : phase.key === 'organizing' ? 'text-ai-foreground' : 'text-primary'}`}>
               {phase.key === 'ready' ? <Sparkles className="h-3.5 w-3.5" aria-hidden /> : phase.key === 'organizing' ? <BrainCircuit className="h-3.5 w-3.5" aria-hidden /> : <AudioLines className="h-3.5 w-3.5" aria-hidden />}
               {phase.status}
             </div>
@@ -361,7 +361,7 @@ function LivePreview() {
                   transition={{ duration: 0.3, delay: index * 0.06 }}
                   className="flex items-center gap-2 rounded-lg bg-white/[0.035] px-2.5 py-2 text-[10px] text-foreground/80"
                 >
-                  <Icon className={`h-3.5 w-3.5 ${visible ? 'text-domain-wellness' : 'text-muted-foreground'}`} aria-hidden />
+                  <Icon className={`h-3.5 w-3.5 ${visible ? 'text-success-foreground' : 'text-muted-foreground'}`} aria-hidden />
                   {label}
                 </motion.div>
               ))}
@@ -393,9 +393,9 @@ function VoiceFlowDemo() {
   ];
 
   return (
-    <div className="relative min-h-[300px] overflow-hidden rounded-3xl border border-white/[0.06] bg-white/[0.03] p-6 sm:p-8">
+    <div className="relative min-h-[300px] overflow-hidden rounded-3xl border border-ai/20 bg-background/60 p-6 sm:p-8">
       <motion.div
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,hsl(var(--domain-gold)/0.12),transparent_56%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,hsl(var(--ai)/0.14),transparent_56%)]"
         animate={reduceMotion ? undefined : { opacity: [0.45, 0.85, 0.45], scale: [0.98, 1.04, 0.98] }}
         transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
       />
@@ -405,17 +405,17 @@ function VoiceFlowDemo() {
 
         <div className="relative mt-6 flex h-24 w-24 items-center justify-center">
           <motion.div
-            className="absolute inset-0 rounded-full border border-domain-gold/20 bg-domain-gold/[0.05]"
+            className="absolute inset-0 rounded-full border border-ai/30 bg-ai/[0.07]"
             animate={reduceMotion ? undefined : { scale: phase.key === 'listening' ? [1, 1.14, 1] : 1.02, opacity: phase.key === 'listening' ? [0.5, 1, 0.5] : 0.45 }}
             transition={{ duration: 1.6, repeat: phase.key === 'listening' ? Infinity : 0 }}
           />
           <motion.div
-            className="absolute inset-3 rounded-full border border-primary/15 bg-primary/[0.04]"
+            className="absolute inset-3 rounded-full border border-primary/25 bg-primary/[0.05]"
             animate={reduceMotion ? undefined : { rotate: 360 }}
             transition={{ duration: 14, repeat: Infinity, ease: 'linear' }}
           />
-          <div className="relative z-10 flex h-14 w-14 items-center justify-center rounded-full border border-white/10 bg-background/90 shadow-[0_0_55px_hsl(var(--domain-gold)/0.12)]">
-            {phase.key === 'listening' ? <Mic className="h-6 w-6 text-domain-gold" aria-hidden /> : phase.key === 'organizing' ? <BrainCircuit className="h-6 w-6 text-primary" aria-hidden /> : <Sparkles className="h-6 w-6 text-domain-wellness" aria-hidden />}
+          <div className="relative z-10 flex h-14 w-14 items-center justify-center rounded-full border border-white/10 bg-background/90 shadow-[0_0_55px_hsl(var(--ai)/0.18)]">
+            {phase.key === 'listening' ? <Mic className="h-6 w-6 text-primary" aria-hidden /> : phase.key === 'organizing' ? <BrainCircuit className="h-6 w-6 text-ai-foreground" aria-hidden /> : <Sparkles className="h-6 w-6 text-success-foreground" aria-hidden />}
           </div>
         </div>
 
@@ -446,7 +446,7 @@ function VoiceFlowDemo() {
                 transition={{ duration: 0.32, delay: index * 0.07 }}
                 className="rounded-xl border bg-white/[0.025] p-2.5"
               >
-                <Icon className={`mx-auto mb-1.5 h-3.5 w-3.5 ${visible ? 'text-domain-wellness' : 'text-muted-foreground'}`} aria-hidden />
+                <Icon className={`mx-auto mb-1.5 h-3.5 w-3.5 ${visible ? 'text-success-foreground' : 'text-muted-foreground'}`} aria-hidden />
                 <span className="block text-sm font-semibold text-foreground">{value}</span>
                 {label}
               </motion.div>

@@ -6,14 +6,29 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Save, User, Timer, LogOut, Camera, Target, Settings as SettingsIcon } from 'lucide-react';
-import { PageHero, StatTile } from '@/components/layout/PraxisPage';
+import {
+  Save,
+  User,
+  Timer,
+  LogOut,
+  Camera,
+  Target,
+  Settings as SettingsIcon,
+  Palette,
+  Shield,
+  SlidersHorizontal,
+} from 'lucide-react';
+import { PageHero, SectionHeading, StatTile } from '@/components/layout/PraxisPage';
+import PillTabs from '@/components/layout/PillTabs';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SectionRead } from '@/components/shared/SectionRead';
+import { StatusBadge } from '@/components/shared/StatusBadge';
 import { buildSectionRead } from '@/lib/readState';
 import DataExportCard from '@/components/settings/DataExportCard';
 import BackupCard from '@/components/settings/BackupCard';
 import PushCard from '@/components/settings/PushCard';
+import ModulesCard from '@/components/settings/ModulesCard';
+import AgentsGovernanceCard from '@/components/settings/AgentsGovernanceCard';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/AuthContext';
@@ -24,6 +39,14 @@ const AVATAR_MAX_DATA_URL_LENGTH = 80_000;
 const AVATAR_QUALITY_STEPS = [0.82, 0.72, 0.62, 0.52];
 const FOCUS_GOAL_MIN = 30;
 const FOCUS_GOAL_MAX = 3000;
+
+const SETTINGS_SECTIONS = [
+  { id: 'perfil', label: 'Perfil e Aparência' },
+  { id: 'modulos', label: 'Módulos' },
+  { id: 'agentes', label: 'Agentes' },
+  { id: 'notificacoes', label: 'Notificações' },
+  { id: 'privacidade', label: 'Privacidade e Dados' },
+];
 
 function loadImageFromFile(file) {
   return new Promise((resolve, reject) => {
@@ -64,12 +87,22 @@ async function compressAvatar(file) {
   throw new Error('A foto ficou grande demais. Tenta uma imagem menor ou já cortada em quadrado.');
 }
 
+function scrollToSettingsSection(id) {
+  const el = document.getElementById(`settings-${id}`);
+  if (!el) return;
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+}
+
 export default function Settings() {
   const queryClient = useQueryClient();
   const { logout } = useAuth();
 
   const userQuery = useQuery({ queryKey: ['me'], queryFn: () => praxisApi.user.getSettings() });
   const { data: user } = userQuery;
+  const [activeSection, setActiveSection] = useState('perfil');
+  const [fullName, setFullName] = useState('');
+  const [listDensity, setListDensity] = useState('comfortable');
   const [pomodoroFocus, setPomodoroFocus] = useState('25');
   const [pomodoroBreak, setPomodoroBreak] = useState('5');
   const [avatarUrl, setAvatarUrl] = useState(null);
@@ -79,6 +112,8 @@ export default function Settings() {
   const [savingFocusGoal, setSavingFocusGoal] = useState(false);
 
   useEffect(() => {
+    if (user?.full_name !== undefined) setFullName(user.full_name || '');
+    if (user?.list_density) setListDensity(user.list_density);
     if (user?.pomodoro_focus) setPomodoroFocus(String(user.pomodoro_focus));
     if (user?.pomodoro_break) setPomodoroBreak(String(user.pomodoro_break));
     setAvatarUrl(user?.avatar_url || null);
@@ -135,6 +170,15 @@ export default function Settings() {
     }
   };
 
+  const saveProfile = useMutation({
+    mutationFn: (payload) => praxisApi.user.updateSettings(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['me'] });
+      toast.success('Perfil e aparência atualizados');
+    },
+    onError: (err) => toast.error(err?.message || 'Não deu para salvar o perfil agora.'),
+  });
+
   const savePomodoro = useMutation({
     mutationFn: () => praxisApi.user.updateSettings({
       pomodoro_focus: Number(pomodoroFocus),
@@ -151,154 +195,292 @@ export default function Settings() {
     window.location.href = '/';
   };
 
+  const profileDirty = Boolean(
+    user && (fullName.trim() !== (user.full_name || '').trim() || listDensity !== (user.list_density || 'comfortable')),
+  );
+
   return (
-    <div className="praxis-page max-w-xl">
+    <div className="praxis-page max-w-3xl space-y-8">
       <PageHero
-        kicker="Conta"
+        kicker="Conta e sistema"
         kickerIcon={SettingsIcon}
         title="Configurações"
-        action={<Button variant="outline" className="praxis-touch-target rounded-full" onClick={openWhatsNew}>Últimas atualizações</Button>}
-        description="Ajuste suas preferências e baixe uma cópia dos seus dados."
+        action={
+          <Button variant="outline" shape="pill" className="praxis-touch-target" onClick={openWhatsNew}>
+            Últimas atualizações
+          </Button>
+        }
+        description="Personalize sua rotina, escolha quais módulos ficam visíveis no menu e acompanhe as permissões dos agentes."
       />
 
-      {user ? <div aria-live="polite"><StatTile label="Ciclo de foco" value={`${user.pomodoro_focus} min`} period="Duração salva para cada sessão" emphasis="hero" tone="amber" /></div>
-        : userQuery.isLoading ? <Skeleton className="h-32 rounded-2xl" aria-label="Carregando duração de foco" /> : null}
+      <nav aria-label="Seções de Configurações">
+        <PillTabs
+          label="Seções de Configurações"
+          items={SETTINGS_SECTIONS}
+          value={activeSection}
+          onChange={(id) => {
+            setActiveSection(id);
+            scrollToSettingsSection(id);
+          }}
+        />
+      </nav>
 
-      <SectionRead read={buildSectionRead([userQuery])} what="as preferências">
-      <Card className="bg-card border-border">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base flex items-center gap-2"><User className="w-4 h-4" />Perfil</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {/* Avatar */}
-          <div className="flex flex-col items-center gap-2">
-            <label className={`relative group rounded-full focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring ${uploadingAvatar ? 'cursor-wait opacity-80' : 'cursor-pointer'}`}>
-              <div className="w-20 h-20 rounded-full bg-secondary border-2 border-border overflow-hidden flex items-center justify-center">
-                {avatarUrl
-                  ? <img src={avatarUrl} alt="avatar" className="w-full h-full object-cover" />
-                  : <User className="w-8 h-8 text-muted-foreground" />
-                }
-              </div>
-              <div className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                <Camera className="w-5 h-5 text-white" />
-              </div>
-              <input type="file" accept="image/*" aria-label="Alterar foto do perfil" className="sr-only" onChange={handleAvatarChange} disabled={uploadingAvatar} />
-            </label>
-            <p className="text-xs text-muted-foreground">{uploadingAvatar ? 'Enviando...' : 'Clique para alterar'}</p>
-          </div>
-          <div>
-            <Label className="text-sm text-muted-foreground">Nome</Label>
-            <p className="text-sm font-medium mt-1">{user?.full_name || 'Não informado'}</p>
-          </div>
-          <div>
-            <Label className="text-sm text-muted-foreground">Email</Label>
-            <p className="text-sm font-medium mt-1">{user?.email || 'Não informado'}</p>
-          </div>
-        </CardContent>
-      </Card>
+      {/* 1. Perfil e Aparência */}
+      <section id="settings-perfil" className="scroll-mt-20 space-y-4">
+        <SectionHeading title="Perfil e Aparência" icon={SlidersHorizontal} />
 
-      <Card className="bg-card border-border">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base flex items-center gap-2"><Timer className="w-4 h-4" />Pomodoro</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div>
-            <Label htmlFor="pomodoro-focus" className="text-sm text-muted-foreground">Duração do foco (minutos)</Label>
-            <Select value={pomodoroFocus} onValueChange={setPomodoroFocus}>
-              <SelectTrigger id="pomodoro-focus" className="bg-secondary/50 mt-1"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {[15, 20, 25, 30, 45, 60].map(v => <SelectItem key={v} value={String(v)}>{v} min</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-          <div>
-            <Label htmlFor="pomodoro-break" className="text-sm text-muted-foreground">Duração da pausa (minutos)</Label>
-            <Select value={pomodoroBreak} onValueChange={setPomodoroBreak}>
-              <SelectTrigger id="pomodoro-break" className="bg-secondary/50 mt-1"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {[3, 5, 10, 15].map(v => <SelectItem key={v} value={String(v)}>{v} min</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-          {savePomodoro.isError && (
-            <p role="alert" className="text-sm text-amber-200">Não deu para salvar as durações. Tente novamente.</p>
-          )}
-          <Button disabled={savePomodoro.isPending} onClick={() => savePomodoro.mutate()} className="w-full bg-primary hover:bg-primary/90">
-            <Save className="w-4 h-4 mr-2" />Salvar Configurações
-          </Button>
-        </CardContent>
-      </Card>
-
-      <Card className="bg-card border-border">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base flex items-center gap-2"><Target className="w-4 h-4" />Foco</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between gap-4">
-            <div className="min-w-0">
-              <Label htmlFor="focus-goal-switch" className="text-sm font-medium">Meta semanal de foco</Label>
-              <p className="text-xs text-muted-foreground">Aparece no Foco e na Revisar só quando ligada.</p>
-            </div>
-            <Switch
-              id="focus-goal-switch"
-              checked={focusGoalOn}
-              onCheckedChange={handleFocusGoalToggle}
-              disabled={savingFocusGoal}
+        {user ? (
+          <div aria-live="polite">
+            <StatTile
+              label="Ciclo de foco"
+              value={`${user.pomodoro_focus} min`}
+              period="Duração salva para cada sessão"
+              emphasis="hero"
+              tone="gold"
             />
           </div>
-          {focusGoalOn ? (
-            <form
-              className="space-y-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (focusGoalValid) saveFocusGoal(focusGoalValue);
-              }}
-            >
-              <Label htmlFor="focus-goal-minutes" className="text-sm text-muted-foreground">Minutos por semana</Label>
-              <div className="flex gap-2">
-                <Input
-                  id="focus-goal-minutes"
-                  type="number"
-                  inputMode="numeric"
-                  min={FOCUS_GOAL_MIN}
-                  max={FOCUS_GOAL_MAX}
-                  step={1}
-                  placeholder="minutos"
-                  value={focusGoalInput}
-                  onChange={(e) => setFocusGoalInput(e.target.value)}
-                  className="bg-secondary/50 tabular-nums"
-                />
-                <Button
-                  type="submit"
-                  variant="outline"
-                  className="shrink-0"
-                  disabled={!focusGoalValid || savingFocusGoal || focusGoalValue === user?.focus_weekly_goal_minutes}
+        ) : userQuery.isLoading ? (
+          <Skeleton className="h-32 rounded-2xl" aria-label="Carregando duração de foco" />
+        ) : null}
+
+        <SectionRead read={buildSectionRead([userQuery])} what="as preferências">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <Card className="praxis-panel min-w-0">
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <User className="h-4 w-4 text-primary" aria-hidden />
+                  Perfil
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex items-center gap-4">
+                  <label className={`relative group shrink-0 rounded-full focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring ${uploadingAvatar ? 'cursor-wait opacity-80' : 'cursor-pointer'}`}>
+                    <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border-2 border-border bg-secondary">
+                      {avatarUrl
+                        ? <img src={avatarUrl} alt="avatar" className="h-full w-full object-cover" />
+                        : <User className="h-7 w-7 text-muted-foreground" />
+                      }
+                    </div>
+                    <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
+                      <Camera className="h-5 w-5 text-white" />
+                    </div>
+                    <input type="file" accept="image/*" aria-label="Alterar foto do perfil" className="sr-only" onChange={handleAvatarChange} disabled={uploadingAvatar} />
+                  </label>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-foreground">{user?.full_name || 'Não informado'}</p>
+                    <p className="truncate text-xs text-muted-foreground">{user?.email || 'Não informado'}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{uploadingAvatar ? 'Enviando foto…' : 'Toque na foto para alterar'}</p>
+                  </div>
+                </div>
+
+                <form
+                  className="space-y-3"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    saveProfile.mutate({ full_name: fullName.trim() || user?.full_name, list_density: listDensity });
+                  }}
                 >
-                  Salvar meta
-                </Button>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="settings-full-name" className="text-xs text-muted-foreground">Nome de exibição</Label>
+                    <Input
+                      id="settings-full-name"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="Seu nome"
+                      className="h-11 bg-secondary/50"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="settings-density" className="text-xs text-muted-foreground">Densidade das listas</Label>
+                    <Select value={listDensity} onValueChange={setListDensity}>
+                      <SelectTrigger id="settings-density" className="h-11 bg-secondary/50">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="comfortable">Confortável (padrão)</SelectItem>
+                        <SelectItem value="compact">Compacta (mais itens por tela)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    shape="pill"
+                    className="w-full"
+                    disabled={saveProfile.isPending || !profileDirty}
+                  >
+                    <Save className="h-4 w-4" aria-hidden />
+                    <span>{saveProfile.isPending ? 'Salvando…' : 'Salvar perfil'}</span>
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+
+            <Card className="praxis-panel min-w-0">
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Palette className="h-4 w-4 text-primary" aria-hidden />
+                  Aparência e identidade
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="rounded-xl border border-white/[0.07] bg-background/45 p-3.5 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-medium text-foreground">Obsidian · Dourado · Roxo Ametista</p>
+                    <StatusBadge tone="gold">Ativo</StatusBadge>
+                  </div>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    Superfície escura calma para uso diário, dourado para navegação e progresso, roxo reservado à praxIA e ao Modo Foco.
+                  </p>
+                  <div className="flex items-center gap-2 pt-1" aria-label="Paleta oficial da Praxis">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-background px-2.5 py-1 text-[11px] text-muted-foreground">
+                      <span className="h-2.5 w-2.5 rounded-full bg-card ring-1 ring-white/20" aria-hidden />
+                      Obsidian
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-[11px] text-primary">
+                      <span className="h-2.5 w-2.5 rounded-full bg-primary" aria-hidden />
+                      Dourado
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-ai/35 bg-ai/10 px-2.5 py-1 text-[11px] text-ai-foreground">
+                      <span className="h-2.5 w-2.5 rounded-full bg-ai" aria-hidden />
+                      Roxo IA
+                    </span>
+                  </div>
+                </div>
+
+                {/* Foco (Meta semanal) */}
+                <div className="space-y-3 border-t border-white/[0.06] pt-3">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="min-w-0">
+                      <Label htmlFor="focus-goal-switch" className="flex items-center gap-1.5 text-sm font-medium">
+                        <Target className="h-4 w-4 text-ai-foreground" aria-hidden />
+                        Meta semanal de foco
+                      </Label>
+                      <p className="text-xs text-muted-foreground">Aparece no Foco e na Revisar só quando ligada.</p>
+                    </div>
+                    <Switch
+                      id="focus-goal-switch"
+                      checked={focusGoalOn}
+                      onCheckedChange={handleFocusGoalToggle}
+                      disabled={savingFocusGoal}
+                    />
+                  </div>
+                  {focusGoalOn ? (
+                    <form
+                      className="space-y-2"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (focusGoalValid) saveFocusGoal(focusGoalValue);
+                      }}
+                    >
+                      <Label htmlFor="focus-goal-minutes" className="text-xs text-muted-foreground">Minutos por semana</Label>
+                      <div className="flex gap-2">
+                        <Input
+                          id="focus-goal-minutes"
+                          type="number"
+                          inputMode="numeric"
+                          min={FOCUS_GOAL_MIN}
+                          max={FOCUS_GOAL_MAX}
+                          step={1}
+                          placeholder="minutos"
+                          value={focusGoalInput}
+                          onChange={(e) => setFocusGoalInput(e.target.value)}
+                          className="bg-secondary/50 tabular-nums"
+                        />
+                        <Button
+                          type="submit"
+                          variant="outline"
+                          shape="pill"
+                          className="shrink-0"
+                          disabled={!focusGoalValid || savingFocusGoal || focusGoalValue === user?.focus_weekly_goal_minutes}
+                        >
+                          Salvar meta
+                        </Button>
+                      </div>
+                      <p className="text-xs text-muted-foreground">De {FOCUS_GOAL_MIN} a {FOCUS_GOAL_MAX} minutos.</p>
+                    </form>
+                  ) : null}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Pomodoro */}
+          <Card className="praxis-panel mt-4 min-w-0">
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Timer className="h-4 w-4 text-ai-foreground" aria-hidden />
+                Pomodoro
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <Label htmlFor="pomodoro-focus" className="text-sm text-muted-foreground">Duração do foco (minutos)</Label>
+                  <Select value={pomodoroFocus} onValueChange={setPomodoroFocus}>
+                    <SelectTrigger id="pomodoro-focus" className="mt-1 h-11 bg-secondary/50"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {[15, 20, 25, 30, 45, 60].map((v) => <SelectItem key={v} value={String(v)}>{v} min</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label htmlFor="pomodoro-break" className="text-sm text-muted-foreground">Duração da pausa (minutos)</Label>
+                  <Select value={pomodoroBreak} onValueChange={setPomodoroBreak}>
+                    <SelectTrigger id="pomodoro-break" className="mt-1 h-11 bg-secondary/50"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {[3, 5, 10, 15].map((v) => <SelectItem key={v} value={String(v)}>{v} min</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
-              <p className="text-xs text-muted-foreground">De {FOCUS_GOAL_MIN} a {FOCUS_GOAL_MAX} minutos.</p>
-            </form>
-          ) : null}
-        </CardContent>
-      </Card>
+              {savePomodoro.isError && (
+                <p role="alert" className="text-sm text-warning-foreground">Não deu para salvar as durações. Tente novamente.</p>
+              )}
+              <Button disabled={savePomodoro.isPending} shape="pill" onClick={() => savePomodoro.mutate()} className="w-full sm:w-auto sm:px-6">
+                <Save className="h-4 w-4" aria-hidden />
+                <span>Salvar Configurações</span>
+              </Button>
+            </CardContent>
+          </Card>
+        </SectionRead>
+      </section>
 
-      </SectionRead>
+      {/* 2. Módulos ativos */}
+      <section id="settings-modulos" className="scroll-mt-20 space-y-4">
+        <ModulesCard />
+      </section>
 
-      <PushCard />
+      {/* 3. Central de Agentes e Permissões */}
+      <section id="settings-agentes" className="scroll-mt-20 space-y-4">
+        <AgentsGovernanceCard />
+      </section>
 
-      <BackupCard />
-      <DataExportCard />
+      {/* 4. Notificações (Push) */}
+      <section id="settings-notificacoes" className="scroll-mt-20 space-y-4">
+        <PushCard />
+      </section>
 
-      <Card className="bg-card border-border">
-        <CardContent className="py-4">
-          <Button onClick={handleLogout} variant="outline" className="w-full text-destructive border-destructive/20 hover:bg-destructive/10">
-            <LogOut className="w-4 h-4 mr-2" />Sair da conta
-          </Button>
-        </CardContent>
-      </Card>
-
-
+      {/* 5. Privacidade, Segurança, Backup e Exportação */}
+      <section id="settings-privacidade" className="scroll-mt-20 space-y-4">
+        <SectionHeading title="Privacidade, Backup e Dados" icon={Shield} />
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <BackupCard />
+          <DataExportCard />
+        </div>
+        <Card className="praxis-panel">
+          <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-foreground">Encerrar sessão neste aparelho</p>
+              <p className="text-xs text-muted-foreground">Você voltará para a página inicial e precisará da senha para entrar de novo.</p>
+            </div>
+            <Button onClick={handleLogout} variant="outline" shape="pill" className="w-full border-destructive/25 text-destructive hover:bg-destructive/10 sm:w-auto sm:px-5">
+              <LogOut className="h-4 w-4" aria-hidden />
+              <span>Sair da conta</span>
+            </Button>
+          </CardContent>
+        </Card>
+      </section>
     </div>
   );
 }

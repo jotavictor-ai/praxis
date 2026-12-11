@@ -56,7 +56,7 @@ export default function AccountsGrid({ accounts, money, onRefresh }) {
     <section className="space-y-3">
       <SectionHeader title="Contas" icon={Landmark} count={main.length} />
       {main.length ? (
-        <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           {main.map((acc) => (
             <AccountTile key={acc.id} account={acc} money={money} />
           ))}
@@ -87,7 +87,7 @@ export default function AccountsGrid({ accounts, money, onRefresh }) {
             />
           </button>
           {othersOpen ? (
-            <ul id="financas-outras-contas" className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            <ul id="financas-outras-contas" className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
               {others.map((acc) => (
                 <AccountTile key={acc.id} account={acc} money={money} />
               ))}

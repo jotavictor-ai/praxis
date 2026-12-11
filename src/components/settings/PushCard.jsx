@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, ChevronDown } from 'lucide-react';
+import { Bell, BellOff, ChevronDown } from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
 import { Card, CardHeader, CardContent, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -9,16 +9,17 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { StatusBadge } from '@/components/shared/StatusBadge';
 import { browserPushEnvironment, deviceCapabilities, deviceState, currentSubscription, enablePush, disablePush } from '@/lib/push';
 
 const api = praxisApi.push;
 const queryKey = ['pushStatus'];
 const states = {
-  ready: ['Não ativadas', 'Ative os avisos para receber seus lembretes aqui.'],
-  active: ['Ativas', 'Este aparelho recebe os lembretes que você escolher.'],
-  blocked: ['Bloqueadas', 'Libere as notificações da Praxis nas configurações do navegador ou do aparelho. Depois, volte aqui.'],
-  unsupported: ['Sem suporte', 'Este navegador não recebe notificações. Você pode ativá-las em outro navegador ou aparelho.'],
-  install: ['Instale na Tela de Início', 'No iPhone ou iPad com iOS 16.4 ou mais recente, abra a Praxis no Safari. Toque em Compartilhar, depois em Adicionar à Tela de Início. Abra a Praxis pelo novo ícone.'],
+  ready: ['Não ativadas', 'Ative os avisos para receber seus lembretes aqui.', 'neutral'],
+  active: ['Ativas', 'Este aparelho recebe os lembretes que você escolher.', 'success'],
+  blocked: ['Bloqueadas', 'Libere as notificações da Praxis nas configurações do navegador ou do aparelho. Depois, volte aqui.', 'warning'],
+  unsupported: ['Sem suporte', 'Este navegador não recebe notificações. Você pode ativá-las em outro navegador ou aparelho.', 'neutral'],
+  install: ['Instale na Tela de Início', 'No iPhone ou iPad com iOS 16.4 ou mais recente, abra a Praxis no Safari. Toque em Compartilhar, depois em Adicionar à Tela de Início. Abra a Praxis pelo novo ícone.', 'info'],
 };
 
 async function readStatus() {
@@ -110,6 +111,8 @@ export default function PushCard() {
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState('');
   const data = status.data;
+  const isServiceOff = status.isError && status.error?.status === 503;
+
   async function act(action) {
     setBusy(true);
     setFeedback('');
@@ -127,32 +130,60 @@ export default function PushCard() {
       setBusy(false);
     }
   }
+
   return (
-    <Card role="region" aria-label="Notificações" className="min-w-0">
-      <CardHeader className="pb-3"><CardTitle className="text-base flex items-center gap-2"><Bell className="w-4 h-4" />Notificações</CardTitle></CardHeader>
+    <Card role="region" aria-label="Notificações" className="praxis-panel min-w-0">
+      <CardHeader className="pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Bell className="h-4 w-4 text-primary" aria-hidden />
+            Notificações
+          </CardTitle>
+          {isServiceOff ? (
+            <StatusBadge tone="neutral" icon={BellOff}>Desativadas no servidor</StatusBadge>
+          ) : data ? (
+            <StatusBadge tone={states[data.state][2]} dot>{states[data.state][0]}</StatusBadge>
+          ) : null}
+        </div>
+      </CardHeader>
       <CardContent className="space-y-4">
-        {status.isError ? <div className="space-y-3">
-          <p role="status" className="text-sm">{status.error?.status === 503 ? 'As notificações estão indisponíveis no servidor.' : 'Não foi possível consultar seus avisos.'}</p>
-          <Button variant="outline" className="min-h-11 rounded-full" onClick={() => status.refetch()}>Tentar de novo</Button>
-        </div> : !data ? <div role="status" aria-label="Carregando notificações" className="space-y-3">
-          <span className="sr-only">Consultando este aparelho…</span>
-          <Skeleton className="h-4 w-32" /><Skeleton className="h-9 w-48 max-w-full" /><Skeleton className="h-4 w-full max-w-sm" />
-        </div> : <>
-          <div className="space-y-1">
-            <p className="praxis-stat-label">Neste aparelho</p>
-            <h3 className="praxis-stat-value">{states[data.state][0]}</h3>
-            <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{states[data.state][1]}</p>
+        {isServiceOff ? (
+          <div className="space-y-2 rounded-xl border border-white/[0.07] bg-background/40 p-4">
+            <p role="status" className="text-sm font-medium text-foreground">
+              Avisos push não estão ligados neste servidor.
+            </p>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Isso é normal em modo demonstração ou quando as chaves VAPID estão desativadas. Todo o restante do aplicativo funciona normalmente.
+            </p>
           </div>
-          {(data.state === 'ready' || data.subscribed || data.activeDevices > 0) && <div className="flex flex-wrap gap-2">
-            {data.state === 'ready' && <Button disabled={busy} className="min-h-11 rounded-full" onClick={() => act('enable')}>Ativar neste aparelho</Button>}
-            {data.subscribed && <Button disabled={busy} variant="outline" className="min-h-11 rounded-full" onClick={() => act('disable')}>Desativar neste aparelho</Button>}
-            {data.activeDevices > 0 && <Button disabled={busy} variant="outline" className="min-h-11 rounded-full" onClick={() => act('test')}>Enviar teste</Button>}
-          </div>}
-          <p className="text-xs text-muted-foreground">{data.activeDevices === 0 ? 'Nenhum aparelho ativo na sua conta.' :
-            data.activeDevices === 1 ? '1 aparelho ativo na sua conta.' : data.activeDevices + ' aparelhos ativos na sua conta.'}</p>
-          {feedback && <p role="status" className="text-sm">{feedback}</p>}
-          <Preferences saved={data.preferences} onSave={prefs => client.setQueryData(queryKey, prev => ({ ...prev, preferences: prefs }))} />
-        </>}
+        ) : status.isError ? (
+          <div className="space-y-3">
+            <p role="status" className="text-sm text-warning-foreground">Não foi possível consultar seus avisos agora.</p>
+            <Button variant="outline" className="min-h-11 rounded-full" onClick={() => status.refetch()}>Tentar de novo</Button>
+          </div>
+        ) : !data ? (
+          <div role="status" aria-label="Carregando notificações" className="space-y-3">
+            <span className="sr-only">Consultando este aparelho…</span>
+            <Skeleton className="h-4 w-32" /><Skeleton className="h-9 w-48 max-w-full" /><Skeleton className="h-4 w-full max-w-sm" />
+          </div>
+        ) : (
+          <>
+            <div className="space-y-1">
+              <p className="praxis-stat-label">Neste aparelho</p>
+              <h3 className="praxis-stat-value">{states[data.state][0]}</h3>
+              <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{states[data.state][1]}</p>
+            </div>
+            {(data.state === 'ready' || data.subscribed || data.activeDevices > 0) && <div className="flex flex-wrap gap-2">
+              {data.state === 'ready' && <Button disabled={busy} className="min-h-11 rounded-full" onClick={() => act('enable')}>Ativar neste aparelho</Button>}
+              {data.subscribed && <Button disabled={busy} variant="outline" className="min-h-11 rounded-full" onClick={() => act('disable')}>Desativar neste aparelho</Button>}
+              {data.activeDevices > 0 && <Button disabled={busy} variant="outline" className="min-h-11 rounded-full" onClick={() => act('test')}>Enviar teste</Button>}
+            </div>}
+            <p className="text-xs text-muted-foreground">{data.activeDevices === 0 ? 'Nenhum aparelho ativo na sua conta.' :
+              data.activeDevices === 1 ? '1 aparelho ativo na sua conta.' : data.activeDevices + ' aparelhos ativos na sua conta.'}</p>
+            {feedback && <p role="status" className="text-sm">{feedback}</p>}
+            <Preferences saved={data.preferences} onSave={prefs => client.setQueryData(queryKey, prev => ({ ...prev, preferences: prefs }))} />
+          </>
+        )}
       </CardContent>
     </Card>
   );
