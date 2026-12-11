@@ -169,3 +169,13 @@ export function firstHttpsRedirectHost(redirectUris) {
   }
   return null;
 }
+
+export function formatRedirectDisplay(uri, redirectInfo = classifyRedirectUri(uri)) {
+  if (!redirectInfo?.ok) return '';
+  if (redirectInfo.kind === 'https') return redirectInfo.label;
+  if (redirectInfo.kind === 'loopback') return 'localhost';
+  const parsed = new URL(uri);
+  parsed.search = '';
+  parsed.hash = '';
+  return parsed.toString();
+}

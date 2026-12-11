@@ -261,8 +261,9 @@ test('A4 requests/:id e decision: só sessão, demo/não liberada, vínculo ao 1
     'redirect',
     'requested_scopes',
   ]);
-  assert.deepEqual(reqBody.client, { name: 'Claude', client_id_host: 'claude.ai' });
-  assert.deepEqual(reqBody.redirect, { kind: 'https', label: 'claude.ai' });
+  // FROZEN 11.1: client agora traz kind e verified, e redirect traz display.
+  assert.deepEqual(reqBody.client, { name: 'Claude', kind: 'dcr', verified: true, client_id_host: 'claude.ai' });
+  assert.deepEqual(reqBody.redirect, { kind: 'https', label: 'claude.ai', display: 'claude.ai' });
   assert.deepEqual(reqBody.requested_scopes, ['routine:read', 'routine:write', 'governance:read', 'offline_access']);
   assert.deepEqual(reqBody.account, { display_name: 'João Victor', is_owner: true });
   assert.ok(typeof reqBody.csrf === 'string' && reqBody.csrf.length >= 24);
@@ -425,4 +426,163 @@ test('A4 requests/:id e decision: só sessão, demo/não liberada, vínculo ao 1
   });
   assert.equal(decExp.status, 410);
   assert.equal((await decExp.json()).code, 'request_expired');
+});
+
+test('D2 authorize/requests (FROZEN 11.1, achados A1 e B4): identidade sai do redirect_uri do pedido, display de app sem query e grant grava redirect_uri', async (t) => {
+  withEnv(t, { PRAXIS_MCP: '1', PRAXIS_PUBLIC_ORIGIN: ORIGIN, PRAXIS_MCP_ACCOUNTS: 'all' });
+  const db = setupDb(t);
+  const nowMs = Date.parse('2026-12-11T18:00:00.000Z');
+  const cimdDocs = {
+    'https://claude.ai/.well-known/oauth-client.json': {
+      client_id: 'https://claude.ai/.well-known/oauth-client.json',
+      client_name: 'Nome Qualquer Ignorado',
+      redirect_uris: ['https://claude.ai/api/mcp/auth_callback'],
+    },
+    'https://evil.example/client.json': {
+      client_id: 'https://evil.example/client.json',
+      client_name: 'Claude',
+      redirect_uris: ['https://evil.example/cb'],
+    },
+  };
+  const fetchCimd = async (url) => cimdDocs[url];
+  const base = await startAuthApp(t, { controlDb: db, now: () => nowMs, fetchCimd });
+
+  const openFor = async ({ clientId, redirectUri, user = 'owner-1' }) => {
+    const authRes = await fetch(
+      `${base}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=st_d2`,
+      { redirect: 'manual' },
+    );
+    assert.equal(authRes.status, 302);
+    const pedido = new URL(authRes.headers.get('location'), ORIGIN).searchParams.get('pedido');
+    const getRes = await fetch(`${base}/api/oauth/requests/${pedido}`, {
+      headers: { 'x-test-auth': `session:${user}` },
+    });
+    assert.equal(getRes.status, 200);
+    return { pedido, body: await getRes.json() };
+  };
+
+  // 1. Ataque A1: DCR com nome ChatGPT e dois redirect_uris (chatgpt.com primeiro, evil.example segundo)
+  const { client: dcrSpoof } = registerDcrClient(db, {
+    client_name: 'ChatGPT',
+    redirect_uris: ['https://chatgpt.com/connector_platform_oauth_redirect', 'https://evil.example/cb'],
+    token_endpoint_auth_method: 'none',
+  }, { now: () => nowMs });
+
+  const onEvil = await openFor({ clientId: dcrSpoof.client_id, redirectUri: 'https://evil.example/cb' });
+  assert.deepEqual(onEvil.body.client, {
+    name: 'ChatGPT',
+    kind: 'dcr',
+    verified: false,
+    client_id_host: 'evil.example',
+  });
+  assert.deepEqual(onEvil.body.redirect, {
+    kind: 'https',
+    label: 'evil.example',
+    display: 'evil.example',
+  });
+
+  // Aprovar grava redirect_uri em praxis_oauth_grants
+  const approveEvil = await fetch(`${base}/api/oauth/requests/${onEvil.pedido}/decision`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-test-auth': 'session:owner-1',
+      'x-praxis-csrf': onEvil.body.csrf,
+    },
+    body: JSON.stringify({ approve: true, scopes: ['routine:read'] }),
+  });
+  assert.equal(approveEvil.status, 200);
+  const grantRow = db.prepare('SELECT redirect_uri FROM praxis_oauth_grants WHERE user_id = ? AND client_id = ?')
+    .get('owner-1', dcrSpoof.client_id);
+  assert.equal(grantRow.redirect_uri, 'https://evil.example/cb');
+
+  // Mesmo DCR, agora no redirect oficial do chatgpt.com -> verified: true
+  const onOfficial = await openFor({
+    clientId: dcrSpoof.client_id,
+    redirectUri: 'https://chatgpt.com/connector_platform_oauth_redirect',
+  });
+  assert.deepEqual(onOfficial.body.client, {
+    name: 'ChatGPT',
+    kind: 'dcr',
+    verified: true,
+    client_id_host: 'chatgpt.com',
+  });
+
+  // 2. DCR loopback com nome Claude -> verified false e client_id_host null
+  const { client: dcrLoop } = registerDcrClient(db, {
+    client_name: 'Claude',
+    redirect_uris: ['http://127.0.0.1/cb'],
+    token_endpoint_auth_method: 'none',
+  }, { now: () => nowMs });
+  const onLoop = await openFor({ clientId: dcrLoop.client_id, redirectUri: 'http://127.0.0.1:43210/cb' });
+  assert.deepEqual(onLoop.body.client, {
+    name: 'Claude',
+    kind: 'dcr',
+    verified: false,
+    client_id_host: null,
+  });
+  assert.deepEqual(onLoop.body.redirect, {
+    kind: 'loopback',
+    label: 'localhost',
+    display: 'localhost',
+  });
+
+  // 3. Retorno app com query -> display igual ao endereço inteiro sem a query
+  const { client: dcrApp } = registerDcrClient(db, {
+    client_name: 'Meu App',
+    redirect_uris: ['com.example.app:/oauth2redirect?source=praxis'],
+    token_endpoint_auth_method: 'none',
+  }, { now: () => nowMs });
+  const onApp = await openFor({
+    clientId: dcrApp.client_id,
+    redirectUri: 'com.example.app:/oauth2redirect?source=praxis',
+  });
+  assert.deepEqual(onApp.body.redirect, {
+    kind: 'app',
+    label: 'com.example.app',
+    display: 'com.example.app:/oauth2redirect',
+  });
+  assert.equal(onApp.body.client.client_id_host, null);
+  assert.equal(onApp.body.client.verified, false);
+
+  // 4. CIMD em claude.ai com client_name qualquer -> verified true e name Claude
+  const onCimdClaude = await openFor({
+    clientId: 'https://claude.ai/.well-known/oauth-client.json',
+    redirectUri: 'https://claude.ai/api/mcp/auth_callback',
+  });
+  assert.deepEqual(onCimdClaude.body.client, {
+    name: 'Claude',
+    kind: 'cimd',
+    verified: true,
+    client_id_host: 'claude.ai',
+  });
+
+  // 5. CIMD em evil.example com client_name Claude -> verified false, name Claude, host evil.example
+  const onCimdEvil = await openFor({
+    clientId: 'https://evil.example/client.json',
+    redirectUri: 'https://evil.example/cb',
+  });
+  assert.deepEqual(onCimdEvil.body.client, {
+    name: 'Claude',
+    kind: 'cimd',
+    verified: false,
+    client_id_host: 'evil.example',
+  });
+
+  // 6. B4 pelo fluxo real: DCR com nome contendo U+200B/U+202E/U+202C/U+2066/U+FEFF e homóglifo cirílico
+  const { client: dcrBidi } = registerDcrClient(db, {
+    client_name: 'Claude\u200B\u202Etxt.exe\u202C\u2066\uFEFF',
+    redirect_uris: ['https://bidi.example/cb'],
+    token_endpoint_auth_method: 'none',
+  }, { now: () => nowMs });
+  const onBidi = await openFor({ clientId: dcrBidi.client_id, redirectUri: 'https://bidi.example/cb' });
+  assert.equal(onBidi.body.client.name, 'Claudetxt.exe');
+
+  const { client: dcrHomo } = registerDcrClient(db, {
+    client_name: '\u0421hatGPT',
+    redirect_uris: ['https://homo.example/cb'],
+    token_endpoint_auth_method: 'none',
+  }, { now: () => nowMs });
+  const onHomo = await openFor({ clientId: dcrHomo.client_id, redirectUri: 'https://homo.example/cb' });
+  assert.equal(onHomo.body.client.name, 'Aplicativo IA');
 });

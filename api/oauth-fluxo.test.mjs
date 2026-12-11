@@ -210,8 +210,11 @@ test('A7 fluxo completo pelo DCR no servidor real (PRAXIS_MCP=1), duas contas is
   assert.equal(openX.status, 200);
   const openXBody = await openX.json();
   assert.equal(openXBody.client.name, 'IA Fluxo DCR');
+  assert.equal(openXBody.client.kind, 'dcr');
+  assert.equal(openXBody.client.verified, false);
   assert.equal(openXBody.client.client_id_host, 'dcr-ia.exemplo');
-  assert.deepEqual(openXBody.redirect, { kind: 'https', label: 'dcr-ia.exemplo' });
+  // FROZEN 11.1: redirect agora inclui display.
+  assert.deepEqual(openXBody.redirect, { kind: 'https', label: 'dcr-ia.exemplo', display: 'dcr-ia.exemplo' });
 
   const openY = await fetch(`${srv.base}/api/oauth/requests/${encodeURIComponent(pedidoX)}`, {
     headers: { cookie: cookieY },
@@ -390,7 +393,8 @@ test('A7 fluxo completo pelo CIMD (busca injetada), duas contas e varredura fina
   });
   assert.equal(openX.status, 200);
   const openXBody = await openX.json();
-  assert.deepEqual(openXBody.client, { name: 'Claude', client_id_host: 'claude.ai' });
+  // FROZEN 11.1: client agora inclui kind e verified (claude.ai é IA verificada).
+  assert.deepEqual(openXBody.client, { name: 'Claude', kind: 'cimd', verified: true, client_id_host: 'claude.ai' });
 
   const openY = await fetch(`${base}/api/oauth/requests/${encodeURIComponent(pedidoId)}`, {
     headers: { cookie: cookieY },

@@ -169,11 +169,19 @@ test('A6 connections: lista por conta com last_used_at isolado e DELETE revoga t
 
   const cimdEntry = ownerList.connections.find((c) => c.client_id === cimdId);
   const dcrEntry = ownerList.connections.find((c) => c.client_id === dcrClient.client_id);
-  assert.deepEqual(Object.keys(cimdEntry).sort(), ['client_id', 'created_at', 'last_used_at', 'name', 'scopes']);
+  // FROZEN 11.1: cada conexão inclui host e verified além dos campos originais.
+  assert.deepEqual(
+    Object.keys(cimdEntry).sort(),
+    ['client_id', 'created_at', 'host', 'last_used_at', 'name', 'scopes', 'verified'],
+  );
   assert.equal(cimdEntry.name, 'ChatGPT');
+  assert.equal(cimdEntry.host, 'chatgpt.com');
+  assert.equal(cimdEntry.verified, true);
   assert.deepEqual(cimdEntry.scopes, ['routine:read', 'routine:write', 'offline_access']);
   assert.equal(cimdEntry.last_used_at, new Date(tUsedMs).toISOString());
   assert.equal(dcrEntry.name, 'Claude Local');
+  assert.equal(dcrEntry.host, null);
+  assert.equal(dcrEntry.verified, false);
   assert.deepEqual(dcrEntry.scopes, ['routine:read']);
   assert.equal(dcrEntry.last_used_at, null);
 
@@ -215,4 +223,48 @@ test('A6 connections: lista por conta com last_used_at isolado e DELETE revoga t
   })).json();
   const reconnectedCimd = reconnectedList.connections.find((c) => c.client_id === cimdId);
   assert.equal(reconnectedCimd.last_used_at, null, 'reconexão não deve herdar last_used_at de token revogado anterior');
+});
+
+test('D2 connections (FROZEN 11.1, achado A1): DCR aprovado em evil.example mostra host evil.example e verified false; CIMD claude.ai mostra Claude e verified true', async (t) => {
+  withEnv(t, { PRAXIS_MCP: '1', PRAXIS_PUBLIC_ORIGIN: ORIGIN, PRAXIS_MCP_ACCOUNTS: 'all' });
+  const db = setupDb(t);
+  const nowMs = Date.parse('2026-12-11T18:00:00.000Z');
+  const base = await startConnApp(t, { controlDb: db, now: () => nowMs });
+
+  const { client: dcrSpoof } = registerDcrClient(db, {
+    client_name: 'ChatGPT',
+    redirect_uris: ['https://chatgpt.com/connector_platform_oauth_redirect', 'https://evil.example/cb'],
+    token_endpoint_auth_method: 'none',
+  }, { now: () => nowMs });
+
+  const claudeCimdId = 'https://claude.ai/.well-known/oauth-client.json';
+  upsertCimdClient(db, {
+    client_id: claudeCimdId,
+    client_name: 'Qualquer Nome Declarado',
+    client_uri: null,
+    logo_uri: null,
+    redirect_uris: ['https://claude.ai/api/mcp/auth_callback'],
+  }, { now: () => nowMs });
+
+  const nowIso = new Date(nowMs).toISOString();
+  db.prepare(
+    'INSERT INTO praxis_oauth_grants (user_id, client_id, scope, redirect_uri, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+  ).run('owner-1', dcrSpoof.client_id, 'routine:read', 'https://evil.example/cb', nowIso, nowIso);
+  db.prepare(
+    'INSERT INTO praxis_oauth_grants (user_id, client_id, scope, redirect_uri, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+  ).run('owner-1', claudeCimdId, 'routine:read', 'https://claude.ai/api/mcp/auth_callback', nowIso, nowIso);
+
+  const list = await (await fetch(`${base}/api/oauth/connections`, {
+    headers: { 'x-test-auth': 'session:owner-1' },
+  })).json();
+
+  const evilConn = list.connections.find((c) => c.client_id === dcrSpoof.client_id);
+  const claudeConn = list.connections.find((c) => c.client_id === claudeCimdId);
+  assert.ok(evilConn && claudeConn);
+  assert.equal(evilConn.name, 'ChatGPT');
+  assert.equal(evilConn.host, 'evil.example');
+  assert.equal(evilConn.verified, false);
+  assert.equal(claudeConn.name, 'Claude');
+  assert.equal(claudeConn.host, 'claude.ai');
+  assert.equal(claudeConn.verified, true);
 });

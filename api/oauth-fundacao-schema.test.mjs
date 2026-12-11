@@ -61,10 +61,12 @@ const EXPECTED_COLUMNS = {
     'rotated_at',
     'revoked_at',
   ],
+  // FROZEN 11.1: praxis_oauth_grants ganhou redirect_uri (TEXT, anulável) para identidade de DCR em Conexões.
   praxis_oauth_grants: [
     'user_id',
     'client_id',
     'scope',
+    'redirect_uri',
     'created_at',
     'updated_at',
   ],

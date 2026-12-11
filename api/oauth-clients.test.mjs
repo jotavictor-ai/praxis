@@ -14,6 +14,7 @@ import {
 } from './lib/oauth/cimd.js';
 import {
   formatClientForScreen,
+  KNOWN_AI,
   resolveClient,
   sanitizeClientDisplayName,
 } from './lib/oauth/store.js';
@@ -285,9 +286,16 @@ test('A3 CIMD: valida client_id igual à URL, redirect_uris obrigatório e cache
   assert.equal(c1.kind, 'cimd');
   assert.equal(c1.client_id, clientId);
   const screen1 = formatClientForScreen(c1);
-  assert.equal(screen1.client_id_host, 'chatgpt.com');
-  assert.equal(screen1.name.length, 60);
-  assert.equal(/[\u0000-\u001F\u007F-\u009F]/.test(screen1.name), false);
+  // FROZEN 11.1: chatgpt.com é IA verificada em KNOWN_AI, então a tela exibe "ChatGPT" e verified: true;
+  // a sanitização/corte em 60 continua aplicada ao nome gravado em c1.name.
+  assert.equal(c1.name.length, 60);
+  assert.equal(/[\u0000-\u001F\u007F-\u009F]/.test(c1.name), false);
+  assert.deepEqual(screen1, {
+    name: 'ChatGPT',
+    kind: 'cimd',
+    verified: true,
+    client_id_host: 'chatgpt.com',
+  });
 
   // 23h59 depois: usa cache sem buscar de novo
   nowMs += (24 * 60 * 60 - 60) * 1000;
@@ -326,10 +334,14 @@ test('A3 DCR (POST /api/oauth/register): registra public/confidential, guarda s�
   assert.equal(pubBody.token_endpoint_auth_method, 'none');
 
   const pubClient = await resolveClient(db, pubBody.client_id, { now: () => nowMs });
-  const pubScreen = formatClientForScreen(pubClient);
+  // FROZEN 11.1: identidade DCR sai do redirect_uri do pedido (nunca do 1º registrado).
+  const pubScreen = formatClientForScreen(pubClient, 'https://app.exemplo.com/oauth/cb');
   assert.equal(pubScreen.name.length, 60);
   assert.equal(/[\u0000-\u001F\u007F-\u009F]/.test(pubScreen.name), false);
   assert.equal(pubScreen.client_id_host, 'app.exemplo.com');
+  assert.equal(pubScreen.kind, 'dcr');
+  assert.equal(pubScreen.verified, false);
+  assert.equal(formatClientForScreen(pubClient).client_id_host, null);
 
   // 2. Cliente confidencial (client_secret_post): devolve segredo uma vez, guarda só hash
   const resPost = await fetch(`${base}/api/oauth/register`, {
@@ -480,5 +492,98 @@ test('D1 DCR (FROZEN 11.2, achado M1): registro com esquema recusado devolve 400
     assert.equal(res.status, 400, `DCR deveria recusar ${uri} com 400`);
     assert.equal((await res.json()).error, 'invalid_redirect_uri', `DCR deveria retornar invalid_redirect_uri para ${uri}`);
   }
+});
+
+test('D2 identidade e nome (FROZEN 11.1, achados A1 e B4): KNOWN_AI, formatClientForScreen e sanitizeClientDisplayName', () => {
+  // KNOWN_AI exportada com os domínios exatos da FROZEN 11.1
+  assert.ok(Array.isArray(KNOWN_AI) && KNOWN_AI.length === 2);
+  const chatgptEntry = KNOWN_AI.find((item) => item.name === 'ChatGPT');
+  const claudeEntry = KNOWN_AI.find((item) => item.name === 'Claude');
+  assert.deepEqual(chatgptEntry?.domains, ['chatgpt.com', 'chat.openai.com', 'openai.com']);
+  assert.deepEqual(claudeEntry?.domains, ['claude.ai', 'claude.com', 'anthropic.com']);
+
+  // Ataque A1: DCR fingindo ser ChatGPT com 1º redirect em chatgpt.com e pedido em evil.example
+  const spoofDcr = {
+    client_id: 'pxc_spoof',
+    kind: 'dcr',
+    name: 'ChatGPT',
+    redirect_uris: ['https://chatgpt.com/connector_platform_oauth_redirect', 'https://evil.example/cb'],
+  };
+  assert.deepEqual(formatClientForScreen(spoofDcr, 'https://evil.example/cb'), {
+    name: 'ChatGPT',
+    kind: 'dcr',
+    verified: false,
+    client_id_host: 'evil.example',
+  });
+  // Mesmo cliente DCR, mas pedido no retorno do chatgpt.com -> verified true e ChatGPT
+  assert.deepEqual(formatClientForScreen(spoofDcr, 'https://chatgpt.com/connector_platform_oauth_redirect'), {
+    name: 'ChatGPT',
+    kind: 'dcr',
+    verified: true,
+    client_id_host: 'chatgpt.com',
+  });
+  // Subdomínio de domínio conhecido é verificado; prefixo/sufixo falso não é
+  assert.equal(formatClientForScreen(spoofDcr, 'https://sub.openai.com/cb').verified, true);
+  assert.equal(formatClientForScreen(spoofDcr, 'https://evilchatgpt.com/cb').verified, false);
+  assert.equal(formatClientForScreen(spoofDcr, 'https://chatgpt.com.evil.example/cb').verified, false);
+
+  // DCR loopback com nome Claude -> verified false e client_id_host null
+  const loopbackDcr = {
+    client_id: 'pxc_loop',
+    kind: 'dcr',
+    name: 'Claude',
+    redirect_uris: ['http://127.0.0.1:8080/cb'],
+  };
+  assert.deepEqual(formatClientForScreen(loopbackDcr, 'http://127.0.0.1:8080/cb'), {
+    name: 'Claude',
+    kind: 'dcr',
+    verified: false,
+    client_id_host: null,
+  });
+
+  // CIMD em claude.ai com client_name qualquer -> verified true e name Claude (ignora declarado)
+  assert.deepEqual(
+    formatClientForScreen({
+      client_id: 'https://claude.ai/.well-known/oauth-client.json',
+      kind: 'cimd',
+      name: 'Nome Declarado Qualquer',
+    }),
+    {
+      name: 'Claude',
+      kind: 'cimd',
+      verified: true,
+      client_id_host: 'claude.ai',
+    },
+  );
+
+  // CIMD em evil.example com client_name Claude -> verified false, name Claude e host evil.example
+  assert.deepEqual(
+    formatClientForScreen({
+      client_id: 'https://evil.example/client.json',
+      kind: 'cimd',
+      name: 'Claude',
+    }),
+    {
+      name: 'Claude',
+      kind: 'cimd',
+      verified: false,
+      client_id_host: 'evil.example',
+    },
+  );
+
+  // B4: remove U+200B, U+202E, U+202C, U+2066 e U+FEFF (\p{Cf}) e controles (\p{Cc})
+  const dirtyBidi = 'Claude\u200B\u202Etxt.exe\u202C\u2066\uFEFF oficial';
+  const cleanedBidi = sanitizeClientDisplayName(dirtyBidi);
+  assert.equal(cleanedBidi, 'Claudetxt.exe oficial');
+  assert.equal(/[\u200B\u202E\u202C\u2066\uFEFF]/.test(cleanedBidi), false);
+
+  // B4: C cirílico + hatGPT (latim + cirílico) vira Aplicativo IA (mesmo com fallback diferente)
+  assert.equal(sanitizeClientDisplayName('\u0421hatGPT', 'evil.example'), 'Aplicativo IA');
+  // Latim + grego e latim + armênio também viram Aplicativo IA
+  assert.equal(sanitizeClientDisplayName('\u0391ssistente', 'evil.example'), 'Aplicativo IA');
+  assert.equal(sanitizeClientDisplayName('\u0540elpAI', 'evil.example'), 'Aplicativo IA');
+
+  // B4: ChatGPT em largura total vira ChatGPT pelo NFKC
+  assert.equal(sanitizeClientDisplayName('\uFF23\uFF48\uFF41\uFF54\uFF27\uFF30\uFF34'), 'ChatGPT');
 });
 

@@ -13,11 +13,27 @@ import {
 } from './cimd.js';
 import { isAccountAllowed, mcpResource, SCOPES_SUPPORTED } from './config.js';
 import { verifyPkceS256 } from './pkce.js';
-import { classifyRedirectUri, firstHttpsRedirectHost } from './redirects.js';
+import { classifyRedirectUri, formatRedirectDisplay } from './redirects.js';
 import { constantTimeEqual, hashToken, issueTokenPair, revokeFamily, revokeUserClient } from './tokens.js';
 
-const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F-\u009F]+/g;
+const CONTROL_CHARS_RE = /\p{Cc}+/gu;
+const HAS_CONTROL_CHAR_RE = /\p{Cc}/u;
+const FORMAT_CHARS_RE = /\p{Cf}+/gu;
+const LATIN_SCRIPT_RE = /\p{Script=Latin}/u;
+const CONFUSABLE_SCRIPT_RE = /[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}]/u;
+const FALLBACK_DISPLAY_NAME = 'Aplicativo IA';
 const MAX_DISPLAY_NAME_LENGTH = 60;
+
+export const KNOWN_AI = Object.freeze([
+  Object.freeze({
+    name: 'ChatGPT',
+    domains: Object.freeze(['chatgpt.com', 'chat.openai.com', 'openai.com']),
+  }),
+  Object.freeze({
+    name: 'Claude',
+    domains: Object.freeze(['claude.ai', 'claude.com', 'anthropic.com']),
+  }),
+]);
 const MAX_DCR_CLIENT_NAME_LENGTH = 100;
 const MAX_REDIRECT_URIS = 20;
 export const REQUEST_TTL_MS = 10 * 60 * 1000;
@@ -51,20 +67,52 @@ function resolveNowMs(now) {
   return Date.now();
 }
 
-export function sanitizeClientDisplayName(rawName, fallback = 'Aplicativo IA') {
+function hasMixedConfusableScripts(text) {
+  return LATIN_SCRIPT_RE.test(text) && CONFUSABLE_SCRIPT_RE.test(text);
+}
+
+function matchKnownAi(host) {
+  if (typeof host !== 'string' || !host) return null;
+  const normalized = host.toLowerCase();
+  for (const entry of KNOWN_AI) {
+    for (const domain of entry.domains) {
+      if (normalized === domain || normalized.endsWith(`.${domain}`)) {
+        return entry;
+      }
+    }
+  }
+  return null;
+}
+
+export function sanitizeClientDisplayName(rawName, fallback = FALLBACK_DISPLAY_NAME) {
   const clean = (value) => {
     if (typeof value !== 'string') return '';
     return value
+      .replace(FORMAT_CHARS_RE, '')
+      .replace(CONTROL_CHARS_RE, ' ')
+      .normalize('NFKC')
+      .replace(FORMAT_CHARS_RE, '')
       .replace(CONTROL_CHARS_RE, ' ')
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, MAX_DISPLAY_NAME_LENGTH)
       .trim();
   };
-  return clean(rawName) || clean(fallback) || 'Aplicativo IA';
+  const cleanedRaw = clean(rawName);
+  if (cleanedRaw) {
+    if (hasMixedConfusableScripts(cleanedRaw)) {
+      return FALLBACK_DISPLAY_NAME;
+    }
+    return cleanedRaw;
+  }
+  const cleanedFallback = clean(fallback);
+  if (cleanedFallback && !hasMixedConfusableScripts(cleanedFallback)) {
+    return cleanedFallback;
+  }
+  return FALLBACK_DISPLAY_NAME;
 }
 
-export function getClientIdHost(client) {
+export function getClientIdHost(client, redirectUri = null) {
   if (!client || typeof client !== 'object') return null;
   if (client.kind === 'cimd') {
     try {
@@ -73,13 +121,27 @@ export function getClientIdHost(client) {
       return null;
     }
   }
-  return firstHttpsRedirectHost(client.redirect_uris);
+  if (typeof redirectUri === 'string' && redirectUri) {
+    const info = classifyRedirectUri(redirectUri);
+    if (info.ok && info.kind === 'https') {
+      return info.label;
+    }
+  }
+  return null;
 }
 
-export function formatClientForScreen(client) {
-  const host = getClientIdHost(client);
+export function formatClientForScreen(client, redirectUri = null) {
+  const kind = client?.kind === 'cimd' ? 'cimd' : 'dcr';
+  const host = getClientIdHost(client, redirectUri);
+  const known = matchKnownAi(host);
+  const verified = Boolean(known);
+  const name = known
+    ? known.name
+    : sanitizeClientDisplayName(client?.name, host || FALLBACK_DISPLAY_NAME);
   return {
-    name: sanitizeClientDisplayName(client?.name, host || 'Aplicativo IA'),
+    name,
+    kind,
+    verified,
     client_id_host: host,
   };
 }
@@ -195,7 +257,7 @@ export async function resolveClient(
 
 function validateOptionalUri(value, fieldName) {
   if (value === undefined || value === null || value === '') return null;
-  if (typeof value !== 'string' || value.length > 2048 || CONTROL_CHARS_RE.test(value)) {
+  if (typeof value !== 'string' || value.length > 2048 || HAS_CONTROL_CHAR_RE.test(value)) {
     throw new OAuthStoreError(400, 'invalid_client_metadata', `${fieldName} inválido.`);
   }
   let parsed;
@@ -289,8 +351,7 @@ export function registerDcrClient(db, payload, { now } = {}) {
   const clientSecret = needsSecret ? `pxs_${randomBytes(32).toString('base64url')}` : null;
   const clientSecretHash = clientSecret ? hashToken(clientSecret) : null;
 
-  const fallbackHost = firstHttpsRedirectHost(redirectUris) || 'Aplicativo IA';
-  const displayName = sanitizeClientDisplayName(rawClientName ?? '', fallbackHost);
+  const displayName = sanitizeClientDisplayName(rawClientName ?? '', FALLBACK_DISPLAY_NAME);
 
   const storedMetadata = {
     client_name: rawClientName ?? displayName,
@@ -490,8 +551,12 @@ export function openAuthorizationRequest(db, requestId, user, { now } = {}) {
       : null;
 
     return {
-      client: formatClientForScreen(client),
-      redirect: { kind: redirectInfo.kind, label: redirectInfo.label },
+      client: formatClientForScreen(client, row.redirect_uri),
+      redirect: {
+        kind: redirectInfo.kind,
+        label: redirectInfo.label,
+        display: formatRedirectDisplay(row.redirect_uri, redirectInfo),
+      },
       requested_scopes: requestedScopes,
       account: {
         display_name: user.display_name || user.username || '',
@@ -630,12 +695,13 @@ export function decideAuthorizationRequest(
     );
 
     db.prepare(`
-      INSERT INTO praxis_oauth_grants (user_id, client_id, scope, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?)
+      INSERT INTO praxis_oauth_grants (user_id, client_id, scope, redirect_uri, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT(user_id, client_id) DO UPDATE SET
         scope = excluded.scope,
+        redirect_uri = excluded.redirect_uri,
         updated_at = excluded.updated_at
-    `).run(user.id, row.client_id, scopeStr, nowIso, nowIso);
+    `).run(user.id, row.client_id, scopeStr, row.redirect_uri, nowIso, nowIso);
 
     return {
       redirect: buildRedirectUrl(row.redirect_uri, {
@@ -923,10 +989,10 @@ export function listUserConnections(db, userId) {
     SELECT
       g.client_id,
       g.scope,
+      g.redirect_uri,
       g.created_at,
       c.name AS client_name,
       c.kind AS client_kind,
-      c.redirect_uris AS client_redirect_uris,
       (
         SELECT MAX(t.last_used_at)
         FROM praxis_oauth_tokens t
@@ -941,23 +1007,20 @@ export function listUserConnections(db, userId) {
   `).all(userId);
 
   return rows.map((row) => {
-    let fallback = row.client_id;
-    if (row.client_kind === 'cimd') {
-      try {
-        fallback = new URL(row.client_id).hostname.toLowerCase();
-      } catch {
-        fallback = 'Aplicativo IA';
-      }
-    } else if (row.client_redirect_uris) {
-      try {
-        fallback = firstHttpsRedirectHost(JSON.parse(row.client_redirect_uris)) || 'Aplicativo IA';
-      } catch {
-        fallback = 'Aplicativo IA';
-      }
-    }
+    const clientKind = row.client_kind || (isCimdClientId(row.client_id) ? 'cimd' : 'dcr');
+    const screen = formatClientForScreen(
+      {
+        client_id: row.client_id,
+        kind: clientKind,
+        name: row.client_name,
+      },
+      row.redirect_uri,
+    );
     return {
       client_id: row.client_id,
-      name: sanitizeClientDisplayName(row.client_name ?? '', fallback),
+      name: screen.name,
+      host: screen.client_id_host,
+      verified: screen.verified,
       scopes: typeof row.scope === 'string' && row.scope.trim()
         ? row.scope.trim().split(/\s+/).filter(Boolean)
         : [],

@@ -82,6 +82,7 @@ export function ensureOAuthTables(controlDb) {
       user_id TEXT NOT NULL,
       client_id TEXT NOT NULL,
       scope TEXT NOT NULL,
+      redirect_uri TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       PRIMARY KEY (user_id, client_id)
