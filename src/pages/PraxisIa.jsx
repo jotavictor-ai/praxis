@@ -182,6 +182,7 @@ export default function PraxisIa() {
           ) : null}
 
           <div
+            data-tour="praxia-perguntas"
             className="praxis-panel rounded-2xl p-3 sm:p-4"
             role="group"
             aria-label="Perguntas sobre a rotina"

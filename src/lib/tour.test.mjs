@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   TOUR_END,
   TOUR_OPEN_EVENT,
@@ -150,4 +153,35 @@ test('spotlight detecta quando o alvo está fora da tela e trava a largura dentr
   assert.ok(box.x + box.width <= 386);
   assert.equal(box.y, 74);
   assert.equal(box.height, 172);
+});
+
+test('cada alvo data-tour dos 6 passos existe na página ou componente correspondente', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+  const expectedFiles = {
+    'hoje-agora': 'src/pages/Dashboard.jsx',
+    'habitos-lista': 'src/pages/HabitsTasks.jsx',
+    'tarefas-lista': 'src/pages/HabitsTasks.jsx',
+    'financas-caixa': 'src/components/finance/WalletHero.jsx',
+    'negocios-visao': 'src/pages/Negocios.jsx',
+    'praxia-perguntas': 'src/pages/PraxisIa.jsx',
+  };
+  for (const step of TOUR_STEPS) {
+    const rel = expectedFiles[step.target];
+    assert.ok(rel, `arquivo esperado para ${step.target}`);
+    const content = fs.readFileSync(path.join(root, rel), 'utf8');
+    assert.ok(
+      content.includes(`data-tour="${step.target}"`),
+      `${rel} deve conter data-tour="${step.target}"`,
+    );
+  }
+});
+
+test('DemoTour não usa travessão e respeita diálogo não-modal', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+  const source = fs.readFileSync(path.join(root, 'src/components/tour/DemoTour.jsx'), 'utf8');
+  assert.equal(/[—–]/.test(source), false, 'DemoTour.jsx não pode conter travessão');
+  assert.ok(source.includes('role="dialog"'));
+  assert.ok(source.includes('aria-modal="false"'));
+  assert.ok(source.includes('aria-labelledby'));
+  assert.ok(source.includes('Fechar o tour'));
 });

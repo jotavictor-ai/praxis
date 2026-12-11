@@ -928,7 +928,7 @@ export default function HabitsTasks({ destination = null }) {
         {weekStripOnTop ? weekStrip : null}
         <div className={cn('grid grid-cols-1 gap-6', view === 'all' && lens === 'list' && 'xl:grid-cols-2 xl:items-start xl:gap-8')}>
         {(view === 'all' || view === 'tasks') && (
-          <section className="min-w-0 space-y-3">
+          <section data-tour="tarefas-lista" className="min-w-0 space-y-3">
             {destination ? null : lens === 'week' ? (
               <DestinationHeader
                 title="Tarefas"
@@ -1202,7 +1202,7 @@ export default function HabitsTasks({ destination = null }) {
         )}
 
         {(view === 'all' || view === 'habits') && lens === 'list' && (
-          <section className="min-w-0 space-y-3">
+          <section data-tour="habitos-lista" className="min-w-0 space-y-3">
             {destination ? (habitOptionsVisible ? areaChips : null) : (
               // Na aba Hábitos da tela conjunta, no celular, o título repete a aba, a contagem repete o painel
               // do dia e o botão repete o Hábito do topo: some abaixo de sm para o primeiro check subir.
