@@ -370,11 +370,42 @@ export function buildRedirectUrl(baseUri, params) {
   return url.toString();
 }
 
+const PRUNE_INTERVAL_MS = 60 * 60 * 1000;
+const PRUNE_GRACE_MS = 24 * 60 * 60 * 1000;
+const lastPruneByDb = new WeakMap();
+
+/**
+ * Apaga pedidos, códigos e tokens vencidos há mais de 1 dia, no máximo 1x por hora por banco.
+ * Só some o que já venceu: um refresh válido (30 dias), mesmo girado, fica para a detecção de reuso.
+ * Devolve as contagens apagadas, ou null quando ainda não deu a hora.
+ */
+export function pruneExpiredOAuthRows(db, { now } = {}) {
+  const nowMs = resolveNowMs(now);
+  const last = lastPruneByDb.get(db);
+  if (last !== undefined && nowMs - last < PRUNE_INTERVAL_MS) return null;
+  lastPruneByDb.set(db, nowMs);
+  const cutoff = new Date(nowMs - PRUNE_GRACE_MS).toISOString();
+  return db.transaction(() => ({
+    requests: db.prepare('DELETE FROM praxis_oauth_requests WHERE expires_at < ?').run(cutoff).changes,
+    codes: db.prepare('DELETE FROM praxis_oauth_codes WHERE expires_at < ?').run(cutoff).changes,
+    tokens: db.prepare('DELETE FROM praxis_oauth_tokens WHERE expires_at < ?').run(cutoff).changes,
+  }))();
+}
+
+function pruneQuietly(db, nowMs) {
+  try {
+    pruneExpiredOAuthRows(db, { now: nowMs });
+  } catch {
+    // Limpeza oportunista: uma falha aqui nunca derruba autorização nem troca de token.
+  }
+}
+
 export function createAuthorizationRequest(
   db,
   { clientId, redirectUri, scope = null, state = null, codeChallenge, resource, now },
 ) {
   const nowMs = resolveNowMs(now);
+  pruneQuietly(db, nowMs);
   const createdAt = new Date(nowMs).toISOString();
   const expiresAt = new Date(nowMs + REQUEST_TTL_MS).toISOString();
   const id = randomBytes(18).toString('base64url');
@@ -775,6 +806,7 @@ export function exchangeRefreshToken(
   const nowIso = new Date(nowMs).toISOString();
   const targetResource = mcpResource();
   const tokenHash = hashToken(refreshToken);
+  pruneQuietly(db, nowMs);
 
   if (resource && resource !== targetResource) {
     throw new OAuthStoreError(400, 'invalid_target', 'Recurso solicitado não corresponde ao servidor MCP.');
