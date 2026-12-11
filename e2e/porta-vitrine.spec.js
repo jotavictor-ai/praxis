@@ -136,3 +136,118 @@ test.describe('Frente B · Vitrine · Landing (B1)', () => {
     await expect(primaryInvite).toHaveAttribute('data-primary', 'true');
   });
 });
+
+test.describe('Frente B · Vitrine · Páginas públicas e /entrar (B2)', () => {
+  test('/pedir-acesso: validacao local sem API, envio com honeypot vazio, sucesso e 503', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    const calls = await stubPorta(page);
+    await page.goto('/pedir-acesso');
+
+    await expect(page.getByRole('heading', { name: 'Peça seu convite', level: 1 })).toBeVisible();
+    await assertNoHorizontalOverflow(page, '/pedir-acesso 360');
+
+    // Validacao no navegador sem chamar a API
+    await page.getByRole('button', { name: 'Pedir convite' }).click();
+    await expect(page.getByText('Escreva seu nome, com 2 letras ou mais.')).toBeVisible();
+    await expect(page.getByText('Deixe um e-mail ou WhatsApp para a gente responder.')).toBeVisible();
+    expect(calls.filter((c) => c.key === 'accessRequest')).toEqual([]);
+
+    // Envio valido com interests e website vazio
+    await page.getByLabel('Seu nome').fill('Maria Souza');
+    await page.getByLabel('E-mail ou WhatsApp').fill('maria@exemplo.com');
+    await page.getByRole('button', { name: 'Rotina' }).click();
+    await page.getByRole('button', { name: 'Dinheiro' }).click();
+    await page.getByRole('button', { name: 'Pedir convite' }).click();
+
+    await expect(page.getByRole('heading', { name: 'Pedido recebido.', level: 1 })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Experimentar agora' })).toBeVisible();
+
+    const sent = calls.filter((c) => c.key === 'accessRequest');
+    expect(sent).toHaveLength(1);
+    expect(sent[0].body).toEqual({
+      name: 'Maria Souza',
+      contact: 'maria@exemplo.com',
+      interests: ['rotina', 'dinheiro'],
+      website: '',
+    });
+
+    // 503 requests_full
+    await stubPorta(page, {
+      accessRequest: { status: 503, body: errorBody('requests_full', 'Fila cheia') },
+    });
+    await page.goto('/pedir-acesso');
+    await page.getByLabel('Seu nome').fill('Maria Souza');
+    await page.getByLabel('E-mail ou WhatsApp').fill('maria@exemplo.com');
+    await page.getByRole('button', { name: 'Pedir convite' }).click();
+    await expect(
+      page.getByText('A fila de convites está cheia. Tente de novo em alguns dias.'),
+    ).toBeVisible();
+  });
+
+  test('/convite/<token>: name_hint, usuario sugerido, weak_password do servidor e 404', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    const calls = await stubPorta(page, {
+      checkInvite: {
+        status: 200,
+        body: { valid: true, name_hint: 'Maria', expires_at: '2026-12-18T15:00:00.000Z' },
+      },
+      acceptInvite: {
+        status: 400,
+        body: errorBody('weak_password', 'Senha fraca'),
+      },
+    });
+    await page.goto('/convite/tok_teste_valido');
+
+    await expect(page.getByRole('heading', { name: 'Você foi convidado para o Praxis', level: 1 })).toBeVisible();
+    await assertNoHorizontalOverflow(page, '/convite 360');
+
+    const nameInput = page.getByLabel('Como quer ser chamado?');
+    const userInput = page.getByLabel('Usuário');
+    const passInput = page.getByLabel('Senha', { exact: true });
+    await expect(nameInput).toHaveValue('Maria');
+    await expect(userInput).toHaveValue('maria');
+    await expect(page.getByText('O convite vale até 18/12.')).toBeVisible();
+
+    // Sugestao automatica acompanha o nome ate a pessoa editar o usuario
+    await nameInput.fill('João Victor');
+    await expect(userInput).toHaveValue('joao.victor');
+
+    // Mostrar e esconder senha
+    const togglePass = page.getByRole('button', { name: 'Mostrar senha' });
+    await togglePass.click();
+    await expect(passInput).toHaveAttribute('type', 'text');
+    await page.getByRole('button', { name: 'Esconder senha' }).click();
+    await expect(passInput).toHaveAttribute('type', 'password');
+
+    // Mensagem de weak_password vinda do servidor
+    await passInput.fill('1234567890');
+    await page.getByRole('button', { name: 'Criar meu acesso' }).click();
+    expect(calls.filter((c) => c.key === 'acceptInvite')).toHaveLength(1);
+    await expect(page.getByText('A senha precisa de pelo menos 10 caracteres.')).toBeVisible();
+
+    // 404 invite_invalid
+    await stubPorta(page, {
+      checkInvite: { status: 404, body: errorBody('invite_invalid', 'Inválido') },
+    });
+    await page.goto('/convite/tok_expirado');
+    await expect(page.getByRole('heading', { name: 'Esse convite não vale mais', level: 1 })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Experimentar a demonstração' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Voltar para o início' })).toBeVisible();
+    await assertNoHorizontalOverflow(page, '/convite 404 360');
+  });
+
+  test('/entrar mostra texto e links novos mantendo campos e sem overflow em 360', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await stubPorta(page);
+    await page.goto('/entrar');
+
+    await expect(page.getByRole('heading', { name: 'Entrar', level: 1 })).toBeVisible();
+    await expect(page.getByText('Use o usuário e a senha que você criou pelo convite.')).toBeVisible();
+    await expect(page.getByLabel('Usuário')).toHaveAttribute('placeholder', 'seu usuário');
+    await expect(page.getByText('Sem convite, deixe em branco e entre só com a senha.')).toBeVisible();
+    await expect(page.getByText('Ainda não tem conta?')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Experimentar sem cadastro' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Pedir convite' })).toHaveAttribute('href', '/pedir-acesso');
+    await assertNoHorizontalOverflow(page, '/entrar 360');
+  });
+});
