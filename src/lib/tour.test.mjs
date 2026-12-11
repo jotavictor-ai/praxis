@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fortalezaClock } from './financeClock.js';
 import {
   TOUR_END,
   TOUR_OPEN_EVENT,
@@ -184,4 +185,22 @@ test('DemoTour não usa travessão e respeita diálogo não-modal', () => {
   assert.ok(source.includes('aria-modal="false"'));
   assert.ok(source.includes('aria-labelledby'));
   assert.ok(source.includes('Fechar o tour'));
+});
+
+test('DemoBanner segue o COPY parte D, formata expiração em America/Fortaleza e sem travessão', () => {
+  assert.equal(fortalezaClock('2026-12-11T18:40:00.000Z'), '15:40');
+  assert.equal(fortalezaClock('2026-12-11T03:05:00.000Z'), '00:05');
+  assert.equal(fortalezaClock(null), null);
+  assert.equal(fortalezaClock(''), null);
+
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+  const source = fs.readFileSync(path.join(root, 'src/components/shared/DemoBanner.jsx'), 'utf8');
+  assert.equal(/[—–]/.test(source), false, 'DemoBanner.jsx não pode conter travessão');
+  assert.ok(source.includes('data-testid="demo-mode-banner"'));
+  assert.ok(source.includes('Modo Demonstração'));
+  assert.ok(source.includes('Dados inventados. Nada do que você fizer aqui sai do app.'));
+  assert.ok(source.includes('Esta conta some às'));
+  assert.ok(source.includes('Ver o tour'));
+  assert.ok(source.includes('Sair da demonstração'));
+  assert.ok(source.includes('openDemoTour'));
 });
