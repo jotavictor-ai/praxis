@@ -22,6 +22,8 @@ import {
   copyEndpointText,
   formatConnectionDate,
   formatLastUsed,
+  getConnectionHost,
+  isConnectionUnverified,
   shouldHideConnectionsCard,
 } from '@/components/connect-ai/connectionsLogic';
 import { fortalezaStamp } from '@/lib/financeClock';
@@ -245,16 +247,42 @@ export default function AiConnectionsCard() {
                 const connectedStamp = fortalezaStamp(conn.created_at);
                 const lastUsed = formatLastUsed(conn.last_used_at);
                 const lastUsedStamp = fortalezaStamp(conn.last_used_at);
+                const host = getConnectionHost(conn);
+                const unverified = isConnectionUnverified(conn);
 
                 return (
                   <li
                     key={conn.client_id}
+                    data-client-id={conn.client_id}
                     className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
                   >
-                    <div className="flex min-w-0 flex-1 items-center gap-3">
-                      <AiInitialAvatar name={conn.name} size="sm" />
+                    <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+                      <AiInitialAvatar name={conn.name} size="sm" className="mt-0.5 sm:mt-0" />
                       <p className="min-w-0 flex-1 break-words text-sm leading-relaxed tabular-nums text-muted-foreground">
                         <span className="font-medium text-foreground">{conn.name}</span>
+                        {unverified ? (
+                          <>
+                            {' '}
+                            <span
+                              data-testid="connection-unverified-badge"
+                              className="inline-flex items-center gap-1.5 align-middle rounded-full border border-warning/35 bg-warning/12 px-2 py-0.5 text-xs font-medium leading-4 text-warning-foreground"
+                            >
+                              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />
+                              <span>{CONNECTIONS_COPY.unverifiedBadge}</span>
+                            </span>
+                          </>
+                        ) : null}
+                        {host ? (
+                          <>
+                            {' · '}
+                            <span
+                              data-testid="connection-host"
+                              className="font-mono text-xs text-secondary-foreground [overflow-wrap:anywhere]"
+                            >
+                              {host}
+                            </span>
+                          </>
+                        ) : null}
                         {connectedDate ? (
                           <>
                             {' · conectada em '}
