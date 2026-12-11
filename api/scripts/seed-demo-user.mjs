@@ -5,9 +5,14 @@
  * Uso:
  *   PRAXIS_DEMO_PASSWORD='...' node api/scripts/seed-demo-user.mjs
  *   PRAXIS_DEMO_PASSWORD='...' node api/scripts/seed-demo-user.mjs --reset
+ *   node api/scripts/seed-demo-user.mjs --dev        (senha fixa de desenvolvimento, só máquina local)
+ *   PRAXIS_DEMO_PASSWORD='...' node api/scripts/seed-demo-user.mjs --adopt
+ *     (assume um usuário "demo" já existente que ainda não é conta de demonstração)
  *
  * Regras de segurança:
  * - Cria/atualiza a conta `demo` em praxis_users com `legacy_owner = 0` e `is_demo = 1`.
+ * - Usuário "demo" já existente com is_demo diferente de 1 aborta, salvo --adopt: nada nele é tocado.
+ * - PRAXIS_DEMO_PASSWORD é obrigatória; a senha fixa de desenvolvimento só vale com --dev.
  * - Grava dados EXCLUSIVAMENTE no banco isolado `<PRAXIS_DATA_DIR>/users/<id>.db`.
  * - NUNCA altera nem apaga dados do banco do titular (`praxis.db`).
  * - Massa 100% fictícia (zero dado real, zero CNPJ/telefone real).
@@ -80,7 +85,7 @@ function prepareDemoSchema(db) {
   initCrmSchema(db);
 }
 
-function ensureDemoAccount(controlDb, { password, reset }) {
+function ensureDemoAccount(controlDb, { password, reset, adopt }) {
   initAuthSchema(controlDb);
   const existing = controlDb
     .prepare('SELECT id, username, display_name, legacy_owner, is_demo FROM praxis_users WHERE lower(username) = ?')
@@ -89,6 +94,9 @@ function ensureDemoAccount(controlDb, { password, reset }) {
   if (existing) {
     if (existing.legacy_owner) {
       throw new Error('Abortado: conta "demo" marcada como titular legado.');
+    }
+    if (Number(existing.is_demo) !== 1 && !adopt) {
+      throw new Error('Abortado: já existe o usuário "demo" e ele não é conta de demonstração (is_demo diferente de 1). Nada foi alterado. Para assumir essa conta, rode de novo com --adopt.');
     }
     const hash = bcrypt.hashSync(password, 10);
     controlDb.transaction(() => {
@@ -744,6 +752,8 @@ function populateDemoDatabase(db, today) {
  * @param {string} [options.password] Senha da conta demo
  * @param {boolean} [options.reset] Se true, apaga e recria apenas o banco da conta demo
  * @param {string} [options.today] Data local YYYY-MM-DD (padrão: hoje em America/Fortaleza)
+ * @param {boolean} [options.adopt] Se true, assume um usuário "demo" existente que ainda não é demo
+ * @param {boolean} [options.dev] Se true e sem senha informada, usa a senha fixa de desenvolvimento
  */
 export function seedDemoUser({
   controlDbDir,
@@ -751,18 +761,16 @@ export function seedDemoUser({
   password,
   reset = false,
   today = localToday(),
+  adopt = false,
+  dev = false,
 } = {}) {
   const apiDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
   const resolvedControlDir = controlDbDir || process.env.PRAXIS_DB_DIR || apiDir;
   const resolvedDataDir = dataDir || process.env.PRAXIS_DATA_DIR || path.join(apiDir, 'data');
 
-  const secret = String(
-    password
-    || process.env.PRAXIS_DEMO_PASSWORD
-    || (process.env.NODE_ENV === 'production' ? '' : DEFAULT_DEV_PASSWORD),
-  ).trim();
+  const secret = String(password || process.env.PRAXIS_DEMO_PASSWORD || (dev ? DEFAULT_DEV_PASSWORD : '')).trim();
   if (secret.length < 10) {
-    throw new Error('Defina PRAXIS_DEMO_PASSWORD com pelo menos 10 caracteres.');
+    throw new Error('Defina PRAXIS_DEMO_PASSWORD com pelo menos 10 caracteres (ou use --dev para a senha fixa de desenvolvimento).');
   }
 
   const controlDbPath = resolveDbPath(resolvedControlDir);
@@ -771,7 +779,7 @@ export function seedDemoUser({
 
   let demoUser;
   try {
-    demoUser = ensureDemoAccount(controlDb, { password: secret, reset });
+    demoUser = ensureDemoAccount(controlDb, { password: secret, reset, adopt });
   } finally {
     controlDb.close();
   }
@@ -829,8 +837,10 @@ export function seedDemoUser({
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const reset = process.argv.includes('--reset');
+  const adopt = process.argv.includes('--adopt');
+  const dev = process.argv.includes('--dev');
   try {
-    const result = seedDemoUser({ reset });
+    const result = seedDemoUser({ reset, adopt, dev });
     console.log(
       `[demo-seed] conta "${result.username}" (${result.user_id.slice(0, 8)}…) ${reset ? 'reinicializada' : 'pronta'} em ${result.db_path}`,
     );
