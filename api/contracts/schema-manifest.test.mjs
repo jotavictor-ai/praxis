@@ -7,10 +7,10 @@ import { BUSINESS_MONEY_TABLES } from '../storage/sqlite/businessMoneyTables.js'
 const manifest=()=>JSON.parse(fs.readFileSync(new URL('../../docs/migration/schema-manifest.json',import.meta.url),'utf8'));
 test('all captured tables, three lazy tables and the Mission Control tables have explicit destination',()=>{
  const rows=manifest().tables;
- assert.equal(rows.length,85);assert.equal(new Set(rows.map(r=>r.table)).size,85);
+ assert.equal(rows.length,91);assert.equal(new Set(rows.map(r=>r.table)).size,91);
  assert.equal(rows.filter(r=>r.presentAtCapture).length,56);
  assert.deepEqual(rows.filter(r=>r.optionalLazy).map(r=>r.table).sort(),['alfred_payment_receipts','finance_obligation_confirmations','finance_obligation_requests']);
- assert.deepEqual(rows.filter(r=>!r.presentAtCapture&&!r.optionalLazy).map(r=>r.table).sort(),['biz_clients','biz_cost_allocations','biz_costs','biz_deals','biz_events','biz_receivables','content_cards','content_events','crm_accounts','crm_campaign_items','crm_campaigns','crm_contacts','crm_events','crm_goals','crm_imports','crm_inbound','crm_purchases','crm_send_days','ops_monitor_links','ops_monitors','ops_readings','praxis_access_requests','praxis_invites','push_deliveries','push_preferences','push_subscriptions']);
+ assert.deepEqual(rows.filter(r=>!r.presentAtCapture&&!r.optionalLazy).map(r=>r.table).sort(),['biz_clients','biz_cost_allocations','biz_costs','biz_deals','biz_events','biz_receivables','content_cards','content_events','crm_accounts','crm_campaign_items','crm_campaigns','crm_contacts','crm_events','crm_goals','crm_imports','crm_inbound','crm_purchases','crm_send_days','ops_monitor_links','ops_monitors','ops_readings','praxis_access_requests','praxis_invites','praxis_mcp_audit','praxis_oauth_clients','praxis_oauth_codes','praxis_oauth_grants','praxis_oauth_requests','praxis_oauth_tokens','push_deliveries','push_preferences','push_subscriptions']);
  for(const r of rows){assert.ok(r.target);assert.ok(r.columns.length);assert.ok(r.cutoverPolicy);}
 });
 test('conteúdo tem os campos, índices e destinos dos dois motores', async t => {

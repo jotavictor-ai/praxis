@@ -318,6 +318,93 @@
     ],
     "fonte": "api/lib/accessRequests.js"
   },
+  "praxis_oauth_clients": {
+    "finalidade": "Cadastro de clientes OAuth/MCP descobertos por CIMD ou registrados por DCR, com segredo apenas em hash.",
+    "gravacao": "Fluxo de descoberta e registro de clientes OAuth.",
+    "principais": [
+      "client_id",
+      "kind",
+      "name",
+      "redirect_uris",
+      "token_endpoint_auth_method",
+      "created_at",
+      "last_used_at"
+    ],
+    "fonte": "api/lib/oauth/schema.js"
+  },
+  "praxis_oauth_requests": {
+    "finalidade": "Pedidos temporários de autorização OAuth pendentes de consentimento, vinculados à sessão e ao CSRF.",
+    "gravacao": "Rotas de autorização e consentimento OAuth.",
+    "principais": [
+      "id",
+      "client_id",
+      "user_id",
+      "redirect_uri",
+      "scope",
+      "resource",
+      "status",
+      "expires_at"
+    ],
+    "fonte": "api/lib/oauth/schema.js"
+  },
+  "praxis_oauth_codes": {
+    "finalidade": "Códigos de autorização OAuth de uso único e curta duração, armazenados apenas pelo hash SHA-256.",
+    "gravacao": "Decisão de consentimento e troca no endpoint de token OAuth.",
+    "principais": [
+      "code_hash",
+      "client_id",
+      "user_id",
+      "scope",
+      "resource",
+      "family_id",
+      "expires_at",
+      "used_at"
+    ],
+    "fonte": "api/lib/oauth/schema.js"
+  },
+  "praxis_oauth_tokens": {
+    "finalidade": "Tokens opacos de acesso e refresh agrupados por família, armazenados apenas pelo hash SHA-256.",
+    "gravacao": "Emissão, verificação, rotação e revogação de tokens OAuth.",
+    "principais": [
+      "token_hash",
+      "kind",
+      "family_id",
+      "client_id",
+      "user_id",
+      "scope",
+      "resource",
+      "expires_at",
+      "revoked_at"
+    ],
+    "fonte": "api/lib/oauth/schema.js"
+  },
+  "praxis_oauth_grants": {
+    "finalidade": "Concessões ativas por conta e cliente MCP, usadas para listar e desconectar IAs em Configurações.",
+    "gravacao": "Aprovação de consentimento e desconexão de IA na conta.",
+    "principais": [
+      "user_id",
+      "client_id",
+      "scope",
+      "created_at",
+      "updated_at"
+    ],
+    "fonte": "api/lib/oauth/schema.js"
+  },
+  "praxis_mcp_audit": {
+    "finalidade": "Registro enxuto de chamadas de ferramentas MCP por 90 dias, sem corpo, token ou dado pessoal.",
+    "gravacao": "Camada MCP ao executar chamadas autenticadas.",
+    "principais": [
+      "id",
+      "ts",
+      "user_id",
+      "client_id",
+      "tool",
+      "status",
+      "ms",
+      "rid"
+    ],
+    "fonte": "api/lib/oauth/schema.js"
+  },
   "finance_accounts": {
     "finalidade": "Contas, instituição e classificação pessoal ou empresarial.",
     "gravacao": "Serviço de contas financeiras.",

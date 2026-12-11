@@ -18,7 +18,7 @@ Ao mudar o esquema, atualize o manifesto e a ficha da tabela. Rode `node scripts
 
 <!-- docs-gen:inicio tabelas -->
 
-O manifesto contém 85 tabelas e 900 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
+O manifesto contém 91 tabelas e 959 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
 
 ### Rotina
 
@@ -273,6 +273,12 @@ O manifesto contém 85 tabelas e 900 colunas. O registro de storage também ofer
 | --- | --- | --- | --- | --- |
 | `praxis_access_requests` | Fila pública de pedidos de acesso com deduplicação por contato normalizado e vínculo ao convite gerado. | [Recepção pública de pedidos de acesso, gestão do titular e limpeza periódica.](../api/lib/accessRequests.js) | `id`, `name`, `contact`, `contact_key`, `interests`, `created_at`, `status`, `invite_id` | Controle SQLite |
 | `praxis_invites` | Convites de uso único emitidos pelo titular, armazenados apenas pelo hash SHA-256 do token. | [Gestão de convites do titular e aceite atômico de convite.](../api/lib/invites.js) | `id`, `token_hash`, `name_hint`, `expires_at`, `used_at`, `used_by`, `revoked_at`, `request_id` | Controle SQLite |
+| `praxis_mcp_audit` | Registro enxuto de chamadas de ferramentas MCP por 90 dias, sem corpo, token ou dado pessoal. | [Camada MCP ao executar chamadas autenticadas.](../api/lib/oauth/schema.js) | `id`, `ts`, `user_id`, `client_id`, `tool`, `status`, `ms`, `rid` | Controle SQLite |
+| `praxis_oauth_clients` | Cadastro de clientes OAuth/MCP descobertos por CIMD ou registrados por DCR, com segredo apenas em hash. | [Fluxo de descoberta e registro de clientes OAuth.](../api/lib/oauth/schema.js) | `client_id`, `kind`, `name`, `redirect_uris`, `token_endpoint_auth_method`, `created_at`, `last_used_at` | Controle SQLite |
+| `praxis_oauth_codes` | Códigos de autorização OAuth de uso único e curta duração, armazenados apenas pelo hash SHA-256. | [Decisão de consentimento e troca no endpoint de token OAuth.](../api/lib/oauth/schema.js) | `code_hash`, `client_id`, `user_id`, `scope`, `resource`, `family_id`, `expires_at`, `used_at` | Controle SQLite |
+| `praxis_oauth_grants` | Concessões ativas por conta e cliente MCP, usadas para listar e desconectar IAs em Configurações. | [Aprovação de consentimento e desconexão de IA na conta.](../api/lib/oauth/schema.js) | `user_id`, `client_id`, `scope`, `created_at`, `updated_at` | Controle SQLite |
+| `praxis_oauth_requests` | Pedidos temporários de autorização OAuth pendentes de consentimento, vinculados à sessão e ao CSRF. | [Rotas de autorização e consentimento OAuth.](../api/lib/oauth/schema.js) | `id`, `client_id`, `user_id`, `redirect_uri`, `scope`, `resource`, `status`, `expires_at` | Controle SQLite |
+| `praxis_oauth_tokens` | Tokens opacos de acesso e refresh agrupados por família, armazenados apenas pelo hash SHA-256. | [Emissão, verificação, rotação e revogação de tokens OAuth.](../api/lib/oauth/schema.js) | `token_hash`, `kind`, `family_id`, `client_id`, `user_id`, `scope`, `resource`, `expires_at`, `revoked_at` | Controle SQLite |
 | `praxis_sessions` | Associação das sessões do navegador a uma conta e a uma validade. | [Autenticação ao abrir ou revogar a sessão.](../api/praxisAuth.js) | `id`, `user_id`, `expires_at`, `created_date` | Controle SQLite |
 | `praxis_users` | Identidade, nome de entrada, vínculo com o titular legado, marca de demonstração, validade de visitante e estado de onboarding. | [Inicialização do titular, criação de contas por convite, demonstração por visitante, onboarding e semente da demo.](../api/praxisAuth.js) | `id`, `username`, `display_name`, `legacy_owner`, `is_demo`, `onboarding_status`, `demo_expires_at` | Controle SQLite |
 
@@ -283,6 +289,12 @@ O manifesto contém 85 tabelas e 900 colunas. O registro de storage também ofer
 | --- | --- |
 | `praxis_access_requests` | `id TEXT`, `name TEXT`, `contact TEXT`, `contact_key TEXT`, `interests TEXT`, `created_at TEXT`, `status TEXT`, `invite_id TEXT` |
 | `praxis_invites` | `id TEXT`, `token_hash TEXT`, `name_hint TEXT`, `created_by TEXT`, `created_at TEXT`, `expires_at TEXT`, `used_at TEXT`, `used_by TEXT`, `revoked_at TEXT`, `request_id TEXT` |
+| `praxis_mcp_audit` | `id TEXT`, `ts TEXT`, `user_id TEXT`, `client_id TEXT`, `tool TEXT`, `status TEXT`, `ms INTEGER`, `rid TEXT` |
+| `praxis_oauth_clients` | `client_id TEXT`, `kind TEXT`, `name TEXT`, `uri TEXT`, `logo_uri TEXT`, `redirect_uris TEXT`, `token_endpoint_auth_method TEXT`, `client_secret_hash TEXT`, `metadata_json TEXT`, `fetched_at TEXT`, `created_at TEXT`, `last_used_at TEXT` |
+| `praxis_oauth_codes` | `code_hash TEXT`, `client_id TEXT`, `user_id TEXT`, `redirect_uri TEXT`, `scope TEXT`, `code_challenge TEXT`, `resource TEXT`, `family_id TEXT`, `expires_at TEXT`, `used_at TEXT` |
+| `praxis_oauth_grants` | `user_id TEXT`, `client_id TEXT`, `scope TEXT`, `created_at TEXT`, `updated_at TEXT` |
+| `praxis_oauth_requests` | `id TEXT`, `client_id TEXT`, `user_id TEXT`, `redirect_uri TEXT`, `scope TEXT`, `state TEXT`, `code_challenge TEXT`, `resource TEXT`, `csrf TEXT`, `status TEXT`, `created_at TEXT`, `expires_at TEXT` |
+| `praxis_oauth_tokens` | `token_hash TEXT`, `kind TEXT`, `family_id TEXT`, `client_id TEXT`, `user_id TEXT`, `scope TEXT`, `resource TEXT`, `created_at TEXT`, `expires_at TEXT`, `last_used_at TEXT`, `rotated_at TEXT`, `revoked_at TEXT` |
 | `praxis_sessions` | `id TEXT`, `user_id TEXT`, `token TEXT`, `expires_at TEXT`, `created_date TEXT` |
 | `praxis_users` | `id TEXT`, `username TEXT`, `password_hash TEXT`, `display_name TEXT`, `created_date TEXT`, `legacy_owner INTEGER`, `is_demo INTEGER`, `onboarding_status TEXT`, `onboarding_completed_at TEXT`, `first_steps_dismissed_at TEXT`, `demo_expires_at TEXT` |
 

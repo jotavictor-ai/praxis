@@ -11,6 +11,7 @@ import {
   createApiAuthMiddleware,
   LEGACY_OWNER,
 } from './praxisAuth.js';
+import { ensureOAuthTables } from './lib/oauth/schema.js';
 import { initializeDatabase, resolveDbPath } from './lib/dbInit.js';
 import { CATEGORIES, enrichCategory } from './lib/categories.js';
 import { createCalendarServices } from './lib/calendarSync.js';
@@ -235,6 +236,7 @@ function prepareUserData(target, { personalSeeds }) {
 
 prepareUserData(controlDb, { personalSeeds: true });
 initAuthSchema(controlDb);
+ensureOAuthTables(controlDb);
 ensureDefaultUser(controlDb);
 
 // Um banco por pessoa: as rotas recebem `db`, que sempre aponta para o banco de quem o servidor
