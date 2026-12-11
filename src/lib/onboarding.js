@@ -177,6 +177,8 @@ function extractFallbackTime(rawTitle) {
     const beforeRaw = text.slice(0, matchIndex);
     const hasPreposition = /^(?:[àa]s|à)\s/i.test(expression);
     const isColonFormat = match[3] !== undefined;
+    // Sem "às" e sem o formato 15:30, "2h" ou "1h30" antes das 6h é duração ("estudar 2h"), não horário.
+    if (!hasPreposition && !isColonFormat && hour < 6) continue;
     if (!hasPreposition && !isColonFormat && /(?:^|\s)(?:por|durante)$/i.test(beforeRaw.trimEnd())) {
       continue;
     }

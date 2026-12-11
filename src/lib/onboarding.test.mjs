@@ -170,6 +170,8 @@ test('separador de reserva extrai hora válida, limpa o título e ignora número
     ['às 15h ligar para o dentista', 'ligar para o dentista', '15:00'],
     ['ligar às 15h para o dentista', 'ligar para o dentista', '15:00'],
     ['pagar as contas Às 15H', 'pagar as contas', '15:00'],
+    ['acordar às 5h', 'acordar', '05:00'],
+    ['reunião 6h', 'reunião', '06:00'],
   ];
 
   for (const [input, expectedTitle, expectedTime] of validCases) {
@@ -186,6 +188,9 @@ test('separador de reserva extrai hora válida, limpa o título e ignora número
     'pagar 150 reais',
     'ler as 10 páginas',
     'estudar por 2h',
+    'estudar 2h',
+    'treinar 1h',
+    'ler 1h30',
     'reunião às 24h',
     'reunião às 25h',
     'reunião às 24:00',
