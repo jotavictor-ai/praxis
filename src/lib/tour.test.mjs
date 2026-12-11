@@ -1,0 +1,153 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  TOUR_END,
+  TOUR_OPEN_EVENT,
+  TOUR_STEPS,
+  TOUR_TARGET_TIMEOUT_MS,
+  completeTour,
+  computeSpotlightBox,
+  getTourStep,
+  initialTourState,
+  isLastTourStep,
+  isRectOutsideViewport,
+  loadTourState,
+  nextTourStep,
+  openDemoTour,
+  prevTourStep,
+  reopenTour,
+  reopenTourForAccount,
+  saveTourState,
+  shouldAutoOpenTour,
+  tourStorageKey,
+} from './tour.js';
+
+function memoryStorage(initial = {}) {
+  const map = new Map(Object.entries(initial));
+  return {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => { map.set(k, String(v)); },
+    removeItem: (k) => { map.delete(k); },
+    dump: () => Object.fromEntries(map),
+  };
+}
+
+test('define os 6 passos do tour com rotas, alvos e textos do COPY sem travessão', () => {
+  assert.equal(TOUR_STEPS.length, 6);
+  assert.deepEqual(
+    TOUR_STEPS.map((s) => [s.route, s.target]),
+    [
+      ['/', 'hoje-agora'],
+      ['/habitos', 'habitos-lista'],
+      ['/tarefas', 'tarefas-lista'],
+      ['/financas', 'financas-caixa'],
+      ['/negocios', 'negocios-visao'],
+      ['/praxis-ia', 'praxia-perguntas'],
+    ],
+  );
+  for (const step of TOUR_STEPS) {
+    assert.ok(step.title.length > 0);
+    assert.ok(step.body.length > 0);
+    assert.equal(/[—–]/.test(step.title + step.body), false);
+  }
+  assert.equal(TOUR_END.title, 'Gostou?');
+  assert.equal(TOUR_END.ctaRoute, '/pedir-acesso');
+  assert.equal(TOUR_END.ctaLabel, 'Pedir convite');
+  assert.equal(TOUR_END.dismissLabel, 'Continuar explorando');
+  assert.equal(/[—–]/.test(TOUR_END.title + TOUR_END.body), false);
+  assert.equal(TOUR_OPEN_EVENT, 'praxis:tour-open');
+  assert.equal(TOUR_TARGET_TIMEOUT_MS, 3000);
+});
+
+test('avança do passo 1 ao 6, entra no cartão final e volta corretamente', () => {
+  let state = initialTourState();
+  assert.deepEqual(state, { step: 1, done: false, showEnd: false });
+  assert.equal(getTourStep(state.step)?.target, 'hoje-agora');
+  assert.equal(isLastTourStep(state.step), false);
+
+  // Não volta antes do passo 1
+  assert.deepEqual(prevTourStep(state), { step: 1, done: false, showEnd: false });
+
+  for (let expected = 2; expected <= 6; expected += 1) {
+    state = nextTourStep(state);
+    assert.equal(state.step, expected);
+    assert.equal(state.showEnd, false);
+  }
+  assert.equal(isLastTourStep(state.step), true);
+
+  // Próximo no passo 6 abre o fim (Gostou?)
+  state = nextTourStep(state);
+  assert.equal(state.step, 6);
+  assert.equal(state.showEnd, true);
+
+  // Voltar a partir do fim volta ao passo 6
+  state = prevTourStep(state);
+  assert.equal(state.step, 6);
+  assert.equal(state.showEnd, false);
+
+  state = prevTourStep(state);
+  assert.equal(state.step, 5);
+  assert.equal(getTourStep(state.step)?.route, '/negocios');
+});
+
+test('guarda e lê estado por conta em praxis:tour:<id> e ignora lixo salvo', () => {
+  const storage = memoryStorage();
+  assert.equal(tourStorageKey({ id: 'acc-1' }), 'praxis:tour:acc-1');
+  assert.equal(tourStorageKey('acc-2'), 'praxis:tour:acc-2');
+  assert.equal(tourStorageKey({ username: 'visita-1' }), 'praxis:tour:visita-1');
+  assert.equal(tourStorageKey(null), null);
+
+  assert.equal(shouldAutoOpenTour(loadTourState('acc-1', storage)), true);
+
+  saveTourState('acc-1', { step: 3, done: false }, storage);
+  saveTourState('acc-2', completeTour({ step: 2, done: false }), storage);
+
+  assert.deepEqual(JSON.parse(storage.getItem('praxis:tour:acc-1')), { step: 3, done: false });
+  assert.deepEqual(JSON.parse(storage.getItem('praxis:tour:acc-2')), { step: 2, done: true });
+
+  assert.deepEqual(loadTourState('acc-1', storage), { step: 3, done: false, showEnd: false });
+  assert.equal(shouldAutoOpenTour(loadTourState('acc-2', storage)), false);
+
+  // Lixo no localStorage volta ao estado inicial sem quebrar
+  storage.setItem('praxis:tour:corrupt', '{nao-e-json');
+  assert.deepEqual(loadTourState('corrupt', storage), { step: 1, done: false, showEnd: false });
+
+  storage.setItem('praxis:tour:range', JSON.stringify({ step: 99, done: false }));
+  assert.deepEqual(loadTourState('range', storage), { step: 6, done: false, showEnd: false });
+});
+
+test('reabrir o tour volta ao passo 1 e limpa concluído na conta certa', () => {
+  const storage = memoryStorage();
+  saveTourState('visita-a', completeTour({ step: 4 }), storage);
+  assert.equal(shouldAutoOpenTour(loadTourState('visita-a', storage)), false);
+
+  const reopened = reopenTourForAccount('visita-a', storage);
+  assert.deepEqual(reopened, reopenTour());
+  assert.deepEqual(reopened, { step: 1, done: false, showEnd: false });
+  assert.deepEqual(loadTourState('visita-a', storage), { step: 1, done: false, showEnd: false });
+});
+
+test('openDemoTour dispara o evento praxis:tour-open no alvo', () => {
+  const received = [];
+  const fakeWindow = {
+    dispatchEvent(event) {
+      received.push(event.type);
+      return true;
+    },
+  };
+  openDemoTour(fakeWindow);
+  assert.deepEqual(received, [TOUR_OPEN_EVENT]);
+});
+
+test('spotlight detecta quando o alvo está fora da tela e trava a largura dentro da viewport', () => {
+  assert.equal(isRectOutsideViewport({ top: 100, bottom: 300, height: 200 }, 844, { topOffset: 16, bottomOffset: 200 }), false);
+  assert.equal(isRectOutsideViewport({ top: -40, bottom: 120, height: 160 }, 844, { topOffset: 16, bottomOffset: 200 }), true);
+  assert.equal(isRectOutsideViewport({ top: 700, bottom: 900, height: 200 }, 844, { topOffset: 16, bottomOffset: 200 }), true);
+  assert.equal(isRectOutsideViewport({ top: 900, bottom: 1100, height: 200 }, 844), true);
+
+  const box = computeSpotlightBox({ left: 0, right: 390, top: 80, bottom: 240, width: 390, height: 160 }, 390, 844, 6);
+  assert.ok(box.x >= 4);
+  assert.ok(box.x + box.width <= 386);
+  assert.equal(box.y, 74);
+  assert.equal(box.height, 172);
+});
