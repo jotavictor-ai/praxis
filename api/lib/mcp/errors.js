@@ -4,7 +4,16 @@
  */
 import { StorageError, TransactionContentionError } from '../../storage/contract.js';
 import { TenantScopeError } from '../tenantDb.js';
+import { publicOrigin } from '../oauth/config.js';
 import { BusinessError } from '../../services/business/rules.js';
+
+const FORBIDDEN_ACTION_LINKS = Object.freeze({
+  'content.review': { path: '/conteudo', label: 'Aprovação de conteúdo exige decisão humana no app.' },
+  'crm.dispatch.real': { path: '/crm', label: 'Disparo real de campanha no CRM exige confirmação humana no app.' },
+  'business.deal.confirm': { path: '/negocios', label: 'Confirmação de valores de negócio exige ação humana no app.' },
+  'ops.export': { path: '/configuracoes', label: 'Exportação de dados da conta deve ser feita diretamente no app.' },
+  'finance.budgets.remove': { path: '/financas', label: 'Remoção de orçamento financeiro exige confirmação humana no app.' },
+});
 
 const SAFE_CODE = /^[a-z0-9_.:-]{2,64}$/i;
 
@@ -142,7 +151,18 @@ export function translateSdkErrorMessage(rawMessage) {
       };
     }
 
-    if (/Tool .+ (?:not found|disabled)/i.test(trimmed)) {
+    const notFoundMatch = trimmed.match(/Tool\s+([^\s]+)\s+(?:not found|disabled)/i);
+    if (notFoundMatch) {
+      const rawName = notFoundMatch[1].replace(/^praxis\./i, '').toLowerCase();
+      const forbidden = FORBIDDEN_ACTION_LINKS[rawName];
+      if (forbidden) {
+        return {
+          code: 'human_approval_required',
+          message: forbidden.label,
+          action_url: `${publicOrigin()}${forbidden.path}`,
+          retryable: false,
+        };
+      }
       return {
         code: 'tool_not_found',
         message: 'Ferramenta indisponível.',
@@ -159,16 +179,18 @@ export function translateSdkErrorMessage(rawMessage) {
 }
 
 export function toToolErrorResult(normalizedError) {
+  const errorPayload = {
+    code: normalizedError.code,
+    message: normalizedError.message,
+    retryable: Boolean(normalizedError.retryable),
+  };
+  if (typeof normalizedError.action_url === 'string' && normalizedError.action_url) {
+    errorPayload.action_url = normalizedError.action_url;
+  }
   return {
     content: [{
       type: 'text',
-      text: JSON.stringify({
-        error: {
-          code: normalizedError.code,
-          message: normalizedError.message,
-          retryable: Boolean(normalizedError.retryable),
-        },
-      }),
+      text: JSON.stringify({ error: errorPayload }),
     }],
     isError: true,
   };
