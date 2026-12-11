@@ -305,6 +305,7 @@ async function measureTourStepGeometry(page, target, includeConcluir) {
     const concluirRect = concluirEl?.getBoundingClientRect() || null;
     return {
       scrollY: window.scrollY,
+      maxScrollY: Math.max(0, (document.scrollingElement || document.documentElement).scrollHeight - window.innerHeight),
       headerBottom,
       cardTop: cardRect ? cardRect.top : null,
       cardBottom: cardRect ? cardRect.bottom : null,
@@ -395,7 +396,13 @@ test('no celular (390x844, 390x740 e 375x667), o cartão do tour não cobre o al
           expect(geom.targetBottom, `${label}: alvo termina acima do cartão do tour`).toBeLessThanOrEqual(geom.cardTop + 1);
         } else {
           expect(geom.targetTop, `${label}: topo do alvo longo abaixo do cabeçalho fixo`).toBeGreaterThanOrEqual(geom.headerBottom - 1);
-          expect(geom.targetTop, `${label}: topo do alvo longo visível logo abaixo do cabeçalho`).toBeLessThanOrEqual(geom.headerBottom + 32);
+          // Fim da página: a rolagem acaba antes de o topo chegar ao cabeçalho (Hábitos em 390x844 com a
+          // semente completa: rolagem 345 de 345). Aí basta o topo seguir visível com folga acima do cartão.
+          if (geom.scrollY >= geom.maxScrollY - 1) {
+            expect(geom.targetTop, `${label}: no fim da página, o alvo longo segue visível acima do cartão`).toBeLessThanOrEqual(geom.cardTop - 120);
+          } else {
+            expect(geom.targetTop, `${label}: topo do alvo longo visível logo abaixo do cabeçalho`).toBeLessThanOrEqual(geom.headerBottom + 32);
+          }
         }
 
         if (step.n === 1) {
