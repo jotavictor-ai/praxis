@@ -270,6 +270,18 @@ export const praxisApi = {
     revokeInvite: (id) => request(`/api/access/invites/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   },
 
+  // Conexões de IA (OAuth/MCP): rotas autenticadas pela sessão web da conta.
+  oauth: {
+    getRequest: (id) => request(`/api/oauth/requests/${encodeURIComponent(id)}`, { fresh: true }),
+    decide: (id, { approve, scopes } = {}, csrf) => request(`/api/oauth/requests/${encodeURIComponent(id)}/decision`, {
+      method: 'POST',
+      headers: csrf ? { 'X-Praxis-CSRF': csrf } : {},
+      body: JSON.stringify({ approve, ...(scopes !== undefined ? { scopes } : {}) }),
+    }),
+    listConnections: () => request('/api/oauth/connections', { fresh: true }),
+    disconnect: (clientId) => request(`/api/oauth/connections/${encodeURIComponent(clientId)}`, { method: 'DELETE' }),
+  },
+
   ...tasksApiModule(request),
   ...financeApiModule(request),
   ...projectsApiModule(request),

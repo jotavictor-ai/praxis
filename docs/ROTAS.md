@@ -16,6 +16,7 @@ A raiz mostra a apresentação para quem chega e o Hoje para quem já entrou. As
 | `/` | `Landing` | Entrada pública |
 | `/entrar` | `Login` | Entrada pública |
 | `/entrar` | Redireciona para `/` | Após entrar |
+| `/conectar-ia/autorizar` | `ConnectAiConsent` | Entrada pública |
 | `/` | `Dashboard` | Aplicativo |
 | `/habitos-tarefas` | `HabitsTasks` | Aplicativo |
 | `/habitos` | `HabitsTasks` | Aplicativo |

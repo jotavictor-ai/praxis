@@ -28,6 +28,7 @@ import BackupCard from '@/components/settings/BackupCard';
 import PushCard from '@/components/settings/PushCard';
 import ModulesCard from '@/components/settings/ModulesCard';
 import AgentsGovernanceCard from '@/components/settings/AgentsGovernanceCard';
+import AiConnectionsCard from '@/components/settings/AiConnectionsCard';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/AuthContext';
@@ -466,6 +467,9 @@ export default function Settings() {
           </CardContent>
         </Card>
       </section>
+
+      {/* 5b. Conexões de IA (OAuth/MCP) */}
+      <AiConnectionsCard />
 
       {/* 6. Convites e pedidos de acesso (só o titular) */}
       {isOwner ? (

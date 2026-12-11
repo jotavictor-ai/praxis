@@ -17,6 +17,7 @@ const Landing = lazy(routeLoaders.landing);
 const Login = lazy(routeLoaders.login);
 const RequestAccess = lazy(routeLoaders.requestAccess);
 const AcceptInvite = lazy(routeLoaders.acceptInvite);
+const ConnectAiConsent = lazy(() => import('@/pages/public/ConnectAiConsent'));
 const AppLayout = lazy(routeLoaders.layout);
 const Dashboard = lazy(routeLoaders['/']);
 const HabitsTasks = lazy(routeLoaders['/habitos-tarefas']);
@@ -57,6 +58,7 @@ const AuthenticatedApp = () => {
 
   const isLandingPath = location.pathname === '/';
   const isLoginPath = location.pathname === '/entrar';
+  const isConnectAiConsentPath = location.pathname === '/conectar-ia/autorizar';
   // Visitante sem pista de sessão (é o caso do teste do Google): landing e login pintam
   // na hora, sem esperar /api/auth/me. Quem já entrou neste navegador vê o splash.
   const [guestFirst] = useState(() => !hasSessionHint());
@@ -137,6 +139,14 @@ const AuthenticatedApp = () => {
     return (
       <PublicPage>
         <Login onSuccess={onLoginSuccess} />
+      </PublicPage>
+    );
+  }
+
+  if (isConnectAiConsentPath) {
+    return (
+      <PublicPage>
+        <ConnectAiConsent />
       </PublicPage>
     );
   }
