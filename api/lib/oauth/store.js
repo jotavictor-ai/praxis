@@ -1,0 +1,960 @@
+/**
+ * Persistência OAuth 2.1 no banco de controle SQLite (FROZEN seção 4).
+ * Clientes (CIMD + DCR), pedidos, códigos, concessões e revogações.
+ * Nenhum segredo, código ou token cru é gravado no banco.
+ */
+import { randomBytes } from 'node:crypto';
+import {
+  CIMD_CACHE_TTL_MS,
+  fetchCimdDocument,
+  isCimdClientId,
+  parseCimdUrl,
+  validateCimdDocument,
+} from './cimd.js';
+import { isAccountAllowed, mcpResource, SCOPES_SUPPORTED } from './config.js';
+import { verifyPkceS256 } from './pkce.js';
+import { classifyRedirectUri, firstHttpsRedirectHost } from './redirects.js';
+import { constantTimeEqual, hashToken, issueTokenPair, revokeFamily, revokeUserClient } from './tokens.js';
+
+const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F-\u009F]+/g;
+const MAX_DISPLAY_NAME_LENGTH = 60;
+const MAX_DCR_CLIENT_NAME_LENGTH = 100;
+const MAX_REDIRECT_URIS = 20;
+export const REQUEST_TTL_MS = 10 * 60 * 1000;
+export const AUTH_CODE_TTL_MS = 5 * 60 * 1000;
+export const REFRESH_REUSE_GRACE_MS = 60 * 1000;
+const MAX_TOKEN_LENGTH = 512;
+const SUPPORTED_SCOPE_SET = new Set(SCOPES_SUPPORTED);
+
+export const ALLOWED_TOKEN_AUTH_METHODS = Object.freeze([
+  'none',
+  'client_secret_post',
+  'client_secret_basic',
+]);
+
+const ALLOWED_GRANT_TYPES = new Set(['authorization_code', 'refresh_token']);
+
+export class OAuthStoreError extends Error {
+  constructor(status, code, description) {
+    super(description);
+    this.name = 'OAuthStoreError';
+    this.status = status;
+    this.code = code;
+    this.description = description;
+  }
+}
+
+function resolveNowMs(now) {
+  if (typeof now === 'function') return resolveNowMs(now());
+  if (now instanceof Date) return now.getTime();
+  if (typeof now === 'number' && Number.isFinite(now)) return now;
+  return Date.now();
+}
+
+export function sanitizeClientDisplayName(rawName, fallback = 'Aplicativo IA') {
+  const clean = (value) => {
+    if (typeof value !== 'string') return '';
+    return value
+      .replace(CONTROL_CHARS_RE, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, MAX_DISPLAY_NAME_LENGTH)
+      .trim();
+  };
+  return clean(rawName) || clean(fallback) || 'Aplicativo IA';
+}
+
+export function getClientIdHost(client) {
+  if (!client || typeof client !== 'object') return null;
+  if (client.kind === 'cimd') {
+    try {
+      return new URL(client.client_id).hostname.toLowerCase();
+    } catch {
+      return null;
+    }
+  }
+  return firstHttpsRedirectHost(client.redirect_uris);
+}
+
+export function formatClientForScreen(client) {
+  const host = getClientIdHost(client);
+  return {
+    name: sanitizeClientDisplayName(client?.name, host || 'Aplicativo IA'),
+    client_id_host: host,
+  };
+}
+
+function hydrateClientRow(row) {
+  if (!row) return null;
+  let redirectUris = [];
+  try {
+    const parsed = JSON.parse(row.redirect_uris);
+    if (Array.isArray(parsed)) redirectUris = parsed;
+  } catch {
+    redirectUris = [];
+  }
+  let metadata = null;
+  if (row.metadata_json) {
+    try {
+      metadata = JSON.parse(row.metadata_json);
+    } catch {
+      metadata = null;
+    }
+  }
+  return {
+    ...row,
+    redirect_uris: redirectUris,
+    metadata,
+  };
+}
+
+export function getClientById(db, clientId) {
+  if (typeof clientId !== 'string' || !clientId) return null;
+  const row = db.prepare(`
+    SELECT client_id, kind, name, uri, logo_uri, redirect_uris,
+           token_endpoint_auth_method, client_secret_hash, metadata_json,
+           fetched_at, created_at, last_used_at
+    FROM praxis_oauth_clients
+    WHERE client_id = ?
+  `).get(clientId);
+  return hydrateClientRow(row);
+}
+
+export function upsertCimdClient(db, validatedDoc, { now } = {}) {
+  const nowIso = new Date(resolveNowMs(now)).toISOString();
+  const host = new URL(validatedDoc.client_id).hostname.toLowerCase();
+  const displayName = sanitizeClientDisplayName(validatedDoc.client_name, host);
+  const metadataPayload = {
+    client_id: validatedDoc.client_id,
+    client_name: validatedDoc.client_name || displayName,
+    redirect_uris: validatedDoc.redirect_uris,
+    token_endpoint_auth_method: 'none',
+    ...(validatedDoc.client_uri ? { client_uri: validatedDoc.client_uri } : {}),
+    ...(validatedDoc.logo_uri ? { logo_uri: validatedDoc.logo_uri } : {}),
+  };
+
+  db.prepare(`
+    INSERT INTO praxis_oauth_clients (
+      client_id, kind, name, uri, logo_uri, redirect_uris,
+      token_endpoint_auth_method, client_secret_hash, metadata_json,
+      fetched_at, created_at, last_used_at
+    ) VALUES (?, 'cimd', ?, ?, ?, ?, 'none', NULL, ?, ?, ?, NULL)
+    ON CONFLICT(client_id) DO UPDATE SET
+      kind = 'cimd',
+      name = excluded.name,
+      uri = excluded.uri,
+      logo_uri = excluded.logo_uri,
+      redirect_uris = excluded.redirect_uris,
+      token_endpoint_auth_method = 'none',
+      client_secret_hash = NULL,
+      metadata_json = excluded.metadata_json,
+      fetched_at = excluded.fetched_at
+  `).run(
+    validatedDoc.client_id,
+    displayName,
+    validatedDoc.client_uri ?? null,
+    validatedDoc.logo_uri ?? null,
+    JSON.stringify(validatedDoc.redirect_uris),
+    JSON.stringify(metadataPayload),
+    nowIso,
+    nowIso,
+  );
+
+  return getClientById(db, validatedDoc.client_id);
+}
+
+export async function resolveClient(
+  db,
+  clientId,
+  { now, fetchCimd = fetchCimdDocument } = {},
+) {
+  if (typeof clientId !== 'string' || !clientId.trim()) {
+    return null;
+  }
+
+  if (isCimdClientId(clientId)) {
+    parseCimdUrl(clientId);
+    const nowMs = resolveNowMs(now);
+    const cached = getClientById(db, clientId);
+    if (cached && cached.kind === 'cimd' && cached.fetched_at) {
+      const fetchedMs = Date.parse(cached.fetched_at);
+      if (Number.isFinite(fetchedMs) && nowMs - fetchedMs < CIMD_CACHE_TTL_MS) {
+        return cached;
+      }
+    }
+
+    const rawDoc = await fetchCimd(clientId);
+    const validated = validateCimdDocument(clientId, rawDoc);
+    return upsertCimdClient(db, validated, { now: nowMs });
+  }
+
+  const client = getClientById(db, clientId);
+  if (!client || client.kind !== 'dcr') return null;
+  return client;
+}
+
+function validateOptionalUri(value, fieldName) {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value !== 'string' || value.length > 2048 || CONTROL_CHARS_RE.test(value)) {
+    throw new OAuthStoreError(400, 'invalid_client_metadata', `${fieldName} inválido.`);
+  }
+  let parsed;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new OAuthStoreError(400, 'invalid_client_metadata', `${fieldName} inválido.`);
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new OAuthStoreError(400, 'invalid_client_metadata', `${fieldName} exige http ou https.`);
+  }
+  return value;
+}
+
+export function registerDcrClient(db, payload, { now } = {}) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    throw new OAuthStoreError(400, 'invalid_client_metadata', 'Corpo JSON inválido.');
+  }
+
+  const {
+    redirect_uris: redirectUris,
+    token_endpoint_auth_method: rawAuthMethod = 'none',
+    client_name: rawClientName,
+    grant_types: rawGrantTypes,
+    response_types: rawResponseTypes,
+    client_uri: rawClientUri,
+    logo_uri: rawLogoUri,
+  } = payload;
+
+  if (!Array.isArray(redirectUris) || redirectUris.length === 0 || redirectUris.length > MAX_REDIRECT_URIS) {
+    throw new OAuthStoreError(400, 'invalid_redirect_uri', 'redirect_uris deve conter de 1 a 20 endereços.');
+  }
+  for (const uri of redirectUris) {
+    const check = classifyRedirectUri(uri);
+    if (!check.ok) {
+      throw new OAuthStoreError(400, 'invalid_redirect_uri', 'Um ou mais redirect_uris não são permitidos.');
+    }
+  }
+
+  if (typeof rawAuthMethod !== 'string' || !ALLOWED_TOKEN_AUTH_METHODS.includes(rawAuthMethod)) {
+    throw new OAuthStoreError(
+      400,
+      'invalid_client_metadata',
+      'token_endpoint_auth_method não suportado.',
+    );
+  }
+
+  if (rawClientName !== undefined && rawClientName !== null) {
+    if (typeof rawClientName !== 'string' || rawClientName.length > MAX_DCR_CLIENT_NAME_LENGTH) {
+      throw new OAuthStoreError(
+        400,
+        'invalid_client_metadata',
+        'client_name deve ser texto de até 100 caracteres.',
+      );
+    }
+  }
+
+  let grantTypes = ['authorization_code', 'refresh_token'];
+  if (rawGrantTypes !== undefined) {
+    if (
+      !Array.isArray(rawGrantTypes) ||
+      rawGrantTypes.length === 0 ||
+      rawGrantTypes.some((g) => typeof g !== 'string' || !ALLOWED_GRANT_TYPES.has(g))
+    ) {
+      throw new OAuthStoreError(400, 'invalid_client_metadata', 'grant_types não suportado.');
+    }
+    grantTypes = [...new Set(rawGrantTypes)];
+  }
+
+  let responseTypes = ['code'];
+  if (rawResponseTypes !== undefined) {
+    if (
+      !Array.isArray(rawResponseTypes) ||
+      rawResponseTypes.length !== 1 ||
+      rawResponseTypes[0] !== 'code'
+    ) {
+      throw new OAuthStoreError(400, 'invalid_client_metadata', 'response_types suporta apenas code.');
+    }
+    responseTypes = ['code'];
+  }
+
+  const clientUri = validateOptionalUri(rawClientUri, 'client_uri');
+  const logoUri = validateOptionalUri(rawLogoUri, 'logo_uri');
+
+  const nowMs = resolveNowMs(now);
+  const nowIso = new Date(nowMs).toISOString();
+  const issuedAtSeconds = Math.floor(nowMs / 1000);
+  const clientId = `pxc_${randomBytes(18).toString('base64url')}`;
+
+  const needsSecret = rawAuthMethod === 'client_secret_post' || rawAuthMethod === 'client_secret_basic';
+  const clientSecret = needsSecret ? `pxs_${randomBytes(32).toString('base64url')}` : null;
+  const clientSecretHash = clientSecret ? hashToken(clientSecret) : null;
+
+  const fallbackHost = firstHttpsRedirectHost(redirectUris) || 'Aplicativo IA';
+  const displayName = sanitizeClientDisplayName(rawClientName ?? '', fallbackHost);
+
+  const storedMetadata = {
+    client_name: rawClientName ?? displayName,
+    redirect_uris: [...redirectUris],
+    grant_types: grantTypes,
+    response_types: responseTypes,
+    token_endpoint_auth_method: rawAuthMethod,
+    ...(clientUri ? { client_uri: clientUri } : {}),
+    ...(logoUri ? { logo_uri: logoUri } : {}),
+  };
+
+  db.prepare(`
+    INSERT INTO praxis_oauth_clients (
+      client_id, kind, name, uri, logo_uri, redirect_uris,
+      token_endpoint_auth_method, client_secret_hash, metadata_json,
+      fetched_at, created_at, last_used_at
+    ) VALUES (?, 'dcr', ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL)
+  `).run(
+    clientId,
+    displayName,
+    clientUri,
+    logoUri,
+    JSON.stringify(redirectUris),
+    rawAuthMethod,
+    clientSecretHash,
+    JSON.stringify(storedMetadata),
+    nowIso,
+  );
+
+  const response = {
+    client_id: clientId,
+    client_id_issued_at: issuedAtSeconds,
+    ...(needsSecret ? { client_secret: clientSecret, client_secret_expires_at: 0 } : {}),
+    client_name: storedMetadata.client_name,
+    redirect_uris: [...redirectUris],
+    grant_types: grantTypes,
+    response_types: responseTypes,
+    token_endpoint_auth_method: rawAuthMethod,
+    ...(clientUri ? { client_uri: clientUri } : {}),
+    ...(logoUri ? { logo_uri: logoUri } : {}),
+  };
+
+  return {
+    client: getClientById(db, clientId),
+    response,
+  };
+}
+
+export function touchClientLastUsed(db, clientId, { now } = {}) {
+  if (typeof clientId !== 'string' || !clientId) return;
+  const nowIso = new Date(resolveNowMs(now)).toISOString();
+  db.prepare('UPDATE praxis_oauth_clients SET last_used_at = ? WHERE client_id = ?').run(nowIso, clientId);
+}
+
+export function loadUserById(db, userId) {
+  if (typeof userId !== 'string' || !userId) return null;
+  const row = db.prepare(`
+    SELECT id, username, display_name, legacy_owner, is_demo, demo_expires_at
+    FROM praxis_users
+    WHERE id = ?
+  `).get(userId);
+  if (!row) return null;
+  return {
+    ...row,
+    legacy_owner: Boolean(row.legacy_owner),
+    is_demo: Boolean(row.is_demo),
+  };
+}
+
+export function buildRedirectUrl(baseUri, params) {
+  const url = new URL(baseUri);
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') {
+      url.searchParams.set(key, String(value));
+    }
+  }
+  return url.toString();
+}
+
+export function createAuthorizationRequest(
+  db,
+  { clientId, redirectUri, scope = null, state = null, codeChallenge, resource, now },
+) {
+  const nowMs = resolveNowMs(now);
+  const createdAt = new Date(nowMs).toISOString();
+  const expiresAt = new Date(nowMs + REQUEST_TTL_MS).toISOString();
+  const id = randomBytes(18).toString('base64url');
+  const csrf = randomBytes(24).toString('base64url');
+
+  db.prepare(`
+    INSERT INTO praxis_oauth_requests (
+      id, client_id, user_id, redirect_uri, scope, state,
+      code_challenge, resource, csrf, status, created_at, expires_at
+    ) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+  `).run(
+    id,
+    clientId,
+    redirectUri,
+    scope,
+    state,
+    codeChallenge,
+    resource,
+    csrf,
+    createdAt,
+    expiresAt,
+  );
+
+  return { id, csrf, created_at: createdAt, expires_at: expiresAt };
+}
+
+export function openAuthorizationRequest(db, requestId, user, { now } = {}) {
+  const nowMs = resolveNowMs(now);
+
+  return db.transaction(() => {
+    const row = db.prepare(`
+      SELECT id, client_id, user_id, redirect_uri, scope, state,
+             code_challenge, resource, csrf, status, created_at, expires_at
+      FROM praxis_oauth_requests
+      WHERE id = ?
+    `).get(requestId);
+
+    if (!row) {
+      throw new OAuthStoreError(404, 'request_not_found', 'Não achamos este pedido de conexão.');
+    }
+    if (row.user_id !== null && row.user_id !== user.id) {
+      throw new OAuthStoreError(404, 'request_not_found', 'Não achamos este pedido de conexão.');
+    }
+    if (row.status !== 'pending') {
+      throw new OAuthStoreError(409, 'request_used', 'Este pedido de conexão já foi usado.');
+    }
+    const expiresMs = Date.parse(row.expires_at);
+    if (!Number.isFinite(expiresMs) || expiresMs <= nowMs) {
+      throw new OAuthStoreError(410, 'request_expired', 'Este pedido de conexão expirou.');
+    }
+
+    if (row.user_id === null) {
+      const claim = db.prepare(`
+        UPDATE praxis_oauth_requests
+        SET user_id = ?
+        WHERE id = ? AND user_id IS NULL AND status = 'pending'
+      `).run(user.id, requestId);
+
+      if (claim.changes === 0) {
+        const fresh = db.prepare('SELECT user_id, status FROM praxis_oauth_requests WHERE id = ?').get(requestId);
+        if (!fresh || fresh.user_id !== user.id) {
+          throw new OAuthStoreError(404, 'request_not_found', 'Não achamos este pedido de conexão.');
+        }
+        if (fresh.status !== 'pending') {
+          throw new OAuthStoreError(409, 'request_used', 'Este pedido de conexão já foi usado.');
+        }
+      }
+    }
+
+    const client = getClientById(db, row.client_id);
+    if (!client) {
+      throw new OAuthStoreError(404, 'request_not_found', 'Não achamos este pedido de conexão.');
+    }
+
+    const redirectInfo = classifyRedirectUri(row.redirect_uri);
+    if (!redirectInfo.ok) {
+      throw new OAuthStoreError(404, 'request_not_found', 'Não achamos este pedido de conexão.');
+    }
+
+    const requestedScopes = typeof row.scope === 'string' && row.scope.trim()
+      ? row.scope.trim().split(/\s+/).filter(Boolean)
+      : null;
+
+    return {
+      client: formatClientForScreen(client),
+      redirect: { kind: redirectInfo.kind, label: redirectInfo.label },
+      requested_scopes: requestedScopes,
+      account: {
+        display_name: user.display_name || user.username || '',
+        is_owner: Boolean(user.legacy_owner),
+      },
+      csrf: row.csrf,
+      expires_at: row.expires_at,
+    };
+  })();
+}
+
+function validateDecisionScopes(scopes, requestedScopeStr, isOwner) {
+  if (!Array.isArray(scopes) || scopes.length === 0) {
+    throw new OAuthStoreError(400, 'invalid_scope', 'Os escopos informados não são válidos para esta conta.');
+  }
+
+  const requestedSet = typeof requestedScopeStr === 'string' && requestedScopeStr.trim()
+    ? new Set(requestedScopeStr.trim().split(/\s+/).filter(Boolean))
+    : null;
+
+  const unique = [];
+  const seen = new Set();
+  for (const rawScope of scopes) {
+    if (typeof rawScope !== 'string') {
+      throw new OAuthStoreError(400, 'invalid_scope', 'Os escopos informados não são válidos para esta conta.');
+    }
+    const scope = rawScope.trim();
+    if (!scope || !SUPPORTED_SCOPE_SET.has(scope)) {
+      throw new OAuthStoreError(400, 'invalid_scope', 'Os escopos informados não são válidos para esta conta.');
+    }
+    if (requestedSet && !requestedSet.has(scope)) {
+      throw new OAuthStoreError(400, 'invalid_scope', 'Os escopos informados não são válidos para esta conta.');
+    }
+    if (scope === 'governance:read' && !isOwner) {
+      throw new OAuthStoreError(400, 'invalid_scope', 'Os escopos informados não são válidos para esta conta.');
+    }
+    if (!seen.has(scope)) {
+      seen.add(scope);
+      unique.push(scope);
+    }
+  }
+
+  if (unique.length === 0) {
+    throw new OAuthStoreError(400, 'invalid_scope', 'Os escopos informados não são válidos para esta conta.');
+  }
+  return unique;
+}
+
+export function decideAuthorizationRequest(
+  db,
+  requestId,
+  user,
+  { approve, scopes, csrfHeader, now } = {},
+) {
+  if (typeof approve !== 'boolean') {
+    throw new OAuthStoreError(400, 'invalid_request', 'Decisão inválida.');
+  }
+  const nowMs = resolveNowMs(now);
+  const nowIso = new Date(nowMs).toISOString();
+
+  return db.transaction(() => {
+    const row = db.prepare(`
+      SELECT id, client_id, user_id, redirect_uri, scope, state,
+             code_challenge, resource, csrf, status, created_at, expires_at
+      FROM praxis_oauth_requests
+      WHERE id = ?
+    `).get(requestId);
+
+    if (!row) {
+      throw new OAuthStoreError(404, 'request_not_found', 'Não achamos este pedido de conexão.');
+    }
+    if (row.user_id !== null && row.user_id !== user.id) {
+      throw new OAuthStoreError(404, 'request_not_found', 'Não achamos este pedido de conexão.');
+    }
+    if (row.status !== 'pending') {
+      throw new OAuthStoreError(409, 'request_used', 'Este pedido de conexão já foi usado.');
+    }
+    const expiresMs = Date.parse(row.expires_at);
+    if (!Number.isFinite(expiresMs) || expiresMs <= nowMs) {
+      throw new OAuthStoreError(410, 'request_expired', 'Este pedido de conexão expirou.');
+    }
+    if (typeof csrfHeader !== 'string' || !constantTimeEqual(csrfHeader, row.csrf)) {
+      throw new OAuthStoreError(403, 'csrf_invalid', 'Não foi possível validar o pedido de conexão.');
+    }
+
+    if (!approve) {
+      const denied = db.prepare(`
+        UPDATE praxis_oauth_requests
+        SET status = 'denied', user_id = COALESCE(user_id, ?)
+        WHERE id = ? AND status = 'pending' AND (user_id IS NULL OR user_id = ?)
+      `).run(user.id, requestId, user.id);
+
+      if (denied.changes === 0) {
+        throw new OAuthStoreError(409, 'request_used', 'Este pedido de conexão já foi usado.');
+      }
+
+      return {
+        redirect: buildRedirectUrl(row.redirect_uri, {
+          error: 'access_denied',
+          ...(row.state ? { state: row.state } : {}),
+        }),
+      };
+    }
+
+    const grantedScopes = validateDecisionScopes(scopes, row.scope, Boolean(user.legacy_owner));
+    const scopeStr = grantedScopes.join(' ');
+
+    const approved = db.prepare(`
+      UPDATE praxis_oauth_requests
+      SET status = 'approved', user_id = COALESCE(user_id, ?)
+      WHERE id = ? AND status = 'pending' AND (user_id IS NULL OR user_id = ?)
+    `).run(user.id, requestId, user.id);
+
+    if (approved.changes === 0) {
+      throw new OAuthStoreError(409, 'request_used', 'Este pedido de conexão já foi usado.');
+    }
+
+    const code = randomBytes(32).toString('base64url');
+    const codeHash = hashToken(code);
+    const codeExpiresAt = new Date(nowMs + AUTH_CODE_TTL_MS).toISOString();
+
+    db.prepare(`
+      INSERT INTO praxis_oauth_codes (
+        code_hash, client_id, user_id, redirect_uri, scope,
+        code_challenge, resource, family_id, expires_at, used_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL)
+    `).run(
+      codeHash,
+      row.client_id,
+      user.id,
+      row.redirect_uri,
+      scopeStr,
+      row.code_challenge,
+      row.resource,
+      codeExpiresAt,
+    );
+
+    db.prepare(`
+      INSERT INTO praxis_oauth_grants (user_id, client_id, scope, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(user_id, client_id) DO UPDATE SET
+        scope = excluded.scope,
+        updated_at = excluded.updated_at
+    `).run(user.id, row.client_id, scopeStr, nowIso, nowIso);
+
+    return {
+      redirect: buildRedirectUrl(row.redirect_uri, {
+        code,
+        ...(row.state ? { state: row.state } : {}),
+      }),
+    };
+  })();
+}
+
+function isUserActiveForOAuth(db, userId, nowMs) {
+  const user = loadUserById(db, userId);
+  if (!user) return false;
+  if (user.is_demo) return false;
+  if (user.demo_expires_at) {
+    const expMs = Date.parse(user.demo_expires_at);
+    if (Number.isFinite(expMs) && expMs <= nowMs) return false;
+  }
+  return isAccountAllowed(user);
+}
+
+function buildTokenResponseFromPair(db, pair, scopeStr) {
+  const scopes = scopeStr ? scopeStr.split(/\s+/).filter(Boolean) : [];
+  const hasOfflineAccess = scopes.includes('offline_access');
+  if (!hasOfflineAccess) {
+    db.prepare('DELETE FROM praxis_oauth_tokens WHERE token_hash = ?').run(hashToken(pair.refresh_token));
+    return {
+      access_token: pair.access_token,
+      token_type: 'Bearer',
+      expires_in: pair.expires_in,
+      scope: pair.scope,
+    };
+  }
+  return {
+    access_token: pair.access_token,
+    token_type: 'Bearer',
+    expires_in: pair.expires_in,
+    refresh_token: pair.refresh_token,
+    scope: pair.scope,
+  };
+}
+
+function isClientGrantTypeAllowed(client, grantType) {
+  const registered = client?.metadata?.grant_types;
+  if (!Array.isArray(registered) || registered.length === 0) return true;
+  return registered.includes(grantType);
+}
+
+export function exchangeAuthorizationCode(
+  db,
+  { client, code, codeVerifier, redirectUri, resource, now },
+) {
+  if (!isClientGrantTypeAllowed(client, 'authorization_code')) {
+    throw new OAuthStoreError(400, 'unauthorized_client', 'Cliente não autorizado para authorization_code.');
+  }
+  if (typeof code !== 'string' || !code || code.length > MAX_TOKEN_LENGTH) {
+    throw new OAuthStoreError(400, 'invalid_grant', 'Código de autorização inválido.');
+  }
+  if (typeof redirectUri !== 'string' || !redirectUri) {
+    throw new OAuthStoreError(400, 'invalid_request', 'redirect_uri é obrigatório.');
+  }
+  if (typeof codeVerifier !== 'string' || !codeVerifier) {
+    throw new OAuthStoreError(400, 'invalid_request', 'code_verifier é obrigatório.');
+  }
+
+  const nowMs = resolveNowMs(now);
+  const nowIso = new Date(nowMs).toISOString();
+  const targetResource = mcpResource();
+  const codeHash = hashToken(code);
+
+  // Retornar objeto em vez de lançar dentro da transação garante que revokeFamily persista no commit.
+  const outcome = db.transaction(() => {
+    const codeRow = db.prepare(`
+      SELECT code_hash, client_id, user_id, redirect_uri, scope,
+             code_challenge, resource, family_id, expires_at, used_at
+      FROM praxis_oauth_codes
+      WHERE code_hash = ?
+    `).get(codeHash);
+
+    if (!codeRow) {
+      return { ok: false, status: 400, code: 'invalid_grant', description: 'Código de autorização inválido.' };
+    }
+
+    if (codeRow.used_at !== null && codeRow.used_at !== undefined) {
+      if (codeRow.family_id) {
+        revokeFamily(db, codeRow.family_id, { now: nowMs });
+      }
+      return { ok: false, status: 400, code: 'invalid_grant', description: 'Código de autorização já utilizado.' };
+    }
+
+    const expiresMs = Date.parse(codeRow.expires_at);
+    if (!Number.isFinite(expiresMs) || expiresMs <= nowMs) {
+      return { ok: false, status: 400, code: 'invalid_grant', description: 'Código de autorização expirado.' };
+    }
+
+    if (codeRow.client_id !== client.client_id) {
+      return { ok: false, status: 400, code: 'invalid_grant', description: 'Código não pertence a este cliente.' };
+    }
+
+    if (codeRow.redirect_uri !== redirectUri) {
+      return { ok: false, status: 400, code: 'invalid_grant', description: 'redirect_uri não corresponde ao pedido.' };
+    }
+
+    if (!verifyPkceS256(codeVerifier, codeRow.code_challenge)) {
+      return { ok: false, status: 400, code: 'invalid_grant', description: 'Falha na verificação PKCE.' };
+    }
+
+    if (resource && (resource !== targetResource || resource !== codeRow.resource)) {
+      return { ok: false, status: 400, code: 'invalid_target', description: 'Recurso solicitado não corresponde ao servidor MCP.' };
+    }
+    if (codeRow.resource !== targetResource) {
+      return { ok: false, status: 400, code: 'invalid_target', description: 'Recurso do código não corresponde ao servidor MCP.' };
+    }
+
+    if (!isUserActiveForOAuth(db, codeRow.user_id, nowMs)) {
+      return { ok: false, status: 400, code: 'invalid_grant', description: 'Conta sem permissão para conexão MCP.' };
+    }
+
+    const familyId = randomBytes(16).toString('hex');
+    const claimed = db.prepare(`
+      UPDATE praxis_oauth_codes
+      SET used_at = ?, family_id = ?
+      WHERE code_hash = ? AND used_at IS NULL
+    `).run(nowIso, familyId, codeHash);
+
+    if (claimed.changes === 0) {
+      const fresh = db.prepare('SELECT family_id FROM praxis_oauth_codes WHERE code_hash = ?').get(codeHash);
+      if (fresh?.family_id) {
+        revokeFamily(db, fresh.family_id, { now: nowMs });
+      }
+      return { ok: false, status: 400, code: 'invalid_grant', description: 'Código de autorização já utilizado.' };
+    }
+
+    const pair = issueTokenPair(db, {
+      userId: codeRow.user_id,
+      clientId: codeRow.client_id,
+      scope: codeRow.scope,
+      resource: codeRow.resource,
+      familyId,
+      now: nowMs,
+    });
+
+    touchClientLastUsed(db, client.client_id, { now: nowMs });
+    return {
+      ok: true,
+      response: buildTokenResponseFromPair(db, pair, codeRow.scope),
+    };
+  })();
+
+  if (!outcome.ok) {
+    throw new OAuthStoreError(outcome.status, outcome.code, outcome.description);
+  }
+  return outcome.response;
+}
+
+export function exchangeRefreshToken(
+  db,
+  { client, refreshToken, scope, resource, now },
+) {
+  if (!isClientGrantTypeAllowed(client, 'refresh_token')) {
+    throw new OAuthStoreError(400, 'unauthorized_client', 'Cliente não autorizado para refresh_token.');
+  }
+  if (typeof refreshToken !== 'string' || !refreshToken || refreshToken.length > MAX_TOKEN_LENGTH) {
+    throw new OAuthStoreError(400, 'invalid_grant', 'Refresh token inválido.');
+  }
+
+  const nowMs = resolveNowMs(now);
+  const nowIso = new Date(nowMs).toISOString();
+  const targetResource = mcpResource();
+  const tokenHash = hashToken(refreshToken);
+
+  if (resource && resource !== targetResource) {
+    throw new OAuthStoreError(400, 'invalid_target', 'Recurso solicitado não corresponde ao servidor MCP.');
+  }
+
+  const outcome = db.transaction(() => {
+    const row = db.prepare(`
+      SELECT token_hash, kind, family_id, client_id, user_id, scope,
+             resource, expires_at, rotated_at, revoked_at
+      FROM praxis_oauth_tokens
+      WHERE token_hash = ?
+    `).get(tokenHash);
+
+    if (!row || row.kind !== 'refresh' || row.client_id !== client.client_id) {
+      return { ok: false, status: 400, code: 'invalid_grant', description: 'Refresh token inválido.' };
+    }
+
+    if (row.revoked_at !== null && row.revoked_at !== undefined) {
+      return { ok: false, status: 400, code: 'invalid_grant', description: 'Refresh token revogado.' };
+    }
+
+    if (row.rotated_at !== null && row.rotated_at !== undefined) {
+      const rotatedMs = Date.parse(row.rotated_at);
+      const elapsedMs = nowMs - rotatedMs;
+      if (!Number.isFinite(rotatedMs) || elapsedMs > REFRESH_REUSE_GRACE_MS) {
+        revokeFamily(db, row.family_id, { now: nowMs });
+      }
+      return { ok: false, status: 400, code: 'invalid_grant', description: 'Refresh token já rotacionado.' };
+    }
+
+    const expiresMs = Date.parse(row.expires_at);
+    if (!Number.isFinite(expiresMs) || expiresMs <= nowMs) {
+      return { ok: false, status: 400, code: 'invalid_grant', description: 'Refresh token expirado.' };
+    }
+
+    if (row.resource !== targetResource || (resource && resource !== row.resource)) {
+      return { ok: false, status: 400, code: 'invalid_target', description: 'Recurso do token não corresponde ao servidor MCP.' };
+    }
+
+    if (!isUserActiveForOAuth(db, row.user_id, nowMs)) {
+      return { ok: false, status: 400, code: 'invalid_grant', description: 'Conta sem permissão para conexão MCP.' };
+    }
+
+    let effectiveScope = row.scope;
+    if (typeof scope === 'string' && scope.trim()) {
+      const grantedSet = new Set(row.scope.split(/\s+/).filter(Boolean));
+      const requested = scope.trim().split(/\s+/).filter(Boolean);
+      const unique = [];
+      const seen = new Set();
+      for (const s of requested) {
+        if (!grantedSet.has(s)) {
+          return { ok: false, status: 400, code: 'invalid_scope', description: 'Escopo excede a concessão original.' };
+        }
+        if (!seen.has(s)) {
+          seen.add(s);
+          unique.push(s);
+        }
+      }
+      effectiveScope = unique.join(' ');
+    }
+
+    const rotated = db.prepare(`
+      UPDATE praxis_oauth_tokens
+      SET rotated_at = ?, last_used_at = ?
+      WHERE token_hash = ? AND rotated_at IS NULL AND revoked_at IS NULL
+    `).run(nowIso, nowIso, tokenHash);
+
+    if (rotated.changes === 0) {
+      return { ok: false, status: 400, code: 'invalid_grant', description: 'Refresh token já rotacionado.' };
+    }
+
+    const pair = issueTokenPair(db, {
+      userId: row.user_id,
+      clientId: row.client_id,
+      scope: effectiveScope,
+      resource: row.resource,
+      familyId: row.family_id,
+      now: nowMs,
+    });
+
+    touchClientLastUsed(db, client.client_id, { now: nowMs });
+    return {
+      ok: true,
+      response: buildTokenResponseFromPair(db, pair, effectiveScope),
+    };
+  })();
+
+  if (!outcome.ok) {
+    throw new OAuthStoreError(outcome.status, outcome.code, outcome.description);
+  }
+  return outcome.response;
+}
+
+export function revokeTokenByValue(db, token, { expectedClientId = null, now } = {}) {
+  if (typeof token !== 'string' || !token || token.length > MAX_TOKEN_LENGTH) {
+    return 0;
+  }
+  const tokenHash = hashToken(token);
+  const row = db.prepare(`
+    SELECT family_id, client_id
+    FROM praxis_oauth_tokens
+    WHERE token_hash = ?
+  `).get(tokenHash);
+
+  if (!row) return 0;
+  if (expectedClientId && row.client_id !== expectedClientId) {
+    return 0;
+  }
+  return revokeFamily(db, row.family_id, { now: resolveNowMs(now) });
+}
+
+export function listUserConnections(db, userId) {
+  const rows = db.prepare(`
+    SELECT
+      g.client_id,
+      g.scope,
+      g.created_at,
+      c.name AS client_name,
+      c.kind AS client_kind,
+      c.redirect_uris AS client_redirect_uris,
+      (
+        SELECT MAX(t.last_used_at)
+        FROM praxis_oauth_tokens t
+        WHERE t.user_id = g.user_id
+          AND t.client_id = g.client_id
+          AND t.created_at >= g.created_at
+      ) AS last_used_at
+    FROM praxis_oauth_grants g
+    LEFT JOIN praxis_oauth_clients c ON c.client_id = g.client_id
+    WHERE g.user_id = ?
+    ORDER BY g.created_at DESC, g.client_id ASC
+  `).all(userId);
+
+  return rows.map((row) => {
+    let fallback = row.client_id;
+    if (row.client_kind === 'cimd') {
+      try {
+        fallback = new URL(row.client_id).hostname.toLowerCase();
+      } catch {
+        fallback = 'Aplicativo IA';
+      }
+    } else if (row.client_redirect_uris) {
+      try {
+        fallback = firstHttpsRedirectHost(JSON.parse(row.client_redirect_uris)) || 'Aplicativo IA';
+      } catch {
+        fallback = 'Aplicativo IA';
+      }
+    }
+    return {
+      client_id: row.client_id,
+      name: sanitizeClientDisplayName(row.client_name ?? '', fallback),
+      scopes: typeof row.scope === 'string' && row.scope.trim()
+        ? row.scope.trim().split(/\s+/).filter(Boolean)
+        : [],
+      created_at: row.created_at,
+      last_used_at: row.last_used_at ?? null,
+    };
+  });
+}
+
+export function disconnectUserClient(db, userId, clientId, { now } = {}) {
+  const nowMs = resolveNowMs(now);
+  const nowIso = new Date(nowMs).toISOString();
+
+  return db.transaction(() => {
+    db.prepare('DELETE FROM praxis_oauth_grants WHERE user_id = ? AND client_id = ?').run(userId, clientId);
+    const revokedTokens = revokeUserClient(db, userId, clientId, { now: nowMs });
+    db.prepare(`
+      UPDATE praxis_oauth_codes
+      SET used_at = COALESCE(used_at, ?)
+      WHERE user_id = ? AND client_id = ? AND used_at IS NULL
+    `).run(nowIso, userId, clientId);
+    db.prepare(`
+      UPDATE praxis_oauth_requests
+      SET status = 'denied'
+      WHERE user_id = ? AND client_id = ? AND status = 'pending'
+    `).run(userId, clientId);
+    return { ok: true, revoked_tokens: revokedTokens };
+  })();
+}
+
+
+
