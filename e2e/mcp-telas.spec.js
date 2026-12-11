@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
 import { latestRelease } from '../src/data/changelog.js';
 import { DEFAULT_ENABLED_MODULES, MODULE_CATALOG } from '../src/lib/modules.js';
 import { buildDefaultOnboardingModulesMap, buildOnboardingModulesMap } from '../src/lib/onboarding.js';
-import { MCP, MCP_ERRORS, stubMcp } from './mcp-stubs.js';
+import { MCP, MCP_ERRORS, enableMcpForUser, stubMcp } from './mcp-stubs.js';
 import { verificarContrasteAA } from './contraste.js';
 
 const LOCAL = process.env.PRAXIS_E2E_LOCAL_STACK === '1';
@@ -732,6 +732,7 @@ test('C2: plano B de cópia, estado vazio, erro com Tentar de novo e ocultação
     const pageErrors = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
     try {
+      await enableMcpForUser(page);
       let attempt = 0;
       await page.route(/\/api\/oauth\/connections$/, async (route) => {
         attempt += 1;

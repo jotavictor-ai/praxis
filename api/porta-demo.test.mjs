@@ -138,6 +138,7 @@ test('A2: POST /api/auth/demo cria conta descartável, devolve 200 na mesma sess
     display_name: 'Alex Mendes',
     legacy_owner: false,
     is_demo: true,
+    mcp_enabled: false,
     demo_expires_at: '2099-12-11T16:30:00.000Z',
     onboarding: { status: 'demo', first_steps: 'hidden' },
   });

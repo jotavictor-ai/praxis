@@ -149,17 +149,22 @@ export async function stubMcp(page, overrides = {}) {
     answer('disconnect', 200, MCP.disconnected),
   );
 
-  // Conexões de IA só aparece quando /api/auth/me diz que a conta pode conectar (user.mcp_enabled).
-  // Na pilha local a chave fica desligada: o stub liga o campo, a não ser que o teste passe mcpEnabled: false.
-  if (overrides.mcpEnabled !== false) {
-    await page.route(/\/api\/auth\/me(\?.*)?$/, async (route) => {
-      const response = await route.fetch();
-      let data = null;
-      try { data = await response.json(); } catch { data = null; }
-      if (!data?.user) return route.fulfill({ response });
-      return route.fulfill({ response, json: { ...data, user: { ...data.user, mcp_enabled: true } } });
-    });
-  }
+  // Na pilha local a chave fica desligada: o stub liga user.mcp_enabled, a não ser que o teste passe mcpEnabled: false.
+  if (overrides.mcpEnabled !== false) await enableMcpForUser(page);
 
   return calls;
+}
+
+/**
+ * Conexões de IA só aparece quando /api/auth/me diz que a conta pode conectar (user.mcp_enabled).
+ * Liga o campo na resposta real de /api/auth/me, para testes que montam as próprias rotas de /api/oauth/*.
+ */
+export async function enableMcpForUser(page) {
+  await page.route(/\/api\/auth\/me(\?.*)?$/, async (route) => {
+    const response = await route.fetch();
+    let data = null;
+    try { data = await response.json(); } catch { data = null; }
+    if (!data?.user) return route.fulfill({ response });
+    return route.fulfill({ response, json: { ...data, user: { ...data.user, mcp_enabled: true } } });
+  });
 }
