@@ -67,8 +67,8 @@ const INSTALLMENTS_SHORT = 5;
 const DEBT_KINDS = [
   { id: "card", label: "Cartão" },
   { id: "loan", label: "Empréstimo" },
-  { id: "person", label: "Pessoa" },
-  { id: "bill", label: "Conta atrasada" },
+  { id: "family", label: "Pessoa" },
+  { id: "other", label: "Conta atrasada" },
 ];
 
 function semanticDebtTone(status, apr) {

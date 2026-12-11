@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Activity, Bot, ChevronRight, Lock, RefreshCw, ShieldCheck } from 'lucide-react';
+import { Activity, Bot, ChevronRight, Lock, RefreshCw, TriangleAlert } from 'lucide-react';
+import { praxisApi } from '@/api/praxisClient';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -14,19 +15,31 @@ const APPROVAL_LABELS = {
 };
 
 const AUTH_MODE_LABELS = {
-  shared_key_declared_actor: 'Chave compartilhada com ator declarado',
+  shared_key_declared_actor: 'Chave compartilhada, agente se declara',
   scoped_token: 'Chave isolada por agente',
   session_only: 'Somente sessão humana',
 };
 
+const ACTOR_CHECK_LABELS = {
+  partial: 'Só nas áreas listadas por agente',
+  full: 'Em todas as áreas',
+  none: 'Em nenhuma área',
+};
+
 const DOMAIN_LABELS = {
   negocios: 'Negócios',
+  dinheiro: 'Dinheiro do negócio',
+  infra: 'Infra',
   crm: 'CRM',
   conteudo: 'Conteúdo',
-  rotina: 'Rotina',
   financas: 'Finanças',
+  financas_ingest: 'Ingestão bancária',
+  financas_manual: 'Finanças manuais',
+  rotina: 'Rotina',
   frentes: 'Frentes',
 };
+
+const domainLabel = (id) => DOMAIN_LABELS[id] || id;
 
 function formatDateTime(value) {
   if (!value) return '';
@@ -35,30 +48,27 @@ function formatDateTime(value) {
   return date.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 }
 
-async function fetchGovernance() {
-  const res = await fetch('/api/ops/governance', { credentials: 'include' });
-  if (res.status === 404 || res.status === 501 || res.status === 503) {
-    return { unavailable: true, status: res.status };
-  }
-  if (!res.ok) {
-    const err = new Error('Não foi possível consultar a central de agentes.');
-    err.status = res.status;
-    throw err;
-  }
-  const data = await res.json();
-  return { unavailable: false, data };
+/** O controle só é afirmado quando o servidor diz como confere o agente e quais áreas ficam sem conferência. */
+function readControl(gov) {
+  const actorCheck = gov?.auth_posture?.actor_check;
+  const unchecked = gov?.unchecked_domains;
+  const known = typeof actorCheck === 'string' && Boolean(ACTOR_CHECK_LABELS[actorCheck]) && Array.isArray(unchecked);
+  return { known, actorCheck, unchecked: known ? unchecked : [] };
 }
 
 export default function AgentsGovernanceCard() {
   const query = useQuery({
     queryKey: ['ops', 'governance'],
-    queryFn: fetchGovernance,
+    queryFn: () => praxisApi.ops.governance(),
     retry: false,
     staleTime: 60_000,
   });
 
-  const payload = query.data;
-  const gov = payload && !payload.unavailable ? payload.data : null;
+  const gov = query.data && typeof query.data === 'object' ? query.data : null;
+  const control = readControl(gov);
+  const approvals = control.known && Array.isArray(gov?.auth_posture?.human_approval_enforced)
+    ? gov.auth_posture.human_approval_enforced
+    : [];
 
   return (
     <Card role="region" aria-labelledby="titulo-agentes" className="praxis-ai-panel min-w-0">
@@ -72,15 +82,13 @@ export default function AgentsGovernanceCard() {
             {gov?.account?.is_demo ? (
               <StatusBadge tone="ai" dot>Modo demonstração</StatusBadge>
             ) : gov ? (
-              <StatusBadge tone="success" dot>Governança ativa</StatusBadge>
-            ) : (
-              <StatusBadge tone="neutral">Leitura local</StatusBadge>
-            )}
+              <StatusBadge tone="neutral" dot>Permissões declaradas</StatusBadge>
+            ) : null}
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              className="h-9 w-9 rounded-full text-muted-foreground hover:text-foreground"
+              className="h-11 w-11 rounded-full text-muted-foreground hover:text-foreground"
               aria-label="Atualizar central de agentes"
               onClick={() => query.refetch()}
               disabled={query.isFetching}
@@ -89,71 +97,52 @@ export default function AgentsGovernanceCard() {
             </Button>
           </div>
         </div>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          Transparência real sobre quem acessa a Praxis via API, o que exige aprovação humana e as últimas ações registradas.
-        </p>
       </CardHeader>
       <CardContent className="space-y-5">
         {query.isLoading ? (
-          <div className="space-y-3" role="status" aria-label="Carregando governança de agentes">
+          <div className="space-y-3" role="status" aria-label="Carregando a central de agentes">
             <Skeleton className="h-14 w-full rounded-xl" />
             <Skeleton className="h-20 w-full rounded-xl" />
           </div>
-        ) : query.isError ? (
+        ) : query.isError || !gov ? (
           <div className="space-y-3 rounded-xl border border-warning/30 bg-warning/[0.06] p-4 text-sm">
-            <p className="font-medium text-warning-foreground">Não foi possível consultar a governança agora.</p>
-            <p className="text-xs text-muted-foreground">
-              Suas aprovações humanas continuam exigidas no servidor. Tente atualizar novamente em instantes.
-            </p>
-            <Button type="button" variant="outline" shape="pill" size="sm" onClick={() => query.refetch()}>
+            <p className="font-medium text-warning-foreground">Não foi possível ler as permissões dos agentes.</p>
+            <Button type="button" variant="outline" shape="pill" size="sm" className="min-h-11" onClick={() => query.refetch()}>
               Tentar de novo
             </Button>
           </div>
-        ) : payload?.unavailable ? (
-          <div className="space-y-3 rounded-xl border border-white/[0.08] bg-background/40 p-4">
-            <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-              <ShieldCheck className="h-4 w-4 text-ai-foreground" aria-hidden />
-              <span>Painel de governança aguardando ativação no servidor</span>
-            </div>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              A rota de governança ainda não está publicada nesta instância. Assim que disponível, os agentes conectados, os domínios permitidos e as aprovações pendentes aparecem aqui em tempo real.
-            </p>
-            <div className="space-y-2 border-t border-white/[0.06] pt-3">
-              <p className="text-xs font-medium text-muted-foreground">Fronteiras padrão de controle humano</p>
-              <div className="flex flex-wrap gap-1.5">
-                {Object.values(APPROVAL_LABELS).map((label) => (
-                  <StatusBadge key={label} tone="neutral" icon={Lock}>{label}</StatusBadge>
-                ))}
-              </div>
-            </div>
-          </div>
-        ) : gov ? (
+        ) : (
           <>
-            {/* Postura de autenticação */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="rounded-xl border border-white/[0.07] bg-background/40 p-3.5 space-y-1">
-                <p className="text-xs text-muted-foreground">Modelo de autenticação dos agentes</p>
+              <div className="space-y-1 rounded-xl border border-white/[0.07] bg-background/40 p-3.5">
+                <p className="text-xs text-muted-foreground">Como os agentes entram</p>
                 <p className="text-sm font-medium text-foreground">
-                  {AUTH_MODE_LABELS[gov.auth_posture?.agent_auth_mode] || gov.auth_posture?.agent_auth_mode || 'Sem dado'}
+                  {AUTH_MODE_LABELS[gov.auth_posture?.agent_auth_mode] || 'Sem dado'}
                 </p>
               </div>
-              <div className="rounded-xl border border-white/[0.07] bg-background/40 p-3.5 space-y-1">
-                <p className="text-xs text-muted-foreground">Aprovações humanas pendentes</p>
-                <p className="praxis-stat-value text-xl">
-                  {Array.isArray(gov.pending_approvals) ? gov.pending_approvals.length : 0}
+              <div className="space-y-1 rounded-xl border border-white/[0.07] bg-background/40 p-3.5">
+                <p className="text-xs text-muted-foreground">Onde o servidor confere o agente</p>
+                <p className="text-sm font-medium text-foreground">
+                  {control.known ? ACTOR_CHECK_LABELS[control.actorCheck] : 'Sem dado do servidor'}
                 </p>
               </div>
             </div>
 
-            {/* Fronteiras de aprovação obrigatória */}
-            {Array.isArray(gov.auth_posture?.human_approval_enforced) && gov.auth_posture.human_approval_enforced.length > 0 ? (
+            {control.known && control.unchecked.length > 0 ? (
+              <p data-testid="agents-unchecked" className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/[0.06] px-3.5 py-2.5 text-sm text-warning-foreground">
+                <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                <span>
+                  Sem conferência do agente: {control.unchecked.map(domainLabel).join(', ')}. Quem tem a chave grava nessas áreas.
+                </span>
+              </p>
+            ) : null}
+
+            {approvals.length > 0 ? (
               <div className="space-y-2">
-                <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">
-                  Aprovação humana obrigatória
-                </p>
+                <p className="text-xs font-medium text-muted-foreground">Exigem sessão humana</p>
                 <div className="flex flex-wrap gap-2">
-                  {gov.auth_posture.human_approval_enforced.map((rule) => (
-                    <StatusBadge key={rule} tone="warning" icon={Lock}>
+                  {approvals.map((rule) => (
+                    <StatusBadge key={rule} tone="neutral" icon={Lock}>
                       {APPROVAL_LABELS[rule] || rule}
                     </StatusBadge>
                   ))}
@@ -161,38 +150,36 @@ export default function AgentsGovernanceCard() {
               </div>
             ) : null}
 
-            {/* Atores conectados */}
             <div className="space-y-2">
-              <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">
-                Agentes e domínios permitidos
+              <p className="text-xs font-medium text-muted-foreground">
+                {control.known ? 'Agentes e áreas conferidas' : 'Agentes declarados'}
               </p>
               {Array.isArray(gov.actors) && gov.actors.length > 0 ? (
                 <ul className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.06] bg-background/35">
                   {gov.actors.map((actor) => (
                     <li key={actor.id} className="flex flex-col gap-2 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-foreground">{actor.label || actor.id}</p>
-                        <p className="font-mono text-[11px] text-muted-foreground">ator: {actor.id}</p>
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {(actor.domains || []).map((dom) => (
-                          <StatusBadge key={dom} tone="ai">
-                            {DOMAIN_LABELS[dom] || dom}
-                          </StatusBadge>
-                        ))}
-                      </div>
+                      <p className="min-w-0 text-sm font-medium text-foreground">{actor.label || actor.id}</p>
+                      {control.known ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {(actor.domains || []).length > 0
+                            ? actor.domains.map((dom) => (
+                              <StatusBadge key={dom} tone="ai">{domainLabel(dom)}</StatusBadge>
+                            ))
+                            : <span className="text-xs text-muted-foreground">Nenhuma área conferida</span>}
+                        </div>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="text-xs text-muted-foreground">Nenhum ator externo registrado neste momento.</p>
+                <p className="text-xs text-muted-foreground">Nenhum agente registrado.</p>
               )}
             </div>
 
             {/* Aprovações pendentes */}
             {Array.isArray(gov.pending_approvals) && gov.pending_approvals.length > 0 ? (
               <div className="space-y-2">
-                <p className="text-xs font-medium uppercase tracking-[0.12em] text-warning-foreground">
+                <p className="text-xs font-medium text-warning-foreground">
                   Aguardando sua revisão
                 </p>
                 <ul className="space-y-1.5">
@@ -218,7 +205,7 @@ export default function AgentsGovernanceCard() {
 
             {/* Últimas atividades */}
             <div className="space-y-2">
-              <p className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">
+              <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                 <Activity className="h-3.5 w-3.5" aria-hidden />
                 Últimas atividades dos agentes
               </p>
@@ -240,7 +227,7 @@ export default function AgentsGovernanceCard() {
                         {act.href ? (
                           <Link
                             to={act.href}
-                            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-primary hover:bg-white/[0.05]"
+                            className="inline-flex h-11 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-primary hover:bg-white/[0.05]"
                           >
                             <span>Abrir</span>
                             <ChevronRight className="h-3.5 w-3.5" aria-hidden />
@@ -255,7 +242,7 @@ export default function AgentsGovernanceCard() {
               )}
             </div>
           </>
-        ) : null}
+        )}
       </CardContent>
     </Card>
   );

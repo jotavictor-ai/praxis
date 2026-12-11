@@ -15,6 +15,7 @@ import CrmCampaigns from '@/components/crm/CrmCampaigns';
 import CrmSheet from '@/components/crm/CrmSheet';
 import CrmDialog from '@/components/crm/CrmDialog';
 import { fortalezaDateKey } from '@/lib/dates';
+import { crmLastImportLabel } from '@/lib/crmLastImport';
 import { CrmSkeleton } from '@/components/layout/PageSkeletons';
 
 const baseTabs = [
@@ -46,6 +47,8 @@ function Summary({ query: q, allAccounts, isDemo }) {
   const portfolioPeriod = hasAccounts
     ? `${s?.portfolio_count ?? 0} carteira · ${leadsCount} ${leadsCount === 1 ? 'lead' : 'leads'} (${totalAccounts} total)`
     : 'Contas ativas na carteira';
+  const lastImport = crmLastImportLabel(s?.last_import, { isDemo });
+  const partial = (s?.missing_months?.length || 0) > 0;
   const positivityPeriod = s?.positivity?.purchased == null
     ? 'Aguardando faturado do mês'
     : s.positivity.total > 0
@@ -58,9 +61,10 @@ function Summary({ query: q, allAccounts, isDemo }) {
         <div className="mt-3 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <SourceFreshnessBadge
-              source={isDemo ? 'Simulado · Demo' : 'Power BI Nazária / Fidelize · Atlas'}
-              updatedLabel={s.missing_months.length > 0 ? 'Base parcial' : 'Atualizado'}
-              state={s.missing_months.length > 0 ? 'stale' : 'fresh'}
+              data-testid="crm-last-import"
+              source={isDemo ? 'Simulado · Demo' : lastImport.text}
+              updatedLabel={isDemo ? lastImport.text : partial ? 'Base parcial' : undefined}
+              state={partial ? 'stale' : 'pending'}
               simulated={isDemo}
             />
           </div>

@@ -102,7 +102,6 @@ export default function Settings() {
   const { data: user } = userQuery;
   const [activeSection, setActiveSection] = useState('perfil');
   const [fullName, setFullName] = useState('');
-  const [listDensity, setListDensity] = useState('comfortable');
   const [pomodoroFocus, setPomodoroFocus] = useState('25');
   const [pomodoroBreak, setPomodoroBreak] = useState('5');
   const [avatarUrl, setAvatarUrl] = useState(null);
@@ -113,7 +112,6 @@ export default function Settings() {
 
   useEffect(() => {
     if (user?.full_name !== undefined) setFullName(user.full_name || '');
-    if (user?.list_density) setListDensity(user.list_density);
     if (user?.pomodoro_focus) setPomodoroFocus(String(user.pomodoro_focus));
     if (user?.pomodoro_break) setPomodoroBreak(String(user.pomodoro_break));
     setAvatarUrl(user?.avatar_url || null);
@@ -196,7 +194,7 @@ export default function Settings() {
   };
 
   const profileDirty = Boolean(
-    user && (fullName.trim() !== (user.full_name || '').trim() || listDensity !== (user.list_density || 'comfortable')),
+    user && fullName.trim() !== (user.full_name || '').trim(),
   );
 
   return (
@@ -277,7 +275,7 @@ export default function Settings() {
                   className="space-y-3"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    saveProfile.mutate({ full_name: fullName.trim() || user?.full_name, list_density: listDensity });
+                    saveProfile.mutate({ full_name: fullName.trim() || user?.full_name });
                   }}
                 >
                   <div className="space-y-1.5">
@@ -289,18 +287,6 @@ export default function Settings() {
                       placeholder="Seu nome"
                       className="h-11 bg-secondary/50"
                     />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="settings-density" className="text-xs text-muted-foreground">Densidade das listas</Label>
-                    <Select value={listDensity} onValueChange={setListDensity}>
-                      <SelectTrigger id="settings-density" className="h-11 bg-secondary/50">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="comfortable">Confortável (padrão)</SelectItem>
-                        <SelectItem value="compact">Compacta (mais itens por tela)</SelectItem>
-                      </SelectContent>
-                    </Select>
                   </div>
                   <Button
                     type="submit"
