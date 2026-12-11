@@ -1,4 +1,4 @@
-import { randomUUID } from 'crypto';
+import { randomUUID, timingSafeEqual } from 'crypto';
 import { execFile } from 'child_process';
 import fs from 'fs';
 import os from 'os';
@@ -16,6 +16,14 @@ import {
   CAPTURE_STATUSES,
   enqueueTextCapture,
 } from '../captureQueue.js';
+
+function safeSecretEqual(candidate, expected) {
+  if (!candidate || !expected) return false;
+  const a = Buffer.from(String(candidate), 'utf8');
+  const b = Buffer.from(String(expected), 'utf8');
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
 
 const transcriptionFailure = 'Não foi possível transcrever o áudio.';
 const publicCaptureErrors = new Set(['Transcrição vazia', 'Arquivo de áudio ausente no servidor.', transcriptionFailure]);
@@ -311,7 +319,7 @@ export function registerCaptureRoutes(app, {
     const token = header.startsWith('Bearer ')
       ? header.slice(7)
       : String(req.headers['x-praxis-capture-token'] || '');
-    if (!token || token !== CAPTURE_WEBHOOK_SECRET) {
+    if (!safeSecretEqual(token, CAPTURE_WEBHOOK_SECRET)) {
       return res.status(401).json({ error: 'Unauthorized', code: 'webhook_unauthorized' });
     }
     return handleTextCapture(req, res, 'telegram');

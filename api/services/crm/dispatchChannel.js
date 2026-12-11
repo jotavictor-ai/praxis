@@ -2,6 +2,7 @@ import { BusinessError } from '../business/rules.js';
 import { phoneNumber } from './fields.js';
 
 const locked = () => new BusinessError(409,'real_locked','Envio real travado nesta versão.');
+const demoBlocked = () => new BusinessError(403,'demo_blocked','Envio real de WhatsApp está desativado no modo demonstração.');
 
 async function sendText({url,token,item,signal}) {
   const phone = phoneNumber(item.phone);
@@ -26,10 +27,11 @@ async function sendText({url,token,item,signal}) {
   }
 }
 
-export function createChannel({env = process.env,sendReal = sendText,ownsChannel = () => true} = {}) {
-  const available = () => env.PRAXIS_CRM_SEND_MODE === 'real' && ownsChannel() && Boolean(env.PRAXIS_CRM_UAZAPI_TOKEN?.trim())
+export function createChannel({env = process.env,sendReal = sendText,ownsChannel = () => true,isDemo = () => false} = {}) {
+  const available = () => env.PRAXIS_CRM_SEND_MODE === 'real' && ownsChannel() && !isDemo() && Boolean(env.PRAXIS_CRM_UAZAPI_TOKEN?.trim())
     && /^https?:\/\/[^/\s]+/i.test(env.PRAXIS_CRM_UAZAPI_URL ?? '');
   function check(mode) {
+    if (mode === 'real' && isDemo()) throw demoBlocked();
     if (mode === 'real' && !available()) throw locked();
     if (!['simulado','real'].includes(mode)) throw new BusinessError(400,'invalid_mode','Escolha um modo de envio válido.');
   }

@@ -19,7 +19,10 @@ const refusals = {
 
 export function contentActor(req) {
   if (req.praxisAuth?.type === 'api_key') return resolveActor(req, agents);
-  return req.praxisAuth?.type === 'session' && req.praxisOwner === LEGACY_OWNER ? 'joao' : null;
+  if (req.praxisAuth?.type === 'session' && (req.praxisOwner === LEGACY_OWNER || req.praxisAuth.user?.is_demo)) {
+    return 'joao';
+  }
+  return null;
 }
 
 export function can(actor, action) {

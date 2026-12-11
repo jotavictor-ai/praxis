@@ -62,7 +62,7 @@ export function createCrmRouter({storage,now = () => new Date(),channel,onQueueC
     authorize(req.crmActor,'crm.import');
     const mode = req.query.dry_run;
     if (mode !== undefined && !['true','false'].includes(mode)) throw invalid('invalid_mode','Use true ou false em dry_run.');
-    return importFile(req.body,mode === undefined ? undefined : mode === 'true',req.crmFileHash);
+    return importFile(req.body,mode === undefined ? undefined : mode === 'true',req.crmFileHash,req.crmActor || 'ana');
   }));
   router.use((req,_res,next) => { authorize(req.crmActor,'crm.write'); next(); });
   router.post('/campaigns',send(req => campaigns.create(req.body,req.crmActor),201));

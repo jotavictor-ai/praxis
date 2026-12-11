@@ -22,10 +22,119 @@ function cleanText(raw, maxLen = 180) {
 }
 
 /**
+ * Quadro sintético de demonstração: nunca lê o kanban real do servidor.
+ */
+export function buildDemoAgentBoard({ now = Date.now(), days = 7 } = {}) {
+  const checkedAt = new Date(now).toISOString();
+  const ago = (minutes) => new Date(now - minutes * 60 * 1000).toISOString();
+  return {
+    available: true,
+    read_only: true,
+    demo: true,
+    source: 'demo_sintetico',
+    checked_at: checkedAt,
+    window_days: days,
+    summary: {
+      open_count: 3,
+      blocked_count: 1,
+      last_7d_total: 8,
+      last_7d_done: 5,
+      active_agents_7d: 5,
+      status_counts: {
+        blocked: 1,
+        in_progress: 1,
+        open: 1,
+        done: 5,
+      },
+    },
+    queue: [
+      {
+        id: 'demo-board-1',
+        title: 'Aprovar roteiro da campanha de outono: Estúdio Aurora',
+        status: 'blocked',
+        needs_attention: true,
+        assignee: 'athena',
+        created_by: 'iris',
+        project: 'estudio-aurora',
+        created_at: ago(45),
+        summary: 'Aguardando revisão humana na aba Conteúdo antes de liberar produção.',
+      },
+      {
+        id: 'demo-board-2',
+        title: 'Conferir contas que esfriaram na carteira mensal',
+        status: 'in_progress',
+        assignee: 'atlas',
+        needs_attention: false,
+        created_by: 'ana',
+        project: 'rede-vertice',
+        created_at: ago(130),
+        summary: '3 contas sinalizadas no Radar Quem Esfriou com sugestão de retorno.',
+      },
+      {
+        id: 'demo-board-3',
+        title: 'Consolidar recebíveis da próxima semana',
+        status: 'open',
+        assignee: 'midas',
+        needs_attention: false,
+        created_by: 'ana',
+        project: 'clinica-horizonte',
+        created_at: ago(260),
+        summary: 'Revisão preventiva de faturas e alocação de custos operacionais.',
+      },
+    ],
+    recent_done: [
+      {
+        id: 'demo-board-4',
+        title: 'Verificação de disponibilidade dos monitores de infra',
+        assignee: 'argos',
+        created_by: 'argos',
+        project: 'infra',
+        completed_at: ago(30),
+        summary: '3 serviços estáveis e 1 alerta de latência registrado para acompanhamento.',
+      },
+      {
+        id: 'demo-board-5',
+        title: 'Atualização do resumo de continuidade do dia',
+        assignee: 'seneca',
+        created_by: 'seneca',
+        project: 'rotina',
+        completed_at: ago(180),
+        summary: 'Prioridades da semana alinhadas sem conflito com blocos de foco.',
+      },
+      {
+        id: 'demo-board-6',
+        title: 'Fechamento de proposta comercial: Clínica Horizonte',
+        assignee: 'ana',
+        created_by: 'alfred',
+        project: 'clinica-horizonte',
+        completed_at: ago(620),
+        summary: 'Escopo de implantação revisado e valores prontos para confirmação.',
+      },
+    ],
+    by_assignee_7d: [
+      { id: 'ana', count: 2 },
+      { id: 'argos', count: 2 },
+      { id: 'atlas', count: 2 },
+      { id: 'athena', count: 1 },
+      { id: 'midas', count: 1 },
+    ],
+    by_project_7d: [
+      { project: 'clinica-horizonte', count: 3 },
+      { project: 'estudio-aurora', count: 2 },
+      { project: 'rede-vertice', count: 2 },
+      { project: 'infra', count: 1 },
+    ],
+  };
+}
+
+/**
  * Lê o quadro de tarefas do Hermes (kanban.db) estritamente em modo somente leitura.
  * Fonte única: o Mission Control nunca grava nem duplica estado do quadro.
  */
-export function readAgentBoard(dbPath, { owner = LEGACY_OWNER, now = Date.now(), days = 7 } = {}) {
+export function readAgentBoard(dbPath, { owner = LEGACY_OWNER, isDemo = false, now = Date.now(), days = 7 } = {}) {
+  if (isDemo) {
+    return buildDemoAgentBoard({ now, days });
+  }
   const checkedAt = new Date(now).toISOString();
   if (owner !== LEGACY_OWNER) {
     return {

@@ -308,6 +308,12 @@ export function createFinanceRouter({ db, getLocalDateString, storage, now }) {
   // Midas manda o JSON normalizado do Pluggy de hora em hora
   router.post('/ingest/pluggy', asyncRoute(async (req, res) => {
     try {
+      if (req.praxisAuth?.user?.is_demo) {
+        return res.status(403).json({
+          error: 'Integrações bancárias externas estão desativadas no modo demonstração.',
+          code: 'demo_blocked',
+        });
+      }
       authorize(resolveActor(req), 'finance.ingest');
       res.json(await ingest.ingestPluggy(req.body, { today: localToday() }));
     } catch (err) {
@@ -338,6 +344,12 @@ export function createFinanceRouter({ db, getLocalDateString, storage, now }) {
 
   router.post('/sync', async (req, res) => {
     try {
+      if (req.praxisAuth?.user?.is_demo) {
+        return res.status(403).json({
+          error: 'Integrações bancárias externas estão desativadas no modo demonstração.',
+          code: 'demo_blocked',
+        });
+      }
       const actor = resolveActor(req);
       authorize(actor, 'finance.sync');
       const result = await syncPierre(db, { actor, getLocalDateString });

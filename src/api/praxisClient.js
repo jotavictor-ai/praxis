@@ -346,6 +346,7 @@ export const praxisApi = {
   ops: {
     backupMeta: () => request('/api/ops/backup-meta'),
     agentBoard: () => request('/api/ops/agent-board', { fresh: true, cache: 'no-store' }),
+    governance: () => request('/api/ops/governance', { fresh: true, cache: 'no-store' }),
     exportData: () => request('/api/export', { fresh: true, cache: 'no-store' }),
   },
 

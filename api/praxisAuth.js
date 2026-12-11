@@ -62,6 +62,9 @@ export function initAuthSchema(db) {
   if (!columns.includes('legacy_owner')) {
     db.exec('ALTER TABLE praxis_users ADD COLUMN legacy_owner INTEGER NOT NULL DEFAULT 0');
   }
+  if (!columns.includes('is_demo')) {
+    db.exec('ALTER TABLE praxis_users ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0');
+  }
   // Quem já usava a Praxis antes das contas segue dono do banco de sempre.
   db.prepare(`
     UPDATE praxis_users SET legacy_owner = 1
@@ -70,7 +73,7 @@ export function initAuthSchema(db) {
 }
 
 /** Cria uma conta do beta. Os dados dela nascem vazios, em banco próprio, no primeiro acesso. */
-export function createUser(db, { username, password, displayName = '' }) {
+export function createUser(db, { username, password, displayName = '', isDemo = false }) {
   const name = normalizeUsername(username);
   if (!name) throw new Error('usuário inválido: use de 2 a 32 letras minúsculas, números, ponto, hífen ou sublinhado');
   const secret = typeof password === 'string' ? password.trim() : '';
@@ -79,10 +82,11 @@ export function createUser(db, { username, password, displayName = '' }) {
     throw new Error('já existe uma conta com esse usuário');
   }
   const id = randomBytes(16).toString('hex');
+  const demoFlag = isDemo ? 1 : 0;
   db.prepare(
-    'INSERT INTO praxis_users (id, username, password_hash, display_name, legacy_owner) VALUES (?, ?, ?, ?, 0)'
-  ).run(id, name, bcrypt.hashSync(secret, 12), String(displayName || name).slice(0, 80));
-  return { id, username: name };
+    'INSERT INTO praxis_users (id, username, password_hash, display_name, legacy_owner, is_demo) VALUES (?, ?, ?, ?, 0, ?)'
+  ).run(id, name, bcrypt.hashSync(secret, 12), String(displayName || name).slice(0, 80), demoFlag);
+  return { id, username: name, is_demo: Boolean(demoFlag) };
 }
 
 export function ensureDefaultUser(db) {
@@ -137,12 +141,13 @@ export function getSessionFromRequest(db, req) {
   const token = sessionToken(req);
   if (!token) return null;
   const row = db.prepare(`
-    SELECT s.id AS session_id, s.user_id, s.expires_at, u.username, u.display_name, u.legacy_owner
+    SELECT s.id AS session_id, s.user_id, s.expires_at, u.username, u.display_name, u.legacy_owner, u.is_demo
     FROM praxis_sessions s
     JOIN praxis_users u ON u.id = s.user_id
     WHERE s.token = ? AND datetime(s.expires_at) > datetime('now')
   `).get(token);
-  return row || null;
+  if (!row) return null;
+  return { ...row, legacy_owner: Boolean(row.legacy_owner), is_demo: Boolean(row.is_demo) };
 }
 
 /**
@@ -248,7 +253,7 @@ export function createApiAuthMiddleware({ db, apiKey, runAs = null }) {
     const header = req.headers.authorization || '';
     const bearer = header.startsWith('Bearer ') ? header.slice(7) : req.headers['x-forja-key'];
     if (apiKey && bearer && safeEqual(bearer, apiKey)) {
-      req.praxisAuth = { type: 'api_key', user: { username: 'automation' } };
+      req.praxisAuth = { type: 'api_key', user: { username: 'automation', legacy_owner: true, is_demo: false } };
       return scoped(req, LEGACY_OWNER, next);
     }
     if (keyRequired) {
@@ -260,7 +265,13 @@ export function createApiAuthMiddleware({ db, apiKey, runAs = null }) {
     if (session) {
       req.praxisAuth = {
         type: 'session',
-        user: { id: session.user_id, username: session.username, display_name: session.display_name },
+        user: {
+          id: session.user_id,
+          username: session.username,
+          display_name: session.display_name,
+          legacy_owner: Boolean(session.legacy_owner),
+          is_demo: Boolean(session.is_demo),
+        },
       };
       // A tela confere se a resposta é da conta que ela acha que está aberta (troca em outra aba).
       res.setHeader('X-Praxis-Account', session.user_id);
@@ -305,12 +316,21 @@ export function registerAuthRoutes(app, db, { secureCookie = true } = {}) {
 
   app.get('/api/auth/me', (req, res) => {
     if (!isWebAuthEnabled()) {
-      return res.json({ user: { username: 'local', display_name: 'Local dev' }, auth: 'open' });
+      return res.json({
+        user: { username: 'local', display_name: 'Local dev', legacy_owner: true, is_demo: false },
+        auth: 'open',
+      });
     }
     const session = getSessionFromRequest(db, req);
     if (!session) return rejectSession(db, req, res);
     res.json({
-      user: { id: session.user_id, username: session.username, display_name: session.display_name },
+      user: {
+        id: session.user_id,
+        username: session.username,
+        display_name: session.display_name,
+        legacy_owner: Boolean(session.legacy_owner),
+        is_demo: Boolean(session.is_demo),
+      },
       auth: 'session',
     });
   });
@@ -351,7 +371,13 @@ export function registerAuthRoutes(app, db, { secureCookie = true } = {}) {
     }
     createSession(db, user.id, res, { secureCookie });
     res.json({
-      user: { id: user.id, username: user.username, display_name: user.display_name },
+      user: {
+        id: user.id,
+        username: user.username,
+        display_name: user.display_name,
+        legacy_owner: Boolean(user.legacy_owner),
+        is_demo: Boolean(user.is_demo),
+      },
       auth: 'session',
     });
   });

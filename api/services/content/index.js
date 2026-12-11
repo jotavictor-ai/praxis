@@ -29,10 +29,26 @@ export function createContentService({ storage, tasks, now = () => new Date() })
       const card = await loadCard(tx, id);
       const events = await tx.contentEvents.list({ card_id: id });
       const approved = approvedForProduction(card, events);
+      const lastApproveIndex = events.findLastIndex(event => event.kind === 'aprovou');
+      const approved_revision = lastApproveIndex === -1
+        ? null
+        : Math.max(0, card.revision - (events.length - 1 - lastApproveIndex));
+      const approved_at = lastApproveIndex === -1 ? null : events[lastApproveIndex].created_at;
+      const approval_invalidated = Boolean(
+        card.stage === 'aprovacao' && !approved && lastApproveIndex !== -1,
+      );
       const actions = { edit: can(actor, 'edit'), moves: availableMoves(card, actor, approved),
         review: can(actor, 'review') && card.stage === 'aprovacao' && !approved,
         result: can(actor, 'record') && ['publicado', 'medido'].includes(card.stage), remind: can(actor, 'remind') };
-      return { ...present(card), approved, actions, events: events.reverse() };
+      return {
+        ...present(card),
+        approved,
+        approved_revision,
+        approved_at,
+        approval_invalidated,
+        actions,
+        events: events.reverse(),
+      };
     });
   }
 

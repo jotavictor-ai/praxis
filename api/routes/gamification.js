@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { asyncRoute } from '../lib/asyncRoute.js';
 import { publicServerError } from '../lib/publicServerError.js';
 
+export const MAX_MANUAL_XP = 5000;
+
 /**
  * Gamification — mounted at /api/gamification.
  * Regras no serviço (`services/routine/gamification.js`); envelope igual ao da rota antiga, congelada em
@@ -22,9 +24,15 @@ export function createGamificationRouter({ gamification }) {
 
   router.post('/add-xp', asyncRoute(async (req, res) => {
     try {
-      const { amount, reason } = req.body;
-      if (!amount || typeof amount !== 'number' || amount <= 0) {
+      const { amount, reason } = req.body || {};
+      if (!amount || typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0) {
         return res.status(400).json({ error: 'amount must be a positive number' });
+      }
+      if (amount > MAX_MANUAL_XP) {
+        return res.status(400).json({
+          error: `amount must be at most ${MAX_MANUAL_XP}`,
+          code: 'xp_limit_exceeded',
+        });
       }
       res.json(await gamification.addXp({ amount, reason }));
     } catch (error) {

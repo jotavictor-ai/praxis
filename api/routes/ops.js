@@ -4,6 +4,7 @@ import path from 'path';
 import { isWebAuthEnabled, LEGACY_OWNER } from '../praxisAuth.js';
 import { asyncRoute } from '../lib/asyncRoute.js';
 import { readAgentBoard } from '../lib/agentBoard.js';
+import { buildGovernanceSnapshot } from '../services/governance.js';
 
 const DEFAULT_KANBAN_DB = '/root/.hermes/kanban.db';
 
@@ -92,11 +93,33 @@ export function registerOpsRoutes(app, { apiDir, storage }) {
   app.get('/api/ops/agent-board', (req, res) => {
     try {
       const dbPath = process.env.HERMES_KANBAN_DB || DEFAULT_KANBAN_DB;
-      res.set('Cache-Control', 'private, no-store').json(readAgentBoard(dbPath, { owner: req.praxisOwner }));
+      res.set('Cache-Control', 'private, no-store').json(
+        readAgentBoard(dbPath, {
+          owner: req.praxisOwner,
+          isDemo: Boolean(req.praxisAuth?.user?.is_demo),
+        }),
+      );
     } catch {
       res.status(500).json({ error: 'Não foi possível ler o quadro de agentes.' });
     }
   });
+
+  app.get('/api/ops/governance', asyncRoute(async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    if (!req.praxisAuth) {
+      return res.status(401).json({ error: 'Unauthorized', code: 'auth_required' });
+    }
+    try {
+      const snapshot = await buildGovernanceSnapshot({
+        storage,
+        owner: req.praxisOwner,
+        isDemo: Boolean(req.praxisAuth?.user?.is_demo),
+      });
+      res.json(snapshot);
+    } catch {
+      res.status(500).json({ error: 'Não foi possível carregar a central de governança.' });
+    }
+  }));
 }
 
 /** Optional: categories as tiny router */

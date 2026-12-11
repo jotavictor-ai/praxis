@@ -1,36 +1,49 @@
-# Finanças na Praxis — Guia do João
+# Finanças na Praxis: Guia Operacional
 
-A aba **/financas** é onde você vê o mês inteiro em 10 segundos: quanto tem de caixa, o que vence, o que sangra todo mês e qual é o próximo passo.
+A aba **/financas** consolida o mês financeiro em poucos segundos: quanto existe de caixa disponível, o que vence nos próximos dias, o estado das faturas de cartão e o espaço seguro para gastar sem surpresas.
 
 ---
 
-## 1. De onde vêm os números (Fontes)
+## 1. De onde vêm os números (Fontes atuais)
 
-| Fonte | O que faz | Como funciona |
+| Fonte | Papel | Como funciona |
 |---|---|---|
-| **App do banco** | **Juiz de pagamento** | É onde você confere o valor final antes de pagar qualquer fatura. O app sempre manda no dinheiro real. |
-| **Pierre (Open Finance)** | **Lanterna automática** | Robô no servidor que puxa seus saldos (Inter, C6, etc.) e extratos recentes para você não precisar digitar tudo na mão. |
-| **João (Manual)** | **Controle e exceções** | Contas e dívidas que o Pierre não enxerga (como Nubank, PicPay, parcela do carro, família), ou quando você quer cravar um número. |
+| **App do banco** | **Juiz de pagamento** | É onde você confere o valor final antes de pagar qualquer boleto, Pix ou fatura. O aplicativo do banco sempre prevalece sobre qualquer painel. |
+| **Pluggy via Argos / Midas (Open Finance)** | **Alimentação automática vigente** | Fluxo automatizado na VPS que coleta saldos, faturas e status de cartão no Pluggy e envia um pacote normalizado e idempotente para `POST /api/finance/ingest/pluggy` (autenticado com `X-Praxis-Actor: midas`, ou pela sessão do titular). Alimenta `finance_balances`, `finance_card_status`, `finance_pending_transactions` e, quando presentes no pacote, `finance_transactions`. |
+| **Lançamento manual (Titular / Agentes)** | **Controle, ajustes e exceções** | Contas fora do Open Finance, dívidas parceladas, despesas fixas e correções manuais que você ou o Midas/A.N.A. registram diretamente na Praxis. |
+
+### Legado aposentado: Pierre
+
+O conector antigo **Pierre** (`api/pierreSync.js` e rota `POST /api/finance/sync`) está **aposentado** e não é mais usado pela interface. O código permanece apenas por compatibilidade histórica e continua bloqueado para contas não-titulares (e devolve `403 demo_blocked` na conta de demonstração).
 
 ---
 
-## 2. A regra de ouro do Travamento (`locked=1` / `source=joao`)
+## 2. Regra de ouro: Travamento (`locked=1` / `source=joao`)
 
-Se você corrigir um saldo ou valor na tela (ou pedir para a A.N.A./Midas registrar um valor seu):
+Se você corrigir um saldo, despesa fixa, assinatura ou dívida manualmente (ou confirmar um pagamento):
 
-- **O que você trava fica travado.** O sync do Pierre **nunca** esmaga ou altera o que você corrigiu.
-- Dívidas manuais como **Nubank, PicPay, Carro e Pai** nunca são apagadas pelo Pierre.
-
----
-
-## 3. Como funciona no dia a dia
-
-1. **Aba é leitura:** O app **nunca** faz Pix, boleto ou mexe no seu dinheiro de verdade. É um painel para decidir, não para movimentar.
-2. **Atualização rápida:** Se o Pierre estiver configurado no servidor, o botão de sincronizar puxa os saldos mais recentes. Se não estiver, você continua usando a aba normalmente com os números salvos.
-3. **Midas e A.N.A.:** Quando você fala de dinheiro no chat com o Midas ou com a A.N.A., eles atualizam o mesmo painel que você vê aqui.
+- **O que está travado permanece travado.** A ingestão automática do Pluggy nunca sobrescreve registros com `locked=1` nem apaga dívidas manuais.
+- Pagamentos manuais confirmados que o banco ainda não refletiu são preservados (`bill_paid_manual` em `finance_card_status` e `matched_tx_id` em `finance_transactions`), evitando contagem duplicada.
 
 ---
 
-## 4. Resumo em uma frase
+## 3. Saldo fresco não é o mesmo que extrato completo
 
-> **Pierre ajuda a preencher; você manda no que é real; o banco é onde você paga.**
+A Praxis separa de forma explícita duas dimensões de frescor:
+
+1. **Frescor de saldo e fatura (`bank_data_as_of` em `GET /api/finance/overview`):** indica quando o último pacote do Pluggy atualizou saldos, limites e status de cartão (`safe_to_spend` e `bills_due_7d`).
+2. **Cobertura de extrato (`GET /api/finance/coverage`):** indica até que data existem lançamentos confirmados por conta e origem no período consultado. Se o pacote trouxe apenas saldos sem `transactions[]`, a Praxis sinaliza lacuna de extrato em vez de fingir gasto zerado.
+
+---
+
+## 4. Isolamento da conta demonstração e segurança
+
+- **Somente leitura bancária:** a Praxis nunca inicia Pix, transferência ou pagamento. Serve exclusivamente para leitura, planejamento e conciliação.
+- **Conta demonstração (`is_demo = true`):** roda em banco SQLite isolado com contas e transações fictícias. Chamadas para `POST /api/finance/ingest/pluggy` e `POST /api/finance/sync` são bloqueadas no servidor com `403` (`code: "demo_blocked"`).
+- **Idempotência de escrita:** lançamentos e baixas aceitam `Idempotency-Key` (ou `intent_key`), impedindo duplicação em reenvios de rede.
+
+---
+
+## 5. Resumo em uma frase
+
+> **Pluggy (via Argos/Midas) mantém o retrato atualizado; você manda no que está travado; o app do banco decide o pagamento.**
