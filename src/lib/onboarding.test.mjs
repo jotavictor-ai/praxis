@@ -277,6 +277,20 @@ test('parseTasksWithTimeout usa resposta da praxIA quando vem no prazo e cai no 
   );
   assert.equal(emptyFromApi.usedFallback, true);
   assert.deepEqual(emptyFromApi.items.map((item) => item.title), ['Enviar proposta', 'ligar cliente']);
+
+  const heuristicMergedLines = await parseTasksWithTimeout(
+    'Responder orçamento\nPagar a luz\nLigar para o dentista',
+    async () => ({
+      parser: 'heuristic',
+      items: [{ type: 'task', title: 'Responder orçamento Pagar a luz Ligar para o dentista', date: null, time: null }],
+    }),
+    { timeoutMs: 50 },
+  );
+  assert.equal(heuristicMergedLines.usedFallback, false);
+  assert.deepEqual(
+    heuristicMergedLines.items.map((item) => item.title),
+    ['Responder orçamento', 'Pagar a luz', 'Ligar para o dentista'],
+  );
 });
 
 test('createPendingOnboardingItems não perde itens já criados em erro parcial e evita duplicar ao tentar de novo', async () => {

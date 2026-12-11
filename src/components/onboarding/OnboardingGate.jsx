@@ -522,7 +522,7 @@ export default function OnboardingGate() {
         </header>
 
         {/* Miolo rolável */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-5 sm:px-6 sm:py-6">
           {globalError ? (
             <div
               role="alert"
@@ -902,7 +902,7 @@ export default function OnboardingGate() {
                 initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={stepMotion}
-                className="flex flex-col items-start gap-4 py-6 sm:py-10"
+                className="my-auto flex flex-col items-start gap-4 py-6 sm:py-10"
               >
                 <div className="praxis-empty-medal" data-tone="gold" aria-hidden="true">
                   <Check className="h-6 w-6 text-primary" />

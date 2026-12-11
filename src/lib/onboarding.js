@@ -270,6 +270,12 @@ export async function parseTasksWithTimeout(
     ]);
     const normalized = normalizeParsedVoiceItems(response?.items, maxItems);
     if (normalized.length > 0) {
+      // O parser heurístico do servidor colapsa quebras de linha e ignora vírgulas.
+      // Se ele devolveu um bloco só para uma entrada com vários itens, usa o separador local.
+      if (response?.parser === 'heuristic' && normalized.length === 1) {
+        const split = splitFallbackTasks(cleanText, maxItems);
+        if (split.length > 1) return { items: split, usedFallback: false };
+      }
       return { items: normalized, usedFallback: false };
     }
     return { items: splitFallbackTasks(cleanText, maxItems), usedFallback: true };
