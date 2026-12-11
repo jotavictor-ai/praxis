@@ -634,43 +634,45 @@ function populateDemoDatabase(db, today) {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
+    // Revisão = eventos - 1 (premissa do approved_revision) e nenhum evento depois do momento da semente:
+    // um evento futuro passaria na frente de uma aprovação feita agora. Perfis fictícios (demo.*).
     const contentSeed = [
       {
         id: 'demo-content-1',
         title: 'Como estruturar 3 prioridades antes das 9h sem virar refém da lista',
-        profile: 'jotav.sg',
+        profile: 'demo.rotina',
         format: 'reels',
         origin: 'briefing',
         stage: 'aprovacao',
         owner: 'joao',
         target_date: addDays(today, 2),
         script_text: 'Gancho: sua lista infinita não é falta de tempo, é excesso de decisão. Mostre o bloco Agora com 3 passos claros.',
-        revision: 2,
+        revision: 1,
         events: [
           ['demo-cev-1a', 'iris', 'criado', null, 'ideia', null, isoAt(addDays(today, -3), '10:00')],
-          ['demo-cev-1b', 'athena', 'moveu', 'roteiro', 'aprovacao', 'Roteiro pronto para revisão humana.', isoAt(today, '09:15')],
+          ['demo-cev-1b', 'athena', 'moveu', 'roteiro', 'aprovacao', 'Roteiro pronto para revisão humana.', isoAt(addDays(today, -1), '12:15')],
         ],
       },
       {
         id: 'demo-content-2',
         title: 'Por que 80% das metas travam na semana 2 e o ajuste de 5 minutos',
-        profile: 'jotav.fit',
+        profile: 'demo.foco',
         format: 'carrossel',
         origin: 'radar',
         stage: 'aprovacao',
         owner: 'joao',
         target_date: addDays(today, 4),
         script_text: 'Slide 1: Consistência vence intensidade. Slide 2: Troque culpa por revisão semanal objetiva.',
-        revision: 2,
+        revision: 1,
         events: [
           ['demo-cev-2a', 'iris', 'criado', null, 'ideia', null, isoAt(addDays(today, -2), '14:00')],
-          ['demo-cev-2b', 'athena', 'moveu', 'roteiro', 'aprovacao', 'Carrossel revisado e enviado para aprovação.', isoAt(today, '11:20')],
+          ['demo-cev-2b', 'athena', 'moveu', 'roteiro', 'aprovacao', 'Carrossel revisado e enviado para aprovação.', isoAt(addDays(today, -1), '14:20')],
         ],
       },
       {
         id: 'demo-content-3',
         title: 'Bastidores: rotina semanal de revisão financeira em 10 minutos',
-        profile: 'jotav.sg',
+        profile: 'demo.rotina',
         format: 'post',
         origin: 'athena',
         stage: 'roteiro',
@@ -686,7 +688,7 @@ function populateDemoDatabase(db, today) {
       {
         id: 'demo-content-4',
         title: 'Checklist de energia matinal para dias de foco profundo',
-        profile: 'jotav.fit',
+        profile: 'demo.foco',
         format: 'story',
         origin: 'radar',
         stage: 'ideia',
@@ -701,7 +703,7 @@ function populateDemoDatabase(db, today) {
       {
         id: 'demo-content-5',
         title: 'Guia prático: como sair do modo reativo na segunda-feira',
-        profile: 'jotav.sg',
+        profile: 'demo.rotina',
         format: 'reels',
         origin: 'joao',
         stage: 'publicado',
@@ -712,7 +714,7 @@ function populateDemoDatabase(db, today) {
         published_at: isoAt(addDays(today, -4), '18:00'),
         result: JSON.stringify({ alcance: 14200, curtidas: 890, salvamentos: 310, measured_at: isoAt(addDays(today, -2), '18:00') }),
         learning: 'Salvamentos cresceram quando o passo a passo cabe em 3 pontos.',
-        revision: 4,
+        revision: 2,
         events: [
           ['demo-cev-5a', 'iris', 'criado', null, 'ideia', null, isoAt(addDays(today, -7), '10:00')],
           ['demo-cev-5b', 'joao', 'aprovou', 'aprovacao', 'aprovacao', 'Aprovado para gravação.', isoAt(addDays(today, -6), '15:00')],

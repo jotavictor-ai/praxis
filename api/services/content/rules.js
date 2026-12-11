@@ -66,9 +66,14 @@ const choices = {
 const labels = { profile: 'Perfil', format: 'Formato', origin: 'Origem', owner: 'Responsável', stage: 'Etapa' };
 export const choice = (field, value) => oneOf(value, choices[field], 'invalid_' + field, labels[field]);
 
-export function filters(query) {
+/** Perfil fictício da conta demo (os perfis reais do vocabulário continuam fechados para o titular). */
+const DEMO_PROFILE = /^demo\.[a-z0-9][a-z0-9._-]{0,30}$/;
+const pick = (field, value, demo) => (field === 'profile' && demo && typeof value === 'string' && DEMO_PROFILE.test(value)
+  ? value : choice(field, value));
+
+export function filters(query, { demo = false } = {}) {
   rejectUnknown(query, ['profile', 'format', 'owner', 'stage']);
-  return Object.fromEntries(Object.entries(query).map(([key, value]) => [key, choice(key, value)]));
+  return Object.fromEntries(Object.entries(query).map(([key, value]) => [key, pick(key, value, demo)]));
 }
 
 export function link(value) {
@@ -81,14 +86,14 @@ export function link(value) {
   throw invalid('invalid_url', 'Informe um link completo que comece com https:// ou http://.');
 }
 
-export function cardFields(input, creating) {
+export function cardFields(input, creating, { demo = false } = {}) {
   const body = plainBody(input);
   const required = ['title', 'profile', 'format', 'origin'];
   rejectUnknown(body, [...required, ...textFields, ...(creating ? [] : ['expected_revision'])]);
   const fields = {};
   for (const key of required) {
     if (creating || Object.hasOwn(body, key)) fields[key] = key === 'title'
-      ? requiredText(body.title, 'title_required', 'Dê um título à peça.') : choice(key, body[key]);
+      ? requiredText(body.title, 'title_required', 'Dê um título à peça.') : pick(key, body[key], demo);
   }
   for (const key of textFields) {
     if (!Object.hasOwn(body, key)) continue;

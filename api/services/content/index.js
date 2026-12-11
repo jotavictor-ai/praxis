@@ -12,6 +12,8 @@ const decisions = {
 
 // O histórico vem em ordem de gravação. Uma edição após aprovar pede outra leitura do João.
 const approvedForProduction = (card, events) => card.stage === 'aprovacao' && events.at(-1)?.kind === 'aprovou';
+// approved_revision é deduzido: cada evento depois de 'criado' (revisão 0) soma 1 à revisão, como em change().
+// content_events não tem campo livre para guardar a revisão; a premissa fica travada em teste.
 
 async function loadCard(tx, id) {
   const card = await tx.contentCards.get(id);
@@ -20,8 +22,8 @@ async function loadCard(tx, id) {
 }
 
 export function createContentService({ storage, tasks, now = () => new Date() }) {
-  async function list(query, actor) {
-    return { cards: (await storage.contentCards.list(filters(query))).map(present), can_create: can(actor, 'edit') };
+  async function list(query, actor, { demo = false } = {}) {
+    return { cards: (await storage.contentCards.list(filters(query, { demo }))).map(present), can_create: can(actor, 'edit') };
   }
 
   function detail(id, actor) {
@@ -34,8 +36,12 @@ export function createContentService({ storage, tasks, now = () => new Date() })
         ? null
         : Math.max(0, card.revision - (events.length - 1 - lastApproveIndex));
       const approved_at = lastApproveIndex === -1 ? null : events[lastApproveIndex].created_at;
+      // Só a edição feita sem a peça sair da aprovação invalida o aprovou. Reprovar ou pedir ajuste
+      // tira a peça da etapa: ao voltar, é um ciclo novo aguardando a primeira leitura.
+      const leftReview = lastApproveIndex !== -1
+        && events.slice(lastApproveIndex + 1).some(event => event.to_stage !== 'aprovacao');
       const approval_invalidated = Boolean(
-        card.stage === 'aprovacao' && !approved && lastApproveIndex !== -1,
+        card.stage === 'aprovacao' && !approved && lastApproveIndex !== -1 && !leftReview,
       );
       const actions = { edit: can(actor, 'edit'), moves: availableMoves(card, actor, approved),
         review: can(actor, 'review') && card.stage === 'aprovacao' && !approved,
@@ -52,9 +58,9 @@ export function createContentService({ storage, tasks, now = () => new Date() })
     });
   }
 
-  async function create(body, actor) {
+  async function create(body, actor, { demo = false } = {}) {
     requirePermission(actor, 'edit');
-    const fields = cardFields(body, true);
+    const fields = cardFields(body, true, { demo });
     return storage.transaction(async tx => {
       const at = now().toISOString();
       const card = { id: randomUUID(), reference_url: null, target_date: null, script_text: null, script_url: null,
@@ -86,9 +92,9 @@ export function createContentService({ storage, tasks, now = () => new Date() })
     });
   }
 
-  function edit(id, body, actor) {
+  function edit(id, body, actor, { demo = false } = {}) {
     requirePermission(actor, 'edit');
-    const fields = cardFields(body, false);
+    const fields = cardFields(body, false, { demo });
     return change(id, body, actor, card => {
       if (Object.entries(fields).every(([key, value]) => card[key] === value)) return null;
       return { kind: 'nota', fields, comment: 'Ficha atualizada.' };
