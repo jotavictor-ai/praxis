@@ -20,6 +20,7 @@ test('parser heurístico preserva duração e quantidade e separa apenas horári
     getLocalDateString: () => '2026-12-06',
     addDaysLocal: () => '2026-12-07',
     openaiApiKey: null,
+    isDemoScope: () => false,
   });
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));

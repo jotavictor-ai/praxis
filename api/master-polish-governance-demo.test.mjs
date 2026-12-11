@@ -219,6 +219,15 @@ test('conta demo isolada + seed-demo-user (--reset idempotente) + kill-switch re
   assert.equal(pushTest.status, 403);
   assert.equal(pushTest.json.code, 'demo_blocked');
 
+  // Áudio na demo (BK1): server.js entrega o escopo demo às rotas de captura; nada vai ao Gemini.
+  for (const url of ['/api/transcribe', '/api/captures', '/api/captures/qualquer/retry']) {
+    const form = new FormData();
+    form.append('audio', new Blob([Buffer.from('RIFF0000WAVE')], { type: 'audio/wav' }), 'voz.wav');
+    const res = await fetch(server.base + url, { method: 'POST', headers: { cookie: demoCookie }, body: form });
+    assert.equal(res.status, 403, url);
+    assert.equal((await res.json()).code, 'demo_blocked', url);
+  }
+
   const demoCal = await httpJson(server.base, 'GET', '/api/calendar/today', { cookie: demoCookie });
   assert.equal(demoCal.status, 200);
   assert.deepEqual(demoCal.json, []);
@@ -247,6 +256,11 @@ test('conta demo isolada + seed-demo-user (--reset idempotente) + kill-switch re
     'ops.export',
   ]);
   assert.ok(demoGov.json.actors.some((a) => a.id === 'ana' && a.domains.includes('negocios')));
+  // Forma nova (BK2, contrato congelado seção 2): conferência parcial, áreas sem ator e rótulo Titular na demo.
+  assert.equal(demoGov.json.auth_posture.actor_check, 'partial');
+  assert.deepEqual(demoGov.json.unchecked_domains, ['rotina', 'frentes', 'financas_manual']);
+  assert.equal(demoGov.json.actors.find((a) => a.id === 'joao').label, 'Titular');
+  assert.ok(demoGov.json.actors.every((a) => !a.domains.includes('rotina') && !a.domains.includes('frentes')));
   assert.equal(demoGov.json.pending_approvals.length, 2);
   assert.ok(demoGov.json.pending_approvals.every((p) => p.domain === 'conteudo' && p.stage === 'aprovacao' && p.href.startsWith('/conteudo?peca=')));
   assert.ok(demoGov.json.recent_activity.length >= 10);
@@ -261,6 +275,7 @@ test('conta demo isolada + seed-demo-user (--reset idempotente) + kill-switch re
   assert.equal(ownerGov.json.account.owner, 'legacy');
   assert.equal(ownerGov.json.account.is_demo, false);
   assert.equal(ownerGov.json.account.is_legacy, true);
+  assert.equal(ownerGov.json.actors.find((a) => a.id === 'joao').label, 'João');
 
   // Na conta demo, revisar/aprovar uma peça pendente reduz pending_approvals de 2 para 1
   const pendingId = demoGov.json.pending_approvals[0].id;
@@ -346,7 +361,7 @@ test('webhook /api/webhooks/capture-text usa comparação segura e rejeita segre
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'praxis-wh-'));
   const app = express();
   app.use(express.json());
-  registerCaptureRoutes(app, { db, apiDir: tmpDir });
+  registerCaptureRoutes(app, { db, apiDir: tmpDir, isDemoScope: () => false });
   const server = await startTestServer(app);
   t.after(async () => {
     await server.close();

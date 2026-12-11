@@ -264,13 +264,14 @@
     "fonte": "api/captureQueue.js"
   },
   "praxis_users": {
-    "finalidade": "Identidade, nome de entrada e vínculo com o titular legado.",
-    "gravacao": "Inicialização do titular e criação administrativa de contas.",
+    "finalidade": "Identidade, nome de entrada, vínculo com o titular legado e marca de conta de demonstração.",
+    "gravacao": "Inicialização do titular, criação administrativa de contas e semente da demo.",
     "principais": [
       "id",
       "username",
       "display_name",
-      "legacy_owner"
+      "legacy_owner",
+      "is_demo"
     ],
     "fonte": "api/praxisAuth.js"
   },

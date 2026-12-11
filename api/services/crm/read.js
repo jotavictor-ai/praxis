@@ -14,6 +14,14 @@ function actionStatus(a,today) {
   const days = (Date.parse(a.next_action_due) - Date.parse(today)) / 86400000;
   return days <= 7 ? 'semana' : 'futura';
 }
+/** Última carga aplicada (maior applied_at em crm_imports); carga pela metade não conta. Sem carga: null. */
+async function lastImport(tx) {
+  const applied = (await tx.crmImports.list()).filter(r => r.applied_at);
+  if (!applied.length) return null;
+  const last = applied.reduce((a,b) => (b.applied_at > a.applied_at ? b : a));
+  return {applied_at:last.applied_at,source:last.source ?? null,actor:last.actor};
+}
+
 export function crmReads(storage, now) {
   async function snapshot(tx) {
     const [accounts, purchases] = await Promise.all([tx.crmAccounts.list(),tx.crmPurchases.list()]);
@@ -96,7 +104,8 @@ export function crmReads(storage, now) {
       return {today,portfolio_count:positivity.at(-1).total,positivity:positivity.at(-1),missing_months,
         cooled_count:missing_months.length ? null : radar.length,
         at_stake_cents:missing_months.length ? null : radar.reduce((sum,a) => sum+a.freshness.at_stake_cents,0),
-        overdue_count:rows.filter(a => a.action_status === 'vencida').length};
+        overdue_count:rows.filter(a => a.action_status === 'vencida').length,
+        last_import:await lastImport(tx)};
     }),
   };
 }

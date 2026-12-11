@@ -3,6 +3,7 @@ import { recordId } from '../contract.js';
 import { businessPatch, businessQuery, businessRow } from '../sqlite/businessTables.js';
 import { sqliteFinanceTable } from '../sqlite/financeTable.js';
 import { firestoreFinanceTable } from '../firestore/financeTable.js';
+import { firestoreRecent, recentLimit, sqliteRecent } from '../recentEvents.js';
 
 function contentDomain([name, def]) {
   const methods = {
@@ -14,10 +15,19 @@ function contentDomain([name, def]) {
   if (name === 'contentCards') {
     methods.patch = ['write', (id, fields) => [recordId(id), businessPatch(def, fields)]];
   }
+  if (name !== 'contentEvents') {
+    return { name, spec: () => methods, sqlite: sqliteFinanceTable(def), firestore: firestoreFinanceTable(name, def) };
+  }
+  // Histórico: leitura limitada dos mais novos para a governança (sem ler a tabela inteira).
+  methods.recent = ['read', recentLimit];
+  const sqlite = sqliteFinanceTable(def), firestore = firestoreFinanceTable(name, def);
   return {
     name, spec: () => methods,
-    sqlite: sqliteFinanceTable(def),
-    firestore: firestoreFinanceTable(name, def),
+    sqlite: (db) => ({ ...sqlite(db), recent: sqliteRecent(def, db) }),
+    firestore: (userDoc, transaction, client) => {
+      const table = firestore(userDoc, transaction, client);
+      return { ...table, recent: firestoreRecent(name, userDoc, transaction, table.project) };
+    },
   };
 }
 

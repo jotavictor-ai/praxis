@@ -15,18 +15,19 @@ const ACTOR_LABELS = Object.freeze({
   pierre: 'Pierre',
 });
 
-const EXTRA_DOMAINS = Object.freeze({
-  joao: ['rotina', 'financas'],
-  ana: ['rotina'],
-  alfred: ['rotina'],
-  seneca: ['frentes', 'rotina'],
-  midas: ['financas'],
-  argos: ['financas'],
-});
+/**
+ * Só as áreas em que o backend confere o ator declarado: matrizes de permissão de negócios, dinheiro
+ * (inclui a ingestão financeira), infra, CRM e conteúdo. Nenhuma lista escrita à mão.
+ */
+const DOMAIN_ORDER = ['negocios', 'dinheiro', 'infra', 'crm', 'conteudo'];
 
-const DOMAIN_ORDER = ['negocios', 'dinheiro', 'financas', 'infra', 'crm', 'conteudo', 'frentes', 'rotina'];
+/** Áreas cujas rotas aceitam qualquer portador da chave, sem conferir ator (ids fixos do contrato). */
+const UNCHECKED_DOMAINS = Object.freeze(['rotina', 'frentes', 'financas_manual']);
 
-function buildActorsMatrix() {
+/** Quantos eventos de cada fonte entram no corte de recent_activity (leitura limitada no storage). */
+const RECENT_EVENTS_LIMIT = 25;
+
+function buildActorsMatrix({ isDemo }) {
   const map = new Map();
   const ensure = (id) => {
     if (!map.has(id)) map.set(id, new Set());
@@ -43,9 +44,6 @@ function buildActorsMatrix() {
   for (const actors of Object.values(CONTENT_PERMISSIONS)) {
     for (const actorId of actors) ensure(actorId).add('conteudo');
   }
-  for (const [actorId, domains] of Object.entries(EXTRA_DOMAINS)) {
-    for (const domain of domains) ensure(actorId).add(domain);
-  }
 
   const order = ['ana', 'alfred', 'midas', 'argos', 'seneca', 'athena', 'atlas', 'iris', 'pierre', 'joao'];
   const ids = [...new Set([...order, ...map.keys()])].filter((id) => map.has(id));
@@ -56,7 +54,7 @@ function buildActorsMatrix() {
     );
     return {
       id,
-      label: ACTOR_LABELS[id] || id,
+      label: isDemo && id === 'joao' ? 'Titular' : (ACTOR_LABELS[id] || id),
       domains,
     };
   });
@@ -84,19 +82,16 @@ function timestampValue(iso) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-/**
- * Monta a visão consolidada da Central de Governança (GET /api/ops/governance).
- * Contrato congelado em FROZEN.md §3.
- */
+/** Monta a visão consolidada da Central de Governança (GET /api/ops/governance). */
 export async function buildGovernanceSnapshot({ storage, owner, isDemo = false }) {
   const resolvedOwner = owner || LEGACY_OWNER;
   const isLegacy = resolvedOwner === LEGACY_OWNER && !isDemo;
 
   const [bizEvents, crmEvents, contentCards, contentEvents, projects] = await Promise.all([
-    storage.bizEvents?.activity ? storage.bizEvents.activity({ limit: 25 }) : Promise.resolve([]),
-    storage.crmEvents?.list ? storage.crmEvents.list() : Promise.resolve([]),
+    storage.bizEvents?.activity ? storage.bizEvents.activity({ limit: RECENT_EVENTS_LIMIT }) : Promise.resolve([]),
+    storage.crmEvents?.recent ? storage.crmEvents.recent(RECENT_EVENTS_LIMIT) : Promise.resolve([]),
     storage.contentCards?.list ? storage.contentCards.list() : Promise.resolve([]),
-    storage.contentEvents?.list ? storage.contentEvents.list() : Promise.resolve([]),
+    storage.contentEvents?.recent ? storage.contentEvents.recent(RECENT_EVENTS_LIMIT) : Promise.resolve([]),
     storage.projects?.list ? storage.projects.list() : Promise.resolve([]),
   ]);
 
@@ -108,20 +103,17 @@ export async function buildGovernanceSnapshot({ storage, owner, isDemo = false }
     }),
   );
 
-  // Peças em 'aprovacao' que ainda aguardam revisão humana (último evento != 'aprovou').
-  const eventsByCard = new Map();
-  for (const event of contentEvents || []) {
-    if (!eventsByCard.has(event.card_id)) eventsByCard.set(event.card_id, []);
-    eventsByCard.get(event.card_id).push(event);
-  }
+  // Peças em 'aprovacao' que ainda aguardam revisão humana (último evento != 'aprovou'): lê só o
+  // histórico dessas peças, não a tabela inteira.
   const cardTitleById = new Map((contentCards || []).map((card) => [card.id, card.title]));
+  const inReview = (contentCards || []).filter((card) => card.stage === 'aprovacao');
+  const lastEventByCard = new Map(await Promise.all(inReview.map(async (card) => {
+    const events = storage.contentEvents?.list ? await storage.contentEvents.list({ card_id: card.id }) : [];
+    return [card.id, events.at(-1)];
+  })));
 
-  const pending_approvals = (contentCards || [])
-    .filter((card) => {
-      if (card.stage !== 'aprovacao') return false;
-      const cardEvents = eventsByCard.get(card.id) || [];
-      return cardEvents.at(-1)?.kind !== 'aprovou';
-    })
+  const pending_approvals = inReview
+    .filter((card) => lastEventByCard.get(card.id)?.kind !== 'aprovou')
     .sort((a, b) => timestampValue(b.updated_at || b.created_at) - timestampValue(a.updated_at || a.created_at))
     .map((card) => ({
       domain: 'conteudo',
@@ -144,10 +136,7 @@ export async function buildGovernanceSnapshot({ storage, owner, isDemo = false }
     });
   }
 
-  const latestCrmEvents = [...(crmEvents || [])]
-    .sort((a, b) => timestampValue(b.created_at) - timestampValue(a.created_at))
-    .slice(0, 25);
-  for (const event of latestCrmEvents) {
+  for (const event of crmEvents || []) {
     recent_activity.push({
       id: event.id,
       domain: 'crm',
@@ -158,10 +147,7 @@ export async function buildGovernanceSnapshot({ storage, owner, isDemo = false }
     });
   }
 
-  const latestContentEvents = [...(contentEvents || [])]
-    .sort((a, b) => timestampValue(b.created_at) - timestampValue(a.created_at))
-    .slice(0, 25);
-  for (const event of latestContentEvents) {
+  for (const event of contentEvents || []) {
     recent_activity.push({
       id: event.id,
       domain: 'conteudo',
@@ -195,9 +181,11 @@ export async function buildGovernanceSnapshot({ storage, owner, isDemo = false }
     },
     auth_posture: {
       agent_auth_mode: 'shared_key_declared_actor',
+      actor_check: 'partial',
       human_approval_enforced: ['content.review', 'crm.dispatch.real', 'ops.export'],
     },
-    actors: buildActorsMatrix(),
+    actors: buildActorsMatrix({ isDemo }),
+    unchecked_domains: [...UNCHECKED_DOMAINS],
     pending_approvals,
     recent_activity: recent_activity.slice(0, 30),
   };

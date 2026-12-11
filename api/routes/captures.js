@@ -16,6 +16,7 @@ import {
   CAPTURE_STATUSES,
   enqueueTextCapture,
 } from '../captureQueue.js';
+import { requireDemoScope } from './insights.js';
 
 function safeSecretEqual(candidate, expected) {
   if (!candidate || !expected) return false;
@@ -60,7 +61,18 @@ function privateAudioDirectory(dir) {
 export function registerCaptureRoutes(app, {
   db, apiDir, uploadDir = path.join(os.tmpdir(), 'praxis-audio-' + (process.getuid?.() ?? 'local')),
   maxAudioBytes = 10 * 1024 * 1024,
+  isDemoScope,
 }) {
+  requireDemoScope(isDemoScope, 'registerCaptureRoutes');
+  // Áudio sai para o Gemini (transcribe_audio.py) e ocupa a vaga única de transcrição: bloqueado na demo,
+  // antes de receber o arquivo, mesmo com PRAXIS_DEMO_AI=live.
+  const blockDemoAudio = (req, res, next) => {
+    if (!isDemoScope(req)) return next();
+    return res.status(403).json({
+      error: 'A transcrição de áudio está desativada no modo demonstração.',
+      code: 'demo_blocked',
+    });
+  };
   const CAPTURE_DIR = path.join(apiDir, 'uploads', 'captures');
   try {
     privateAudioDirectory(CAPTURE_DIR);
@@ -140,7 +152,7 @@ export function registerCaptureRoutes(app, {
   }
 
   // ==================== TRANSCRIPTION ====================
-  app.post('/api/transcribe', receiveAudio, async (req, res) => {
+  app.post('/api/transcribe', blockDemoAudio, receiveAudio, async (req, res) => {
     const startedAt = Date.now();
     const audioPath = req.file?.path;
     let transcriptionSlotAcquired = false;
@@ -239,7 +251,7 @@ export function registerCaptureRoutes(app, {
     res.json(publicCapture(cap));
   });
 
-  app.post('/api/captures', receiveAudio, async (req, res) => {
+  app.post('/api/captures', blockDemoAudio, receiveAudio, async (req, res) => {
     const startedAt = Date.now();
     let tempPath = req.file?.path;
     let unregisteredPath = null;
@@ -325,7 +337,7 @@ export function registerCaptureRoutes(app, {
     return handleTextCapture(req, res, 'telegram');
   });
 
-  app.post('/api/captures/:id/retry', async (req, res) => {
+  app.post('/api/captures/:id/retry', blockDemoAudio, async (req, res) => {
     const startedAt = Date.now();
     let slot = false;
     try {

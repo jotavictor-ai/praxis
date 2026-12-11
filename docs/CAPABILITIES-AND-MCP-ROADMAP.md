@@ -34,7 +34,9 @@ Legenda de elegibilidade MCP:
 - **V2 (Comercial / Avançado):** entra após OAuth 2.1 multiusuário, auditoria por principal e fluxo explícito de confirmação humana.
 - **Restrito (Sessão humana):** nunca exposto como escrita direta autônoma via MCP sem confirmação interativa fora da banda.
 
-| Domínio | Capacidade | Módulo de Serviço / Rota | Objetivo | Entrada / Saída Principal | Permissão Necessária | Risco | Aprovação Humana | Estratégia de Idempotência | Elegibilidade MCP |
+Coluna de permissão: os escopos (`routine:read/write`, `finance:read`, `insights:read` e afins) são a proposta para o MCP e não existem no código. Hoje a chave `FORJA_API_KEY` dá acesso total à conta do titular; só as matrizes de negócios, dinheiro, infra, CRM e conteúdo conferem o ator declarado.
+
+| Domínio | Capacidade | Módulo de Serviço / Rota | Objetivo | Entrada / Saída Principal | Permissão necessária (escopo proposto para o MCP) | Risco | Aprovação Humana | Estratégia de Idempotência | Elegibilidade MCP |
 |---|---|---|---|---|---|---|---|---|---|
 | **Rotina / Tarefas** | Listar, criar, concluir e reabrir tarefas | `api/services/routine/tasks.js` · `api/routes/tasks.js` | Gestão do dia, bloco Agora, recorrência e desfecho honesto | Query de data/status ou payload de tarefa -> tarefa + `xp_sync` + `next_occurrence` | Sessão ou chave (`routine:read/write`) | Baixo | Não | Transação atômica; dedupe de título/data na criação (`409`); estorno reversível de XP | **V1** |
 | **Rotina / Tarefas** | Desfecho do dia (`day_outcome`) e virada automática | `api/services/routine/dayRollover.js` | Marcar tarefa como "não hoje" ou fechar recorrentes vencidas | `id`, `outcome` -> tarefa atualizada sem XP | Sessão ou chave (`routine:write`) | Baixo | Não | Idempotente por `(task_id, day_outcome_date)` | **V1** |
@@ -157,7 +159,18 @@ Expansão controlada após estabilização da V1 e migração de identidade:
 
 ## 5. Prontidão para Migração Firebase / Firestore
 
-A camada `api/storage` já mantém paridade automatizada entre SQLite e Firestore em todos os domínios de produto, ancorada por `docs/migration/schema-manifest.json` (83 tabelas mapeadas, incluindo `praxis_users.is_demo`). Para o corte futuro para Firebase:
+A camada `api/storage` mantém paridade automatizada entre SQLite e Firestore nos domínios de produto registrados em `api/storage/domains`.
+
+O manifesto `docs/migration/schema-manifest.json` mapeia 83 tabelas e declara a coluna `praxis_users.is_demo`, mas a paridade não cobre identidade: usuários e sessões ficam só no banco de controle SQLite, o storage não conhece `is_demo` e `server.js` lê a flag por SQL direto.
+
+O que falta para a conta demo ter paridade no Firestore:
+- repositório `authUsers` no storage com `is_demo` e `legacy_owner`;
+- `isDemoOwner` lendo esse repositório em vez do SQL direto;
+- regra de segurança que negue ao cliente escrita em `is_demo`;
+- semente da demo gravando pelo storage (hoje é SQL cru em `api/scripts/seed-demo-user.mjs`);
+- teste no emulador cobrindo o bloqueio da demo.
+
+Para o corte futuro para Firebase:
 
 1. **Identidade:** substituir `praxis_users` / `praxis_sessions` por Firebase Auth com custom claims (`legacy_owner`, `is_demo`), mantendo o endpoint `/api/auth/me` com o mesmo contrato `{ id, username, display_name, legacy_owner, is_demo }`.
 2. **Isolamento:** cada conta grava sob `users/{uid}/...`; regras de segurança negam acesso cruzado e bloqueiam escrita direta do cliente em coleções governadas pelo servidor (`authUsers`, `authSessions`, `crmSendDays`, `xpEvents`).

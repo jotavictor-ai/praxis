@@ -2,6 +2,7 @@
  * POST /api/parse-voice — heuristic + optional OpenAI parse.
  */
 import { reserveModelCall } from '../lib/modelRequestBudget.js';
+import { demoAiLiveFromEnv, requireDemoScope } from './insights.js';
 
 const GEMINI_CHAT_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
 const DEFAULT_PARSE_MODEL = 'gemini-3.5-flash';
@@ -13,7 +14,10 @@ export function registerParseVoiceRoutes(app, {
   openaiApiKey,
   appTimeZone = 'America/Fortaleza',
   requestModel = fetch,
+  isDemoScope,
+  demoAiLive = demoAiLiveFromEnv,
 }) {
+  requireDemoScope(isDemoScope, 'registerParseVoiceRoutes');
   const apiKey = geminiApiKey || openaiApiKey;
   const VALID_VOICE_CATEGORIES = new Set(['farmacia', 'gofluxo', 'treino', 'estudo', 'jotav_fit', 'ideias', 'pessoal', 'rotina']);
   const VALID_PRIORITIES = new Set(['high', 'medium', 'low']);
@@ -188,7 +192,8 @@ export function registerParseVoiceRoutes(app, {
       let parsed = null;
       let parser = 'heuristic';
 
-      if (apiKey) {
+      // Conta demo usa o interpretador local, salvo PRAXIS_DEMO_AI=live (e aí pela cota, como o titular).
+      if (apiKey && (!isDemoScope(req) || demoAiLive())) {
         const release = reserveModelCall(app, req, res);
         if (!release) return;
         try {

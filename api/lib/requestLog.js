@@ -4,9 +4,11 @@
  */
 import { randomBytes } from 'crypto';
 import { execFileSync } from 'child_process';
+import { AGENT_ACTORS, resolveActor } from '../services/business/actor.js';
 
 const SAFE_ID = /^[A-Za-z0-9_.:-]{6,64}$/;
-const SAFE_ACTOR = /^[a-z0-9][a-z0-9._-]{1,31}$/;
+/** Atores que o backend reconhece numa chamada por chave (matrizes, conteúdo e retorno do CRM). */
+const LOGGED_ACTORS = Object.freeze([...AGENT_ACTORS, 'iris', 'whatsapp-control']);
 const ROUTE_WORDS = new Set([
   'api', 'auth', 'login', 'logout', 'me', 'config', 'health', 'export', 'ops', 'backup-meta',
   'agent-board', 'governance',
@@ -55,11 +57,10 @@ function safeHeader(value) {
   return typeof text === 'string' && SAFE_ID.test(text) ? text : null;
 }
 
-function safeActor(value) {
-  const text = Array.isArray(value) ? value[0] : value;
-  if (typeof text !== 'string') return null;
-  const clean = text.trim().toLowerCase();
-  return SAFE_ACTOR.test(clean) ? clean : null;
+/** Ator só em chamada por chave e só se for um ator conhecido; na sessão o cabeçalho é ignorado. */
+function loggedActor(req) {
+  if (req.praxisAuth?.type !== 'api_key') return null;
+  return resolveActor(req, LOGGED_ACTORS);
 }
 
 function resolveScope(req) {
@@ -100,7 +101,7 @@ export function createRequestLog({ version = 'dev', write = (line) => console.lo
         client: safeHeader(req.headers['x-praxis-client']),
         auth: req.praxisAuth?.type || 'none',
       };
-      const actor = safeActor(req.headers['x-praxis-actor']);
+      const actor = loggedActor(req);
       if (actor) entry.actor = actor;
       const scope = resolveScope(req);
       if (scope) entry.scope = scope;

@@ -147,6 +147,8 @@ export function getSessionFromRequest(db, req) {
     WHERE s.token = ? AND datetime(s.expires_at) > datetime('now')
   `).get(token);
   if (!row) return null;
+  // Conta demo e titular legado ao mesmo tempo abriria o banco e a agenda do titular: recusada.
+  if (row.legacy_owner && row.is_demo) return null;
   return { ...row, legacy_owner: Boolean(row.legacy_owner), is_demo: Boolean(row.is_demo) };
 }
 
@@ -157,8 +159,12 @@ export function getSessionFromRequest(db, req) {
 export function describeSessionFailure(db, req) {
   const token = sessionToken(req);
   if (!token) return 'sem_cookie';
-  const row = db.prepare('SELECT expires_at FROM praxis_sessions WHERE token = ?').get(token);
+  const row = db.prepare(`
+    SELECT s.expires_at, u.legacy_owner, u.is_demo FROM praxis_sessions s
+    LEFT JOIN praxis_users u ON u.id = s.user_id WHERE s.token = ?
+  `).get(token);
   if (!row) return 'sessao_desconhecida';
+  if (row.legacy_owner && row.is_demo) return 'conta_inconsistente';
   return 'sessao_expirada';
 }
 
@@ -368,6 +374,10 @@ export function registerAuthRoutes(app, db, { secureCookie = true } = {}) {
     if (!user || !matches) {
       res.locals.authFailure = 'senha_incorreta';
       return res.status(401).json({ error: 'Invalid password' });
+    }
+    if (user.legacy_owner && user.is_demo) {
+      res.locals.authFailure = 'conta_inconsistente';
+      return res.status(403).json({ error: 'Conta com configuração inválida.', code: 'account_flags_conflict' });
     }
     createSession(db, user.id, res, { secureCookie });
     res.json({

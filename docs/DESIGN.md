@@ -68,7 +68,7 @@ Manter tokens em `index.css` (`--domain-*`). Ideias = ciano suave; metas = prima
 
 ## Visual premium — Fase 3 (2026-10-14)
 
-- **Carteira (Finanças › Agora):** `WalletHero` (caixa livre + caixa, reservado, faturas) e `WalletCards` (leque no desktop, carrossel com snap no celular). Cor do cartão em `src/lib/financeBrand.js`: paleta de 10 com texto sólido AA testado em `api/finance.wallet.test.mjs`; roxo só no Nubank.
+- **Carteira (Finanças › Agora):** `WalletHero` (caixa livre + caixa, reservado, faturas) e `WalletCards` (grade no desktop, com grupos Contas e Cartões de crédito; o leque saiu no Master Polish 2.0; carrossel com snap abaixo de `lg`). Cor do cartão em `src/lib/financeBrand.js`: paleta de 10 com texto sólido AA testado em `api/finance.wallet.test.mjs`; roxo só no Nubank.
 - **Ocultar valores:** `useHideMoney()` + `formatMoney`/`maskMoneyText` (`R$ •••••`), salvo em `finance_settings.hide_values`. Todo valor de Finanças e do card do Hoje passa por aí.
 - **Hábitos:** linha = `praxis-board-card` + `AreaRuler` (tique lateral de 3px na cor da área) + `TaskAreaChip`, horário, sequência em chip de corpo com algarismos tabulares; feito = verde igual à tarefa.
 
@@ -132,4 +132,11 @@ No quadro e na ficha, cada etapa usa uma marca de cor junto ao nome. As abas do 
 - **Botões semânticos:** `variant="ai"` (roxo ametista + obsidian para IA e foco) e `variant="subtle"` (ações secundárias discretas como "Não rolou", sem competir com o CTA principal).
 - **praxIA:** `PraxiaAvatar` com 7 estados (`disponivel`, `pensando`, `consultando`, `executando`, `concluido`, `atencao`, `erro`) e `PraxiaDrawer` contextual acessível no cabeçalho de qualquer aba, respeitando `prefers-reduced-motion`.
 - **Navegação modular:** `src/lib/modules.js` + `src/lib/praxisNav.js`. Frentes sai do menu padrão (`hiddenByDefault: true`), mantendo rota e API para agentes e reativação opcional em Configurações. Barra inferior mobile ganha scrim suave (`.praxis-mobile-scrim`).
-- **Modo Demonstração:** `DemoBanner` deixa explícito quando a conta é sintética e todas as ações externas estão desativadas no servidor.
+- **Modo Demonstração:** `DemoBanner` deixa explícito quando a conta é sintética. O que o servidor bloqueia na conta demo:
+  - envio real de WhatsApp do CRM (`403 demo_blocked`; o canal fica no simulado);
+  - push: inscrição e teste (`403 demo_blocked`), e o relógio de lembretes pula a demo;
+  - Google Agenda (`/api/calendar/today` devolve lista vazia; o resto de `/api/calendar` dá `403 demo_blocked`);
+  - Pierre (`POST /api/finance/sync`) e Pluggy (`POST /api/finance/ingest/pluggy`), ambos `403 demo_blocked`;
+  - áudio: `POST /api/transcribe`, `POST /api/captures` e `POST /api/captures/:id/retry` dão `403 demo_blocked`;
+  - modelo de IA: `POST /api/praxia/ask` e `POST /api/praxia/confront` respondem pela regra local e `POST /api/parse-voice` usa o interpretador local. `PRAXIS_DEMO_AI=live` liga o modelo só nessas rotas de texto, sempre pela cota por conta; áudio continua bloqueado.
+  - A chave de agente opera sempre a conta do titular e nunca alcança a demo.

@@ -357,7 +357,7 @@ app.use('/api/crm', createCrmRouter({...crmRuntime,onQueueChange:dispatchClock.w
 app.use('/api/infra', createInfraRouter({ infra: createInfraService({ storage: storageRuntime.storage }) }));
 app.post('/api/finance/sync', legacyOnly('bank_not_linked', 'Banco não ligado a esta conta'));
 app.use('/api/finance', createFinanceRouter({ db, getLocalDateString, storage: storageRuntime.storage }));
-registerCaptureRoutes(app, { db, apiDir: __dirname });
+registerCaptureRoutes(app, { db, apiDir: __dirname, isDemoScope });
 app.use('/api/tasks', createTasksRouter({ tasks }));
 registerIdeaToTaskRoute(app, { tasks });
 app.use('/api/habits', createHabitsRouter({ habits }));
@@ -372,6 +372,7 @@ registerParseVoiceRoutes(app, {
   addDaysLocal,
   geminiApiKey: GEMINI_API_KEY,
   appTimeZone: APP_TIME_ZONE,
+  isDemoScope,
 });
 // Conta sem agenda ligada: o dia dela simplesmente não tem eventos (a tela não precisa tratar erro).
 app.get('/api/calendar/today', (req, res, next) => (isLegacyScope() ? next() : res.json([])));
@@ -379,7 +380,7 @@ app.use('/api/calendar', legacyOnly('calendar_not_linked', 'Agenda não ligada a
 app.use('/api/rituals', createRitualsRouter({ habits, getLocalDateString }));
 const insightsService = createInsightsService({ storage: storageRuntime.storage });
 app.use('/api/insights', createInsightsRouter({ insights: insightsService, getLocalDateString }));
-registerPraxiaRoutes(app, { insights: insightsService, getLocalDateString, geminiApiKey: GEMINI_API_KEY });
+registerPraxiaRoutes(app, { insights: insightsService, getLocalDateString, geminiApiKey: GEMINI_API_KEY, isDemoScope });
 app.use('/api/gamification', createGamificationRouter({ gamification }));
 app.use('/api/weekly-reviews', createWeeklyReviewsRouter({ weeklyReviews }));
 app.use('/api/review', createReviewSummaryRouter({ storage: storageRuntime.storage }));

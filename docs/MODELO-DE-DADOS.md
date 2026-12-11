@@ -272,7 +272,7 @@ O manifesto contém 83 tabelas e 878 colunas. O registro de storage também ofer
 | Tabela | Para que serve | Quem grava | Campos principais | Acesso no código |
 | --- | --- | --- | --- | --- |
 | `praxis_sessions` | Associação das sessões do navegador a uma conta e a uma validade. | [Autenticação ao abrir ou revogar a sessão.](../api/praxisAuth.js) | `id`, `user_id`, `expires_at`, `created_date` | Controle SQLite |
-| `praxis_users` | Identidade, nome de entrada e vínculo com o titular legado. | [Inicialização do titular e criação administrativa de contas.](../api/praxisAuth.js) | `id`, `username`, `display_name`, `legacy_owner` | Controle SQLite |
+| `praxis_users` | Identidade, nome de entrada, vínculo com o titular legado e marca de conta de demonstração. | [Inicialização do titular, criação administrativa de contas e semente da demo.](../api/praxisAuth.js) | `id`, `username`, `display_name`, `legacy_owner`, `is_demo` | Controle SQLite |
 
 <details>
 <summary>Todas as colunas e tipos SQLite deste grupo</summary>

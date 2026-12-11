@@ -22,7 +22,8 @@ O conector antigo **Pierre** (`api/pierreSync.js` e rota `POST /api/finance/sync
 
 Se você corrigir um saldo, despesa fixa, assinatura ou dívida manualmente (ou confirmar um pagamento):
 
-- **O que está travado permanece travado.** A ingestão automática do Pluggy nunca sobrescreve registros com `locked=1` nem apaga dívidas manuais.
+- **Saldos travados ficam como estão.** O Pluggy grava o saldo em linha própria e não apaga dívidas manuais.
+- **Exceção: dívida de cartão ligada à conta.** A cada pacote com fatura, `updateCardDebt` (`api/services/finance/ingest.js`) reescreve saldo, mínimo, vencimento, status e `source` da primeira dívida `card` com o `account_id` da conta, sem olhar `locked`. Essa dívida segue a fatura do banco, mesmo travada.
 - Pagamentos manuais confirmados que o banco ainda não refletiu são preservados (`bill_paid_manual` em `finance_card_status` e `matched_tx_id` em `finance_transactions`), evitando contagem duplicada.
 
 ---
