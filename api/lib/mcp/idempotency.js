@@ -1,11 +1,15 @@
 /**
- * Janela de repetição (idempotência) de 120 s em memória para as 4 escritas (FROZEN §8):
+ * Janela de repetição (idempotência) de 120 s em memória para as 4 escritas (FROZEN §8 e §11.8):
  * captures.add_text, purchases.add, business.events.create e tasks.create.
  * Chave: (conta, cliente, ferramenta, SHA-256 da entrada normalizada).
+ * Teto por conta (500) além do teto total (5000): uma conta nunca expulsa entrada de outra.
  */
 import { createHash } from 'node:crypto';
 
 export const DEFAULT_IDEMPOTENCY_TTL_MS = 120_000;
+export const DEFAULT_MAX_IDEMPOTENCY_ENTRIES = 5000;
+export const DEFAULT_MAX_IDEMPOTENCY_ENTRIES_PER_ACCOUNT = 500;
+
 export const IDEMPOTENT_TOOL_NAMES = Object.freeze(new Set([
   'praxis.captures.add_text',
   'praxis.purchases.add',
@@ -32,23 +36,71 @@ export function hashNormalizedInput(input) {
 
 export function createMcpIdempotencyStore({
   ttlMs = DEFAULT_IDEMPOTENCY_TTL_MS,
-  maxEntries = 5000,
+  maxEntries = DEFAULT_MAX_IDEMPOTENCY_ENTRIES,
+  maxEntriesPerAccount = DEFAULT_MAX_IDEMPOTENCY_ENTRIES_PER_ACCOUNT,
   now = () => Date.now(),
 } = {}) {
-  const completed = new Map();
+  const accounts = new Map();
   const inFlight = new Map();
+  let totalCompleted = 0;
 
-  function sweep(currentNow) {
-    for (const [key, entry] of completed) {
+  function accountKeyOf(userId) {
+    return String(userId ?? '');
+  }
+
+  function deleteEntry(acctKey, acctMap, key) {
+    if (!acctMap || !acctMap.delete(key)) return false;
+    totalCompleted -= 1;
+    if (acctMap.size === 0) accounts.delete(acctKey);
+    return true;
+  }
+
+  function sweepAccountExpired(acctKey, currentNow) {
+    const acctMap = accounts.get(acctKey);
+    if (!acctMap) return;
+    for (const [key, entry] of acctMap) {
       if (currentNow - entry.createdAt >= ttlMs) {
-        completed.delete(key);
+        acctMap.delete(key);
+        totalCompleted -= 1;
       }
     }
-    while (completed.size >= maxEntries) {
-      const oldestKey = completed.keys().next().value;
-      if (oldestKey === undefined) break;
-      completed.delete(oldestKey);
+    if (acctMap.size === 0) accounts.delete(acctKey);
+  }
+
+  function sweepAllExpired(currentNow) {
+    for (const acctKey of [...accounts.keys()]) {
+      sweepAccountExpired(acctKey, currentNow);
     }
+  }
+
+  function evictOldestFromAccount(acctKey) {
+    const acctMap = accounts.get(acctKey);
+    if (!acctMap || acctMap.size === 0) return false;
+    const oldestKey = acctMap.keys().next().value;
+    if (oldestKey === undefined) return false;
+    return deleteEntry(acctKey, acctMap, oldestKey);
+  }
+
+  function ensureCapacityFor(acctKey, currentNow) {
+    const acctMap = accounts.get(acctKey);
+    if (acctMap && acctMap.size >= maxEntriesPerAccount) {
+      sweepAccountExpired(acctKey, currentNow);
+      while ((accounts.get(acctKey)?.size ?? 0) >= maxEntriesPerAccount) {
+        if (!evictOldestFromAccount(acctKey)) break;
+      }
+    }
+
+    if (totalCompleted >= maxEntries) {
+      sweepAllExpired(currentNow);
+    }
+
+    // Se ainda atingir o teto global, expulsa primeiro da própria conta (nunca da vizinha).
+    while (totalCompleted >= maxEntries && (accounts.get(acctKey)?.size ?? 0) > 0) {
+      if (!evictOldestFromAccount(acctKey)) break;
+    }
+
+    // Se a própria conta está vazia e o teto global está cheio com outras contas, não expulsa outra conta.
+    return totalCompleted < maxEntries;
   }
 
   function makeKey({ userId, clientId, toolName, input }) {
@@ -57,14 +109,16 @@ export function createMcpIdempotencyStore({
 
   async function run({ userId, clientId, toolName, input }, execute) {
     const currentNow = now();
+    const acctKey = accountKeyOf(userId);
     const key = makeKey({ userId, clientId, toolName, input });
 
-    const existing = completed.get(key);
+    const acctMap = accounts.get(acctKey);
+    const existing = acctMap?.get(key);
     if (existing) {
       if (currentNow - existing.createdAt < ttlMs) {
         return { result: existing.result, replayed: true };
       }
-      completed.delete(key);
+      deleteEntry(acctKey, acctMap, key);
     }
 
     const pending = inFlight.get(key);
@@ -79,8 +133,18 @@ export function createMcpIdempotencyStore({
       const result = await promise;
       if (result && !result.isError) {
         const storedAt = now();
-        if (completed.size >= maxEntries) sweep(storedAt);
-        completed.set(key, { createdAt: storedAt, result });
+        const existingBeforeStore = accounts.get(acctKey)?.get(key);
+        if (existingBeforeStore) {
+          accounts.get(acctKey).set(key, { createdAt: storedAt, result });
+        } else if (ensureCapacityFor(acctKey, storedAt)) {
+          let targetMap = accounts.get(acctKey);
+          if (!targetMap) {
+            targetMap = new Map();
+            accounts.set(acctKey, targetMap);
+          }
+          targetMap.set(key, { createdAt: storedAt, result });
+          totalCompleted += 1;
+        }
       }
       return { result, replayed: false };
     } finally {
@@ -88,10 +152,19 @@ export function createMcpIdempotencyStore({
     }
   }
 
-  function clear() {
-    completed.clear();
-    inFlight.clear();
+  function sizeForAccount(userId) {
+    return accounts.get(accountKeyOf(userId))?.size ?? 0;
   }
 
-  return { run, clear, makeKey };
+  function size() {
+    return totalCompleted;
+  }
+
+  function clear() {
+    accounts.clear();
+    inFlight.clear();
+    totalCompleted = 0;
+  }
+
+  return { run, clear, makeKey, sizeForAccount, size };
 }

@@ -26,6 +26,7 @@ import {
   openAuthorizationRequest,
   registerDcrClient,
   resolveClient,
+  resolveClientWithMeta,
   revokeTokenByValue,
 } from '../lib/oauth/store.js';
 import { constantTimeEqual, hashToken } from '../lib/oauth/tokens.js';
@@ -314,9 +315,9 @@ export function createOAuthRouter({
         return sendAuthorizeErrorPage(res, 400, 'invalid_redirect_uri', 'Endereço de retorno não permitido.');
       }
 
-      let client;
+      let resolved;
       try {
-        client = await resolveClient(controlDb, clientId, {
+        resolved = await resolveClientWithMeta(controlDb, clientId, {
           now,
           fetchCimd,
           consumeCimdFetch: () => activeLimiters.consumeCimdFetch(),
@@ -339,11 +340,36 @@ export function createOAuthRouter({
         return sendAuthorizeErrorPage(res, 400, 'invalid_client', 'Não foi possível validar o cliente.');
       }
 
+      let client = resolved?.client ?? null;
       if (!client) {
         return sendAuthorizeErrorPage(res, 400, 'invalid_client', 'Cliente OAuth não encontrado.');
       }
 
-      const matchedRedirect = findMatchingRedirectUri(client.redirect_uris, redirectUri);
+      let matchedRedirect = findMatchingRedirectUri(client.redirect_uris, redirectUri);
+      // FROZEN 11.7 (I1): se redirect_uri não está no documento CIMD em cache, rebusca uma vez
+      // (máx. 1x a cada 5 min por client_id e respeitando o teto global 60/10 min da 11.3).
+      if (!matchedRedirect && client.kind === 'cimd' && resolved.fromCache) {
+        const missCheck = activeLimiters.checkCimdMissRefresh(client.client_id);
+        if (missCheck.allowed) {
+          const fetchLimit = activeLimiters.consumeCimdFetch();
+          if (fetchLimit.allowed) {
+            activeLimiters.recordCimdMissRefresh(client.client_id);
+            try {
+              const refreshed = await resolveClient(controlDb, client.client_id, {
+                now,
+                fetchCimd,
+                forceRefresh: true,
+              });
+              if (refreshed) {
+                client = refreshed;
+                matchedRedirect = findMatchingRedirectUri(client.redirect_uris, redirectUri);
+              }
+            } catch {
+              matchedRedirect = null;
+            }
+          }
+        }
+      }
       if (!matchedRedirect) {
         return sendAuthorizeErrorPage(res, 400, 'invalid_redirect_uri', 'Endereço de retorno não registrado para este cliente.');
       }

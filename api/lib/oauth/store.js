@@ -11,7 +11,7 @@ import {
   parseCimdUrl,
   validateCimdDocument,
 } from './cimd.js';
-import { isAccountAllowed, mcpResource, SCOPES_SUPPORTED } from './config.js';
+import { isAccountAllowed, mcpResource, publicOrigin, SCOPES_SUPPORTED } from './config.js';
 import { verifyPkceS256 } from './pkce.js';
 import { classifyRedirectUri, formatRedirectDisplay } from './redirects.js';
 import { constantTimeEqual, hashToken, issueTokenPair, revokeFamily, revokeUserClient } from './tokens.js';
@@ -231,13 +231,13 @@ export function upsertCimdClient(db, validatedDoc, { now } = {}) {
   return getClientById(db, validatedDoc.client_id);
 }
 
-export async function resolveClient(
+export async function resolveClientWithMeta(
   db,
   clientId,
   { now, fetchCimd = fetchCimdDocument, consumeCimdFetch, forceRefresh = false } = {},
 ) {
   if (typeof clientId !== 'string' || !clientId.trim()) {
-    return null;
+    return { client: null, fromCache: false };
   }
 
   if (isCimdClientId(clientId)) {
@@ -247,7 +247,7 @@ export async function resolveClient(
     if (!forceRefresh && cached && cached.kind === 'cimd' && cached.fetched_at) {
       const fetchedMs = Date.parse(cached.fetched_at);
       if (Number.isFinite(fetchedMs) && nowMs - fetchedMs < CIMD_CACHE_TTL_MS) {
-        return cached;
+        return { client: cached, fromCache: true };
       }
     }
 
@@ -255,7 +255,7 @@ export async function resolveClient(
       const fetchLimit = consumeCimdFetch();
       if (!fetchLimit.allowed) {
         if (cached && cached.kind === 'cimd') {
-          return cached;
+          return { client: cached, fromCache: true };
         }
         throw new OAuthStoreError(
           429,
@@ -268,11 +268,16 @@ export async function resolveClient(
 
     const rawDoc = await fetchCimd(clientId);
     const validated = validateCimdDocument(clientId, rawDoc);
-    return upsertCimdClient(db, validated, { now: nowMs });
+    return { client: upsertCimdClient(db, validated, { now: nowMs }), fromCache: false };
   }
 
   const client = getClientById(db, clientId);
-  if (!client || client.kind !== 'dcr') return null;
+  if (!client || client.kind !== 'dcr') return { client: null, fromCache: false };
+  return { client, fromCache: false };
+}
+
+export async function resolveClient(db, clientId, options = {}) {
+  const { client } = await resolveClientWithMeta(db, clientId, options);
   return client;
 }
 
@@ -802,6 +807,7 @@ export function decideAuthorizationRequest(
         redirect: buildRedirectUrl(row.redirect_uri, {
           error: 'access_denied',
           ...(row.state ? { state: row.state } : {}),
+          iss: publicOrigin(),
         }),
       };
     }
@@ -871,6 +877,7 @@ export function decideAuthorizationRequest(
       redirect: buildRedirectUrl(row.redirect_uri, {
         code,
         ...(row.state ? { state: row.state } : {}),
+        iss: publicOrigin(),
       }),
     };
   })();

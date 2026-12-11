@@ -6,6 +6,7 @@
  * - revoke: 60/min por visitante
  */
 import { clientKeyFromRequest } from '../portaLimits.js';
+import { CIMD_REDIRECT_MISS_COOLDOWN_MS } from './cimd.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 const TEN_MINUTES_MS = 10 * 60 * 1000;
@@ -18,6 +19,7 @@ export const OAUTH_LIMIT_DEFAULTS = Object.freeze({
   authorizePerVisitorWindowMs: TEN_MINUTES_MS,
   cimdFetchGlobalMax: 60,
   cimdFetchGlobalWindowMs: TEN_MINUTES_MS,
+  cimdMissCooldownMs: CIMD_REDIRECT_MISS_COOLDOWN_MS,
   tokenFailurePerVisitorMax: 60,
   tokenFailurePerVisitorWindowMs: MINUTE_MS,
   tokenSuccessPerAccountClientMax: 30,
@@ -119,6 +121,7 @@ export function createOAuthLimiters({
   authorizePerVisitorWindowMs = OAUTH_LIMIT_DEFAULTS.authorizePerVisitorWindowMs,
   cimdFetchGlobalMax = OAUTH_LIMIT_DEFAULTS.cimdFetchGlobalMax,
   cimdFetchGlobalWindowMs = OAUTH_LIMIT_DEFAULTS.cimdFetchGlobalWindowMs,
+  cimdMissCooldownMs = OAUTH_LIMIT_DEFAULTS.cimdMissCooldownMs,
   tokenFailurePerVisitorMax = OAUTH_LIMIT_DEFAULTS.tokenFailurePerVisitorMax,
   tokenFailurePerVisitorWindowMs = OAUTH_LIMIT_DEFAULTS.tokenFailurePerVisitorWindowMs,
   tokenSuccessPerAccountClientMax = OAUTH_LIMIT_DEFAULTS.tokenSuccessPerAccountClientMax,
@@ -140,6 +143,11 @@ export function createOAuthLimiters({
     windowMs: cimdFetchGlobalWindowMs,
     max: cimdFetchGlobalMax,
     maxTrackedKeys: 1,
+    now,
+  });
+  const cimdMissPerClient = createKeyedLimiter({
+    windowMs: cimdMissCooldownMs,
+    max: 1,
     now,
   });
   const tokenFailuresPerVisitor = createKeyedLimiter({
@@ -193,6 +201,17 @@ export function createOAuthLimiters({
     return res.allowed ? { allowed: true } : { allowed: false, scope: 'global', retryAfterSeconds: res.retryAfterSeconds };
   }
 
+  function checkCimdMissRefresh(clientId) {
+    const state = cimdMissPerClient.check(String(clientId || ''));
+    return state.allowed
+      ? { allowed: true }
+      : { allowed: false, scope: 'client', retryAfterSeconds: state.retryAfterSeconds };
+  }
+
+  function recordCimdMissRefresh(clientId) {
+    cimdMissPerClient.recordKey(String(clientId || ''));
+  }
+
   function checkTokenFailure(req) {
     const visitorKey = clientKeyFromRequest(req || {});
     const state = tokenFailuresPerVisitor.check(visitorKey);
@@ -226,6 +245,7 @@ export function createOAuthLimiters({
     registerPerVisitor.reset();
     authorizePerVisitor.reset();
     cimdFetchGlobal.reset();
+    cimdMissPerClient.reset();
     tokenFailuresPerVisitor.reset();
     tokenSuccessPerAccountClient.reset();
     revokePerVisitor.reset();
@@ -237,6 +257,8 @@ export function createOAuthLimiters({
     consumeRegister,
     consumeAuthorize,
     consumeCimdFetch,
+    checkCimdMissRefresh,
+    recordCimdMissRefresh,
     checkTokenFailure,
     recordTokenFailure,
     consumeTokenSuccess,

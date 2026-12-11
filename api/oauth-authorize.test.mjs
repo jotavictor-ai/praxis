@@ -347,6 +347,7 @@ test('A4 requests/:id e decision: só sessão, demo/não liberada, vínculo ao 1
   const code = redirectUrl.searchParams.get('code');
   assert.ok(code && code.length >= 32);
   assert.equal(redirectUrl.searchParams.get('state'), 'st_dec');
+  assert.equal(redirectUrl.searchParams.get('iss'), ORIGIN);
 
   // Código guardado só como hash (5 min) e concessão salva em praxis_oauth_grants
   const codeRow = db.prepare('SELECT * FROM praxis_oauth_codes WHERE code_hash = ?').get(hashToken(code));
@@ -414,6 +415,7 @@ test('A4 requests/:id e decision: só sessão, demo/não liberada, vínculo ao 1
   const denyUrl = new URL((await denied.json()).redirect);
   assert.equal(denyUrl.searchParams.get('error'), 'access_denied');
   assert.equal(denyUrl.searchParams.get('state'), 'st_dec');
+  assert.equal(denyUrl.searchParams.get('iss'), ORIGIN);
 
   // Pedido vencido (10 min + 1 s) -> 410 request_expired no GET e no POST
   const req3 = await createRequest('routine:read');
@@ -716,4 +718,93 @@ test('D4 authorize sem redirecionamento (FROZEN 11.5, achado B3): ataque de phis
     assert.match(res.headers.get('content-type') || '', /text\/html/);
     assert.equal(res.headers.get('cache-control'), 'no-store');
   }
+});
+
+test('D5 cache CIMD (FROZEN 11.7, I1): 61 min busca de novo; redirect_uri fora do cache provoca 1 rebusca e segura 5 min por client_id', async (t) => {
+  withEnv(t, { PRAXIS_MCP: '1', PRAXIS_PUBLIC_ORIGIN: ORIGIN, PRAXIS_MCP_ACCOUNTS: 'all' });
+  const db = setupDb(t);
+  let nowMs = Date.parse('2026-12-11T18:00:00.000Z');
+  const cimdId = 'https://ia-dinamica.example/client.json';
+  let remoteRedirects = ['https://ia-dinamica.example/cb1'];
+  let fetchCount = 0;
+
+  const fetchCimd = async (url) => {
+    fetchCount += 1;
+    return {
+      client_id: url,
+      client_name: `IA v${fetchCount}`,
+      redirect_uris: [...remoteRedirects],
+    };
+  };
+
+  const base = await startAuthApp(t, {
+    controlDb: db,
+    now: () => nowMs,
+    fetchCimd,
+  });
+
+  const callAuthorize = (redirectUri, ip = '203.0.116.1') => fetch(
+    `${base}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent(cimdId)}&redirect_uri=${encodeURIComponent(redirectUri)}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=st_cimd`,
+    { redirect: 'manual', headers: { 'x-vercel-forwarded-for': ip } },
+  );
+
+  // 1. Primeira busca popula cache com [cb1]
+  assert.equal((await callAuthorize('https://ia-dinamica.example/cb1')).status, 302);
+  assert.equal(fetchCount, 1);
+
+  // 2. 10 min depois: redirect_uri cb2 fora do cache provoca 1 rebusca; como o remoto ainda só tem cb1, recusa com 400
+  nowMs += 10 * 60 * 1000;
+  const miss1 = await callAuthorize('https://ia-dinamica.example/cb2', '203.0.116.2');
+  assert.equal(miss1.status, 400);
+  assert.equal(fetchCount, 2, 'redirect_uri fora do cache deve provocar 1 busca nova');
+
+  // 3. Segunda tentativa nos 5 min seguintes (2 min depois) NÃO busca outra vez (mesmo se o remoto já mudou)
+  remoteRedirects = ['https://ia-dinamica.example/cb1', 'https://ia-dinamica.example/cb2'];
+  nowMs += 2 * 60 * 1000;
+  const missDuringCooldown = await callAuthorize('https://ia-dinamica.example/cb2', '203.0.116.3');
+  assert.equal(missDuringCooldown.status, 400);
+  assert.equal(fetchCount, 2, 'nos 5 minutos seguintes não pode buscar de novo');
+
+  // 4. Passados 5 min + 1 s desde a última rebusca: nova tentativa com cb2 busca de novo e agora passa (302)
+  nowMs += 3 * 60 * 1000 + 1000;
+  const missAfterCooldown = await callAuthorize('https://ia-dinamica.example/cb2', '203.0.116.4');
+  assert.equal(missAfterCooldown.status, 302);
+  assert.equal(fetchCount, 3, 'após 5 minutos pode rebuscar e aceitar o redirect_uri atualizado');
+
+  // 5. 61 minutos depois: cache vence e busca de novo automaticamente mesmo para redirect_uri já conhecido
+  nowMs += 61 * 60 * 1000;
+  const afterTtl = await callAuthorize('https://ia-dinamica.example/cb2', '203.0.116.5');
+  assert.equal(afterTtl.status, 302);
+  assert.equal(fetchCount, 4, 'documento em cache há 61 minutos deve ser buscado de novo');
+
+  // 6. Rebusca por miss de redirect_uri também respeita o teto global da 11.3
+  const cappedDb = setupDb(t);
+  let cappedFetches = 0;
+  const cappedBase = await startAuthApp(t, {
+    controlDb: cappedDb,
+    now: () => nowMs,
+    limits: { cimdFetchGlobalMax: 1 },
+    fetchCimd: async (url) => {
+      cappedFetches += 1;
+      return {
+        client_id: url,
+        client_name: 'IA Limitada',
+        redirect_uris: ['https://ia-cap.example/cb1'],
+      };
+    },
+  });
+  const capId = 'https://ia-cap.example/client.json';
+  const rCap1 = await fetch(
+    `${cappedBase}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent(capId)}&redirect_uri=${encodeURIComponent('https://ia-cap.example/cb1')}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=s1`,
+    { redirect: 'manual' },
+  );
+  assert.equal(rCap1.status, 302);
+  assert.equal(cappedFetches, 1);
+
+  const rCapMiss = await fetch(
+    `${cappedBase}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent(capId)}&redirect_uri=${encodeURIComponent('https://ia-cap.example/cb2')}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=s2`,
+    { redirect: 'manual' },
+  );
+  assert.equal(rCapMiss.status, 400);
+  assert.equal(cappedFetches, 1, 'com o teto global da 11.3 cheio, rebusca de redirect_uri não pode chamar a rede');
 });

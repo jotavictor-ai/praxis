@@ -163,6 +163,7 @@ test('A7 fluxo completo pelo DCR no servidor real (PRAXIS_MCP=1), duas contas is
   assert.equal(asRes.status, 200);
   const asDoc = await asRes.json();
   assert.equal(asDoc.issuer, srv.base);
+  assert.equal(asDoc.authorization_response_iss_parameter_supported, true);
   assert.equal(asDoc.registration_endpoint, `${srv.base}/api/oauth/register`);
 
   // 2. DCR (com client_secret_post para provar que o segredo também não fica cru no banco)
@@ -241,6 +242,7 @@ test('A7 fluxo completo pelo DCR no servidor real (PRAXIS_MCP=1), duas contas is
   const code = redirectUrl.searchParams.get('code');
   assert.ok(code);
   assert.equal(redirectUrl.searchParams.get('state'), 'state_dcr_1');
+  assert.equal(redirectUrl.searchParams.get('iss'), asDoc.issuer);
   rawSecrets.push(code);
 
   // 6. POST /api/oauth/token (authorization_code)

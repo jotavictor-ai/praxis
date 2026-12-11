@@ -238,7 +238,7 @@ test('A3 CIMD: exige https na porta 443, não segue redirecionamento, limita 64 
   assert.equal(doc.client_name, 'IA Exemplo');
 });
 
-test('A3 CIMD: valida client_id igual à URL, redirect_uris obrigatório e cacheia por 24 h em praxis_oauth_clients', async (t) => {
+test('A3/D5 CIMD: valida client_id igual à URL, redirect_uris obrigatório e cacheia por 1 h em praxis_oauth_clients (FROZEN 11.7)', async (t) => {
   const db = setupDb(t);
   let nowMs = Date.parse('2026-12-11T18:00:00.000Z');
   const clientId = 'https://chatgpt.com/.well-known/oauth-client.json';
@@ -307,14 +307,14 @@ test('A3 CIMD: valida client_id igual à URL, redirect_uris obrigatório e cache
     client_id_host: 'chatgpt.com',
   });
 
-  // 23h59 depois: usa cache sem buscar de novo
-  nowMs += (24 * 60 * 60 - 60) * 1000;
+  // FROZEN 11.7: validade do cache CIMD caiu de 24 h para 1 h (59 min usa cache; 61 min busca de novo).
+  nowMs += 59 * 60 * 1000;
   const c2 = await resolveClient(db, clientId, { now: () => nowMs, fetchCimd });
   assert.equal(fetchCalls, 1);
   assert.equal(c2.name, c1.name);
 
-  // 24h01 depois: refaz a busca e atualiza fetched_at
-  nowMs += 120 * 1000;
+  // 61 min depois: refaz a busca e atualiza fetched_at
+  nowMs += 2 * 60 * 1000;
   const c3 = await resolveClient(db, clientId, { now: () => nowMs, fetchCimd });
   assert.equal(fetchCalls, 2);
   assert.match(c3.name, /^ChatGPT v2/);
