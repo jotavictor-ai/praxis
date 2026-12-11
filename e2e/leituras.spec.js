@@ -131,7 +131,8 @@ test('a troca de foto de perfil aceita Tab e Enter', async ({ page }) => {
   await expect(page.getByText('Perfil', { exact: true })).toBeVisible();
   // O Chromium precisa armar a captura do seletor antes da ativação nativa por Enter.
   const seletorAberto = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Últimas atualizações' }).focus();
+  // A navegação por seções foi acrescentada no Master Polish 2.0 (81b864e): o Tab passa pelos links dela antes da foto.
+  await page.getByRole('navigation', { name: 'Seções de Configurações' }).getByRole('link').last().focus();
   await page.keyboard.press('Tab');
   const arquivo = page.locator('input[type="file"]');
   await expect(arquivo).toBeFocused({ timeout: 2500 });

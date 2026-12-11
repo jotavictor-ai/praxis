@@ -159,7 +159,8 @@ export function ContentStats({ overview, stage, onFilterApproval }) {
           value={overview.approval}
           period={hasPendingApproval ? 'Aguardando sua revisão' : 'Tudo revisado'}
           className={cn(
-            'min-w-0',
+            // Os três números dividem a mesma linha: o destaque não ocupa duas colunas aqui.
+            'col-span-1 min-w-0',
             hasPendingApproval
               ? 'border-warning/35 bg-warning/[0.08]'
               : 'border-success/25 bg-success/[0.05]',

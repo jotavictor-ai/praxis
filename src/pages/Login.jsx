@@ -56,7 +56,7 @@ export default function Login({ onSuccess, sessionLost = false }) {
   return (
     <PraxisCenteredShell>
       <div className="relative">
-        <div className="pointer-events-none absolute -inset-6 -z-10 rounded-3xl bg-[radial-gradient(circle_at_30%_15%,hsl(var(--primary)/0.14),transparent_55%),radial-gradient(circle_at_80%_90%,hsl(var(--ai)/0.14),transparent_55%)] blur-2xl" aria-hidden />
+        <div className="pointer-events-none absolute -inset-x-3 -inset-y-6 -z-10 rounded-3xl sm:-inset-6 bg-[radial-gradient(circle_at_30%_15%,hsl(var(--primary)/0.14),transparent_55%),radial-gradient(circle_at_80%_90%,hsl(var(--ai)/0.14),transparent_55%)] blur-2xl" aria-hidden />
         <Card className="praxis-surface-elevated border-white/10 shadow-elev-3">
           <CardContent className="space-y-6 p-6 sm:p-8">
             <div className="space-y-3 text-center">
