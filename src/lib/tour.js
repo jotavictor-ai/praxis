@@ -4,6 +4,9 @@
 export const TOUR_STORAGE_PREFIX = 'praxis:tour:';
 export const TOUR_OPEN_EVENT = 'praxis:tour-open';
 export const TOUR_TARGET_TIMEOUT_MS = 3000;
+export const TOUR_MOBILE_HEADER_MARGIN = 8;
+export const TOUR_MOBILE_CARD_MARGIN = 8;
+export const TOUR_MOBILE_CARD_FALLBACK_OFFSET = 320;
 
 export const TOUR_STEPS = Object.freeze([
   Object.freeze({
@@ -196,6 +199,52 @@ export function isRectOutsideViewport(rect, viewportHeight, { topOffset = 12, bo
   if (rect.top < usableTop) return true;
   if (rect.height <= usableBottom - usableTop && rect.bottom > usableBottom) return true;
   return false;
+}
+
+/**
+ * Calcula a rolagem vertical (scrollY) para manter o alvo visível na área livre entre o
+ * cabeçalho fixo e o cartão do tour (celular/tablet). Devolve null quando não precisa rolar.
+ */
+export function computeTourScrollTarget(rect, currentScrollY, freeArea) {
+  if (!rect || !freeArea) return null;
+  const top = Number(rect.top);
+  const scrollY = Number(currentScrollY);
+  const rawFreeTop = Number(freeArea.top);
+  const rawFreeBottom = Number(freeArea.bottom);
+  if (
+    !Number.isFinite(top)
+    || !Number.isFinite(scrollY)
+    || !Number.isFinite(rawFreeTop)
+    || !Number.isFinite(rawFreeBottom)
+  ) {
+    return null;
+  }
+
+  const hasHeight = rect.height != null && Number.isFinite(Number(rect.height));
+  const hasBottom = rect.bottom != null && Number.isFinite(Number(rect.bottom));
+  const height = hasHeight ? Number(rect.height) : hasBottom ? Number(rect.bottom) - top : NaN;
+  if (!Number.isFinite(height) || height <= 0) return null;
+
+  const bottom = hasBottom ? Number(rect.bottom) : top + height;
+  const freeTop = Math.max(0, rawFreeTop);
+  const freeBottom = rawFreeBottom;
+  const freeHeight = freeBottom - freeTop;
+
+  // Área livre mínima/negativa ou alvo maior que a área: alinha o topo ao topo da área livre.
+  if (freeHeight <= 0 || height > freeHeight) {
+    const desiredScrollY = Math.max(0, Math.round(scrollY + (top - freeTop)));
+    return Math.abs(desiredScrollY - scrollY) < 1 ? null : desiredScrollY;
+  }
+
+  // Alvo já inteiro dentro da área livre: não precisa rolar.
+  if (top >= freeTop && bottom <= freeBottom) {
+    return null;
+  }
+
+  // Alvo cabe na área livre, mas está fora (acima ou abaixo): centraliza na área livre.
+  const desiredTop = freeTop + (freeHeight - height) / 2;
+  const desiredScrollY = Math.max(0, Math.round(scrollY + (top - desiredTop)));
+  return Math.abs(desiredScrollY - scrollY) < 1 ? null : desiredScrollY;
 }
 
 /** Caixa do realce presa dentro da largura da janela para nunca criar rolagem lateral. */

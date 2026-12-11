@@ -11,6 +11,7 @@ import {
   TOUR_TARGET_TIMEOUT_MS,
   completeTour,
   computeSpotlightBox,
+  computeTourScrollTarget,
   getTourStep,
   initialTourState,
   isLastTourStep,
@@ -154,6 +155,91 @@ test('spotlight detecta quando o alvo está fora da tela e trava a largura dentr
   assert.ok(box.x + box.width <= 386);
   assert.equal(box.y, 74);
   assert.equal(box.height, 172);
+});
+
+test('computeTourScrollTarget calcula rolagem na área livre do celular/tablet', () => {
+  const free390x844 = { top: 64, bottom: 537 }; // cabeçalho 56 + 8 até cartão 545 - 8 (473 px livres)
+  const free390x740 = { top: 64, bottom: 433 }; // cabeçalho 56 + 8 até cartão 441 - 8 (369 px livres)
+
+  // 1. Alvo já inteiro na área livre: não rola
+  assert.equal(
+    computeTourScrollTarget({ top: 120, bottom: 320, height: 200 }, 80, free390x844),
+    null,
+  );
+  assert.equal(
+    computeTourScrollTarget({ top: 64, bottom: 537, height: 473 }, 0, free390x844),
+    null,
+  );
+
+  // 2. Alvo abaixo da área: rola e centraliza na área livre (medição real do passo 1 em 390x844 e 390x740)
+  const scroll844 = computeTourScrollTarget({ top: 273, bottom: 575, height: 302 }, 0, free390x844);
+  assert.equal(typeof scroll844, 'number');
+  assert.ok(scroll844 > 0);
+  const top844 = 273 - scroll844;
+  const bottom844 = 575 - scroll844;
+  assert.ok(top844 >= free390x844.top);
+  assert.ok(bottom844 <= free390x844.bottom);
+  assert.ok(Math.abs((top844 + bottom844) / 2 - (free390x844.top + free390x844.bottom) / 2) <= 1);
+
+  const scroll740 = computeTourScrollTarget({ top: 221, bottom: 523, height: 302 }, 0, free390x740);
+  assert.equal(typeof scroll740, 'number');
+  assert.ok(scroll740 > 0);
+  const top740 = 221 - scroll740;
+  const bottom740 = 523 - scroll740;
+  assert.ok(top740 >= free390x740.top);
+  assert.ok(bottom740 <= free390x740.bottom);
+  assert.ok(Math.abs((top740 + bottom740) / 2 - (free390x740.top + free390x740.bottom) / 2) <= 1);
+
+  // 3. Alvo acima da área (parcial atrás do cabeçalho ou completamente acima): rola para cima e centraliza
+  const scrollUpPartial = computeTourScrollTarget({ top: 20, bottom: 220, height: 200 }, 400, { top: 68, bottom: 532 });
+  assert.equal(scrollUpPartial, 220);
+  assert.ok(scrollUpPartial < 400);
+
+  const scrollUpFull = computeTourScrollTarget({ top: -240, bottom: -40, height: 200 }, 600, { top: 68, bottom: 532 });
+  assert.equal(scrollUpFull, 160);
+  assert.ok(scrollUpFull < 600);
+
+  // Perto do topo do documento não passa de 0
+  const scrollClampZero = computeTourScrollTarget({ top: 30, bottom: 130, height: 100 }, 40, { top: 68, bottom: 532 });
+  assert.equal(scrollClampZero, 0);
+
+  // 4. Alvo maior que a área (listas longas): alinha o topo ao topo da área livre
+  const scrollTallDown = computeTourScrollTarget({ top: 220, bottom: 920, height: 700 }, 0, { top: 68, bottom: 428 });
+  assert.equal(scrollTallDown, 152);
+  assert.equal(220 - scrollTallDown, 68);
+
+  const scrollTallUp = computeTourScrollTarget({ top: -30, bottom: 670, height: 700 }, 300, { top: 68, bottom: 428 });
+  assert.equal(scrollTallUp, 202);
+  assert.equal(-30 + (300 - scrollTallUp), 68);
+
+  // Já alinhado no topo da área livre: não precisa rolar
+  assert.equal(
+    computeTourScrollTarget({ top: 68, bottom: 768, height: 700 }, 152, { top: 68, bottom: 428 }),
+    null,
+  );
+
+  // 5. Área livre mínima, zero ou negativa: não quebra e alinha o topo ao topo da área
+  assert.equal(
+    computeTourScrollTarget({ top: 240, bottom: 420, height: 180 }, 0, { top: 68, bottom: 84 }),
+    172,
+  );
+  assert.equal(
+    computeTourScrollTarget({ top: 240, bottom: 420, height: 180 }, 0, { top: 68, bottom: 68 }),
+    172,
+  );
+  assert.equal(
+    computeTourScrollTarget({ top: 240, bottom: 420, height: 180 }, 20, { top: 120, bottom: 40 }),
+    140,
+  );
+  assert.equal(
+    computeTourScrollTarget({ top: 100, bottom: 300, height: 200 }, 0, { top: -20, bottom: -50 }),
+    100,
+  );
+
+  // Entradas inválidas não quebram
+  assert.equal(computeTourScrollTarget(null, 0, free390x844), null);
+  assert.equal(computeTourScrollTarget({ top: 100, bottom: 100, height: 0 }, 0, free390x844), null);
+  assert.equal(computeTourScrollTarget({ top: 100, bottom: 200, height: 100 }, 0, null), null);
 });
 
 test('cada alvo data-tour dos 6 passos existe na página ou componente correspondente', () => {

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight, X } from 'lucide-react';
@@ -8,11 +8,15 @@ import { Button } from '@/components/ui/button';
 import { tweenFast } from '@/lib/motion';
 import {
   TOUR_END,
+  TOUR_MOBILE_CARD_FALLBACK_OFFSET,
+  TOUR_MOBILE_CARD_MARGIN,
+  TOUR_MOBILE_HEADER_MARGIN,
   TOUR_OPEN_EVENT,
   TOUR_STEPS,
   TOUR_TARGET_TIMEOUT_MS,
   completeTour,
   computeSpotlightBox,
+  computeTourScrollTarget,
   getTourStep,
   isLastTourStep,
   isRectOutsideViewport,
@@ -24,6 +28,39 @@ import {
   shouldAutoOpenTour,
   tourAccountId,
 } from '@/lib/tour';
+
+const MANUAL_SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
+
+function measureFixedHeaderBottom() {
+  let maxBottom = 0;
+  for (const el of document.querySelectorAll('header')) {
+    if (el.closest('main')) continue;
+    const style = window.getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') continue;
+    if (style.position !== 'sticky' && style.position !== 'fixed') continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.height > 0 && rect.top <= 8 && rect.bottom > maxBottom) {
+      maxBottom = rect.bottom;
+    }
+  }
+  return maxBottom;
+}
+
+function measureMobileFreeArea(cardRootEl, viewportHeight) {
+  const headerBottom = measureFixedHeaderBottom();
+  const cardRect = cardRootEl?.getBoundingClientRect() || null;
+  const hasRealCard = Boolean(cardRect && cardRect.height > 0);
+  const cardTop = hasRealCard
+    ? cardRect.top
+    : Math.max(headerBottom, viewportHeight - TOUR_MOBILE_CARD_FALLBACK_OFFSET);
+  return {
+    freeArea: {
+      top: headerBottom + TOUR_MOBILE_HEADER_MARGIN,
+      bottom: cardTop - TOUR_MOBILE_CARD_MARGIN,
+    },
+    hasRealCard,
+  };
+}
 
 /**
  * Tour de 1 minuto para contas de demonstração.
@@ -38,6 +75,7 @@ export default function DemoTour() {
   const titleId = useId();
   const rawMaskId = useId();
   const maskId = `tour-mask-${rawMaskId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const cardRootRef = useRef(null);
 
   const [tourState, setTourState] = useState(() => loadTourState(accountId));
   const [open, setOpen] = useState(() => isDemo && shouldAutoOpenTour(loadTourState(accountId)));
@@ -139,8 +177,12 @@ export default function DemoTour() {
     const selector = `[data-tour="${currentStep.target}"]`;
     let cancelled = false;
     let timedOut = false;
-    let scrolledOnce = false;
+    let desktopScrolledOnce = false;
+    let userInteracted = false;
+    let lastMobileLayout = null;
+    let fallbackRetries = 0;
     let currentEl = null;
+    let observedCard = null;
     let rafId = null;
     let timeoutId = null;
     let resizeObserver = null;
@@ -148,17 +190,48 @@ export default function DemoTour() {
 
     setSpotlight(null);
 
-    const measure = () => {
+    const scheduleMeasure = () => {
+      if (cancelled || rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        measure();
+      });
+    };
+
+    const detachTarget = () => {
+      if (!currentEl) return;
+      resizeObserver?.unobserve(currentEl);
+      currentEl.removeEventListener('animationend', scheduleMeasure);
+      currentEl = null;
+    };
+
+    const attachTarget = (el) => {
+      if (el === currentEl) return;
+      detachTarget();
+      currentEl = el;
+      resizeObserver?.observe(currentEl);
+      currentEl.addEventListener('animationend', scheduleMeasure);
+    };
+
+    const syncObservedCard = () => {
+      const nextCard = cardRootRef.current;
+      if (nextCard === observedCard) return;
+      if (observedCard) resizeObserver?.unobserve(observedCard);
+      observedCard = nextCard;
+      if (observedCard) resizeObserver?.observe(observedCard);
+    };
+
+    function measure() {
       if (cancelled) return;
+      syncObservedCard();
       if (!currentEl || !currentEl.isConnected) {
         const refound = document.querySelector(selector);
         if (!refound) {
-          currentEl = null;
+          detachTarget();
           setSpotlight(null);
           return;
         }
-        currentEl = refound;
-        resizeObserver?.observe(currentEl);
+        attachTarget(refound);
       }
 
       const rect = currentEl.getBoundingClientRect();
@@ -169,21 +242,51 @@ export default function DemoTour() {
         timeoutId = null;
       }
 
-      if (!scrolledOnce) {
-        scrolledOnce = true;
-        const isDesktop = window.innerWidth >= 1024;
-        const outside = isRectOutsideViewport(rect, window.innerHeight, {
-          topOffset: isDesktop ? 76 : 16,
-          bottomOffset: isDesktop ? 24 : 260,
-        });
-        if (outside) {
-          const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-          const block = rect.height > window.innerHeight * 0.55 ? 'start' : 'center';
-          currentEl.scrollIntoView({
-            behavior: reduceMotion ? 'auto' : 'smooth',
-            block,
-            inline: 'nearest',
+      const isDesktop = window.innerWidth >= 1024;
+      if (isDesktop) {
+        if (!desktopScrolledOnce) {
+          desktopScrolledOnce = true;
+          const outside = isRectOutsideViewport(rect, window.innerHeight, {
+            topOffset: 76,
+            bottomOffset: 24,
           });
+          if (outside) {
+            const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+            const block = rect.height > window.innerHeight * 0.55 ? 'start' : 'center';
+            currentEl.scrollIntoView({
+              behavior: reduceMotion ? 'auto' : 'smooth',
+              block,
+              inline: 'nearest',
+            });
+          }
+        }
+      } else if (!userInteracted) {
+        const { freeArea, hasRealCard } = measureMobileFreeArea(cardRootRef.current, window.innerHeight);
+        const docTop = Math.round(rect.top + window.scrollY);
+        const height = Math.round(rect.height);
+        const freeTop = Math.round(freeArea.top);
+        const freeBottom = Math.round(freeArea.bottom);
+        const layoutChanged = !lastMobileLayout
+          || (!lastMobileLayout.hasRealCard && hasRealCard)
+          || Math.abs(lastMobileLayout.docTop - docTop) > 2
+          || Math.abs(lastMobileLayout.height - height) > 2
+          || Math.abs(lastMobileLayout.freeTop - freeTop) > 2
+          || Math.abs(lastMobileLayout.freeBottom - freeBottom) > 2;
+
+        if (layoutChanged) {
+          lastMobileLayout = { docTop, height, freeTop, freeBottom, hasRealCard };
+          const targetScrollY = computeTourScrollTarget(rect, window.scrollY, freeArea);
+          if (targetScrollY !== null) {
+            const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+            window.scrollTo({
+              top: targetScrollY,
+              behavior: reduceMotion ? 'auto' : 'smooth',
+            });
+          }
+        }
+        if (!hasRealCard && fallbackRetries < 8) {
+          fallbackRetries += 1;
+          scheduleMeasure();
         }
       }
 
@@ -197,31 +300,31 @@ export default function DemoTour() {
           ? prev
           : box,
       );
-    };
-
-    const scheduleMeasure = () => {
-      if (cancelled || rafId !== null) return;
-      rafId = window.requestAnimationFrame(() => {
-        rafId = null;
-        measure();
-      });
-    };
+    }
 
     const tryAcquire = () => {
       if (cancelled || timedOut) return;
       const found = document.querySelector(selector);
       if (!found) return;
-      if (found !== currentEl) {
-        if (currentEl) resizeObserver?.unobserve(currentEl);
-        currentEl = found;
-        resizeObserver?.observe(currentEl);
-      }
+      attachTarget(found);
       scheduleMeasure();
+    };
+
+    const markUserInteracted = (event) => {
+      if (cardRootRef.current?.contains(event.target)) return;
+      userInteracted = true;
+    };
+
+    const markUserScrollKey = (event) => {
+      if (!MANUAL_SCROLL_KEYS.has(event.key)) return;
+      if (cardRootRef.current?.contains(event.target)) return;
+      userInteracted = true;
     };
 
     if (typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver(() => scheduleMeasure());
     }
+    syncObservedCard();
 
     const observeRoot = document.querySelector('main') || document.body;
     if (observeRoot && typeof MutationObserver !== 'undefined') {
@@ -246,18 +349,25 @@ export default function DemoTour() {
 
     window.addEventListener('scroll', scheduleMeasure, { capture: true, passive: true });
     window.addEventListener('resize', scheduleMeasure, { passive: true });
+    window.addEventListener('wheel', markUserInteracted, { passive: true });
+    window.addEventListener('touchmove', markUserInteracted, { passive: true });
+    window.addEventListener('keydown', markUserScrollKey, { passive: true });
     tryAcquire();
 
     return () => {
       cancelled = true;
       if (timeoutId !== null) window.clearTimeout(timeoutId);
       if (rafId !== null) window.cancelAnimationFrame(rafId);
+      detachTarget();
       mutationObserver?.disconnect();
       resizeObserver?.disconnect();
       window.removeEventListener('scroll', scheduleMeasure, { capture: true });
       window.removeEventListener('resize', scheduleMeasure);
+      window.removeEventListener('wheel', markUserInteracted);
+      window.removeEventListener('touchmove', markUserInteracted);
+      window.removeEventListener('keydown', markUserScrollKey);
     };
-  }, [open, isDemo, tourState.showEnd, currentStep?.target, location.pathname]);
+  }, [open, isDemo, tourState.showEnd, tourState.step, currentStep?.target, location.pathname]);
 
   if (!isDemo || !open) return null;
 
@@ -309,6 +419,7 @@ export default function DemoTour() {
       ) : null}
 
       <div
+        ref={cardRootRef}
         data-testid="demo-tour-root"
         className="pointer-events-none fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-[45] mx-auto max-w-md lg:inset-x-auto lg:bottom-6 lg:right-6 lg:mx-0 lg:w-[23rem] lg:max-w-[calc(100vw-3rem)]"
       >
