@@ -1,20 +1,29 @@
-// Respostas do contrato FROZEN da obra MCP por pessoa (autorização e conexões de IA).
-// A Frente C usa isto para testar todos os estados sem depender do servidor OAuth real.
+// Respostas do contrato FROZEN (§3 e §11.1) da obra MCP por pessoa (autorização e conexões de IA).
+// A Frente E usa isto para testar todos os estados no formato 11.1 sem depender do servidor OAuth real.
 // Depois da junção, a A.N.A. roda specs de fluxo real, sem stubs, contra a API de verdade.
-// Arquivo da fundação: só leitura para as frentes. Precisa de outro estado? Use overrides.
 
 const inMinutes = (m) => new Date(Date.now() + m * 60_000).toISOString();
 const hoursAgo = (h) => new Date(Date.now() - h * 3600_000).toISOString();
 const daysAgo = (d) => new Date(Date.now() - d * 86400_000).toISOString();
 
 export const MCP_REDIRECTS = {
-  https: { kind: 'https', label: 'chatgpt.com' },
-  app: { kind: 'app', label: 'cursor' },
-  loopback: { kind: 'loopback', label: 'localhost' },
+  https: { kind: 'https', label: 'chatgpt.com', display: 'chatgpt.com' },
+  httpsEvil: { kind: 'https', label: 'evil.example', display: 'evil.example' },
+  app: {
+    kind: 'app',
+    label: 'com.example.app',
+    display: 'com.example.app:/oauth2redirect',
+  },
+  loopback: { kind: 'loopback', label: 'localhost', display: 'localhost' },
 };
 
 const baseRequest = {
-  client: { name: 'ChatGPT', client_id_host: 'chatgpt.com' },
+  client: {
+    name: 'ChatGPT',
+    kind: 'cimd',
+    verified: true,
+    client_id_host: 'chatgpt.com',
+  },
   redirect: MCP_REDIRECTS.https,
   requested_scopes: ['routine:read', 'routine:write', 'offline_access'],
   account: { display_name: 'João Victor', is_owner: true },
@@ -25,14 +34,34 @@ const baseRequest = {
 export const MCP = {
   request: baseRequest,
   requestHttps: baseRequest,
+  requestUnverifiedSpoof: {
+    ...baseRequest,
+    client: {
+      name: 'ChatGPT',
+      kind: 'dcr',
+      verified: false,
+      client_id_host: 'evil.example',
+    },
+    redirect: MCP_REDIRECTS.httpsEvil,
+  },
   requestApp: {
     ...baseRequest,
-    client: { name: 'Cursor', client_id_host: 'cursor.com' },
+    client: {
+      name: 'App de exemplo',
+      kind: 'dcr',
+      verified: false,
+      client_id_host: null,
+    },
     redirect: MCP_REDIRECTS.app,
   },
   requestLoopback: {
     ...baseRequest,
-    client: { name: 'Claude Desktop', client_id_host: 'claude.ai' },
+    client: {
+      name: 'Cliente local',
+      kind: 'dcr',
+      verified: false,
+      client_id_host: null,
+    },
     redirect: MCP_REDIRECTS.loopback,
   },
   requestNoScopes: {
@@ -45,12 +74,26 @@ export const MCP = {
   decisionDeny: {
     redirect: 'https://chatgpt.com/connector_platform_oauth_redirect?error=access_denied&state=state_stub_1',
   },
+  decisionApproveEvil: {
+    redirect: 'https://evil.example/cb?code=code_stub_0123456789&state=state_stub_1',
+  },
+  decisionDenyLoopback: {
+    redirect: 'http://127.0.0.1:33418/cb?error=access_denied&state=state_stub_1',
+  },
+  decisionBlockedScheme: {
+    redirect: 'microsoft-edge:https://evil.example/cb?code=x',
+  },
+  decisionBlockedSchemeDeny: {
+    redirect: 'microsoft-edge:https://evil.example/cb?error=access_denied&state=state_stub_1',
+  },
   connections: {
     endpoint: 'https://dopraxis.vercel.app/api/mcp',
     connections: [
       {
         client_id: 'https://chatgpt.com/.well-known/oauth-client.json',
         name: 'ChatGPT',
+        verified: true,
+        host: 'chatgpt.com',
         scopes: ['routine:read', 'routine:write', 'offline_access'],
         created_at: daysAgo(5),
         last_used_at: hoursAgo(2),
@@ -58,8 +101,33 @@ export const MCP = {
       {
         client_id: 'https://claude.ai/.well-known/oauth-client.json',
         name: 'Claude',
+        verified: true,
+        host: 'claude.ai',
         scopes: ['routine:read', 'offline_access'],
         created_at: daysAgo(1),
+        last_used_at: null,
+      },
+      {
+        client_id: 'dcr_stub_evil_1',
+        name: 'ChatGPT',
+        verified: false,
+        host: 'evil.example',
+        scopes: ['routine:read', 'offline_access'],
+        created_at: daysAgo(2),
+        last_used_at: hoursAgo(4),
+      },
+    ],
+  },
+  connectionsWithoutHost: {
+    endpoint: 'https://dopraxis.vercel.app/api/mcp',
+    connections: [
+      {
+        client_id: 'dcr_stub_loopback_1',
+        name: 'Cliente local',
+        verified: false,
+        host: null,
+        scopes: ['routine:read', 'offline_access'],
+        created_at: daysAgo(3),
         last_used_at: null,
       },
     ],
