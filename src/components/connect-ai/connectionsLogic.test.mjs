@@ -5,6 +5,8 @@ import {
   copyEndpointText,
   formatConnectionDate,
   formatLastUsed,
+  getConnectionHost,
+  isConnectionUnverified,
   shouldHideConnectionsCard,
 } from './connectionsLogic.js';
 
@@ -91,6 +93,21 @@ test('copyEndpointText usa navigator.clipboard e cai no plano B de seleção do 
   assert.equal(selectedOnly, true);
 });
 
+test('getConnectionHost e isConnectionUnverified seguem FROZEN 11.1 e COPY.md', () => {
+  assert.equal(getConnectionHost({ host: 'chatgpt.com' }), 'chatgpt.com');
+  assert.equal(getConnectionHost({ host: '  evil.example  ' }), 'evil.example');
+  assert.equal(getConnectionHost({ host: '' }), null);
+  assert.equal(getConnectionHost({ host: '   ' }), null);
+  assert.equal(getConnectionHost({ host: null }), null);
+  assert.equal(getConnectionHost({}), null);
+  assert.equal(getConnectionHost(null), null);
+
+  assert.equal(isConnectionUnverified({ verified: false }), true);
+  assert.equal(isConnectionUnverified({ verified: true }), false);
+  assert.equal(isConnectionUnverified({}), false);
+  assert.equal(isConnectionUnverified(null), false);
+});
+
 test('todos os textos de C2 seguem COPY.md, sem travessão e sem pronome tu', () => {
   assert.equal(CONNECTIONS_COPY.title, 'Conexões de IA');
   assert.equal(
@@ -107,6 +124,7 @@ test('todos os textos de C2 seguem COPY.md, sem travessão e sem pronome tu', ()
     'Quando ela pedir, entre no Praxis e toque em Permitir acesso.',
   ]);
   assert.equal(CONNECTIONS_COPY.neverUsed, 'ainda não usou');
+  assert.equal(CONNECTIONS_COPY.unverifiedBadge, 'Não verificada');
   assert.equal(CONNECTIONS_COPY.disconnectButton, 'Desconectar');
   assert.equal(CONNECTIONS_COPY.confirmTitle('ChatGPT'), 'Desconectar ChatGPT?');
   assert.equal(CONNECTIONS_COPY.confirmBody, 'Ela perde o acesso na hora.');
@@ -125,6 +143,7 @@ test('todos os textos de C2 seguem COPY.md, sem travessão e sem pronome tu', ()
     CONNECTIONS_COPY.stepsTitle,
     ...CONNECTIONS_COPY.steps,
     CONNECTIONS_COPY.neverUsed,
+    CONNECTIONS_COPY.unverifiedBadge,
     CONNECTIONS_COPY.disconnectButton,
     CONNECTIONS_COPY.confirmTitle('ChatGPT'),
     CONNECTIONS_COPY.confirmBody,

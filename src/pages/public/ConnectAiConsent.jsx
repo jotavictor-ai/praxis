@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertCircle, Check, Loader2, ShieldCheck } from 'lucide-react';
+import { AlertCircle, Check, Loader2, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
 import { useAuth } from '@/lib/AuthContext';
 import { readEnabledModules, subscribeEnabledModules } from '@/lib/modules';
@@ -16,6 +16,7 @@ import {
   computeGrantedScopes,
   formatRedirectDestination,
   isNavigableRedirect,
+  resolveClientIdentity,
 } from '@/components/connect-ai/consentLogic';
 
 function ConsentBrandMark() {
@@ -36,24 +37,69 @@ function ConsentBrandMark() {
   );
 }
 
-function ConsentIdentity({ clientName, clientHost, title, subtitle }) {
+function ConsentIdentity({
+  verified,
+  avatarName,
+  badge,
+  title,
+  notice,
+  destination,
+  subtitle,
+}) {
   return (
     <div className="space-y-3 text-center">
       <ConsentBrandMark />
       <div className="flex flex-col items-center gap-2 pt-1">
-        <AiInitialAvatar name={clientName} size="lg" />
-        {clientHost ? (
-          <p
-            data-testid="consent-client-host"
-            className="max-w-full break-all rounded-full border border-ai/25 bg-ai/10 px-3 py-0.5 font-mono text-xs text-ai-foreground"
+        {verified ? (
+          <AiInitialAvatar name={avatarName} size="lg" />
+        ) : (
+          <span
+            aria-hidden="true"
+            className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-warning/35 bg-warning/12 text-warning-foreground"
           >
-            {clientHost}
+            <ShieldAlert className="h-6 w-6" />
+          </span>
+        )}
+        {badge ? (
+          <p
+            data-testid={verified ? 'consent-client-host' : 'consent-unverified-badge'}
+            className={
+              verified
+                ? 'max-w-full break-all rounded-full border border-ai/25 bg-ai/10 px-3 py-0.5 font-mono text-xs text-ai-foreground'
+                : 'inline-flex max-w-full items-center gap-1.5 rounded-full border border-warning/35 bg-warning/12 px-3 py-0.5 text-xs font-medium text-warning-foreground'
+            }
+          >
+            {!verified ? (
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />
+            ) : null}
+            <span>{badge}</span>
           </p>
         ) : null}
       </div>
       <h1 className="praxis-title text-2xl font-bold leading-[1.15] text-foreground [text-wrap:balance] sm:text-[1.65rem]">
         {title}
       </h1>
+      {notice ? (
+        <div
+          data-testid="consent-unverified-notice"
+          className="flex items-start gap-2.5 rounded-xl border border-warning/30 bg-background/60 px-3.5 py-3 text-left text-xs leading-relaxed text-foreground/95 sm:text-sm"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-warning-foreground" aria-hidden="true" />
+          <p className="min-w-0 break-words [text-wrap:pretty]">{notice}</p>
+        </div>
+      ) : null}
+      {destination ? (
+        <p
+          data-testid="consent-redirect-destination"
+          className={
+            verified
+              ? 'rounded-xl border border-ai/25 bg-ai/10 px-3.5 py-2 text-center text-xs font-medium leading-relaxed text-ai-foreground break-words [overflow-wrap:anywhere] [text-wrap:pretty] sm:text-sm'
+              : 'rounded-xl border border-warning/35 bg-warning/12 px-3.5 py-2 text-center text-xs font-medium leading-relaxed text-warning-foreground break-words [overflow-wrap:anywhere] [text-wrap:pretty] sm:text-sm'
+          }
+        >
+          {destination}
+        </p>
+      ) : null}
       {subtitle ? (
         <p className="text-sm leading-relaxed text-muted-foreground [text-wrap:pretty]">{subtitle}</p>
       ) : null}
@@ -117,7 +163,7 @@ export default function ConnectAiConsent() {
   }, [loadRequest]);
 
   useEffect(() => {
-    if (!redirectOutcome?.url) return undefined;
+    if (!redirectOutcome?.url || !isNavigableRedirect(redirectOutcome.url)) return undefined;
     const timer = window.setTimeout(() => {
       window.location.assign(redirectOutcome.url);
     }, 120);
@@ -133,8 +179,10 @@ export default function ConnectAiConsent() {
     });
   }, [enabledModules, requestData]);
 
-  const clientName = String(requestData?.client?.name || '').trim() || 'IA';
-  const clientHost = String(requestData?.client?.client_id_host || '').trim();
+  const identity = useMemo(
+    () => resolveClientIdentity(requestData?.client),
+    [requestData?.client],
+  );
   const accountName =
     String(requestData?.account?.display_name || '').trim()
     || String(user?.display_name || user?.username || '').trim();
@@ -156,7 +204,9 @@ export default function ConnectAiConsent() {
       }
       setRedirectOutcome({
         kind: approve ? 'approved' : 'cancelled',
-        clientName,
+        verified: identity.verified,
+        clientName: identity.declaredName,
+        message: approve ? identity.approvedMessage : identity.cancelledMessage,
         url: nextUrl,
       });
       setPhase('done');
@@ -209,9 +259,6 @@ export default function ConnectAiConsent() {
 
   if (phase === 'done' && redirectOutcome) {
     const isApproved = redirectOutcome.kind === 'approved';
-    const message = isApproved
-      ? CONSENT_COPY.approved(redirectOutcome.clientName)
-      : CONSENT_COPY.cancelled(redirectOutcome.clientName);
 
     return (
       <PublicPageShell maxWidth="max-w-md">
@@ -222,12 +269,16 @@ export default function ConnectAiConsent() {
               <span className="flex h-12 w-12 items-center justify-center rounded-full border border-success/35 bg-success/12 text-success-foreground">
                 <Check className="h-6 w-6" aria-hidden="true" />
               </span>
-            ) : (
+            ) : redirectOutcome.verified ? (
               <AiInitialAvatar name={redirectOutcome.clientName} size="lg" />
+            ) : (
+              <span className="flex h-12 w-12 items-center justify-center rounded-full border border-warning/35 bg-warning/12 text-warning-foreground">
+                <ShieldAlert className="h-6 w-6" aria-hidden="true" />
+              </span>
             )}
           </div>
           <h1 className="praxis-title text-xl font-bold leading-snug text-foreground [text-wrap:balance] sm:text-2xl">
-            {message}
+            {redirectOutcome.message}
           </h1>
           <div className="flex justify-center pt-1">
             <Loader2 className="h-5 w-5 animate-spin text-ai-foreground motion-reduce:animate-none" aria-hidden="true" />
@@ -342,9 +393,11 @@ export default function ConnectAiConsent() {
     return (
       <PublicPageShell maxWidth="max-w-md">
         <ConsentIdentity
-          clientName={clientName}
-          clientHost={clientHost}
+          verified={identity.verified}
+          avatarName={identity.declaredName}
+          badge={identity.badge}
           title={copy.title}
+          notice={identity.notice}
         />
 
         {submitError ? (
@@ -394,9 +447,12 @@ export default function ConnectAiConsent() {
   return (
     <PublicPageShell maxWidth="max-w-lg">
       <ConsentIdentity
-        clientName={clientName}
-        clientHost={clientHost}
-        title={CONSENT_COPY.title(clientName)}
+        verified={identity.verified}
+        avatarName={identity.declaredName}
+        badge={identity.badge}
+        title={identity.title}
+        notice={identity.notice}
+        destination={destinationText}
         subtitle={CONSENT_COPY.subtitle}
       />
 
@@ -470,52 +526,43 @@ export default function ConnectAiConsent() {
         </Alert>
       ) : null}
 
-      <div className="space-y-3">
-        <p
-          data-testid="consent-redirect-destination"
-          className="break-words text-center text-xs leading-relaxed text-muted-foreground [text-wrap:pretty] sm:text-sm"
+      <div className="flex flex-col gap-2.5">
+        <Button
+          type="button"
+          shape="pill"
+          disabled={Boolean(submitting)}
+          aria-busy={isApproving || undefined}
+          onClick={() => submitDecision(true)}
+          className="praxis-touch-target w-full font-semibold"
         >
-          {destinationText}
-        </p>
+          {isApproving ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+              <span>{CONSENT_COPY.submitting}</span>
+            </>
+          ) : (
+            CONSENT_COPY.allow
+          )}
+        </Button>
 
-        <div className="flex flex-col gap-2.5">
-          <Button
-            type="button"
-            shape="pill"
-            disabled={Boolean(submitting)}
-            aria-busy={isApproving || undefined}
-            onClick={() => submitDecision(true)}
-            className="praxis-touch-target w-full font-semibold"
-          >
-            {isApproving ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                <span>{CONSENT_COPY.submitting}</span>
-              </>
-            ) : (
-              CONSENT_COPY.allow
-            )}
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            shape="pill"
-            disabled={Boolean(submitting)}
-            aria-busy={isDenying || undefined}
-            onClick={() => submitDecision(false)}
-            className="praxis-touch-target w-full border-white/15 bg-white/[0.03] hover:bg-white/[0.07]"
-          >
-            {isDenying ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                <span>{CONSENT_COPY.submitting}</span>
-              </>
-            ) : (
-              CONSENT_COPY.cancel
-            )}
-          </Button>
-        </div>
+        <Button
+          type="button"
+          variant="outline"
+          shape="pill"
+          disabled={Boolean(submitting)}
+          aria-busy={isDenying || undefined}
+          onClick={() => submitDecision(false)}
+          className="praxis-touch-target w-full border-white/15 bg-white/[0.03] hover:bg-white/[0.07]"
+        >
+          {isDenying ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+              <span>{CONSENT_COPY.submitting}</span>
+            </>
+          ) : (
+            CONSENT_COPY.cancel
+          )}
+        </Button>
       </div>
     </PublicPageShell>
   );

@@ -11,34 +11,91 @@ import {
   formatRedirectDestination,
   getClientInitial,
   isNavigableRedirect,
+  resolveClientIdentity,
 } from './consentLogic.js';
 
-test('isNavigableRedirect: a tela só volta para https, app ou loopback, nunca para esquema que executa na página', () => {
-  for (const url of [
-    'https://chatgpt.com/connector_platform_oauth_redirect?code=abc&state=x',
-    'cursor://anysphere.cursor-retrieval/oauth/callback?code=abc',
-    'com.exemplo.app:/oauth?code=abc',
-    'http://127.0.0.1:33418/callback?code=abc',
-    'http://localhost:6274/oauth/callback?code=abc',
-  ]) {
-    assert.equal(isNavigableRedirect(url), true, url);
+test('isNavigableRedirect segue a tabela inteira da FROZEN 11.2 (com ?code=x&state=y no fim)', () => {
+  const allowed = [
+    // Tabela da FROZEN 11.2
+    'https://chatgpt.com/connector_platform_oauth_redirect?code=x&state=y',
+    'http://127.0.0.1:33418/cb?code=x&state=y',
+    'http://localhost:8080/cb?code=x&state=y',
+    'cursor://oauth/cb?code=x&state=y',
+    'com.example.app:/oauth2redirect?code=x&state=y',
+    // Casos extras da regra 11.2 (IPv6 loopback e lista curta de apps)
+    'http://[::1]:8080/cb?code=x&state=y',
+    'vscode://oauth/cb?code=x&state=y',
+    'vscode-insiders://oauth/cb?code=x&state=y',
+    'windsurf://oauth/cb?code=x&state=y',
+    'zed://oauth/cb?code=x&state=y',
+    'raycast://oauth/cb?code=x&state=y',
+    'HTTPS://chatgpt.com/cb?code=x&state=y',
+    'COM.EXAMPLE.APP:/oauth2redirect?code=x&state=y',
+  ];
+  for (const url of allowed) {
+    assert.equal(isNavigableRedirect(url), true, `deveria permitir: ${url}`);
   }
-  for (const url of [
+
+  const rejected = [
+    // Tabela da FROZEN 11.2
+    'microsoft-edge:https://evil.example/cb?code=x&state=y',
+    'x-safari-https://evil.example/cb?code=x&state=y',
+    'ms-msdt:id?code=x&state=y',
+    'search-ms:query=x?code=x&state=y',
+    'view-source:https://evil.example/?code=x&state=y',
+    'jar:https://evil.example/a.jar!/?code=x&state=y',
+    'intent://evil.example/?code=x&state=y',
+    'googlechrome://evil.example/?code=x&state=y',
+    'myapp://cb?code=x&state=y',
+    'javascript:alert(1)?code=x&state=y',
     'javascript:alert(1)',
-    'JaVaScRiPt:alert(1)',
-    ' javascript:alert(1)',
+    'http://evil.example/cb?code=x&state=y',
+    // Demais prefixos bloqueados antes de qualquer regra (inclusive com domínio invertido)
+    'ms-app.example:/cb?code=x&state=y',
+    'microsoft.app:/cb?code=x&state=y',
+    'search-ms.app:/cb?code=x&state=y',
+    'x-safari.app:/cb?code=x&state=y',
+    'googlechrome.app:/cb?code=x&state=y',
+    'firefox://open-url?url=https://evil.example&code=x&state=y',
+    'firefox.app:/cb?code=x&state=y',
+    'opera://open?code=x&state=y',
+    'brave://open?code=x&state=y',
+    'edge://open?code=x&state=y',
+    'chrome://settings?code=x&state=y',
+    'moz-extension://id/page?code=x&state=y',
+    // Demais esquemas exatos proibidos na FROZEN 11.2
+    'res://ieframe.dll/navcancl.htm?code=x&state=y',
+    'shell:desktop?code=x&state=y',
+    'file:///etc/passwd?code=x&state=y',
+    'smb://evil.example/share?code=x&state=y',
     'data:text/html,<script>alert(1)</script>',
     'vbscript:msgbox(1)',
     'blob:https://dopraxis.vercel.app/x',
-    'file:///etc/passwd',
     'about:blank',
+    'ws://evil.example/cb?code=x&state=y',
+    'wss://evil.example/cb?code=x&state=y',
+    'ftp://evil.example/cb?code=x&state=y',
+    'mk:@MSITStore:evil.chm::/a.htm',
+    'its:evil.chm::/a.htm',
+    // Regras de segurança adicionais (credenciais, fragmento, loopback falso, caixa mista, inválidos)
+    'JaVaScRiPt:alert(1)',
+    ' javascript:alert(1)',
+    'MICROSOFT-EDGE:https://evil.example/cb?code=x&state=y',
+    'https://user:pass@chatgpt.com/cb?code=x&state=y',
+    'https://user@chatgpt.com/cb?code=x&state=y',
+    'http://user@localhost:8080/cb?code=x&state=y',
+    'http://localhost.evil.example/cb?code=x&state=y',
+    'http://127.0.0.1.nip.io/cb?code=x&state=y',
+    'https://chatgpt.com/cb?code=x&state=y#frag',
+    'com..example:/cb?code=x&state=y',
     '',
     '   ',
     null,
     undefined,
     'não é endereço',
-  ]) {
-    assert.equal(isNavigableRedirect(url), false, String(url));
+  ];
+  for (const url of rejected) {
+    assert.equal(isNavigableRedirect(url), false, `deveria recusar: ${String(url)}`);
   }
 });
 
@@ -165,18 +222,112 @@ test('computeGrantedScopes segue FROZEN seção 6 nos quatro cenários de módul
   );
 });
 
-test('formatRedirectDestination cobre os três kinds da FROZEN com os textos do COPY', () => {
+test('formatRedirectDestination usa redirect.display e cai em label quando display faltar', () => {
+  assert.equal(
+    formatRedirectDestination({ kind: 'https', label: 'chatgpt.com', display: 'chatgpt.com' }),
+    'Depois de permitir, você volta para chatgpt.com.',
+  );
+  assert.equal(
+    formatRedirectDestination({ kind: 'https', label: 'evil.example', display: 'evil.example' }),
+    'Depois de permitir, você volta para evil.example.',
+  );
   assert.equal(
     formatRedirectDestination({ kind: 'https', label: 'chatgpt.com' }),
     'Depois de permitir, você volta para chatgpt.com.',
+  );
+  assert.equal(
+    formatRedirectDestination({
+      kind: 'app',
+      label: 'com.example.app',
+      display: 'com.example.app:/oauth2redirect',
+    }),
+    'Depois de permitir, você volta para o app com.example.app:/oauth2redirect.',
   );
   assert.equal(
     formatRedirectDestination({ kind: 'app', label: 'cursor' }),
     'Depois de permitir, você volta para o app cursor.',
   );
   assert.equal(
-    formatRedirectDestination({ kind: 'loopback', label: 'localhost' }),
+    formatRedirectDestination({ kind: 'app', label: 'cursor', display: '   ' }),
+    'Depois de permitir, você volta para o app cursor.',
+  );
+  assert.equal(
+    formatRedirectDestination({ kind: 'loopback', label: 'localhost', display: 'localhost' }),
     'Depois de permitir, você volta para um programa no seu computador.',
+  );
+  assert.equal(
+    formatRedirectDestination(null),
+    'Depois de permitir, você volta para um programa no seu computador.',
+  );
+});
+
+test('resolveClientIdentity distingue IA verificada e não verificada (inclusive com verified ausente)', () => {
+  // IA verificada (ChatGPT)
+  assert.deepEqual(
+    resolveClientIdentity({
+      name: 'ChatGPT',
+      kind: 'cimd',
+      verified: true,
+      client_id_host: 'chatgpt.com',
+    }),
+    {
+      verified: true,
+      declaredName: 'ChatGPT',
+      title: 'ChatGPT quer acessar sua conta',
+      notice: null,
+      badge: 'chatgpt.com',
+      approvedMessage: 'Pronto. Voltando para ChatGPT.',
+      cancelledMessage: 'Conexão cancelada. Voltando para ChatGPT.',
+    },
+  );
+
+  // DCR que se diz ChatGPT com retorno evil.example (verified: false)
+  assert.deepEqual(
+    resolveClientIdentity({
+      name: 'ChatGPT',
+      kind: 'dcr',
+      verified: false,
+      client_id_host: 'evil.example',
+    }),
+    {
+      verified: false,
+      declaredName: 'ChatGPT',
+      title: 'Uma IA não verificada quer acessar sua conta',
+      notice:
+        'Ela se apresenta como ChatGPT, mas o Praxis não confirma quem ela é. Só permita se foi você que pediu essa conexão agora.',
+      badge: 'Não verificada',
+      approvedMessage: 'Pronto. Voltando para a sua IA.',
+      cancelledMessage: 'Conexão cancelada. Voltando para a sua IA.',
+    },
+  );
+
+  // Campo verified ausente ou não-booleano: sempre tratado como não verificada (falha fechada)
+  for (const unverifiedClient of [
+    { name: 'ChatGPT', client_id_host: 'chatgpt.com' },
+    { name: 'ChatGPT', verified: undefined, client_id_host: 'chatgpt.com' },
+    { name: 'ChatGPT', verified: null, client_id_host: 'chatgpt.com' },
+    { name: 'ChatGPT', verified: 'true', client_id_host: 'chatgpt.com' },
+    { name: 'ChatGPT', verified: 1, client_id_host: 'chatgpt.com' },
+  ]) {
+    const resolved = resolveClientIdentity(unverifiedClient);
+    assert.equal(resolved.verified, false);
+    assert.equal(resolved.title, 'Uma IA não verificada quer acessar sua conta');
+    assert.equal(resolved.badge, 'Não verificada');
+    assert.equal(
+      resolved.notice,
+      'Ela se apresenta como ChatGPT, mas o Praxis não confirma quem ela é. Só permita se foi você que pediu essa conexão agora.',
+    );
+    assert.equal(resolved.approvedMessage, 'Pronto. Voltando para a sua IA.');
+    assert.equal(resolved.cancelledMessage, 'Conexão cancelada. Voltando para a sua IA.');
+  }
+
+  // DCR sem host e sem nome cai no nome reserva
+  const fallback = resolveClientIdentity({ name: '   ', kind: 'dcr', verified: false, client_id_host: null });
+  assert.equal(fallback.verified, false);
+  assert.equal(fallback.declaredName, 'Aplicativo IA');
+  assert.equal(
+    fallback.notice,
+    'Ela se apresenta como Aplicativo IA, mas o Praxis não confirma quem ela é. Só permita se foi você que pediu essa conexão agora.',
   );
 });
 
@@ -242,9 +393,21 @@ test('todos os textos de C1 seguem COPY.md, sem travessão e sem pronome tu', ()
     assert.ok(SCOPE_COPY[scope], `falta texto para ${scope}`);
   }
 
+  assert.equal(CONSENT_COPY.unverifiedTitle, 'Uma IA não verificada quer acessar sua conta');
+  assert.equal(CONSENT_COPY.unverifiedBadge, 'Não verificada');
+  assert.equal(
+    CONSENT_COPY.unverifiedNotice('ChatGPT'),
+    'Ela se apresenta como ChatGPT, mas o Praxis não confirma quem ela é. Só permita se foi você que pediu essa conexão agora.',
+  );
+  assert.equal(CONSENT_COPY.approvedUnverified, 'Pronto. Voltando para a sua IA.');
+  assert.equal(CONSENT_COPY.cancelledUnverified, 'Conexão cancelada. Voltando para a sua IA.');
+
   const allStrings = [
     ...Object.values(SCOPE_COPY),
     CONSENT_COPY.title('ChatGPT'),
+    CONSENT_COPY.unverifiedTitle,
+    CONSENT_COPY.unverifiedBadge,
+    CONSENT_COPY.unverifiedNotice('ChatGPT'),
     CONSENT_COPY.subtitle,
     CONSENT_COPY.accountLine('João Victor'),
     CONSENT_COPY.signOut,
@@ -255,6 +418,8 @@ test('todos os textos de C1 seguem COPY.md, sem travessão e sem pronome tu', ()
     CONSENT_COPY.submitting,
     CONSENT_COPY.approved('ChatGPT'),
     CONSENT_COPY.cancelled('ChatGPT'),
+    CONSENT_COPY.approvedUnverified,
+    CONSENT_COPY.cancelledUnverified,
     CONSENT_COPY.errors.demo_account.title,
     CONSENT_COPY.errors.demo_account.body,
     CONSENT_COPY.errors.demo_account.cta,

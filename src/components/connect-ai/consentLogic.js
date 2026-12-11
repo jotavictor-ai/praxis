@@ -28,6 +28,10 @@ export const SCOPE_COPY = Object.freeze({
 export const CONSENT_COPY = Object.freeze({
   brand: 'Praxis',
   title: (name) => `${name} quer acessar sua conta`,
+  unverifiedTitle: 'Uma IA não verificada quer acessar sua conta',
+  unverifiedBadge: 'Não verificada',
+  unverifiedNotice: (name) =>
+    `Ela se apresenta como ${name}, mas o Praxis não confirma quem ela é. Só permita se foi você que pediu essa conexão agora.`,
   subtitle: 'Ela vai agir no seu Praxis em seu nome. Você desconecta quando quiser em Configurações.',
   accountLine: (name) => `Conectando à conta de ${name}. Não é você?`,
   signOut: 'Sair',
@@ -39,6 +43,8 @@ export const CONSENT_COPY = Object.freeze({
   submitting: 'Conectando...',
   approved: (name) => `Pronto. Voltando para ${name}.`,
   cancelled: (name) => `Conexão cancelada. Voltando para ${name}.`,
+  approvedUnverified: 'Pronto. Voltando para a sua IA.',
+  cancelledUnverified: 'Conexão cancelada. Voltando para a sua IA.',
   errors: Object.freeze({
     demo_account: Object.freeze({
       title: 'A conta de exemplo não conecta IA.',
@@ -105,15 +111,47 @@ export function computeGrantedScopes({ enabledModules = {}, isOwner = false, req
   return eligible;
 }
 
-/** Frase de destino conforme redirect.kind (https, app, loopback). */
+/**
+ * Decide título, aviso, selo e mensagens de fim a partir de client (FROZEN 11.1 + COPY).
+ * Se verified faltar ou não for true, trata a IA como não verificada (falha fechada).
+ */
+export function resolveClientIdentity(client) {
+  const verified = client?.verified === true;
+  const declaredName = String(client?.name || '').trim() || 'Aplicativo IA';
+  const host = String(client?.client_id_host || '').trim() || null;
+
+  if (verified) {
+    return {
+      verified: true,
+      declaredName,
+      title: CONSENT_COPY.title(declaredName),
+      notice: null,
+      badge: host,
+      approvedMessage: CONSENT_COPY.approved(declaredName),
+      cancelledMessage: CONSENT_COPY.cancelled(declaredName),
+    };
+  }
+
+  return {
+    verified: false,
+    declaredName,
+    title: CONSENT_COPY.unverifiedTitle,
+    notice: CONSENT_COPY.unverifiedNotice(declaredName),
+    badge: CONSENT_COPY.unverifiedBadge,
+    approvedMessage: CONSENT_COPY.approvedUnverified,
+    cancelledMessage: CONSENT_COPY.cancelledUnverified,
+  };
+}
+
+/** Frase de destino conforme redirect.kind (https, app, loopback), usando display ou label. */
 export function formatRedirectDestination(redirect) {
   const kind = redirect?.kind;
-  const label = String(redirect?.label || '').trim();
-  if (kind === 'https' && label) {
-    return `Depois de permitir, você volta para ${label}.`;
+  const target = String(redirect?.display || '').trim() || String(redirect?.label || '').trim();
+  if (kind === 'https' && target) {
+    return `Depois de permitir, você volta para ${target}.`;
   }
-  if (kind === 'app' && label) {
-    return `Depois de permitir, você volta para o app ${label}.`;
+  if (kind === 'app' && target) {
+    return `Depois de permitir, você volta para o app ${target}.`;
   }
   return 'Depois de permitir, você volta para um programa no seu computador.';
 }
@@ -133,21 +171,97 @@ export function classifyConsentError(err) {
   return 'submit_failed';
 }
 
-const BLOCKED_REDIRECT_PROTOCOLS = new Set(['javascript:', 'data:', 'vbscript:', 'blob:', 'file:', 'about:']);
+const CONTROL_OR_SPACE_RE = /[\u0000-\u001F\u007F-\u009F\s]/;
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', '[::1]', 'localhost']);
+const FORBIDDEN_SCHEME_PREFIXES = Object.freeze([
+  'ms-',
+  'microsoft',
+  'search-ms',
+  'x-safari',
+  'googlechrome',
+  'firefox',
+  'opera',
+  'brave',
+  'edge',
+  'chrome',
+  'moz-',
+]);
+const FORBIDDEN_EXACT_SCHEMES = new Set([
+  'view-source',
+  'jar',
+  'intent',
+  'res',
+  'shell',
+  'file',
+  'smb',
+  'javascript',
+  'data',
+  'vbscript',
+  'blob',
+  'about',
+  'ws',
+  'wss',
+  'ftp',
+  'mk',
+  'its',
+]);
+const ALLOWED_APP_SCHEMES = new Set([
+  'cursor',
+  'vscode',
+  'vscode-insiders',
+  'windsurf',
+  'zed',
+  'raycast',
+]);
+const REVERSE_DOMAIN_SCHEME_RE = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$/;
 
 /**
- * Segunda trava do retorno: o servidor já valida o redirect_uri, mas a tela só navega para um
- * endereço que não executa nada na página (nunca javascript:, data:, vbscript:, blob:, file: ou about:).
+ * Segunda trava do retorno por lista de permissão (FROZEN 11.2):
+ * 1. Recusa prefixos perigosos e esquemas exatos proibidos antes de qualquer regra;
+ * 2. Aceita https sem usuário e senha;
+ * 3. Aceita http apenas em loopback (127.0.0.1, [::1], localhost) sem usuário e senha;
+ * 4. Aceita esquema próprio em domínio invertido com ponto (RFC 8252 §7.1) ou da lista curta;
+ * 5. Recusa todo o resto.
  */
 export function isNavigableRedirect(url) {
-  if (typeof url !== 'string' || !url.trim()) return false;
+  if (typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (!trimmed || CONTROL_OR_SPACE_RE.test(trimmed) || trimmed.includes('#')) {
+    return false;
+  }
+
   let parsed;
   try {
-    parsed = new URL(url.trim());
+    parsed = new URL(trimmed);
   } catch {
     return false;
   }
-  return !BLOCKED_REDIRECT_PROTOCOLS.has(parsed.protocol.toLowerCase());
+
+  if (parsed.hash) return false;
+
+  const scheme = parsed.protocol.endsWith(':')
+    ? parsed.protocol.slice(0, -1).toLowerCase()
+    : '';
+  if (!scheme) return false;
+
+  if (
+    FORBIDDEN_SCHEME_PREFIXES.some((prefix) => scheme.startsWith(prefix))
+    || FORBIDDEN_EXACT_SCHEMES.has(scheme)
+  ) {
+    return false;
+  }
+
+  if (scheme === 'https') {
+    const host = parsed.hostname.toLowerCase();
+    return Boolean(host) && !parsed.username && !parsed.password;
+  }
+
+  if (scheme === 'http') {
+    const host = parsed.hostname.toLowerCase();
+    return LOOPBACK_HOSTS.has(host) && !parsed.username && !parsed.password;
+  }
+
+  return ALLOWED_APP_SCHEMES.has(scheme) || REVERSE_DOMAIN_SCHEME_RE.test(scheme);
 }
 
 /** Primeira letra maiúscula do nome da IA para o círculo de identidade (sem logo na V1). */

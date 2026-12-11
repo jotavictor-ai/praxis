@@ -1,5 +1,5 @@
-// Frente C · Prova das telas OAuth/MCP (/conectar-ia/autorizar e cartão Conexões de IA em Configurações)
-// Usa a pilha local descartável (scripts/e2e-local-stack.mjs) + e2e/mcp-stubs.js em 390 e 1440.
+// Frente E · Prova das telas OAuth/MCP (/conectar-ia/autorizar e cartão Conexões de IA em Configurações)
+// Usa a pilha local descartável (scripts/e2e-local-stack.mjs) + e2e/mcp-stubs.js (FROZEN 11.1) em 390 e 1440.
 import { mkdir } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
 import { latestRelease } from '../src/data/changelog.js';
@@ -177,6 +177,8 @@ for (const size of VIEWPORTS) {
       );
       expect(externalImgs).toBe(0);
       await expect(page.getByTestId('consent-client-host')).toHaveText('chatgpt.com');
+      await expect(page.getByTestId('consent-unverified-badge')).toHaveCount(0);
+      await expect(page.getByTestId('consent-unverified-notice')).toHaveCount(0);
       await expect(
         page.getByText('Ela vai agir no seu Praxis em seu nome. Você desconecta quando quiser em Configurações.', { exact: true }),
       ).toBeVisible();
@@ -192,6 +194,14 @@ for (const size of VIEWPORTS) {
         'Depois de permitir, você volta para chatgpt.com.',
       );
 
+      // Destino fica logo abaixo do título e acima da lista de escopos
+      const titleBox = await page.getByRole('heading', { level: 1 }).boundingBox();
+      const destBox = await page.getByTestId('consent-redirect-destination').boundingBox();
+      const scopesBox = await page.getByTestId('consent-scopes-list').boundingBox();
+      expect(titleBox && destBox && scopesBox, `caixas visíveis (${size.name}px)`).toBeTruthy();
+      expect(destBox.y, `destino abaixo do título (${size.name}px)`).toBeGreaterThan(titleBox.y);
+      expect(destBox.y, `destino acima dos escopos (${size.name}px)`).toBeLessThan(scopesBox.y);
+
       // Sem <form action> externo (proibido pela CSP)
       await expect(page.locator('form[action]')).toHaveCount(0);
 
@@ -200,6 +210,7 @@ for (const size of VIEWPORTS) {
       await assertZeroTravessao(page.locator('body'), `autorizar ${size.name}px`);
       await verificarContrasteAA(page.getByRole('heading', { level: 1 }), 4.5);
       await verificarContrasteAA(page.getByTestId('consent-client-host'), 4.5);
+      await verificarContrasteAA(page.getByTestId('consent-redirect-destination'), 4.5);
       await verificarContrasteAA(page.getByTestId('consent-forbidden-line').locator('p'), 4.5);
 
       await saveCapture(page, `autorizar-${size.name}.png`);
@@ -221,6 +232,185 @@ for (const size of VIEWPORTS) {
       expect(pageErrors, `sem pageerrors em autorizar (${size.name}px)`).toEqual([]);
     } finally {
       await context.close();
+    }
+  });
+
+  test(`E2 (${size.name}px): IA não verificada (DCR se dizendo ChatGPT com evil.example) mostra título genérico, aviso, selo Não verificada e destino acima dos escopos`, async ({ browser }) => {
+    const { context, page } = await openSignedIn(browser, size);
+    const { consoleErrors, pageErrors } = trackErrors(page);
+
+    try {
+      const nav = await interceptRedirect(page, 'https://evil.example/');
+      await stubMcp(page, {
+        getRequest: { status: 200, body: MCP.requestUnverifiedSpoof },
+        decide: { status: 200, body: MCP.decisionApproveEvil },
+      });
+
+      await page.goto('/conectar-ia/autorizar?pedido=req-dcr-spoof');
+
+      const heading = page.getByRole('heading', {
+        level: 1,
+        name: 'Uma IA não verificada quer acessar sua conta',
+      });
+      await expect(heading).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId('consent-client-host')).toHaveCount(0);
+
+      const badge = page.getByTestId('consent-unverified-badge');
+      await expect(badge).toHaveText('Não verificada');
+
+      const notice = page.getByTestId('consent-unverified-notice');
+      await expect(notice).toHaveText(
+        'Ela se apresenta como ChatGPT, mas o Praxis não confirma quem ela é. Só permita se foi você que pediu essa conexão agora.',
+      );
+
+      const destination = page.getByTestId('consent-redirect-destination');
+      await expect(destination).toHaveText('Depois de permitir, você volta para evil.example.');
+
+      // Nome declarado "ChatGPT" aparece apenas dentro do aviso (nunca no título, selo, destino ou restante)
+      const declaredOutsideNotice = await page.evaluate(() => {
+        const noticeEl = document.querySelector('[data-testid="consent-unverified-notice"]');
+        const mainEl = document.querySelector('main');
+        if (!mainEl) return true;
+        const clone = mainEl.cloneNode(true);
+        clone.querySelector('[data-testid="consent-unverified-notice"]')?.remove();
+        return /chatgpt/i.test(clone.textContent || '') || !noticeEl;
+      });
+      expect(declaredOutsideNotice, `ChatGPT não pode aparecer fora do aviso (${size.name}px)`).toBe(false);
+
+      // Ordem vertical: título -> aviso -> destino -> lista de escopos
+      const titleBox = await heading.boundingBox();
+      const noticeBox = await notice.boundingBox();
+      const destBox = await destination.boundingBox();
+      const scopesBox = await page.getByTestId('consent-scopes-list').boundingBox();
+      expect(titleBox && noticeBox && destBox && scopesBox, `caixas visíveis (${size.name}px)`).toBeTruthy();
+      expect(noticeBox.y, `aviso abaixo do título (${size.name}px)`).toBeGreaterThan(titleBox.y);
+      expect(destBox.y, `destino abaixo do aviso (${size.name}px)`).toBeGreaterThan(noticeBox.y);
+      expect(destBox.y, `destino acima dos escopos (${size.name}px)`).toBeLessThan(scopesBox.y);
+
+      await assertNoHorizontalOverflow(page, `nao verificada ${size.name}px`);
+      await assertTouchTargets(page.getByRole('main'), `nao verificada ${size.name}px`);
+      await assertZeroTravessao(page.locator('body'), `nao verificada ${size.name}px`);
+      await verificarContrasteAA(heading, 4.5);
+      await verificarContrasteAA(badge, 4.5);
+      await verificarContrasteAA(notice.locator('p'), 4.5);
+      await verificarContrasteAA(destination, 4.5);
+
+      await saveCapture(page, `autorizar-nao-verificada-${size.name}.png`);
+
+      // Mensagem de fim usa "a sua IA" quando não verificada
+      await page.getByRole('button', { name: 'Permitir acesso', exact: true }).click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Pronto. Voltando para a sua IA.' })).toBeVisible();
+      await expect.poll(() => nav.visited.length).toBe(1);
+      expect(nav.visited[0]).toBe(MCP.decisionApproveEvil.redirect);
+
+      nav.releaseNav();
+      await expect(page.getByText('Retorno interceptado')).toBeVisible();
+      expect(consoleErrors, `sem erros de console em não verificada (${size.name}px)`).toEqual([]);
+      expect(pageErrors, `sem pageerrors em não verificada (${size.name}px)`).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`E2 (${size.name}px): DCR app mostra endereço inteiro e decisão com esquema bloqueado (microsoft-edge:) não navega`, async ({ browser }) => {
+    // 1. DCR app mostra com.example.app:/oauth2redirect inteiro acima dos escopos
+    {
+      const { context, page } = await openSignedIn(browser, size);
+      const { consoleErrors, pageErrors } = trackErrors(page);
+      try {
+        await stubMcp(page, { getRequest: { status: 200, body: MCP.requestApp } });
+        await page.goto('/conectar-ia/autorizar?pedido=req-dcr-app');
+
+        const heading = page.getByRole('heading', {
+          level: 1,
+          name: 'Uma IA não verificada quer acessar sua conta',
+        });
+        await expect(heading).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByTestId('consent-client-host')).toHaveCount(0);
+        await expect(page.getByTestId('consent-unverified-badge')).toHaveText('Não verificada');
+        await expect(page.getByTestId('consent-unverified-notice')).toContainText('App de exemplo');
+
+        const destination = page.getByTestId('consent-redirect-destination');
+        await expect(destination).toHaveText(
+          'Depois de permitir, você volta para o app com.example.app:/oauth2redirect.',
+        );
+
+        const titleBox = await heading.boundingBox();
+        const destBox = await destination.boundingBox();
+        const scopesBox = await page.getByTestId('consent-scopes-list').boundingBox();
+        expect(destBox.y, `destino app abaixo do título (${size.name}px)`).toBeGreaterThan(titleBox.y);
+        expect(destBox.y, `destino app acima dos escopos (${size.name}px)`).toBeLessThan(scopesBox.y);
+
+        await assertNoHorizontalOverflow(page, `autorizar app ${size.name}px`);
+        await assertTouchTargets(page.getByRole('main'), `autorizar app ${size.name}px`);
+        await assertZeroTravessao(page.locator('body'), `autorizar app ${size.name}px`);
+        await verificarContrasteAA(destination, 4.5);
+
+        await saveCapture(page, `autorizar-app-${size.name}.png`);
+
+        expect(consoleErrors, `sem erros de console em app (${size.name}px)`).toEqual([]);
+        expect(pageErrors, `sem pageerrors em app (${size.name}px)`).toEqual([]);
+      } finally {
+        await context.close();
+      }
+    }
+
+    // 2. Decisão que devolve microsoft-edge:https://evil.example/cb?code=x não navega e mostra falha
+    {
+      const { context, page } = await openSignedIn(browser, size);
+      const { consoleErrors, pageErrors } = trackErrors(page);
+      try {
+        const navigated = [];
+        page.on('framenavigated', (frame) => {
+          if (frame === page.mainFrame()) navigated.push(frame.url());
+        });
+
+        await stubMcp(page, {
+          getRequest: { status: 200, body: MCP.requestUnverifiedSpoof },
+          decide: { status: 200, body: MCP.decisionBlockedScheme },
+        });
+
+        const targetPath = '/conectar-ia/autorizar?pedido=req-blocked-scheme';
+        await page.goto(targetPath);
+        await expect(
+          page.getByRole('heading', { level: 1, name: 'Uma IA não verificada quer acessar sua conta' }),
+        ).toBeVisible({ timeout: 30_000 });
+        navigated.length = 0;
+
+        await page.getByRole('button', { name: 'Permitir acesso', exact: true }).click();
+
+        const alert = page.getByRole('alert');
+        await expect(alert).toBeVisible();
+        await expect(alert).toContainText('Não deu para concluir agora. Tente de novo em instantes.');
+        await expect(alert.getByRole('button', { name: 'Tentar de novo', exact: true })).toBeVisible();
+        await expect(page.getByRole('heading', { level: 1, name: /Pronto\./ })).toHaveCount(0);
+        expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(targetPath);
+        expect(navigated, `sem navegação após esquema bloqueado (${size.name}px)`).toEqual([]);
+
+        // Cancelar com esquema bloqueado também não navega e mostra falha
+        await page.unroute(/\/api\/oauth\/requests\/[^/]+\/decision$/);
+        await page.route(/\/api\/oauth\/requests\/[^/]+\/decision$/, (route) =>
+          route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify(MCP.decisionBlockedSchemeDeny),
+          }),
+        );
+        await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
+        await expect(alert).toBeVisible();
+        await expect(alert).toContainText('Não deu para concluir agora. Tente de novo em instantes.');
+        await expect(page.getByRole('heading', { level: 1, name: /Conexão cancelada\./ })).toHaveCount(0);
+        expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(targetPath);
+        expect(navigated, `sem navegação ao cancelar com esquema bloqueado (${size.name}px)`).toEqual([]);
+
+        await assertNoHorizontalOverflow(page, `esquema bloqueado ${size.name}px`);
+        await assertTouchTargets(page.getByRole('main'), `esquema bloqueado ${size.name}px`);
+        await assertZeroTravessao(page.locator('body'), `esquema bloqueado ${size.name}px`);
+        expect(consoleErrors, `sem erros de console em esquema bloqueado (${size.name}px)`).toEqual([]);
+        expect(pageErrors, `sem pageerrors em esquema bloqueado (${size.name}px)`).toEqual([]);
+      } finally {
+        await context.close();
+      }
     }
   });
 }
@@ -353,49 +543,35 @@ test('C1: Permitir acesso envia escopos exatos nos quatro cenários da FROZEN se
   }
 });
 
-test('C1: destinos app e loopback, Cancelar e pedido sem acesso possível (interseção vazia)', async ({ browser }) => {
-  // 1. Destino app (cursor)
+test('E2/C1: destino loopback (DCR não verificado), Cancelar e pedido sem acesso possível (interseção vazia)', async ({ browser }) => {
+  // 1. Destino loopback DCR (não verificado, client_id_host null) + Cancelar -> mensagem usa "a sua IA"
   {
     const { context, page } = await openSignedIn(browser, PHONE);
     const { consoleErrors, pageErrors } = trackErrors(page);
     try {
-      await stubMcp(page, { getRequest: { status: 200, body: MCP.requestApp } });
-      await page.goto('/conectar-ia/autorizar?pedido=req-app-1');
-      await expect(page.getByRole('heading', { level: 1, name: 'Cursor quer acessar sua conta' })).toBeVisible();
-      await expect(page.getByTestId('consent-client-host')).toHaveText('cursor.com');
-      await expect(page.getByTestId('consent-redirect-destination')).toHaveText(
-        'Depois de permitir, você volta para o app cursor.',
-      );
-      await assertNoHorizontalOverflow(page, 'autorizar app 390px');
-      await assertZeroTravessao(page.locator('body'), 'autorizar app 390px');
-      expect(consoleErrors).toEqual([]);
-      expect(pageErrors).toEqual([]);
-    } finally {
-      await context.close();
-    }
-  }
-
-  // 2. Destino loopback (Claude Desktop) + Cancelar -> approve: false + navegação para redirect
-  {
-    const { context, page } = await openSignedIn(browser, PHONE);
-    const { consoleErrors, pageErrors } = trackErrors(page);
-    try {
-      const nav = await interceptRedirect(page, 'https://chatgpt.com/');
-      const calls = await stubMcp(page, { getRequest: { status: 200, body: MCP.requestLoopback } });
+      const nav = await interceptRedirect(page, 'http://127.0.0.1:33418/');
+      const calls = await stubMcp(page, {
+        getRequest: { status: 200, body: MCP.requestLoopback },
+        decide: { status: 200, body: MCP.decisionDenyLoopback },
+      });
       await page.goto('/conectar-ia/autorizar?pedido=req-loopback-1');
-      await expect(page.getByRole('heading', { level: 1, name: 'Claude Desktop quer acessar sua conta' })).toBeVisible();
-      await expect(page.getByTestId('consent-client-host')).toHaveText('claude.ai');
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Uma IA não verificada quer acessar sua conta' }),
+      ).toBeVisible();
+      await expect(page.getByTestId('consent-client-host')).toHaveCount(0);
+      await expect(page.getByTestId('consent-unverified-badge')).toHaveText('Não verificada');
+      await expect(page.getByTestId('consent-unverified-notice')).toContainText('Cliente local');
       await expect(page.getByTestId('consent-redirect-destination')).toHaveText(
         'Depois de permitir, você volta para um programa no seu computador.',
       );
 
       await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
       await expect(
-        page.getByRole('heading', { level: 1, name: 'Conexão cancelada. Voltando para Claude Desktop.' }),
+        page.getByRole('heading', { level: 1, name: 'Conexão cancelada. Voltando para a sua IA.' }),
       ).toBeVisible();
 
       await expect.poll(() => nav.visited.length).toBe(1);
-      expect(nav.visited[0]).toBe(MCP.decisionDeny.redirect);
+      expect(nav.visited[0]).toBe(MCP.decisionDenyLoopback.redirect);
       const decideCall = calls.find((c) => c.key === 'decide');
       expect(decideCall.body).toEqual({ approve: false });
       expect(decideCall.headers['x-praxis-csrf']).toBe(MCP.requestLoopback.csrf);
@@ -409,7 +585,7 @@ test('C1: destinos app e loopback, Cancelar e pedido sem acesso possível (inter
     }
   }
 
-  // 3. Pedido sem acesso possível (interseção vazia) -> botão nega o pedido
+  // 2. Pedido sem acesso possível (interseção vazia) -> botão nega o pedido
   {
     const { context, page } = await openSignedIn(browser, PHONE, { modulesMap: CORE_ONLY_MODULES });
     const { consoleErrors, pageErrors } = trackErrors(page);
@@ -429,6 +605,7 @@ test('C1: destinos app e loopback, Cancelar e pedido sem acesso possível (inter
       await expect(
         page.getByRole('heading', { level: 1, name: 'Esta IA pediu acesso a partes do Praxis que você não usa.' }),
       ).toBeVisible();
+      await expect(page.getByTestId('consent-client-host')).toHaveText('chatgpt.com');
       await assertNoHorizontalOverflow(page, 'autorizar interseção vazia 390px');
       await assertTouchTargets(page.getByRole('main'), 'autorizar interseção vazia 390px');
       await assertZeroTravessao(page.locator('body'), 'autorizar interseção vazia 390px');
@@ -579,7 +756,7 @@ test('C1: todos os estados de erro do COPY (demo, não liberada, expirado, usado
 });
 
 for (const size of VIEWPORTS) {
-  test(`C2 (${size.name}px): cartão Conexões de IA exibe endereço, copia, lista com tabular-nums e desconecta com confirmação`, async ({ browser }) => {
+  test(`E3/C2 (${size.name}px): cartão Conexões de IA exibe host, selo Não verificada, copia, tabular-nums e desconecta com confirmação`, async ({ browser }) => {
     const { context, page } = await openSignedIn(browser, size, { grantClipboard: true });
     const { consoleErrors, pageErrors } = trackErrors(page);
 
@@ -607,17 +784,34 @@ for (const size of VIEWPORTS) {
       await expect(section.getByText('Cole o endereço acima.', { exact: true })).toBeVisible();
       await expect(section.getByText('Quando ela pedir, entre no Praxis e toque em Permitir acesso.', { exact: true })).toBeVisible();
 
-      // Lista com data, último uso e "ainda não usou" + tabular-nums
+      // Lista com host, selo Não verificada, data, último uso e "ainda não usou" + tabular-nums
       const list = section.getByTestId('ai-connections-list');
-      const chatgptRow = list.locator('li', { hasText: 'ChatGPT' });
-      const claudeRow = list.locator('li', { hasText: 'Claude' });
-      await expect(chatgptRow).toContainText(/ChatGPT\s*·\s*conectada em \d{2}\/\d{2}\/\d{4}\s*·\s*último uso há \d+ h/);
-      await expect(claudeRow).toContainText(/Claude\s*·\s*conectada em \d{2}\/\d{2}\/\d{4}\s*·\s*último uso ainda não usou/);
+      const chatgptRow = list.locator('li[data-client-id="https://chatgpt.com/.well-known/oauth-client.json"]');
+      const claudeRow = list.locator('li[data-client-id="https://claude.ai/.well-known/oauth-client.json"]');
+      const evilRow = list.locator('li[data-client-id="dcr_stub_evil_1"]');
+
+      await expect(chatgptRow).toContainText(
+        /ChatGPT\s*·\s*chatgpt\.com\s*·\s*conectada em \d{2}\/\d{2}\/\d{4}\s*·\s*último uso há \d+ h/,
+      );
+      await expect(chatgptRow.getByTestId('connection-host')).toHaveText('chatgpt.com');
+      await expect(chatgptRow.getByTestId('connection-unverified-badge')).toHaveCount(0);
+
+      await expect(claudeRow).toContainText(
+        /Claude\s*·\s*claude\.ai\s*·\s*conectada em \d{2}\/\d{2}\/\d{4}\s*·\s*último uso ainda não usou/,
+      );
+      await expect(claudeRow.getByTestId('connection-host')).toHaveText('claude.ai');
+      await expect(claudeRow.getByTestId('connection-unverified-badge')).toHaveCount(0);
+
+      await expect(evilRow).toContainText(
+        /ChatGPT\s+Não verificada\s*·\s*evil\.example\s*·\s*conectada em \d{2}\/\d{2}\/\d{4}\s*·\s*último uso há \d+ h/,
+      );
+      await expect(evilRow.getByTestId('connection-unverified-badge')).toHaveText('Não verificada');
+      await expect(evilRow.getByTestId('connection-host')).toHaveText('evil.example');
 
       const tabularValues = await list.locator('time').evaluateAll((nodes) =>
         nodes.map((el) => getComputedStyle(el).fontVariantNumeric),
       );
-      expect(tabularValues.length).toBeGreaterThanOrEqual(3);
+      expect(tabularValues.length).toBeGreaterThanOrEqual(5);
       for (const value of tabularValues) {
         expect(value).toContain('tabular-nums');
       }
@@ -627,6 +821,8 @@ for (const size of VIEWPORTS) {
       await assertZeroTravessao(section, `conexoes ${size.name}px`);
       await verificarContrasteAA(section.getByRole('heading', { name: 'Conexões de IA' }), 4.5);
       await verificarContrasteAA(section.getByText('Endereço copiado.'), 4.5);
+      await verificarContrasteAA(evilRow.getByTestId('connection-unverified-badge'), 4.5);
+      await verificarContrasteAA(evilRow.getByTestId('connection-host'), 4.5);
       await verificarContrasteAA(chatgptRow.getByRole('button', { name: 'Desconectar' }), 4.5);
 
       await section.scrollIntoViewIfNeeded();
@@ -666,10 +862,15 @@ for (const size of VIEWPORTS) {
       expect(deleteCall.url).toContain(encodeURIComponent(MCP.connections.connections[0].client_id));
 
       await expect(section.getByTestId('ai-disconnect-status')).toHaveText('ChatGPT desconectada.');
-      await expect(list.locator('li', { hasText: 'ChatGPT' })).toHaveCount(0);
+      await expect(chatgptRow).toHaveCount(0);
       await expect(claudeRow).toBeVisible();
+      await expect(evilRow).toBeVisible();
 
-      // Desconectar a última IA mostra o estado vazio
+      // Desconectar a não verificada (evil.example) e depois Claude mostra o estado vazio
+      await evilRow.getByRole('button', { name: 'Desconectar', exact: true }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Desconectar', exact: true }).click();
+      await expect(evilRow).toHaveCount(0);
+
       await claudeRow.getByRole('button', { name: 'Desconectar', exact: true }).click();
       await page.getByRole('alertdialog').getByRole('button', { name: 'Desconectar', exact: true }).click();
       await expect(section.getByTestId('ai-disconnect-status')).toHaveText('Claude desconectada.');
@@ -683,7 +884,32 @@ for (const size of VIEWPORTS) {
   });
 }
 
-test('C2: plano B de cópia, estado vazio, erro com Tentar de novo e ocultação em 404 e 403', async ({ browser }) => {
+test('E3/C2: conexão sem host omite o domínio, plano B de cópia, estado vazio, erro com Tentar de novo e ocultação em 404 e 403', async ({ browser }) => {
+  // 0. Conexão não verificada sem host omite "· {host}" e mantém o selo Não verificada
+  {
+    const { context, page } = await openSignedIn(browser, PHONE);
+    const { consoleErrors, pageErrors } = trackErrors(page);
+    try {
+      await stubMcp(page, { listConnections: { status: 200, body: MCP.connectionsWithoutHost } });
+      await page.goto('/configuracoes');
+
+      const section = page.locator('#settings-conexoes-ia');
+      const row = section.locator('li[data-client-id="dcr_stub_loopback_1"]');
+      await expect(row).toBeVisible({ timeout: 30_000 });
+      await expect(row.getByTestId('connection-unverified-badge')).toHaveText('Não verificada');
+      await expect(row.getByTestId('connection-host')).toHaveCount(0);
+      await expect(row).toContainText(
+        /Cliente local\s+Não verificada\s*·\s*conectada em \d{2}\/\d{2}\/\d{4}\s*·\s*último uso ainda não usou/,
+      );
+      await assertNoHorizontalOverflow(page, 'conexoes sem host 390px');
+      await assertZeroTravessao(section, 'conexoes sem host 390px');
+      expect(consoleErrors).toEqual([]);
+      expect(pageErrors).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  }
+
   // 1. Plano B de cópia (sem navigator.clipboard.writeText) seleciona o endereço no campo
   {
     const { context, page } = await openSignedIn(browser, PHONE);
