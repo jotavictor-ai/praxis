@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Copy, Plug } from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -74,10 +74,10 @@ export default function AiConnectionsCard() {
       <section id="settings-conexoes-ia" aria-labelledby="titulo-conexoes-ia" className="scroll-mt-20 space-y-4">
         <Card className="praxis-ai-panel min-w-0">
           <CardHeader className="pb-3">
-            <CardTitle id="titulo-conexoes-ia" className="flex items-center gap-2 text-base">
+            <h2 id="titulo-conexoes-ia" className="praxis-card-title flex items-center gap-2 text-base leading-tight text-foreground">
               <Plug className="h-4 w-4 shrink-0 text-ai-foreground" aria-hidden="true" />
               <span>{CONNECTIONS_COPY.title}</span>
-            </CardTitle>
+            </h2>
           </CardHeader>
           <CardContent>
             <div
@@ -131,10 +131,10 @@ export default function AiConnectionsCard() {
     <section id="settings-conexoes-ia" aria-labelledby="titulo-conexoes-ia" className="scroll-mt-20 space-y-4">
       <Card className="praxis-ai-panel min-w-0">
         <CardHeader className="space-y-1.5 pb-4">
-          <CardTitle id="titulo-conexoes-ia" className="flex items-center gap-2 text-base">
+          <h2 id="titulo-conexoes-ia" className="praxis-card-title flex items-center gap-2 text-base leading-tight text-foreground">
             <Plug className="h-4 w-4 shrink-0 text-ai-foreground" aria-hidden="true" />
             <span>{CONNECTIONS_COPY.title}</span>
-          </CardTitle>
+          </h2>
           <p className="text-sm leading-relaxed text-muted-foreground [text-wrap:pretty]">
             {CONNECTIONS_COPY.description}
           </p>
@@ -318,14 +318,14 @@ export default function AiConnectionsCard() {
             <AlertDialogDescription>{CONNECTIONS_COPY.confirmBody}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-2 sm:gap-0">
-            <AlertDialogCancel className="praxis-touch-target rounded-full">
+            <AlertDialogCancel className="h-11 min-h-11 min-w-11 rounded-full">
               {CONNECTIONS_COPY.cancelButton}
             </AlertDialogCancel>
             <AlertDialogAction
               className={buttonVariants({
                 variant: 'destructive',
                 shape: 'pill',
-                className: 'praxis-touch-target font-semibold',
+                className: 'h-11 min-h-11 min-w-11 font-semibold',
               })}
               onClick={() => {
                 const target = pendingDisconnect;

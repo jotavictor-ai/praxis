@@ -348,7 +348,7 @@ export default function ConnectAiConsent() {
 
         {submitError ? (
           <Alert variant="destructive" className="border-destructive/40 bg-destructive/10 text-left">
-            <AlertDescription role="alert" className="flex flex-col gap-3 text-sm text-foreground sm:flex-row sm:items-center sm:justify-between">
+            <AlertDescription className="flex flex-col gap-3 text-sm text-foreground sm:flex-row sm:items-center sm:justify-between">
               <span>{CONSENT_COPY.errors.submit_failed.message}</span>
               <Button
                 type="button"
@@ -452,7 +452,7 @@ export default function ConnectAiConsent() {
 
       {submitError ? (
         <Alert variant="destructive" className="border-destructive/40 bg-destructive/10 text-left">
-          <AlertDescription role="alert" className="flex flex-col gap-3 text-sm text-foreground sm:flex-row sm:items-center sm:justify-between">
+          <AlertDescription className="flex flex-col gap-3 text-sm text-foreground sm:flex-row sm:items-center sm:justify-between">
             <span>{CONSENT_COPY.errors.submit_failed.message}</span>
             <Button
               type="button"
