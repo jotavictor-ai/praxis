@@ -6,6 +6,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Loader2, Share2, Mic } from 'lucide-react';
 import { PageHero, StatTile } from '@/components/layout/PraxisPage';
+import PraxiaAvatar, { praxiaStateLabel } from '@/components/praxia/PraxiaAvatar';
 
 function buildSharedText({ title, text, url }) {
   const parts = [];
@@ -49,20 +50,28 @@ export default function ShareCapture() {
     })();
   }, [payload, navigate]);
 
+  const avatarState = error ? 'erro' : 'consultando';
+
   return (
     <div className="praxis-page mx-auto max-w-lg">
       <PageHero
-        kicker="Captura"
+        accent="ai"
+        kicker={`Captura · ${praxiaStateLabel(avatarState)}`}
         kickerIcon={Share2}
         title="Compartilhamento"
         description="O Praxis organiza o que você mandou de outro app em tarefas e ideias."
+        accessory={<PraxiaAvatar state={avatarState} size="lg" showStatusDot />}
       />
 
-      <div className="max-w-md"><StatTile label="Itens recebidos" value={payload ? 1 : 0} period="Neste compartilhamento" emphasis="hero" tone="amber" /></div>
+      <div className="max-w-md">
+        <StatTile label="Itens recebidos" value={payload ? 1 : 0} period="Neste compartilhamento" emphasis="hero" tone="ai" />
+      </div>
 
-      <Card className="mt-6 border-border/80 bg-card/60">
-        <CardContent className="py-12 px-6 text-center space-y-5">
-          <Share2 className="mx-auto h-10 w-10 text-primary" aria-hidden />
+      <Card className="praxis-ai-panel mt-6">
+        <CardContent className="py-10 px-6 text-center space-y-5">
+          <div className="mx-auto flex justify-center">
+            <PraxiaAvatar state={avatarState} size="lg" />
+          </div>
 
           {error ? (
             <>
@@ -70,12 +79,12 @@ export default function ShareCapture() {
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
               <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
-                <Button asChild variant="default" className="rounded-full praxis-touch-target">
+                <Button asChild variant="ai" shape="pill" className="rounded-full praxis-touch-target">
                   <Link to="/captura">
                     <Mic className="mr-2 h-4 w-4" /> Ir para captura
                   </Link>
                 </Button>
-                <Button asChild variant="outline" className="rounded-full praxis-touch-target">
+                <Button asChild variant="outline" shape="pill" className="rounded-full praxis-touch-target">
                   <Link to="/">Voltar ao Hoje</Link>
                 </Button>
               </div>
@@ -84,11 +93,11 @@ export default function ShareCapture() {
             <>
               <p className="praxis-title text-lg font-semibold">Enviando para o Praxis…</p>
               <p className="text-sm text-muted-foreground flex items-center justify-center gap-2">
-                <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden />
+                <Loader2 className="h-4 w-4 animate-spin shrink-0 text-ai-foreground" aria-hidden />
                 Organizando a partir do que você compartilhou.
               </p>
               {payload ? (
-                <p className="text-xs text-muted-foreground/80 line-clamp-3 max-w-sm mx-auto border-t border-border/40 pt-4">
+                <p className="text-xs text-muted-foreground/80 line-clamp-3 max-w-sm mx-auto border-t border-border/40 pt-4 break-words">
                   {payload}
                 </p>
               ) : null}

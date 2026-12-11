@@ -22,7 +22,7 @@ export default function TaskRecurrenceBadge({ task, allTasks = [], className }) 
     <Badge
       variant="outline"
       className={cn(
-        'gap-1 border-blue-500/25 bg-blue-500/10 text-[10px] text-blue-200 sm:text-xs',
+        'gap-1 border-info/30 bg-info/12 text-[10px] text-info-foreground sm:text-xs',
         className,
       )}
       title={label}

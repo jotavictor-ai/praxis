@@ -39,7 +39,7 @@ export default function DayWins({ tasks = [], today, onToggleComplete, onEditTas
               Vitórias do dia
             </CardTitle>
             <p className="text-sm text-muted-foreground mt-1">
-              Pendências de hoje — marque e siga.
+              Pendências de hoje. Marque e siga.
             </p>
           </div>
           <div className="text-right shrink-0">
@@ -122,7 +122,7 @@ export default function DayWins({ tasks = [], today, onToggleComplete, onEditTas
         </AnimatePresence>
         {todayDone > 0 && (
           <p className="text-xs text-domain-wellness pt-2">
-            {todayDone} concluída{todayDone === 1 ? '' : 's'} hoje — bom movimento.
+            {todayDone} concluída{todayDone === 1 ? '' : 's'} hoje · bom movimento.
           </p>
         )}
       </CardContent>

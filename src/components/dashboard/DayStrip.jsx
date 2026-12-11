@@ -1,40 +1,108 @@
-import { PageHero, StatTile } from '@/components/layout/PraxisPage';
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { ArrowDown } from 'lucide-react';
 import { fortalezaDisplayDate } from '@/lib/dates';
+import PraxiaAvatar from '@/components/praxia/PraxiaAvatar';
 
 /**
- * Faixa do dia: data, hora, saudação e quanto falta pra fechar o dia.
- * Fechado = feito, não rolou ou não hoje.
+ * Faixa do dia compacta: data/hora uma única vez, saudação, atalho praxIA,
+ * contador de passos restantes e barra fina dourada num único bloco sem card aninhado.
  */
-/** `unknown`: tarefas ou hábitos não foram lidos; zero ali seria mentira. */
-export default function DayStrip({ greeting, clock, userName, left = 0, total = 0, unknown = false }) {
+export default function DayStrip({ greeting, clock, userName, left = 0, total = 0, unknown = false, onOpenPraxia }) {
   const dateStr = format(fortalezaDisplayDate(), 'EEE d MMM', { locale: ptBR });
   const firstName = userName ? String(userName).split(' ')[0] : '';
   const empty = !unknown && total === 0;
   const resolved = Math.max(0, total - left);
   const ratio = !unknown && total > 0 ? Math.min(1, resolved / total) : 0;
 
+  const praxiaPillClass =
+    'praxis-interactive inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-ai/30 bg-ai/10 pl-1.5 pr-3.5 text-xs font-medium text-ai-foreground transition-[border-color,background-color] duration-150 hover:border-ai/50 hover:bg-ai/18 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none';
+
   return (
-    <PageHero
+    <header
       data-testid="day-strip"
-      title={<span className="text-3xl font-bold tracking-tight sm:text-4xl">{firstName ? `${greeting}, ${firstName}` : greeting}</span>}
-      kicker={<>{dateStr} · <time className="tabular-nums" dateTime={clock}>{clock}</time></>}
+      className="praxis-panel praxis-dashboard-summary min-w-0 rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4"
     >
-      <div className="mt-5 rounded-2xl border border-primary/20 bg-primary/[0.045] p-4 sm:p-5">
-        <StatTile emphasis="hero" className="border-0 bg-transparent p-0 sm:p-0" label="Faltam hoje" period={unknown || empty ? dateStr : `${dateStr} · ${resolved} de ${total} resolvidos`}
-          value={<><span data-testid="day-left">{unknown ? '–' : empty ? 'Dia livre' : left}</span>{!unknown && !empty && <span className="ml-2 font-sans text-base font-medium text-muted-foreground">{left === 1 ? 'passo' : 'passos'}</span>}</>} />
-        {!unknown && !empty && <>
-          <div role="progressbar" aria-label="Progresso do dia" aria-valuemin={0} aria-valuemax={total} aria-valuenow={resolved}
-            className="mt-4 h-2.5 overflow-hidden rounded-full bg-white/[0.08]">
-            <div className="praxis-day-progress h-full w-full origin-left rounded-full bg-primary motion-reduce:transition-none"
-              style={{ transform: `scaleX(${ratio})` }} />
-          </div>
-          <p className="mt-2 text-xs text-muted-foreground">Resolvido: feito, não rolou ou não hoje.</p>
-        </>}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="min-w-0 flex-1">
+          <p className="praxis-kicker-row text-xs text-muted-foreground">
+            <span className="capitalize">{dateStr}</span>
+            <span aria-hidden>·</span>
+            <time className="font-mono tabular-nums" dateTime={clock}>{clock}</time>
+          </p>
+          <h1 className="praxis-title mt-0.5 truncate text-2xl font-bold leading-[1.12] tracking-[-0.03em] sm:text-[1.75rem]">
+            {firstName ? `${greeting}, ${firstName}` : greeting}
+          </h1>
+        </div>
+
+        {onOpenPraxia ? (
+          <button
+            type="button"
+            onClick={onOpenPraxia}
+            className={praxiaPillClass}
+            aria-label="Abrir praxIA para conversar sobre hoje"
+          >
+            <PraxiaAvatar state="disponivel" size="xs" />
+            <span>praxIA</span>
+          </button>
+        ) : (
+          <Link
+            to="/praxis-ia"
+            className={praxiaPillClass}
+            aria-label="Abrir Praxis IA"
+          >
+            <PraxiaAvatar state="disponivel" size="xs" />
+            <span>praxIA</span>
+          </Link>
+        )}
       </div>
-      <a href="#trilha-do-dia" className="mt-3 inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Ver trilha do dia</a>
-    </PageHero>
+
+      <div className="mt-3 border-t border-white/[0.06] pt-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1.5">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+            <span className="text-xs font-medium text-muted-foreground">Faltam hoje</span>
+            <span className="font-display text-xl font-semibold leading-none tracking-[-0.025em] tabular-nums text-foreground sm:text-2xl">
+              <span data-testid="day-left">{unknown ? '–' : empty ? 'Dia livre' : left}</span>
+              {!unknown && !empty ? (
+                <span className="ml-1.5 font-sans text-xs font-medium text-muted-foreground">
+                  {left === 1 ? 'passo' : 'passos'}
+                </span>
+              ) : null}
+            </span>
+            {!unknown && !empty ? (
+              <span className="text-xs tabular-nums text-muted-foreground">
+                · {resolved} de {total} resolvidos
+              </span>
+            ) : null}
+          </div>
+
+          <a
+            href="#trilha-do-dia"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-primary transition-colors duration-150 hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+          >
+            <span>Ver trilha do dia</span>
+            <ArrowDown className="h-3.5 w-3.5" aria-hidden />
+          </a>
+        </div>
+
+        {!unknown && !empty ? (
+          <div
+            role="progressbar"
+            aria-label="Progresso do dia"
+            aria-valuemin={0}
+            aria-valuemax={total}
+            aria-valuenow={resolved}
+            className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.07]"
+          >
+            <div
+              className="praxis-day-progress h-full w-full origin-left rounded-full bg-gradient-to-r from-primary to-gold-soft motion-reduce:transition-none"
+              style={{ transform: `scaleX(${ratio})` }}
+            />
+          </div>
+        ) : null}
+      </div>
+    </header>
   );
 }

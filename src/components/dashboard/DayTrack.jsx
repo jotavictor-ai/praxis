@@ -65,8 +65,8 @@ function TaskMeta({ task, behindLabel }) {
           {duration}
         </span>
       ) : null}
-      {task.priority === 'high' ? <span className="font-medium text-rose-300">Alta</span> : null}
-      {behindLabel ? <span className="font-medium text-amber-200/85">{behindLabel}</span> : null}
+      {task.priority === 'high' ? <span className="font-medium text-destructive">Alta</span> : null}
+      {behindLabel ? <span className="font-medium text-warning-foreground">{behindLabel}</span> : null}
     </div>
   );
 }
@@ -126,7 +126,7 @@ function TaskRow({ task, time, behindLabel, tone = 'default', rowRef, onComplete
       ref={rowRef}
       className={cn(
         'flex min-w-0 items-start gap-1 rounded-xl pr-0.5 transition-colors duration-150',
-        tone === 'behind' ? 'bg-amber-500/[0.045]' : 'hover:bg-white/[0.03]'
+        tone === 'behind' ? 'bg-warning/[0.06]' : 'hover:bg-white/[0.03]'
       )}
     >
       <TimeCell className="text-foreground/80">{time}</TimeCell>
@@ -311,7 +311,7 @@ export default function DayTrack({
 
           {behind.length > 0 ? (
             <div>
-              <GroupLabel className="text-amber-200/90">Ficou pra trás · {behind.length}</GroupLabel>
+              <GroupLabel className="text-warning-foreground">Ficou pra trás · {behind.length}</GroupLabel>
               <ul className="space-y-0.5">
                 {behind.map((task) => (
                   <TaskRow

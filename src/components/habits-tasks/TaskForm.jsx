@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CATEGORIES } from '@/lib/categories';
+import { getCategoriesForUser } from '@/lib/categories';
+import { useAuth } from '@/lib/AuthContext';
 import { praxisApi } from '@/api/praxisClient';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -38,7 +39,7 @@ function BestTimeSuggestion({ onSelect, visible }) {
 
   return (
     <div className="flex items-center gap-2 mt-1.5 px-1 py-1.5 bg-secondary/40 rounded-md text-xs text-muted-foreground animate-in fade-in slide-in-from-top-1 duration-200">
-      <Lightbulb className="h-3.5 w-3.5 text-yellow-500 shrink-0" />
+      <Lightbulb className="h-3.5 w-3.5 text-warning shrink-0" />
       <span className="truncate">💡 Você foca melhor entre {hourLabels}. Agendar?</span>
       <div className="flex gap-1 ml-auto shrink-0">
         {bestHours.map((h) => (
@@ -57,6 +58,8 @@ function BestTimeSuggestion({ onSelect, visible }) {
 }
 
 export default function TaskForm({ onSubmit, onCancel, goals = [], initial = {} }) {
+  const { user } = useAuth();
+  const categories = getCategoriesForUser(user);
   const initialDays = (() => {
     if (Array.isArray(initial.recurrence_days)) return initial.recurrence_days;
     if (typeof initial.recurrence_days === 'string') {
@@ -138,7 +141,7 @@ export default function TaskForm({ onSubmit, onCancel, goals = [], initial = {} 
         <Select value={form.category} onValueChange={v => setForm(f => ({ ...f, category: v }))}>
           <SelectTrigger className="bg-secondary/50"><SelectValue /></SelectTrigger>
           <SelectContent>
-            {Object.entries(CATEGORIES).map(([key, cat]) => (
+            {Object.entries(categories).map(([key, cat]) => (
               <SelectItem key={key} value={key}>{cat.emoji} {cat.label}</SelectItem>
             ))}
           </SelectContent>
@@ -185,7 +188,7 @@ export default function TaskForm({ onSubmit, onCancel, goals = [], initial = {} 
           <p className="text-xs text-destructive">⚠️ Defina uma data inicial para a recorrência funcionar.</p>
         )}
         {willSyncCalendar && (
-          <p className="text-xs text-sky-400/90">📅 Vai sincronizar com o Google Agenda e lembrar 30/10 min antes.</p>
+          <p className="text-xs text-info-foreground">📅 Vai sincronizar com o Google Agenda e lembrar 30/10 min antes.</p>
         )}
       </div>
 

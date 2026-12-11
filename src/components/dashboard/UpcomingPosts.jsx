@@ -15,7 +15,7 @@ import { format, parseISO } from 'date-fns';
 
 const priorityStyles = {
   high: 'bg-destructive/15 text-destructive border-destructive/20',
-  medium: 'bg-pink-500/15 text-pink-400 border-pink-500/20',
+  medium: 'bg-domain-pink/15 text-foreground/90 border-domain-pink/25',
   low: 'bg-muted text-muted-foreground border-border',
 };
 
@@ -39,10 +39,10 @@ export default function UpcomingPosts() {
     .slice(0, 5);
 
   return (
-    <Card className="border-pink-500/20">
+    <Card className="border-domain-pink/25">
       <CardHeader className="pb-3">
         <div className="flex items-center gap-2">
-          <Camera className="w-5 h-5 text-pink-400" />
+          <Camera className="w-5 h-5 text-domain-pink" />
           <CardTitle>Próximos Posts</CardTitle>
         </div>
       </CardHeader>
@@ -59,11 +59,11 @@ export default function UpcomingPosts() {
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.05 }}
-                className="flex items-start gap-3 p-3 rounded-lg bg-pink-500/5 hover:bg-pink-500/10 transition-colors cursor-default"
+                className="flex items-start gap-3 p-3 rounded-lg bg-domain-pink/10 hover:bg-domain-pink/15 transition-colors cursor-default"
               >
                 <div className="flex flex-col items-center gap-0.5 min-w-[44px]">
-                  <Calendar className="w-3 h-3 text-pink-400/60" />
-                  <span className="text-[11px] font-medium text-pink-300">
+                  <Calendar className="w-3 h-3 text-domain-pink" />
+                  <span className="text-[11px] font-medium text-foreground/85">
                     {format(parseISO(task.date), 'dd/MM')}
                   </span>
                 </div>

@@ -34,7 +34,8 @@ import { TaskRowMenu, HabitRowMenu } from '@/components/habits-tasks/ListRowMenu
 import NoiseCleanupDialog from '@/components/habits-tasks/NoiseCleanupDialog';
 import TaskBulkArchiveDialog from '@/components/habits-tasks/TaskBulkArchiveDialog';
 import { Checkbox } from '@/components/ui/checkbox';
-import { CATEGORIES } from '@/lib/categories';
+import { getCategoriesForUser } from '@/lib/categories';
+import { useAuth } from '@/lib/AuthContext';
 import { sparkAt } from '@/lib/celebration';
 import { fortalezaDateKey } from '@/lib/dates';
 import { buildMovedOrder, buildDragOrder } from '@/lib/taskReorder';
@@ -118,6 +119,8 @@ function DestinationHeader({ title, icon: Icon, count, summary, children }) {
  * 'habits' | 'tasks' = destino curto, a lista começa logo abaixo do topo.
  */
 export default function HabitsTasks({ destination = null }) {
+  const { user } = useAuth();
+  const categories = React.useMemo(() => getCategoriesForUser(user), [user]);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [viewState, setView] = useState(() => habitTasksTabFromSearchParams(searchParams));
@@ -784,7 +787,7 @@ export default function HabitsTasks({ destination = null }) {
 
   const areaChips = (
     <PillTabs label="Filtrar por área" value={categoryFilter} onChange={setCategoryFilter}
-      items={[{ id: 'all', label: 'Todos' }, ...Object.entries(CATEGORIES).map(([id, area]) => ({
+      items={[{ id: 'all', label: 'Todos' }, ...Object.entries(categories).map(([id, area]) => ({
         id, label: `${area.emoji} ${area.label}`,
       }))]} />
   );
@@ -920,7 +923,7 @@ export default function HabitsTasks({ destination = null }) {
       ) : (
         <div className="space-y-6">
         {weekStripOnTop ? weekStrip : null}
-        <div className={cn('grid gap-6', view === 'all' && lens === 'list' && 'xl:grid-cols-2 xl:items-start xl:gap-8')}>
+        <div className={cn('grid grid-cols-1 gap-6', view === 'all' && lens === 'list' && 'xl:grid-cols-2 xl:items-start xl:gap-8')}>
         {(view === 'all' || view === 'tasks') && (
           <section className="min-w-0 space-y-3">
             {destination ? null : lens === 'week' ? (
@@ -1141,7 +1144,7 @@ export default function HabitsTasks({ destination = null }) {
                                   </button>
                                   <TaskCardMeta task={task} today={today} className="mt-2">
                                     {isTaskOverdue(task, today) ? (
-                                      <span className="font-medium text-rose-300" aria-hidden>Atrasada</span>
+                                      <span className="font-medium text-destructive" aria-hidden>Atrasada</span>
                                     ) : null}
                                     {task.status === 'in_progress' ? (
                                       <span className="font-medium text-primary">Andamento</span>
@@ -1149,15 +1152,15 @@ export default function HabitsTasks({ destination = null }) {
                                     {isInboxTask(task) ? <span>Caixa</span> : null}
                                     {task.day_outcome === 'not_today'
                                       && task.day_outcome_date === addDaysToDateKey(today, -1) ? (
-                                      <span className="text-amber-200/90">Empurrada de ontem</span>
+                                      <span className="text-warning-foreground">Empurrada de ontem</span>
                                     ) : null}
                                     {isTaskMissed(task) ? (
-                                      <span className="text-stone-300/80">Não rolou</span>
+                                      <span className="text-muted-foreground">Não rolou</span>
                                     ) : null}
                                     <TaskRecurrenceBadge task={task} allTasks={tasks} className="shrink-0" />
                                   </TaskCardMeta>
                                   {!task.date && task.recurrence && task.recurrence !== 'none' && (
-                                    <p className="mt-1.5 text-xs text-amber-400/90">Defina uma data para a recorrência funcionar.</p>
+                                    <p className="mt-1.5 text-xs text-warning-foreground">Defina uma data para a recorrência funcionar.</p>
                                   )}
                                 </div>
 

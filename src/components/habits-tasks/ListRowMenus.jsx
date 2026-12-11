@@ -30,7 +30,7 @@ export function TaskRowMenu({
           variant="ghost"
           size="icon"
           className="h-9 w-9 shrink-0 rounded-full"
-          aria-label={`Mais ações — ${label}`}
+          aria-label={`Mais ações: ${label}`}
         >
           <MoreHorizontal className="h-4 w-4" />
         </Button>
@@ -89,7 +89,7 @@ export function HabitRowMenu({
           variant="ghost"
           size="icon"
           className="h-9 w-9 shrink-0 rounded-full"
-          aria-label={`Mais ações — ${label}`}
+          aria-label={`Mais ações: ${label}`}
         >
           <MoreHorizontal className="h-4 w-4" />
         </Button>

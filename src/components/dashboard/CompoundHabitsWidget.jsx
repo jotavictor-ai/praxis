@@ -50,7 +50,7 @@ function CompoundCount({ completed, total, skipped, done }) {
         {completed}/{total}
       </span>
       {skipped > 0 ? (
-        <span className="text-[11px] font-medium text-amber-200/80">{skipped} não rolou</span>
+        <span className="text-[11px] font-medium text-warning-foreground">{skipped} não rolou</span>
       ) : null}
     </span>
   );
@@ -208,14 +208,14 @@ function CompoundHabitItem({
                   className={cn(
                     'group flex items-center gap-2 rounded-lg',
                     listItem ? 'min-h-11 gap-2.5 px-2 py-0.5' : 'px-1 py-1.5',
-                    skipped && 'bg-amber-500/[0.06]',
-                    timeLabel && !done && !skipped && 'bg-domain-gold/[0.04]',
+                    skipped && 'bg-warning/[0.06]',
+                    timeLabel && !done && !skipped && 'bg-primary/[0.04]',
                   )}
                 >
                   {skipped ? (
                     <span
                       className={cn(
-                        'flex shrink-0 items-center justify-center rounded-full border border-amber-500/40 bg-amber-500/10 text-amber-400',
+                        'flex shrink-0 items-center justify-center rounded-full border border-warning/35 bg-warning/10 text-warning',
                         listItem ? 'h-5 w-5' : 'h-4 w-4',
                       )}
                       aria-hidden
@@ -262,7 +262,7 @@ function CompoundHabitItem({
                         </span>
                       )}
                       {skipped && (
-                        <span className={cn('font-medium text-amber-200/80', listItem ? 'text-[11px]' : 'text-[10px]')}>
+                        <span className={cn('font-medium text-warning-foreground', listItem ? 'text-[11px]' : 'text-[10px]')}>
                           Não rolou
                         </span>
                       )}
@@ -270,7 +270,7 @@ function CompoundHabitItem({
                     {skipped && step.skip_note && (
                       <span
                         className={cn(
-                          'mt-0.5 block leading-snug text-amber-100/70',
+                          'mt-0.5 block leading-snug text-warning-foreground/80',
                           listItem ? 'text-[11px]' : 'text-[10px]',
                         )}
                       >
@@ -322,10 +322,10 @@ function CompoundHabitItem({
                     <Button
                       type="button"
                       size="sm"
-                      variant="outline"
+                      variant="subtle"
                       className={cn(
-                        'shrink-0 rounded-full border-amber-500/30 bg-amber-500/10 text-amber-100 hover:bg-amber-500/20',
-                        listItem ? 'h-11 min-w-[5.5rem] px-3 text-xs font-medium' : 'h-7 px-2 text-[11px]',
+                        'shrink-0 rounded-full',
+                        listItem ? 'min-h-11 min-w-[5.5rem] px-3 text-xs font-medium' : 'h-8 px-2.5 text-[11px]',
                       )}
                       onClick={() => onSkipHabit?.(step)}
                     >
@@ -385,7 +385,7 @@ export default function CompoundHabitsWidget({
   const { toggleHabit: toggleHabitMutation, skipHabit: skipHabitMutation } = useHabitDay({
     today,
     onSkipSuccess: () => {
-      toast('Não rolou — registrado.');
+      toast('Não rolou · registrado.');
       setSkipHabitTarget(null);
     },
   });

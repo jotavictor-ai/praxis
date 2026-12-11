@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
-import { CATEGORIES } from '@/lib/categories';
+import { getCategoriesForUser } from '@/lib/categories';
+import { useAuth } from '@/lib/AuthContext';
 import { parseRecurrenceDays, normalizePreferredTime } from '@/lib/habits';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -30,6 +31,8 @@ function initialSteps(initial) {
 }
 
 export default function HabitForm({ onSubmit, onCancel, goals = [], initial = {} }) {
+  const { user } = useAuth();
+  const categories = getCategoriesForUser(user);
   const isEditing = Boolean(initial.id);
   const [error, setError] = useState('');
   const [form, setForm] = useState({
@@ -241,7 +244,7 @@ export default function HabitForm({ onSubmit, onCancel, goals = [], initial = {}
         <Select value={form.category} onValueChange={(value) => setForm((current) => ({ ...current, category: value }))}>
           <SelectTrigger className="bg-secondary/50"><SelectValue /></SelectTrigger>
           <SelectContent>
-            {Object.entries(CATEGORIES).map(([key, category]) => (
+            {Object.entries(categories).map(([key, category]) => (
               <SelectItem key={key} value={key}>{category.emoji} {category.label}</SelectItem>
             ))}
           </SelectContent>
