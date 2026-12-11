@@ -60,7 +60,7 @@ export default function SkipHabitSheet({
               value={note}
               onChange={(e) => setNote(e.target.value.slice(0, 280))}
               placeholder="Se quiser, anote o que houve..."
-              className="min-h-[88px] resize-none border-amber-500/20 bg-white/[0.03] text-sm"
+              className="min-h-[88px] resize-none border-warning/25 bg-white/[0.03] text-sm"
               disabled={busy}
               autoFocus
             />
@@ -68,7 +68,7 @@ export default function SkipHabitSheet({
 
           <Button
             type="button"
-            className="w-full rounded-full bg-amber-600 text-white hover:bg-amber-500"
+            className="w-full rounded-full bg-warning text-primary-foreground hover:bg-warning/90"
             disabled={busy}
             onClick={submit}
           >
@@ -95,7 +95,7 @@ export default function SkipHabitSheet({
               disabled={busy}
               onClick={onMarkDone}
             >
-              Na verdade fiz — marcar feito
+              Na verdade fiz · marcar feito
             </Button>
           ) : null}
 

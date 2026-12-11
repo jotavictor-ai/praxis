@@ -3,14 +3,15 @@ import { Clock, Hourglass, ListChecks } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { isTaskDone, isTaskOpen } from '@/lib/tasks';
 import { fortalezaAddDays } from '@/lib/dates';
-import { CATEGORIES } from '@/lib/categories';
+import { CATEGORIES, categoryLabelFor } from '@/lib/categories';
+import { useAuth } from '@/lib/AuthContext';
 
-/** Peças do card de tarefa — mesma linguagem no Quadro, na Lista e na Linha do tempo. */
+/** Peças do card de tarefa: mesma linguagem no Quadro, na Lista e na Linha do tempo. */
 
 export const PRIORITY_CONFIG = {
-  high: { label: 'Alta', barClass: 'bg-rose-400' },
-  medium: { label: 'Média', barClass: 'bg-domain-gold/80' },
-  low: { label: 'Baixa', barClass: 'bg-stone-400/60' },
+  high: { label: 'Alta', barClass: 'bg-destructive' },
+  medium: { label: 'Média', barClass: 'bg-primary/80' },
+  low: { label: 'Baixa', barClass: 'bg-muted-foreground/50' },
 };
 
 export function taskPriorityKey(task) {
@@ -79,25 +80,25 @@ export function TaskPriorityRuler({ task, className }) {
 
 /** Cor sólida de cada área para a régua (mesma matiz do chip). */
 export const AREA_BAR_CLASS = {
-  farmacia: 'bg-green-400/80',
-  gofluxo: 'bg-amber-400/80',
-  treino: 'bg-red-400/80',
-  estudo: 'bg-purple-400/80',
-  jotav_fit: 'bg-pink-400/80',
-  ideias: 'bg-cyan-400/80',
-  pessoal: 'bg-yellow-400/80',
-  rotina: 'bg-orange-400/80',
-  wellness: 'bg-emerald-400/80',
+  farmacia: 'bg-success/80',
+  gofluxo: 'bg-primary/80',
+  treino: 'bg-destructive/80',
+  estudo: 'bg-ai/85',
+  jotav_fit: 'bg-domain-pink/80',
+  ideias: 'bg-info/80',
+  pessoal: 'bg-warning/80',
+  rotina: 'bg-primary/70',
+  wellness: 'bg-success/75',
 };
 
-/** Régua lateral curta na cor da área (hábitos) — par da régua de prioridade das tarefas. */
+/** Régua lateral curta na cor da área (hábitos): par da régua de prioridade das tarefas. */
 export function AreaRuler({ category, done = false, className }) {
   return (
     <span
       aria-hidden
       className={cn(
         'absolute left-0 top-3 h-7 w-[3px] rounded-r-full',
-        done ? 'bg-domain-wellness/60' : AREA_BAR_CLASS[category] || 'bg-domain-gold/70',
+        done ? 'bg-success/70' : AREA_BAR_CLASS[category] || 'bg-primary/70',
         className
       )}
     />
@@ -105,8 +106,10 @@ export function AreaRuler({ category, done = false, className }) {
 }
 
 export function TaskAreaChip({ category, className, compact = false }) {
+  const { user } = useAuth();
   const cat = CATEGORIES[category];
   if (!cat) return null;
+  const label = categoryLabelFor(category, user);
   return (
     <span
       className={cn(
@@ -116,7 +119,7 @@ export function TaskAreaChip({ category, className, compact = false }) {
       )}
     >
       <span aria-hidden>{cat.emoji}</span>
-      <span className={cn('truncate', compact && 'sr-only')}>{cat.label}</span>
+      <span className={cn('truncate', compact && 'sr-only')}>{label}</span>
     </span>
   );
 }
@@ -166,13 +169,13 @@ export function TaskCardMeta({ task, today, className, children }) {
       <TaskAreaChip category={task.category} />
 
       {priority === 'high' && !isDone ? (
-        <span className="font-medium text-rose-300" aria-hidden>
+        <span className="font-medium text-destructive" aria-hidden>
           Alta
         </span>
       ) : null}
 
       {relativeDateText ? (
-        <span className={cn('inline-flex shrink-0 items-center gap-1 tabular-nums', isOverdue && 'text-rose-300')}>
+        <span className={cn('inline-flex shrink-0 items-center gap-1 tabular-nums', isOverdue && 'text-destructive')}>
           <Clock className="h-3 w-3 opacity-80" aria-hidden />
           <span>
             {isOverdue ? <span className="sr-only">Atrasada: </span> : null}

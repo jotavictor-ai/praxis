@@ -17,9 +17,9 @@ import {
 import { AreaRuler, TaskAreaChip } from '@/components/habits-tasks/TaskCardParts';
 
 /**
- * Linha de hábito simples — a mesma na aba Hábitos e no Hoje:
- * superfície do quadro, régua da área, chips e verde quando feito.
- * As ações vêm por callback; o menu (⋯) entra pronto em `menu`.
+ * Linha de hábito simples: a mesma na aba Hábitos e no Hoje.
+ * Diferencia check binário, quantitativo com meta/barra, horário preferido e estados
+ * (feito, parcial, não rolou e sem registro) usando tokens semânticos.
  */
 export default function HabitRowCard({
   habit,
@@ -46,10 +46,17 @@ export default function HabitRowCard({
   const quick = isQuickIncrementHabit(habit);
   const title = cleanPriorityPrefix(habit.title);
   const timeLabel = formatPreferredTime(habit.preferred_time);
+  const targetVal = Number(habit.target_value) || 0;
+  const loggedVal = todayLog?.value != null ? Number(todayLog.value) : null;
+  const hasLoggedVal = loggedVal !== null && Number.isFinite(loggedVal) && loggedVal > 0;
+  const isPartial = Boolean(quant && !done && !skipped && hasLoggedVal && targetVal > 0 && loggedVal < targetVal);
+  const quantRatio = targetVal > 0 && hasLoggedVal ? Math.min(1, Math.max(0, loggedVal / targetVal)) : 0;
+
   const showQuickIncrement = canCheckIn && !done && !skipped && quick;
   const showSkip = canCheckIn && outcome !== 'skipped' && !quick;
   const showSkippedActions = canCheckIn && outcome === 'skipped';
   const hasActions = showQuickIncrement || showSkip || showSkippedActions;
+
   // No celular as ações entram na linha dos chips (sem uma linha só para o botão).
   const actions = (
     <>
@@ -57,7 +64,7 @@ export default function HabitRowCard({
         <Button
           type="button"
           size="sm"
-          className="praxis-touch-target min-h-[44px] min-w-[72px] rounded-full border border-domain-wellness/30 bg-domain-wellness/20 px-4 font-bold text-domain-wellness transition-transform hover:bg-domain-wellness/30 active:scale-[0.96] touch-manipulation motion-reduce:transition-none"
+          className="praxis-touch-target min-h-[44px] min-w-[72px] rounded-full border border-success/30 bg-success/15 px-4 font-bold text-success-foreground transition-transform hover:bg-success/25 active:scale-[0.96] touch-manipulation motion-reduce:transition-none"
           disabled={saving}
           onClick={(e) => {
             e.stopPropagation();
@@ -71,9 +78,9 @@ export default function HabitRowCard({
       {showSkip ? (
         <Button
           type="button"
-          variant="outline"
+          variant="subtle"
           size="sm"
-          className="h-9 shrink-0 rounded-full border-amber-500/30 bg-amber-500/10 text-xs text-amber-100 hover:bg-amber-500/20"
+          className="min-h-11 h-9 shrink-0 rounded-full px-3 text-xs font-medium"
           disabled={skipBusy}
           onClick={() => onSkip?.()}
         >
@@ -86,7 +93,7 @@ export default function HabitRowCard({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-9 shrink-0 rounded-full text-xs text-muted-foreground hover:text-foreground"
+            className="min-h-11 h-9 shrink-0 rounded-full px-3 text-xs text-muted-foreground hover:text-foreground"
             disabled={skipBusy}
             onClick={() => onNomear?.()}
           >
@@ -94,9 +101,9 @@ export default function HabitRowCard({
           </Button>
           <Button
             type="button"
-            variant="outline"
+            variant="subtle"
             size="sm"
-            className="h-9 shrink-0 rounded-full text-xs"
+            className="min-h-11 h-9 shrink-0 rounded-full px-3 text-xs"
             disabled={toggleBusy}
             onClick={() => onUndo?.()}
           >
@@ -130,17 +137,21 @@ export default function HabitRowCard({
             className="praxis-touch-target flex shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
             aria-label={
               skipped
-                ? `Desfazer não rolou — ${title}`
+                ? `Desfazer não rolou: ${title}`
                 : quick && !done
                   ? formatQuickIncrementAriaLabel(habit)
                   : `${done ? 'Desmarcar' : 'Concluir'} ${title}`
             }
           >
             {done ? (
-              <CheckCircle2 className="h-5 w-5 text-domain-wellness" />
+              <CheckCircle2 className="h-5 w-5 text-success" />
             ) : skipped ? (
-              <span className="flex h-5 w-5 items-center justify-center rounded-full border border-amber-500/40 bg-amber-500/10 text-amber-400">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full border border-warning/40 bg-warning/12 text-warning">
                 <Minus className="h-3 w-3" />
+              </span>
+            ) : isPartial ? (
+              <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-primary/80 bg-primary/15">
+                <span className="h-2 w-2 rounded-full bg-primary" />
               </span>
             ) : (
               <Circle className="h-5 w-5" />
@@ -159,16 +170,16 @@ export default function HabitRowCard({
               ? 'text-muted-foreground line-through decoration-muted-foreground/50'
               : skipped
                 ? 'text-muted-foreground'
-                : 'text-stone-100',
+                : 'text-foreground',
           )}
         >
           {title}
         </p>
-        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-xs leading-none text-muted-foreground sm:mt-2">
+        <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs leading-none text-muted-foreground sm:mt-2">
           <TaskAreaChip category={habit.category} />
           {timeLabel ? (
-            <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">
-              <Clock className="h-3 w-3 opacity-80" aria-hidden />
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/[0.07] bg-white/[0.04] px-2 py-[3px] font-mono text-[11px] font-medium tabular-nums text-foreground/85">
+              <Clock className="h-3 w-3 text-primary/80" aria-hidden />
               <span>
                 <span className="sr-only">Horário: </span>
                 {timeLabel}
@@ -177,46 +188,71 @@ export default function HabitRowCard({
           ) : null}
           <span className="shrink-0">{formatFrequencyLabel(habit)}</span>
           {habit.current_streak > 0 ? (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/[0.05] px-2 py-[3px] text-[11px] font-medium tabular-nums text-orange-300 shadow-[inset_0_0_0_1px_hsl(0_0%_100%/0.06)]">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-2 py-[3px] text-[11px] font-medium tabular-nums text-primary">
               <Flame className="h-3 w-3" aria-hidden />
               <span className="sr-only">Sequência: </span>
               {habit.current_streak}
               <span className="sr-only">{habit.current_streak === 1 ? ' dia' : ' dias'}</span>
             </span>
           ) : null}
-          {quick ? (
+          {quant ? (
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 onAdjustQuantity?.();
               }}
-              className="inline-flex min-h-6 items-center rounded-full bg-domain-wellness/10 px-2 py-[3px] text-[11px] font-semibold tabular-nums text-domain-wellness shadow-[inset_0_0_0_1px_hsl(var(--domain-wellness)/0.3)] transition-colors hover:bg-domain-wellness/20"
+              className={cn(
+                'inline-flex min-h-6 items-center gap-1.5 rounded-full border px-2 py-[3px] text-[11px] font-semibold tabular-nums transition-colors',
+                done
+                  ? 'border-success/30 bg-success/12 text-success-foreground hover:bg-success/20'
+                  : isPartial
+                    ? 'border-primary/35 bg-primary/12 text-primary hover:bg-primary/20'
+                    : 'border-white/[0.1] bg-white/[0.04] text-secondary-foreground hover:bg-white/[0.08]',
+              )}
               title="Clique para ajustar quantidade"
               aria-label={`Progresso: ${formatHabitProgress(todayLog?.value, habit.target_value, habit.unit)}. Clique para ajustar.`}
             >
-              {formatHabitProgress(todayLog?.value, habit.target_value, habit.unit)}
+              <span>{formatHabitProgress(todayLog?.value, habit.target_value, habit.unit)}</span>
+              {isPartial ? <span className="font-normal text-primary/90">· parcial</span> : null}
             </button>
           ) : null}
           {skipped ? (
-            <span className="font-medium text-amber-200/90">
+            <span className="font-medium text-warning-foreground">
               Não rolou
               {todayLog?.skip_reason
                 ? ` · ${SKIP_REASON_LABELS[todayLog.skip_reason] || todayLog.skip_reason}`
                 : ''}
             </span>
           ) : null}
-          {quant && todayLog?.value != null && done ? (
-            <span className="tabular-nums">
-              Hoje: {todayLog.value}
-              {habit.unit ? ` ${habit.unit}` : ''}
-            </span>
-          ) : null}
           {!dueToday && habit.status === 'active' ? <span>Não previsto para hoje</span> : null}
           {hasActions ? <span className="flex basis-auto items-center gap-1.5 sm:hidden">{actions}</span> : null}
         </div>
+        {quant && targetVal > 0 && !skipped ? (
+          <div className="mt-2 flex items-center gap-2">
+            <div
+              className="h-1.5 min-w-0 max-w-[180px] flex-1 overflow-hidden rounded-full bg-white/[0.07]"
+              role="progressbar"
+              aria-label={`Meta de ${title}`}
+              aria-valuemin={0}
+              aria-valuemax={targetVal}
+              aria-valuenow={hasLoggedVal ? Math.min(targetVal, loggedVal) : 0}
+            >
+              <div
+                className={cn(
+                  'h-full w-full origin-left rounded-full transition-transform duration-200 ease-out motion-reduce:transition-none',
+                  done ? 'bg-success' : 'bg-primary',
+                )}
+                style={{ transform: `scaleX(${done ? 1 : quantRatio})` }}
+              />
+            </div>
+            {!hasLoggedVal && !done ? (
+              <span className="text-[11px] text-muted-foreground">Sem registro</span>
+            ) : null}
+          </div>
+        ) : null}
         {skipped && todayLog?.note ? (
-          <p className="mt-2 text-[11px] leading-snug text-amber-100/75">
+          <p className="mt-2 text-[11px] leading-snug text-warning-foreground/80">
             “{todayLog.note}”
           </p>
         ) : null}

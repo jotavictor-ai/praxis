@@ -22,8 +22,8 @@ export default function HabitGridRow({ habit, isDone, onToggleDone, onSkipClick 
           className={cn(
             'h-9 w-9 rounded-full transition-all duration-200 shadow-sm',
             isDone
-              ? 'bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold shadow-amber-500/20'
-              : 'border-border/80 hover:border-amber-500/60 hover:bg-amber-500/10'
+              ? 'bg-success hover:bg-success/90 text-primary-foreground font-bold shadow-sm'
+              : 'border-border/80 hover:border-primary/60 hover:bg-primary/10'
           )}
           onClick={() => onToggleDone(habit, isDone)}
           aria-label={isDone ? `Desmarcar ${habit.title}` : `Concluir ${habit.title}`}
@@ -35,8 +35,8 @@ export default function HabitGridRow({ habit, isDone, onToggleDone, onSkipClick 
             {habit.title}
           </p>
           {(habit.streak > 0 || habit.current_streak > 0) && (
-            <p className="text-xs text-amber-500 tabular-nums flex items-center gap-1 mt-0.5 font-medium">
-              <Flame className="w-3.5 h-3.5 fill-amber-500/20" />
+            <p className="text-xs text-primary tabular-nums flex items-center gap-1 mt-0.5 font-medium">
+              <Flame className="w-3.5 h-3.5 fill-primary/20" />
               {habit.streak || habit.current_streak}d de sequência
             </p>
           )}

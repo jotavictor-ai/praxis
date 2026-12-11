@@ -6,8 +6,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { praxisApi } from '@/api/praxisClient';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { PageHero, PraxisListSkeleton, PraxisEmptyState, StatTile } from '@/components/layout/PraxisPage';
+import PraxiaAvatar, { praxiaStateLabel } from '@/components/praxia/PraxiaAvatar';
+import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Inbox, Mic, RefreshCw } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -16,11 +17,11 @@ import { humanizeCaptureError, humanizeStoredCaptureError } from '@/lib/captureE
 import { cn } from '@/lib/utils';
 
 const STATUS_LABELS = {
-  failed: { label: 'Falhou', variant: 'destructive' },
-  transcribed: { label: 'Transcrito', variant: 'secondary' },
-  parsed: { label: 'Revisar itens', variant: 'default' },
-  processing: { label: 'Transcrevendo', variant: 'outline' },
-  pending: { label: 'Na fila', variant: 'outline' },
+  failed: { label: 'Falhou', tone: 'danger' },
+  transcribed: { label: 'Transcrito', tone: 'info' },
+  parsed: { label: 'Revisar itens', tone: 'ai' },
+  processing: { label: 'Transcrevendo', tone: 'warning' },
+  pending: { label: 'Na fila', tone: 'neutral' },
 };
 
 const SOURCE_LABELS = {
@@ -56,7 +57,7 @@ export default function CaptureInbox() {
     mutationFn: (id) => praxisApi.captures.retry(id),
     onSuccess: (data, id) => {
       queryClient.invalidateQueries({ queryKey: ['captures'] });
-      toast('Transcrição OK', { description: 'Abrindo revisão dos itens.' });
+      toast('Transcrição concluída', { description: 'Abrindo revisão dos itens.' });
       if (data?.text) {
         navigate(`/captura?capture=${id}`);
       }
@@ -72,15 +73,27 @@ export default function CaptureInbox() {
     },
   });
 
+  const avatarState = retryMutation.isPending
+    ? 'consultando'
+    : read.status === 'error'
+      ? 'erro'
+      : captures.some((c) => c.status === 'failed')
+        ? 'atencao'
+        : capturesQuery.data && captures.length === 0
+          ? 'concluido'
+          : 'disponivel';
+
   return (
     <div className="praxis-page max-w-2xl">
       <PageHero
-        kicker="Entrada"
+        accent="ai"
+        kicker={`Entrada · ${praxiaStateLabel(avatarState)}`}
         kickerIcon={Inbox}
         title="Capturas"
         description="Revise suas gravações ou tente transcrever o áudio outra vez."
+        accessory={<PraxiaAvatar state={avatarState} size="lg" showStatusDot />}
         action={(
-          <Button asChild size="sm" className="praxis-touch-target rounded-full">
+          <Button asChild size="sm" shape="pill" className="praxis-touch-target rounded-full px-4">
             <Link to="/captura">
               <Mic className="w-4 h-4 mr-1" />
               Nova gravação
@@ -89,7 +102,11 @@ export default function CaptureInbox() {
         )}
       />
 
-      {capturesQuery.data ? <div className="max-w-md"><StatTile label="Capturas para revisar" value={captures.length} period="Na sua fila agora" emphasis="hero" tone="amber" /></div> : null}
+      {capturesQuery.data ? (
+        <div className="max-w-md">
+          <StatTile label="Capturas para revisar" value={captures.length} period="Na sua fila agora" emphasis="hero" tone="ai" />
+        </div>
+      ) : null}
 
       <SectionRead read={read} what="as capturas" loading={<PraxisListSkeleton rows={4} />}>
         {captures.length === 0 && (
@@ -98,7 +115,7 @@ export default function CaptureInbox() {
             title="Fila zerada"
             description="Nenhuma captura pendente. Grave algo por voz quando surgir."
             action={(
-              <Button asChild className="rounded-full praxis-touch-target">
+              <Button asChild shape="pill" className="rounded-full praxis-touch-target">
                 <Link to="/captura">
                   <Mic className="mr-1.5 h-4 w-4" /> Nova captura
                 </Link>
@@ -116,22 +133,26 @@ export default function CaptureInbox() {
             const failDetail = cap.status === 'failed' ? humanizeStoredCaptureError(cap.error_message) : null;
 
             return (
-              <Card key={cap.id} className="border-border">
+              <Card key={cap.id} className="praxis-panel">
                 <CardContent className="p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Badge variant={meta.variant === 'destructive' ? 'destructive' : 'outline'}>
-                      {meta.label}
-                    </Badge>
-                    {cap.source && cap.source !== 'voice' && (
-                      <Badge variant="secondary" className="text-[10px]">
-                        {SOURCE_LABELS[cap.source] || cap.source}
-                      </Badge>
-                    )}
-                    <span className="text-xs text-muted-foreground">{formatWhen(cap.updated_date || cap.created_date)}</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusBadge tone={meta.tone} dot>
+                        {meta.label}
+                      </StatusBadge>
+                      {cap.source && cap.source !== 'voice' && (
+                        <StatusBadge tone="neutral">
+                          {SOURCE_LABELS[cap.source] || cap.source}
+                        </StatusBadge>
+                      )}
+                    </div>
+                    <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                      {formatWhen(cap.updated_date || cap.created_date)}
+                    </span>
                   </div>
-                  <p className="text-sm italic text-muted-foreground">&quot;{preview}&quot;</p>
+                  <p className="text-sm italic text-muted-foreground break-words">&quot;{preview}&quot;</p>
                   {failDetail && (
-                    <div className="rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive space-y-1">
+                    <div className="rounded-xl border border-destructive/25 bg-destructive/10 px-3 py-2 text-xs text-destructive space-y-1">
                       <p className="font-medium">Por que falhou</p>
                       <p>{failDetail}</p>
                     </div>
@@ -140,8 +161,9 @@ export default function CaptureInbox() {
                     {cap.status === 'failed' && (
                       <Button
                         size="sm"
-                        variant="secondary"
-                        className="praxis-touch-target"
+                        variant="subtle"
+                        shape="pill"
+                        className="praxis-touch-target rounded-full px-4"
                         disabled={retryMutation.isPending}
                         onClick={() => retryMutation.mutate(cap.id)}
                       >
@@ -150,7 +172,13 @@ export default function CaptureInbox() {
                       </Button>
                     )}
                     {(cap.status === 'transcribed' || cap.status === 'parsed') && cap.transcript && (
-                      <Button size="sm" className="praxis-touch-target" onClick={() => navigate(`/captura?capture=${cap.id}`)}>
+                      <Button
+                        size="sm"
+                        variant="ai"
+                        shape="pill"
+                        className="praxis-touch-target rounded-full px-4"
+                        onClick={() => navigate(`/captura?capture=${cap.id}`)}
+                      >
                         Continuar revisão
                       </Button>
                     )}

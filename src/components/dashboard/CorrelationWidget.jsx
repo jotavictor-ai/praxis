@@ -8,7 +8,7 @@ function Delta({ value, label, unit = '' }) {
   const positive = value > 0.05;
   const negative = value < -0.05;
   const Icon = positive ? ArrowUpRight : negative ? ArrowDownRight : Minus;
-  const tone = positive ? 'text-emerald-400' : negative ? 'text-rose-400' : 'text-muted-foreground';
+  const tone = positive ? 'text-success-foreground' : negative ? 'text-destructive' : 'text-muted-foreground';
   const sign = value > 0 ? '+' : '';
   return (
     <div className="flex items-center justify-between text-xs py-1">
@@ -62,25 +62,25 @@ export default function CorrelationWidget() {
         </p>
 
         <div className="grid grid-cols-2 gap-2">
-          <div className="p-2.5 rounded-md bg-emerald-500/10 border border-emerald-500/20">
-            <p className="text-[10px] uppercase tracking-wide text-emerald-400/80">Dias ≥ 80%</p>
+          <div className="p-2.5 rounded-md bg-success/10 border border-success/25">
+            <p className="text-[10px] uppercase tracking-wide text-success-foreground">Dias ≥ 80%</p>
             {high ? (
               <>
                 <p className="text-sm font-semibold mt-1">😊 {high.mood}/5 humor</p>
                 <p className="text-[11px] text-muted-foreground">💤 {high.sleep_hours}h · ⚡ {high.productivity}/5</p>
                 <p className="text-[10px] text-muted-foreground mt-0.5">{high.days} dias</p>
               </>
-            ) : <p className="text-xs text-muted-foreground mt-1">—</p>}
+            ) : <p className="text-xs text-muted-foreground mt-1">Sem dado</p>}
           </div>
-          <div className="p-2.5 rounded-md bg-rose-500/10 border border-rose-500/20">
-            <p className="text-[10px] uppercase tracking-wide text-rose-400/80">Dias &lt; 80%</p>
+          <div className="p-2.5 rounded-md bg-destructive/10 border border-destructive/25">
+            <p className="text-[10px] uppercase tracking-wide text-destructive">Dias &lt; 80%</p>
             {low ? (
               <>
                 <p className="text-sm font-semibold mt-1">😐 {low.mood}/5 humor</p>
                 <p className="text-[11px] text-muted-foreground">💤 {low.sleep_hours}h · ⚡ {low.productivity}/5</p>
                 <p className="text-[10px] text-muted-foreground mt-0.5">{low.days} dias</p>
               </>
-            ) : <p className="text-xs text-muted-foreground mt-1">—</p>}
+            ) : <p className="text-xs text-muted-foreground mt-1">Sem dado</p>}
           </div>
         </div>
 

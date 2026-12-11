@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
 
 const SEVERITY_DOT = {
   high: 'bg-destructive',
-  medium: 'bg-amber-500',
+  medium: 'bg-warning',
   low: 'bg-muted-foreground/40',
 };
 
@@ -40,7 +40,7 @@ export default function AvoidanceWidget() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <CardTitle className="text-base font-semibold flex items-center gap-2 text-foreground">
-              <AlertCircle className="w-5 h-5 text-amber-500" />
+              <AlertCircle className="w-5 h-5 text-warning" />
               O que estou evitando?
             </CardTitle>
             <p className="text-sm text-muted-foreground mt-1">
@@ -102,16 +102,16 @@ export default function AvoidanceWidget() {
         <div className="border-t border-border/60 pt-4 space-y-3">
           <Button
             type="button"
-            variant="outline"
+            variant="ai"
             size="sm"
-            className="w-full sm:w-auto"
+            className="w-full rounded-full sm:w-auto"
             disabled={praxiaMutation.isPending || isLoading}
             onClick={() => praxiaMutation.mutate()}
           >
             {praxiaMutation.isPending ? (
               <Loader2 className="w-4 h-4 mr-2 animate-spin" />
             ) : (
-              <Sparkles className="w-4 h-4 mr-2 text-primary/80" />
+              <Sparkles className="w-4 h-4 mr-2 text-ai-foreground" />
             )}
             Ver o padrão com a Praxis IA
           </Button>

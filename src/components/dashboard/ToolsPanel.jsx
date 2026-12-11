@@ -92,7 +92,7 @@ function ToolCard({
         <span className={cn('min-w-0 flex-1 break-words', labelClassName)}>{label}</span>
         {read?.stale ? (
           <span
-            className="shrink-0 rounded-full bg-amber-500/10 px-1.5 py-px text-[10px] font-medium leading-tight text-amber-200/90"
+            className="shrink-0 rounded-full bg-warning/12 px-1.5 py-px text-[10px] font-medium leading-tight text-warning-foreground"
             data-testid="tool-stale"
           >
             cópia<span className="sr-only">: {read.stale}</span>
@@ -214,13 +214,13 @@ function FocusCard({ today, focusGoalMinutes }) {
       read={read}
       to="/foco"
       icon={Timer}
-      iconClassName="text-domain-focus"
+      iconClassName="text-ai-foreground"
       label="Foco hoje"
       loading={isLoading}
       value={formatMinutesShort(minutes)}
       detail={goal ? `${goal.done} de ${goal.goal} min na semana` : null}
       action={(
-        <Button asChild variant="secondary" className={actionClass}>
+        <Button asChild variant="ai" className={actionClass}>
           <Link to="/foco">Iniciar</Link>
         </Button>
       )}

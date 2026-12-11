@@ -54,7 +54,7 @@ export default function Dashboard() {
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const saveWithChoice = useDuplicateChoice();
-  const { today, streakQuery } = useOutletContext();
+  const { today, streakQuery, openPraxia } = useOutletContext();
   const { greeting, clock } = useTimeOfDay();
   // Duas colunas a partir de 1280: tarefas à esquerda, hábitos e ferramentas à direita.
   const twoColumns = useMinWidth(1280);
@@ -389,6 +389,7 @@ export default function Dashboard() {
           left={streakQuery.data?.today_left}
           total={streakQuery.data?.today_total}
           unknown={!dayCountKnown}
+          onOpenPraxia={openPraxia}
         />
       </div>
 
@@ -399,6 +400,7 @@ export default function Dashboard() {
               task={nowPlan.now}
               next={nowPlan.next}
               today={today}
+              clock={clock}
               read={tasksRead}
               busy={Boolean(nowPlan.now && busyTasks.has(nowPlan.now.id))}
               onComplete={toggleTaskStatus}
@@ -446,11 +448,11 @@ export default function Dashboard() {
           <div className="flex min-w-0 items-center gap-2">
             <CollapsibleTrigger asChild>
               <Button variant="ghost" className="min-h-12 min-w-0 flex-1 justify-between rounded-2xl border border-border bg-card/60 px-4 text-base font-semibold hover:bg-secondary" aria-labelledby="tools-title">
-                <span id="tools-title" className="inline-flex items-center gap-2"><LayoutGrid className="size-4 text-domain-gold" aria-hidden />Ferramentas</span>
+                <span id="tools-title" className="inline-flex items-center gap-2"><LayoutGrid className="size-4 text-primary" aria-hidden />Ferramentas</span>
                 <ChevronDown className="size-4" aria-hidden />
               </Button>
             </CollapsibleTrigger>
-            <Button shape="pill" asChild variant="outline" className="min-h-11 shrink-0 rounded-full"><Link to="/praxis-ia">Praxis IA</Link></Button>
+            <Button shape="pill" asChild variant="ai" className="min-h-11 shrink-0 rounded-full"><Link to="/praxis-ia">Praxis IA</Link></Button>
           </div>
           <CollapsibleContent className="space-y-3" data-testid="tools-grid">
             <ToolsPanel

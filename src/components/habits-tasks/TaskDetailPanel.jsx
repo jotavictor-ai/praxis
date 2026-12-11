@@ -29,7 +29,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
-import { CATEGORIES } from '@/lib/categories';
+import { getCategoriesForUser } from '@/lib/categories';
+import { useAuth } from '@/lib/AuthContext';
 import { cleanPriorityPrefix, isTaskDone, isTaskOpen } from '@/lib/tasks';
 import { fortalezaAddDays } from '@/lib/dates';
 import { BOARD_COLUMNS, boardColumnForTask } from '@/lib/taskLenses';
@@ -139,7 +140,7 @@ function SaveIndicator({ state }) {
       className={cn(
         'inline-flex min-h-6 items-center gap-1 text-xs tabular-nums transition-opacity duration-200 ease-out',
         state === 'idle' ? 'opacity-0' : 'opacity-100',
-        state === 'error' ? 'text-rose-300' : 'text-muted-foreground'
+        state === 'error' ? 'text-destructive' : 'text-muted-foreground'
       )}
     >
       {state === 'saving' ? 'Salvando…' : null}
@@ -157,6 +158,8 @@ const chipClass =
   'inline-flex h-8 max-w-full items-center gap-1.5 rounded-full px-3 text-xs font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
 function TaskDetailBody({ task, today, onClose, onDelete, onNotToday, onMoveToColumn, isMobile, TitleComponent, DescriptionComponent }) {
+  const { user } = useAuth();
+  const categories = getCategoriesForUser(user);
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState(() => draftFromTask(task));
   const [saveState, setSaveState] = useState('idle');
@@ -287,7 +290,7 @@ function TaskDetailBody({ task, today, onClose, onDelete, onNotToday, onMoveToCo
   const isDone = isTaskDone(task);
   const title = cleanPriorityPrefix(task.title);
   const priority = taskPriorityKey(task);
-  const category = CATEGORIES[task.category];
+  const category = categories[task.category];
   const recurrence = task.recurrence || 'none';
   const recurrenceDays = parseRecurrenceDays(task.recurrence_days);
   const currentColumn = boardColumnForTask(task, today);
@@ -408,7 +411,7 @@ function TaskDetailBody({ task, today, onClose, onDelete, onNotToday, onMoveToCo
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="max-h-72 w-48 overflow-y-auto">
               <DropdownMenuRadioGroup value={task.category || ''} onValueChange={(value) => queue({ category: value }, { immediate: true })}>
-                {Object.entries(CATEGORIES).map(([key, cat]) => (
+                {Object.entries(categories).map(([key, cat]) => (
                   <DropdownMenuRadioItem key={key} value={key}>
                     <span aria-hidden className="mr-2">{cat.emoji}</span>
                     {cat.label}
@@ -510,7 +513,7 @@ function TaskDetailBody({ task, today, onClose, onDelete, onNotToday, onMoveToCo
                 inputMode="numeric"
                 min={0}
                 step={5}
-                placeholder="—"
+                placeholder="0"
                 value={draft.duration_minutes}
                 onChange={(e) => setText('duration_minutes', e.target.value)}
                 {...focusProps('duration_minutes')}
@@ -622,7 +625,7 @@ function TaskDetailBody({ task, today, onClose, onDelete, onNotToday, onMoveToCo
           type="button"
           variant="ghost"
           size="sm"
-          className="ml-auto h-9 gap-1.5 rounded-full text-rose-300 hover:bg-destructive/10 hover:text-rose-200"
+          className="ml-auto h-9 gap-1.5 rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive"
           onClick={() => onDelete?.(task)}
         >
           <Trash2 className="h-4 w-4" aria-hidden /> Excluir

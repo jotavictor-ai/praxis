@@ -49,20 +49,65 @@ const PRESETS = [
 
 const PRESS = 'transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-[0.97] motion-reduce:transform-none';
 
-const STORAGE_KEY = 'praxis:focus:active-v1';
+const STORAGE_KEY = 'praxis:focus-active-session-v1';
+const LEGACY_STORAGE_KEY = 'praxis:focus:active-v1';
 const MAX_SESSION_AGE_MS = 12 * 60 * 60 * 1000;
 
 function readStoredSession() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return null;
     const data = JSON.parse(raw);
-    if (!data || data.v !== 1 || !data.inSession || !data.sessionStart) return null;
-    if (Date.now() - Number(data.sessionStart) > MAX_SESSION_AGE_MS) {
+    if (!data) return null;
+    const startedAt = Number(data.startedAt || data.sessionStart || 0);
+    if (!startedAt) return null;
+    if (Date.now() - startedAt > MAX_SESSION_AGE_MS) {
       localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
       return null;
     }
-    return data;
+    const mode = data.mode === 'break' || data.isBreak ? 'break' : 'focus';
+    const focusDuration = Number(data.focusDuration) || Math.max(1, Math.round((Number(data.durationSec) || 25 * 60) / 60));
+    const breakDuration = Number(data.breakDuration) || 5;
+    const durationSec = Number(data.durationSec) || (mode === 'break' ? breakDuration * 60 : focusDuration * 60);
+    const isPaused = data.isPaused !== undefined ? Boolean(data.isPaused) : !data.isRunning;
+    const isRunning = !isPaused;
+    const endsAt = data.endsAt
+      ? Number(data.endsAt)
+      : isRunning
+        ? startedAt + durationSec * 1000
+        : null;
+    const pausedRemainingSec = data.pausedRemainingSec != null
+      ? Number(data.pausedRemainingSec)
+      : data.remainingSec != null
+        ? Number(data.remainingSec)
+        : durationSec;
+    const remainingSec = isRunning && endsAt
+      ? Math.max(0, Math.ceil((endsAt - Date.now()) / 1000))
+      : Math.max(0, pausedRemainingSec);
+    return {
+      v: 1,
+      inSession: true,
+      startedAt,
+      sessionStart: Number(data.sessionStart || startedAt),
+      durationSec,
+      pausedRemainingSec: isPaused ? remainingSec : null,
+      remainingSec,
+      isRunning,
+      isPaused,
+      isBreak: mode === 'break',
+      mode,
+      taskId: data.taskId ?? data.selectedTaskId ?? '',
+      taskTitle: data.taskTitle || '',
+      selectedTaskId: data.taskId ?? data.selectedTaskId ?? '',
+      focusDuration,
+      breakDuration,
+      selectedPreset: data.selectedPreset ?? 0,
+      endsAt,
+      cycles: Number(data.cycles) || 0,
+      focusAccumMs: Number(data.focusAccumMs) || 0,
+      focusSegmentStart: data.focusSegmentStart ?? (isRunning && mode === 'focus' ? startedAt : null),
+    };
   } catch {
     return null;
   }
@@ -72,9 +117,11 @@ function writeStoredSession(payload) {
   try {
     if (!payload?.inSession) {
       localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
       return;
     }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    localStorage.removeItem(LEGACY_STORAGE_KEY);
   } catch {
     /* ignore quota */
   }
@@ -83,6 +130,7 @@ function writeStoredSession(payload) {
 function clearStoredSession() {
   try {
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(LEGACY_STORAGE_KEY);
   } catch {
     /* ignore */
   }
@@ -124,6 +172,7 @@ export default function Focus() {
   const [selectedTaskId, setSelectedTaskId] = useState(
     () => (stored?.selectedTaskId != null ? stored.selectedTaskId : initialTaskId) || '',
   );
+  const [storedTaskTitle, setStoredTaskTitle] = useState(() => stored?.taskTitle || '');
   const [focusDuration, setFocusDuration] = useState(() => stored?.focusDuration || 25);
   const [breakDuration, setBreakDuration] = useState(() => stored?.breakDuration || 5);
   const [selectedPreset, setSelectedPreset] = useState(() => stored?.selectedPreset ?? 0);
@@ -134,7 +183,7 @@ export default function Focus() {
   const [timeLeft, setTimeLeft] = useState(() => {
     if (!stored?.inSession) return 25 * 60;
     if (stored.isRunning && !stored.isPaused && stored.endsAt) {
-      return remainingFromEndsAt(stored.endsAt) || stored.remainingSec || 0;
+      return remainingFromEndsAt(stored.endsAt);
     }
     return stored.remainingSec ?? stored.focusDuration * 60 ?? 25 * 60;
   });
@@ -213,7 +262,13 @@ export default function Focus() {
   const { data: weekInsights } = weekInsightsQuery;
 
   const selectedTask = tasks.find((t) => t.id === selectedTaskId);
+  const activeTaskTitle = selectedTask?.title || (selectedTaskId ? storedTaskTitle : '');
   const activePreset = PRESETS[selectedPreset] || PRESETS[0];
+
+  useEffect(() => {
+    if (selectedTask?.title) setStoredTaskTitle(selectedTask.title);
+    else if (!selectedTaskId || selectedTaskId === 'none') setStoredTaskTitle('');
+  }, [selectedTask?.title, selectedTaskId]);
 
   const persist = useCallback(() => {
     if (!inSession || !sessionStart) {
@@ -221,17 +276,27 @@ export default function Focus() {
       return;
     }
     const running = isRunning && !isPaused;
+    const durationSec = (isBreak ? breakDuration : focusDuration) * 60;
+    const remainingSec = running && endsAtRef.current
+      ? remainingFromEndsAt(endsAtRef.current)
+      : remainingSecRef.current;
     writeStoredSession({
       v: 1,
       inSession: true,
+      startedAt: sessionStart,
+      durationSec,
+      pausedRemainingSec: running ? null : remainingSec,
+      isRunning: running,
+      taskId: selectedTaskId && selectedTaskId !== 'none' ? selectedTaskId : '',
+      taskTitle: activeTaskTitle || '',
+      mode: isBreak ? 'break' : 'focus',
       selectedTaskId: selectedTaskId || '',
       focusDuration,
       breakDuration,
       selectedPreset,
-      isRunning: Boolean(isRunning),
       isPaused: Boolean(isPaused),
       isBreak: Boolean(isBreak),
-      remainingSec: remainingSecRef.current,
+      remainingSec,
       endsAt: running ? endsAtRef.current : null,
       cycles,
       sessionStart,
@@ -242,6 +307,7 @@ export default function Focus() {
     inSession,
     sessionStart,
     selectedTaskId,
+    activeTaskTitle,
     focusDuration,
     breakDuration,
     selectedPreset,
@@ -559,24 +625,56 @@ export default function Focus() {
     toast.success('Tempo registrado', { description: 'A sessão ficou salva no histórico de foco.' });
   };
 
+  const timerGradId = React.useId();
+
   return (
     <div className="praxis-page max-w-5xl">
-      <PageHero kicker="Sessão" kickerIcon={Timer} title="Modo Foco" />
+      <PageHero
+        kicker="Sessão"
+        kickerIcon={Timer}
+        title="Modo Foco"
+        accent="ai"
+        description="Um bloco de atenção por vez. O cronômetro continua contando mesmo se você trocar de aba."
+      />
 
-      {!inSession && <Card data-testid="focus-timer-hero" className="overflow-hidden border-primary/20 bg-[linear-gradient(160deg,hsl(var(--primary)/0.075),hsl(var(--card))_55%)]">
-        <CardContent className="flex flex-col items-center px-4 py-6 text-center sm:py-8">
-          <p className="praxis-kicker-row">Pronto para focar</p>
+      {!inSession && <Card data-testid="focus-timer-hero" className="praxis-ai-panel relative overflow-hidden">
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(ellipse_60%_70%_at_50%_0%,hsl(var(--ai)/0.16),transparent_72%)]"
+          aria-hidden
+        />
+        <CardContent className="relative flex flex-col items-center px-4 py-6 text-center sm:py-8">
+          <p className="praxis-kicker-row text-ai-foreground">Pronto para focar</p>
           <div id="cronometro" className="relative mt-4 grid size-56 place-items-center sm:size-64">
+            <div
+              className="pointer-events-none absolute inset-4 rounded-full bg-[radial-gradient(circle,hsl(var(--ai)/0.14)_0%,hsl(var(--primary)/0.06)_52%,transparent_75%)]"
+              aria-hidden
+            />
             <svg viewBox="0 0 192 192" className="absolute inset-0 size-full -rotate-90" aria-hidden>
-              <circle cx="96" cy="96" r="90" fill="none" stroke="currentColor" className="text-white/[0.07]" strokeWidth="4" />
-              <circle cx="96" cy="96" r="90" fill="none" stroke="currentColor" className="text-primary/70" strokeWidth="4" strokeDasharray={`${2 * Math.PI * 90}`} strokeDashoffset={2 * Math.PI * 90 * 0.25} strokeLinecap="round" />
+              <defs>
+                <linearGradient id={`${timerGradId}-ready`} x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="hsl(var(--ai))" />
+                  <stop offset="100%" stopColor="hsl(var(--primary))" />
+                </linearGradient>
+              </defs>
+              <circle cx="96" cy="96" r="88" fill="none" stroke="currentColor" className="text-white/[0.07]" strokeWidth="5" />
+              <circle
+                cx="96"
+                cy="96"
+                r="88"
+                fill="none"
+                stroke={`url(#${timerGradId}-ready)`}
+                strokeWidth="5"
+                strokeDasharray={`${2 * Math.PI * 88}`}
+                strokeDashoffset={2 * Math.PI * 88 * 0.25}
+                strokeLinecap="round"
+              />
             </svg>
             <motion.span key={focusDuration} role="timer" data-testid="focus-ready-timer" aria-label={`Sessão preparada para ${focusDuration} minutos`}
               initial={reduceMotion ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={reduceMotion ? { duration: 0 } : tweenFast}
               className="font-mono text-6xl font-semibold leading-none tabular-nums text-foreground sm:text-7xl">{formatTime(focusDuration * 60)}</motion.span>
           </div>
-          <p className="mt-2 text-sm text-muted-foreground">{activePreset.label} · {breakDuration} min de pausa{selectedTask ? ` · ${selectedTask.title}` : ''}</p>
-          <Button onClick={startSession} size="lg" className={cn('mt-5 h-12 w-full max-w-xs gap-2 rounded-full', PRESS)}>
+          <p className="mt-3 text-sm text-muted-foreground">{activePreset.label} · {breakDuration} min de pausa{activeTaskTitle ? ` · ${activeTaskTitle}` : ''}</p>
+          <Button onClick={startSession} size="lg" className={cn('mt-5 h-12 w-full max-w-xs gap-2 rounded-full bg-primary font-semibold text-primary-foreground hover:bg-primary/90', PRESS)}>
             <Play className="size-5" aria-hidden /> Iniciar {focusDuration} min
           </Button>
         </CardContent>
@@ -677,13 +775,13 @@ export default function Focus() {
                             <motion.span
                               layoutId="praxis-focus-preset"
                               aria-hidden
-                              className="absolute inset-0 rounded-xl bg-primary/10 shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.55)]"
+                              className="absolute inset-0 rounded-xl bg-ai/12 shadow-[inset_0_0_0_1px_hsl(var(--ai)/0.55)]"
                               transition={reduceMotion ? { duration: 0 } : tweenFast}
                             />
                           ) : null}
                           <span className="relative flex items-center justify-between gap-2">
                             <span className="text-sm font-medium text-foreground">{preset.shortLabel}</span>
-                            <PresetIcon className={cn('h-4 w-4', selected ? 'text-primary' : 'opacity-70')} aria-hidden />
+                            <PresetIcon className={cn('h-4 w-4', selected ? 'text-ai-foreground' : 'opacity-70')} aria-hidden />
                           </span>
                           <span className="relative mt-3 block font-display text-2xl font-semibold leading-none tabular-nums text-foreground">
                             {preset.focus}
@@ -729,11 +827,11 @@ export default function Focus() {
                 <StatGrid className="grid-cols-2 sm:grid-cols-3">
                   <StatTile emphasis="hero" className="sm:col-span-1" label="Foco na semana"
                     value={weekSessions ? (weekMinutes ? `${weekMinutes} min` : 'Menos de 1 min') : 'Sem sessão'}
-                    period={`Semana de ${weekStart.slice(8, 10)}/${weekStart.slice(5, 7)} até hoje`} tone="amber" />
+                    period={`Semana de ${weekStart.slice(8, 10)}/${weekStart.slice(5, 7)} até hoje`} tone="ai" />
                   <StatTile label="Média/dia" value={lastSevenSeconds ? (averageMinutes ? `${averageMinutes} min` : 'Menos de 1 min') : 'Sem sessão'}
                     period="Últimos 7 dias" valueClassName="tabular-nums" />
                   <StatTile label="Hoje" value={todaySessionCount ? (todayFocusMinutes ? `${todayFocusMinutes} min` : 'Menos de 1 min') : 'Sem sessão'}
-                    period={today.split('-').reverse().join('/')} valueClassName="tabular-nums" />
+                    period={today.split('-').reverse().join('/')} tone="gold" valueClassName="tabular-nums" />
                 </StatGrid>
               </div>
 
@@ -751,9 +849,9 @@ export default function Focus() {
                       const minutes = Math.round(day.seconds / 60);
                       const label = day.date > today ? 'Dia futuro' : day.seconds ? (minutes ? `${minutes} min` : 'Menos de 1 min') : 'Sem sessão';
                       return <li key={day.date} data-focus-day={day.date} aria-label={`${['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'][index]}: ${label}`}
-                        className={cn('flex min-w-0 flex-col items-center gap-1.5 rounded-xl py-2', day.date === today && 'bg-primary/[0.08] ring-1 ring-primary/25')}>
+                        className={cn('flex min-w-0 flex-col items-center gap-1.5 rounded-xl py-2', day.date === today && 'bg-ai/[0.1] ring-1 ring-ai/30')}>
                         <div className="relative h-24 w-4 overflow-hidden rounded-full bg-white/[0.07]" aria-hidden>
-                          <span className="absolute inset-0 origin-bottom rounded-full bg-primary transition-transform duration-300 ease-out motion-reduce:transition-none"
+                          <span className="absolute inset-0 origin-bottom rounded-full bg-gradient-to-t from-ai to-primary transition-transform duration-300 ease-out motion-reduce:transition-none"
                             style={{ transform: `scaleY(${day.seconds ? Math.max(0.06, day.seconds / maxWeekSeconds) : 0})` }} />
                         </div>
                         <span className="text-xs font-medium text-muted-foreground">{['S', 'T', 'Q', 'Q', 'S', 'S', 'D'][index]}</span>
@@ -765,15 +863,15 @@ export default function Focus() {
               </Card>
 
               {focusDays.length ? <YearHeatmap today={today} initialMode="focus" /> :
-                <Card data-testid="focus-empty" className="border-dashed">
+                <Card data-testid="focus-empty" className="border-dashed border-ai/25">
                   <CardContent className="flex flex-col items-center px-5 py-8 text-center">
-                    <div className="relative grid size-24 place-items-center rounded-full border border-primary/25 bg-primary/[0.06]" aria-hidden>
-                      <div className="absolute inset-3 rounded-full border border-dashed border-primary/35" />
-                      <Timer className="size-10 text-primary" />
+                    <div className="relative grid size-24 place-items-center rounded-full border border-ai/30 bg-ai/[0.08]" aria-hidden>
+                      <div className="absolute inset-3 rounded-full border border-dashed border-primary/40" />
+                      <Timer className="size-10 text-ai-foreground" />
                     </div>
                     <h2 className="praxis-title mt-4 text-lg font-semibold">Seu histórico de foco começa aqui</h2>
                     <p className="mt-1 max-w-sm text-sm text-muted-foreground">Uma sessão curta já conta como prática.</p>
-                    <Button variant="outline" className="mt-5 min-h-11 rounded-full" onClick={() => setSettingsOpen(true)}>Preparar sessão</Button>
+                    <Button variant="ai" className="mt-5 min-h-11 rounded-full" onClick={() => setSettingsOpen(true)}>Preparar sessão</Button>
                   </CardContent>
                 </Card>}
             </>
@@ -818,8 +916,12 @@ export default function Focus() {
         </div>
       ) : (
         <div className="space-y-6">
-          <Card data-testid="focus-timer-hero">
-            <CardContent className="flex flex-col items-center gap-6 px-5 py-8 sm:py-10">
+          <Card data-testid="focus-timer-hero" className="praxis-ai-panel relative overflow-hidden">
+            <div
+              className="pointer-events-none absolute inset-x-0 top-0 h-48 bg-[radial-gradient(ellipse_65%_75%_at_50%_0%,hsl(var(--ai)/0.18),transparent_72%)]"
+              aria-hidden
+            />
+            <CardContent className="relative flex flex-col items-center gap-6 px-5 py-8 sm:py-10">
               <div className="flex h-8 items-center" aria-live="polite">
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.span
@@ -829,8 +931,12 @@ export default function Focus() {
                     exit={reduceMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: -4, transition: { duration: 0.12 } }}
                     transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
                     className={cn(
-                      'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-sm font-medium',
-                      isBreak ? 'bg-accent/15 text-accent' : isPaused ? 'bg-white/[0.06] text-muted-foreground' : 'bg-primary/15 text-primary',
+                      'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-sm font-medium',
+                      isBreak
+                        ? 'border-success/30 bg-success/12 text-success-foreground'
+                        : isPaused
+                          ? 'border-white/[0.1] bg-white/[0.06] text-muted-foreground'
+                          : 'border-ai/35 bg-ai/14 text-ai-foreground',
                     )}
                   >
                     {isBreak ? (
@@ -851,33 +957,47 @@ export default function Focus() {
               </div>
 
               <div id="cronometro" className="relative mx-auto scroll-mt-20 aspect-square w-56 shrink-0 sm:w-64">
+                <div
+                  className={cn(
+                    'pointer-events-none absolute inset-3 rounded-full transition-opacity duration-500 motion-reduce:transition-none',
+                    isBreak
+                      ? 'bg-[radial-gradient(circle,hsl(var(--success)/0.14)_0%,transparent_72%)]'
+                      : isPaused
+                        ? 'opacity-40 bg-[radial-gradient(circle,hsl(var(--ai)/0.10)_0%,transparent_72%)]'
+                        : 'bg-[radial-gradient(circle,hsl(var(--ai)/0.18)_0%,hsl(var(--primary)/0.08)_52%,transparent_75%)]',
+                  )}
+                  aria-hidden
+                />
                 <svg
                   viewBox="0 0 192 192"
                   className="absolute inset-0 h-full w-full -rotate-90"
                   aria-hidden
                 >
+                  <defs>
+                    <linearGradient id={`${timerGradId}-active`} x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="hsl(var(--ai))" />
+                      <stop offset="100%" stopColor="hsl(var(--primary))" />
+                    </linearGradient>
+                  </defs>
                   <circle
                     cx="96"
                     cy="96"
-                    r="90"
+                    r="88"
                     fill="none"
                     stroke="currentColor"
                     className="text-white/[0.07]"
-                    strokeWidth="4"
+                    strokeWidth="5"
                   />
                   <circle
                     cx="96"
                     cy="96"
-                    r="90"
+                    r="88"
                     fill="none"
-                    stroke="currentColor"
-                    className={cn(
-                      'transition-[stroke-dashoffset,color] duration-300 ease-linear motion-reduce:transition-none',
-                      isBreak ? 'text-accent' : isPaused ? 'text-muted-foreground/60' : 'text-primary',
-                    )}
-                    strokeWidth="4"
-                    strokeDasharray={`${2 * Math.PI * 90}`}
-                    style={{ strokeDashoffset: 2 * Math.PI * 90 * (1 - progress / 100) }}
+                    stroke={isBreak ? 'hsl(var(--success))' : isPaused ? 'hsl(var(--muted-foreground) / 0.55)' : `url(#${timerGradId}-active)`}
+                    className="transition-[stroke-dashoffset] duration-300 ease-linear motion-reduce:transition-none"
+                    strokeWidth="5"
+                    strokeDasharray={`${2 * Math.PI * 88}`}
+                    style={{ strokeDashoffset: 2 * Math.PI * 88 * (1 - progress / 100) }}
                     strokeLinecap="round"
                   />
                 </svg>
@@ -898,22 +1018,22 @@ export default function Focus() {
                 </div>
               </div>
 
-              {selectedTask && (
+              {activeTaskTitle && (
                 <p className="max-w-sm px-4 text-center text-sm text-muted-foreground [text-wrap:balance]">
-                  Trabalhando em: <span className="font-medium text-foreground">{selectedTask.title}</span>
+                  Trabalhando em: <span className="font-medium text-foreground">{activeTaskTitle}</span>
                 </p>
               )}
 
               <div className="flex w-full max-w-sm gap-3">
-                <Button onClick={togglePause} size="lg" className={cn('h-12 flex-1 rounded-full', PRESS)}>
+                <Button onClick={togglePause} size="lg" className={cn('h-12 flex-1 rounded-full bg-primary font-semibold text-primary-foreground hover:bg-primary/90', PRESS)}>
                   {isPaused ? <Play className="mr-2 h-5 w-5" /> : <Pause className="mr-2 h-5 w-5" />}
                   {isPaused ? 'Continuar' : 'Pausar'}
                 </Button>
                 <Button
                   onClick={endSession}
-                  variant="outline"
+                  variant="subtle"
                   size="lg"
-                  className={cn('h-12 flex-1 rounded-full border-white/10', PRESS)}
+                  className={cn('h-12 flex-1 rounded-full', PRESS)}
                 >
                   <Square className="mr-2 h-4 w-4" />
                   Encerrar
@@ -923,11 +1043,11 @@ export default function Focus() {
           </Card>
 
           <StatGrid className="grid-cols-3">
-            <StatTile label="Ciclos" value={String(cycles)} valueClassName="tabular-nums" />
+            <StatTile label="Ciclos" value={String(cycles)} tone="ai" valueClassName="tabular-nums" />
             <StatTile
               label="Foco total"
               value={`${Math.floor(totalFocusTime / 60)} min`}
-              tone="amber"
+              tone="gold"
               valueClassName="tabular-nums"
             />
             <div className={daysRead.status === 'ready' ? 'min-w-0' : 'col-span-full'}>

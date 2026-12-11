@@ -120,7 +120,7 @@ function StepRow({ step, isNext, busy, onPress, onSkip, onNomear, onAdjust, onEd
               </button>
             ) : null}
             {outcome === 'skipped' ? (
-              <span className="text-amber-200/80">
+              <span className="text-warning-foreground">
                 Não rolou
                 {log?.skip_reason ? ` · ${SKIP_REASON_LABELS[log.skip_reason] || log.skip_reason}` : ''}
               </span>
@@ -131,9 +131,9 @@ function StepRow({ step, isNext, busy, onPress, onSkip, onNomear, onAdjust, onEd
       {outcome === 'open' && !quick ? (
         <Button
           type="button"
-          variant="outline"
+          variant="subtle"
           size="sm"
-          className="h-9 shrink-0 rounded-full border-amber-500/30 bg-amber-500/10 px-3 text-xs text-amber-100 hover:bg-amber-500/20"
+          className="min-h-11 h-9 shrink-0 rounded-full px-3 text-xs font-medium"
           onClick={onSkip}
         >
           Não rolou
@@ -333,63 +333,72 @@ export default function HabitsGlance({
   const quantLog = quantSheetHabit ? todayLogForHabit(habitLogs, quantSheetHabit.id, today) : null;
 
   return (
-    <section className="min-w-0 space-y-3" aria-labelledby="today-habits-title" data-testid="habits-glance">
-      <SectionHeader
-        title={<span id="today-habits-title">Hábitos</span>}
-        icon={Flame}
-        iconClassName="text-domain-wellness"
-        count={isReadable(read) && total > 0 ? `${done}/${total}` : undefined}
-        action={(
-          <Link
-            to="/habitos"
-            className="inline-flex min-h-11 items-center gap-0.5 rounded-full px-2 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            Ver todos os hábitos
-            <ChevronRight className="h-3.5 w-3.5" aria-hidden />
-          </Link>
-        )}
-      />
-
-      <StaleCopyNote read={read} testId="habits-stale" />
-      {read?.status === 'error' ? (
-        <SectionLoadError what="os hábitos" read={read} testId="habits-error" />
-      ) : read?.status === 'loading' ? (
-        <SectionLoading className="h-[150px]" label="Carregando os hábitos" />
-      ) : routines.length === 0 && !hasOthers ? (
-        <PraxisEmptyState compact title="Nenhum hábito para hoje."
-          action={<Button asChild variant="outline" className="rounded-full"><Link to="/habitos">Escolher hábitos</Link></Button>} />
-      ) : (
-      <div className="praxis-panel rounded-2xl py-0.5">
-        {routines.map((routine) => {
-          const startsOpen = routineStartsExpanded(routine.compound, clock);
-          return (
-            <GlanceRow
-              // Virou a janela (11h, 20h)? Recomeça no estado da hora; dentro dela, o toque manda.
-              key={`${routine.compound.id}:${startsOpen ? 'open' : 'closed'}`}
-              title={routine.compound.title}
-              group={routine}
-              defaultOpen={startsOpen}
-              renderSteps={renderGroup(routine, routine.compound)}
-            />
-          );
-        })}
-
-        {hasOthers ? (
-          <GlanceRow
-            title="Outros hábitos"
-            group={others}
-            renderSteps={renderGroup(others, null)}
-            extra={sinceHabits.length > 0 ? (
-              <div className="mt-1.5 space-y-1.5">
-                {sinceHabits.map((habit) => (
-                  <SinceHabitCard key={habit.id} habit={habit} compact onEdit={onEditHabit} />
-                ))}
-              </div>
-            ) : null}
-          />
-        ) : null}
+    <section
+      className="praxis-panel min-w-0 overflow-hidden rounded-2xl"
+      aria-labelledby="today-habits-title"
+      data-testid="habits-glance"
+    >
+      <div className="border-b border-white/[0.06] px-4 py-3 sm:px-5">
+        <SectionHeader
+          size="sm"
+          title={<span id="today-habits-title" className="text-base font-semibold tracking-[-0.02em]">Hábitos</span>}
+          icon={Flame}
+          iconClassName="text-success"
+          count={isReadable(read) && total > 0 ? `${done}/${total}` : undefined}
+          action={(
+            <Link
+              to="/habitos"
+              className="inline-flex min-h-11 items-center gap-0.5 rounded-full px-2 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Ver todos os hábitos
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+            </Link>
+          )}
+        />
+        <StaleCopyNote read={read} testId="habits-stale" className="mt-1.5" />
       </div>
-      )}
+
+      <div className="p-2 sm:p-2.5">
+        {read?.status === 'error' ? (
+          <SectionLoadError what="os hábitos" read={read} testId="habits-error" />
+        ) : read?.status === 'loading' ? (
+          <SectionLoading className="h-[150px]" label="Carregando os hábitos" />
+        ) : routines.length === 0 && !hasOthers ? (
+          <PraxisEmptyState compact title="Nenhum hábito para hoje."
+            action={<Button asChild variant="outline" className="rounded-full"><Link to="/habitos">Escolher hábitos</Link></Button>} />
+        ) : (
+          <div className="divide-y divide-white/[0.05]">
+            {routines.map((routine) => {
+              const startsOpen = routineStartsExpanded(routine.compound, clock);
+              return (
+                <GlanceRow
+                  // Virou a janela (11h, 20h)? Recomeça no estado da hora; dentro dela, o toque manda.
+                  key={`${routine.compound.id}:${startsOpen ? 'open' : 'closed'}`}
+                  title={routine.compound.title}
+                  group={routine}
+                  defaultOpen={startsOpen}
+                  renderSteps={renderGroup(routine, routine.compound)}
+                />
+              );
+            })}
+
+            {hasOthers ? (
+              <GlanceRow
+                title="Outros hábitos"
+                group={others}
+                renderSteps={renderGroup(others, null)}
+                extra={sinceHabits.length > 0 ? (
+                  <div className="mt-1.5 space-y-1.5">
+                    {sinceHabits.map((habit) => (
+                      <SinceHabitCard key={habit.id} habit={habit} compact onEdit={onEditHabit} />
+                    ))}
+                  </div>
+                ) : null}
+              />
+            ) : null}
+          </div>
+        )}
+      </div>
 
       <SkipHabitSheet
         open={Boolean(skipSheetHabit)}
