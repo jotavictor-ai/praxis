@@ -9,6 +9,9 @@ const OFFLINE_PREFIX = 'praxis:offline:';
 const PERSONAL_PREFIXES = ['praxis:', 'forja:'];
 // Do aparelho, não da pessoa: sobrevive à troca de conta.
 const DEVICE_KEYS = new Set([ACCOUNT_KEY, 'praxis:session-hint', 'praxis:last-seen-release', 'praxis:open-whats-new']);
+// Preferência que já leva o id da conta no nome (praxis:modules:<conta>): sobrevive à troca de conta e
+// só a própria conta lê. Sem conta no nome, é pessoal e sai na troca.
+const ACCOUNT_NAMED_PREFIXES = ['praxis:modules:'];
 
 let active = null;
 const listeners = new Set();
@@ -43,6 +46,9 @@ export function storedAccount(storages = browserStorages()) {
 
 export function isPersonalKey(key) {
   if (!key || DEVICE_KEYS.has(key)) return false;
+  if (ACCOUNT_NAMED_PREFIXES.some((prefix) => key.startsWith(prefix) && key.length > prefix.length && !key.endsWith(':default'))) {
+    return false;
+  }
   return PERSONAL_PREFIXES.some((prefix) => key.startsWith(prefix));
 }
 

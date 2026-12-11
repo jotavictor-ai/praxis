@@ -1,3 +1,5 @@
+import { usesNeutralLabels } from './demoUser.js';
+
 export const CATEGORIES = {
   farmacia: { emoji: '💼', label: 'Trabalho', color: 'border border-success/25 bg-success/12 text-success-foreground' },
   gofluxo: { emoji: '🤝', label: 'GoFluxo', neutralLabel: 'Projetos', color: 'border border-primary/25 bg-primary/12 text-primary' },
@@ -17,13 +19,11 @@ export const CATEGORIES = {
 export function categoryLabelFor(category, user = null) {
   const cat = CATEGORIES[category];
   if (!cat) return category || '';
-  const isNeutral = Boolean(user && (user.is_demo || user.legacy_owner === false));
-  return isNeutral && cat.neutralLabel ? cat.neutralLabel : cat.label;
+  return usesNeutralLabels(user) && cat.neutralLabel ? cat.neutralLabel : cat.label;
 }
 
 export function getCategoriesForUser(user = null) {
-  const isNeutral = Boolean(user && (user.is_demo || user.legacy_owner === false));
-  if (!isNeutral) return CATEGORIES;
+  if (!usesNeutralLabels(user)) return CATEGORIES;
   return Object.fromEntries(
     Object.entries(CATEGORIES).map(([key, value]) => [
       key,

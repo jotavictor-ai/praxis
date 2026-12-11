@@ -83,7 +83,8 @@ async function dealByTitle(page, title) {
   return deal;
 }
 
-const tab = (page, name) => page.getByRole('tab', { name, exact: true });
+// Abas com contagem levam o número no nome acessível desde a correção FR3.5 do Master Polish 2.0.
+const tab = (page, name) => page.getByRole('tab', { name: new RegExp(`^${name}(, \\d+)?$`) });
 const panel = (page) => page.getByRole('tabpanel');
 const sheet = (page) => page.getByTestId('painel-negocios');
 

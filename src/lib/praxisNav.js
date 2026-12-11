@@ -31,11 +31,17 @@ export const primaryNavItems = [
 
 /** Barra de baixo do celular: o que se abre todo dia. O resto fica no menu do cabeçalho. */
 export const mobileNavItems = [
-  { path: "/", label: "Hoje", icon: LayoutDashboard, end: true },
-  { path: "/habitos", label: "Hábitos", icon: Flame },
-  { path: "/tarefas", label: "Tarefas", icon: ListTodo },
-  { path: "/financas", label: "Finanças", icon: Wallet },
+  { path: "/", label: "Hoje", icon: LayoutDashboard, end: true, moduleId: "hoje" },
+  { path: "/habitos", label: "Hábitos", icon: Flame, moduleId: "habitos-tarefas" },
+  { path: "/tarefas", label: "Tarefas", icon: ListTodo, moduleId: "habitos-tarefas" },
+  { path: "/financas", label: "Finanças", icon: Wallet, moduleId: "financas" },
 ];
+
+/** Barra de baixo respeita o módulo desligado, como o menu lateral. */
+export function filterMobileNav(items, enabledModules = null) {
+  if (!enabledModules) return items;
+  return items.filter((item) => !item.moduleId || enabledModules[item.moduleId] !== false);
+}
 
 /** Ferramentas modulares na aba lateral (sidebar / menu hambúrguer) */
 export const secondaryNavItems = [

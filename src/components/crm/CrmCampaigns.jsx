@@ -8,6 +8,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { PraxisEmptyState, SectionHeading, StatTile } from '@/components/layout/PraxisPage';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { apiError, campaignStates, itemStates, stamp, waitLabel } from '@/lib/crmCampaignView';
+import { isDemoUser } from '@/lib/demoUser';
 import { Read, SmallButton } from './CrmBits';
 import CampaignWizard from './CampaignWizard';
 
@@ -125,7 +126,7 @@ function CampaignDetail({id,back,edit,openAccount}) {
 
 export default function CrmCampaigns({id,select,openAccount}) {
   const { user } = useAuth();
-  const isDemo = Boolean(user?.is_demo);
+  const isDemo = isDemoUser(user);
   const [wizard,setWizard] = useState(null);
   const list = useQuery({queryKey:['crm','campaigns'],queryFn:crm.campaigns,
     refetchInterval:q => !id && !wizard && q.state.data?.campaigns.some(active) ? 2000 : false});

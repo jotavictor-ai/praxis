@@ -24,6 +24,9 @@ import { reviewRange } from '@/lib/apiShared/week';
 import { useSearchParams } from 'react-router-dom';
 import PillTabs from '@/components/layout/PillTabs';
 import ReviewBlocks from '@/components/review/ReviewBlocks';
+import { useAuth } from '@/lib/AuthContext';
+import { categoryLabelFor } from '@/lib/categories';
+import { usesNeutralLabels } from '@/lib/demoUser';
 
 const SCORE_OPTIONS = ['Difícil', 'Abaixo', 'Mediano', 'Bom', 'Excelente'].map((label, index) => ({ label, value: index + 1 }));
 const PERIODS = [{ id: 'week', label: 'Semana' }, { id: 'month', label: 'Mês' }];
@@ -53,7 +56,20 @@ const AREA_LABELS = {
   'vida-pratica': 'Vida prática',
 };
 
-function areaLabel(area) {
+// Área da revisão para a categoria de tarefa equivalente: em demo ou conta não legada, o rótulo neutro vem de categoryLabelFor.
+const AREA_CATEGORY = {
+  rca: 'farmacia',
+  faculdade: 'estudo',
+  saude: 'treino',
+  gofluxo: 'gofluxo',
+  animalia: 'gofluxo',
+  'vida-pratica': 'pessoal',
+};
+
+function areaLabel(area, user) {
+  if (usesNeutralLabels(user)) {
+    if (AREA_CATEGORY[area]) return categoryLabelFor(AREA_CATEGORY[area], user);
+  }
   return AREA_LABELS[area] || area;
 }
 
@@ -66,6 +82,7 @@ function formatDateShort(ymd) {
 }
 
 export default function WeeklyReview() {
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const saveWithChoice = useDuplicateChoice();
   const today = fortalezaDateKey();
@@ -609,7 +626,7 @@ export default function WeeklyReview() {
                                 className="inline-flex items-center gap-1 rounded-full bg-secondary/60 px-2.5 py-1 text-xs"
                               >
                                 <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                                  {areaLabel(a.area)}
+                                  {areaLabel(a.area, user)}
                                 </span>
                                 <span className="tabular-nums text-foreground">{a.count}</span>
                               </span>

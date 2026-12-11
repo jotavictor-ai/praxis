@@ -16,6 +16,7 @@ import CrmSheet from '@/components/crm/CrmSheet';
 import CrmDialog from '@/components/crm/CrmDialog';
 import { fortalezaDateKey } from '@/lib/dates';
 import { crmLastImportLabel } from '@/lib/crmLastImport';
+import { isDemoUser } from '@/lib/demoUser';
 import { CrmSkeleton } from '@/components/layout/PageSkeletons';
 
 const baseTabs = [
@@ -117,7 +118,7 @@ function Summary({ query: q, allAccounts, isDemo }) {
 
 export default function Crm() {
   const { user } = useAuth();
-  const isDemo = Boolean(user?.is_demo);
+  const isDemo = isDemoUser(user);
   const summary = useQuery({ queryKey: ['crm', 'summary'], queryFn: praxisApi.crm.summary });
   const allAccountsQuery = useQuery({ queryKey: ['crm', 'accounts', {}], queryFn: () => praxisApi.crm.accounts({}) });
   const [params, setParams] = useSearchParams();
@@ -138,7 +139,8 @@ export default function Crm() {
         return {
           ...item,
           badge,
-          buttonProps: { 'aria-label': item.label },
+          // Com contagem, o leitor de tela ouve o número junto do nome da aba.
+          buttonProps: { 'aria-label': badge === undefined ? item.label : `${item.label}, ${badge}` },
         };
       }),
     [allAccountsQuery.data, summary.data?.cooled_count],
