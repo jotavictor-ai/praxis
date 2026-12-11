@@ -227,3 +227,71 @@ test('A2 PKCE: valida S256 com vetor fixo RFC 7636 e limites de verifier/challen
   const wrongVerifier = 'X' + RFC7636_VERIFIER.slice(1);
   assert.equal(verifyPkceS256(wrongVerifier, RFC7636_CHALLENGE), false);
 });
+
+test('D1 redirects (FROZEN 11.2, achado M1): tabela completa de permissão e bloqueio de esquemas', () => {
+  const tableCases = [
+    ['https://chatgpt.com/connector_platform_oauth_redirect', { ok: true, kind: 'https', label: 'chatgpt.com' }],
+    ['http://127.0.0.1:33418/cb', { ok: true, kind: 'loopback', label: 'localhost' }],
+    ['http://localhost:8080/cb', { ok: true, kind: 'loopback', label: 'localhost' }],
+    ['cursor://oauth/cb', { ok: true, kind: 'app', label: 'cursor' }],
+    ['com.example.app:/oauth2redirect', { ok: true, kind: 'app', label: 'com.example.app' }],
+    ['microsoft-edge:https://evil.example/cb', { ok: false }],
+    ['x-safari-https://evil.example/cb', { ok: false }],
+    ['ms-msdt:id', { ok: false }],
+    ['search-ms:query=x', { ok: false }],
+    ['view-source:https://evil.example/', { ok: false }],
+    ['jar:https://evil.example/a.jar!/', { ok: false }],
+    ['intent://evil.example/', { ok: false }],
+    ['googlechrome://evil.example/', { ok: false }],
+    ['myapp://cb', { ok: false }],
+    ['javascript:alert(1)', { ok: false }],
+    ['http://evil.example/cb', { ok: false }],
+  ];
+
+  for (const [uri, expected] of tableCases) {
+    const actual = classifyRedirectUri(uri);
+    assert.equal(actual.ok, expected.ok, `resultado ok inesperado para ${uri}`);
+    if (expected.ok) {
+      assert.deepEqual(actual, expected, `classificação inesperada para ${uri}`);
+    }
+  }
+
+  // Lista curta permitida (FROZEN 11.2 item 4)
+  for (const scheme of ['cursor', 'vscode', 'vscode-insiders', 'windsurf', 'zed', 'raycast']) {
+    assert.deepEqual(
+      classifyRedirectUri(`${scheme}://oauth/cb`),
+      { ok: true, kind: 'app', label: scheme },
+      `deveria aceitar esquema permitido ${scheme}`,
+    );
+  }
+
+  // Prefixos proibidos prevalecem mesmo com formato de domínio invertido (FROZEN 11.2 item 1)
+  for (const blocked of [
+    'MICROSOFT-EDGE:https://evil.example/cb',
+    'ms-word.app:/cb',
+    'microsoft.app:/cb',
+    'search-ms.app:/cb',
+    'x-safari.app:/cb',
+    'googlechrome.app:/cb',
+    'firefox://open-url?url=https://evil.example',
+    'firefox.app:/cb',
+    'opera://evil.example/cb',
+    'brave://evil.example/cb',
+    'edge://evil.example/cb',
+    'chrome://settings',
+    'chrome.app:/cb',
+    'moz-extension://uuid/cb',
+    'res://ieframe.dll/cb',
+    'shell:desktop',
+    'smb://evil.example/share',
+    'mk:@MSITStore:evil',
+    'its:evil.chm::/a.htm',
+    '1com.example.app:/cb',
+    'com.example..app:/cb',
+    'com.example.app.:/cb',
+    'custom+scheme:/cb',
+  ]) {
+    const actual = classifyRedirectUri(blocked);
+    assert.equal(actual.ok, false, `deveria recusar ${blocked}`);
+  }
+});

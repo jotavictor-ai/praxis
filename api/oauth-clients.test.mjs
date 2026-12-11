@@ -455,3 +455,30 @@ test('A3 limites: register trava em 200 por dia no total mesmo com visitantes di
   assert.equal(released.allowed, true);
 });
 
+test('D1 DCR (FROZEN 11.2, achado M1): registro com esquema recusado devolve 400 invalid_redirect_uri', async (t) => {
+  withEnv(t, { PRAXIS_MCP: '1' });
+  const db = setupDb(t);
+  const nowMs = Date.parse('2026-12-11T18:00:00.000Z');
+  const base = await startOAuthApp(t, { controlDb: db, now: () => nowMs });
+
+  for (const uri of [
+    'microsoft-edge:https://evil.example/cb',
+    'x-safari-https://evil.example/cb',
+    'ms-msdt:id',
+    'search-ms:query=x',
+    'myapp://cb',
+  ]) {
+    const res = await fetch(`${base}/api/oauth/register`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '203.0.113.88' },
+      body: JSON.stringify({
+        client_name: 'Atacante M1',
+        redirect_uris: [uri],
+        token_endpoint_auth_method: 'none',
+      }),
+    });
+    assert.equal(res.status, 400, `DCR deveria recusar ${uri} com 400`);
+    assert.equal((await res.json()).error, 'invalid_redirect_uri', `DCR deveria retornar invalid_redirect_uri para ${uri}`);
+  }
+});
+
