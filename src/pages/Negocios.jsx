@@ -161,7 +161,7 @@ function CommandHero({ overview, activeDeals, infraRead, infraOverview, boardRea
   const pendingMetric = resolvePendingIndicator(unconfirmed, boardRead, boardData);
 
   return (
-    <div data-testid="mc-command-hero" className="mt-3">
+    <div data-testid="mc-command-hero" data-tour="negocios-visao" className="mt-3">
       {/* Destaque ocupa duas colunas: 2+1+1+1 no desktop; no celular o último indicador ocupa a linha inteira, sem sobrar órfão. */}
       <StatGrid className="mt-0 grid-cols-2 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
         <StatTile

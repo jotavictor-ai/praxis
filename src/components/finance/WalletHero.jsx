@@ -110,7 +110,7 @@ export function WalletHero({ overview, hide, onOrganize }) {
   ];
 
   return (
-    <Card data-testid="finance-free-hero" className="praxis-surface-elevated min-w-0">
+    <Card data-testid="finance-free-hero" data-tour="financas-caixa" className="praxis-surface-elevated min-w-0">
       <CardContent className="flex h-full flex-col justify-between gap-4 p-5 sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1 space-y-1.5">
