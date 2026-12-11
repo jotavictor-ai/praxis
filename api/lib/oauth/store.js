@@ -819,6 +819,25 @@ export function decideAuthorizationRequest(
       throw new OAuthStoreError(409, 'request_used', 'Este pedido de conexão já foi usado.');
     }
 
+    // FROZEN 11.4 (B2): se o escopo novo não contém o escopo da concessão atual,
+    // revoga todas as famílias vivas e invalida códigos ainda não trocados antes de emitir o novo código.
+    const existingGrant = db.prepare(
+      'SELECT scope FROM praxis_oauth_grants WHERE user_id = ? AND client_id = ?',
+    ).get(user.id, row.client_id);
+    if (existingGrant && typeof existingGrant.scope === 'string') {
+      const existingScopes = existingGrant.scope.trim().split(/\s+/).filter(Boolean);
+      const newScopeSet = new Set(grantedScopes);
+      const containsExisting = existingScopes.every((s) => newScopeSet.has(s));
+      if (!containsExisting) {
+        revokeUserClient(db, user.id, row.client_id, { now: nowMs });
+        db.prepare(`
+          UPDATE praxis_oauth_codes
+          SET used_at = COALESCE(used_at, ?)
+          WHERE user_id = ? AND client_id = ? AND used_at IS NULL
+        `).run(nowIso, user.id, row.client_id);
+      }
+    }
+
     const code = randomBytes(32).toString('base64url');
     const codeHash = hashToken(code);
     const codeExpiresAt = new Date(nowMs + AUTH_CODE_TTL_MS).toISOString();

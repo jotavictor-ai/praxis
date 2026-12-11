@@ -14,7 +14,6 @@ import { createOAuthLimiters } from '../lib/oauth/limits.js';
 import { isValidCodeChallenge } from '../lib/oauth/pkce.js';
 import { classifyRedirectUri, findMatchingRedirectUri } from '../lib/oauth/redirects.js';
 import {
-  buildRedirectUrl,
   createAuthorizationRequest,
   decideAuthorizationRequest,
   disconnectUserClient,
@@ -54,16 +53,6 @@ function sendAuthorizeErrorPage(res, status, code, message) {
   return res.status(status).send(
     `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Praxis · Conexão de IA</title></head><body data-error-code="${safeCode}"><h1>Não foi possível iniciar a conexão</h1><p>${safeMessage}</p></body></html>`,
   );
-}
-
-function redirectWithOAuthError(res, redirectUri, error, description, state) {
-  res.set('Cache-Control', 'no-store');
-  const location = buildRedirectUrl(redirectUri, {
-    error,
-    error_description: description,
-    ...(state ? { state } : {}),
-  });
-  return res.redirect(302, location);
 }
 
 function singleQueryString(query, key) {
@@ -359,42 +348,42 @@ export function createOAuthRouter({
         return sendAuthorizeErrorPage(res, 400, 'invalid_redirect_uri', 'Endereço de retorno não registrado para este cliente.');
       }
 
-      // A partir daqui o retorno foi validado: erros voltam ao cliente pela redirect_uri com state.
+      // FROZEN 11.5 (B3): todo erro em GET /authorize vira página de erro da Praxis, sem redirecionar.
       const stateParam = singleQueryString(req.query, 'state');
       const safeState = stateParam.ok && stateParam.value.length <= MAX_STATE_LENGTH ? stateParam.value : '';
       if (!stateParam.ok || stateParam.value.length > MAX_STATE_LENGTH) {
-        return redirectWithOAuthError(res, redirectUri, 'invalid_request', 'Parâmetro state inválido.', '');
+        return sendAuthorizeErrorPage(res, 400, 'invalid_request', 'Parâmetro state inválido.');
       }
 
       const responseTypeParam = singleQueryString(req.query, 'response_type');
       if (!responseTypeParam.ok || !responseTypeParam.value) {
-        return redirectWithOAuthError(res, redirectUri, 'invalid_request', 'response_type é obrigatório.', safeState);
+        return sendAuthorizeErrorPage(res, 400, 'invalid_request', 'response_type é obrigatório.');
       }
       if (responseTypeParam.value !== 'code') {
-        return redirectWithOAuthError(res, redirectUri, 'unsupported_response_type', 'Apenas response_type=code é suportado.', safeState);
+        return sendAuthorizeErrorPage(res, 400, 'unsupported_response_type', 'Apenas response_type=code é suportado.');
       }
 
       const targetResource = mcpResource();
       const resourceParam = singleQueryString(req.query, 'resource');
       if (!resourceParam.ok) {
-        return redirectWithOAuthError(res, redirectUri, 'invalid_target', 'Parâmetro resource inválido.', safeState);
+        return sendAuthorizeErrorPage(res, 400, 'invalid_target', 'Parâmetro resource inválido.');
       }
       if (resourceParam.value && resourceParam.value !== targetResource) {
-        return redirectWithOAuthError(res, redirectUri, 'invalid_target', 'Recurso solicitado não corresponde a este servidor MCP.', safeState);
+        return sendAuthorizeErrorPage(res, 400, 'invalid_target', 'Recurso solicitado não corresponde a este servidor MCP.');
       }
 
       const challengeMethodParam = singleQueryString(req.query, 'code_challenge_method');
       const challengeParam = singleQueryString(req.query, 'code_challenge');
       if (!challengeMethodParam.ok || challengeMethodParam.value !== 'S256') {
-        return redirectWithOAuthError(res, redirectUri, 'invalid_request', 'PKCE exige code_challenge_method=S256.', safeState);
+        return sendAuthorizeErrorPage(res, 400, 'invalid_request', 'PKCE exige code_challenge_method=S256.');
       }
       if (!challengeParam.ok || !isValidCodeChallenge(challengeParam.value)) {
-        return redirectWithOAuthError(res, redirectUri, 'invalid_request', 'code_challenge ausente ou inválido.', safeState);
+        return sendAuthorizeErrorPage(res, 400, 'invalid_request', 'code_challenge ausente ou inválido.');
       }
 
       const scopeParam = singleQueryString(req.query, 'scope');
       if (!scopeParam.ok) {
-        return redirectWithOAuthError(res, redirectUri, 'invalid_scope', 'Parâmetro scope inválido.', safeState);
+        return sendAuthorizeErrorPage(res, 400, 'invalid_scope', 'Parâmetro scope inválido.');
       }
       let normalizedScope = null;
       if (scopeParam.value.trim()) {
@@ -403,7 +392,7 @@ export function createOAuthRouter({
         const seen = new Set();
         for (const s of requested) {
           if (!SUPPORTED_SCOPE_SET.has(s)) {
-            return redirectWithOAuthError(res, redirectUri, 'invalid_scope', 'Um ou mais escopos solicitados não são suportados.', safeState);
+            return sendAuthorizeErrorPage(res, 400, 'invalid_scope', 'Um ou mais escopos solicitados não são suportados.');
           }
           if (!seen.has(s)) {
             seen.add(s);

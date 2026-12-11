@@ -118,48 +118,51 @@ test('A4 authorize: valida cliente e retorno antes de redirecionar; erros depois
   assert.equal(badRedirect.status, 400);
   assert.equal(badRedirect.headers.get('location'), null);
 
-  // response_type diferente de code -> unsupported_response_type no retorno
+  // FROZEN 11.5 (achado B3): em GET /authorize, todo erro vira página de erro da Praxis (400 HTML sem Location),
+  // mesmo com client_id e redirect_uri válidos. Só a decisão da pessoa volta pelo redirect_uri.
+  const assertAuthorizeErrorPage = async (res, expectedCode) => {
+    assert.equal(res.status, 400, `esperava 400 para ${expectedCode}`);
+    assert.equal(res.headers.get('location'), null, `não pode redirecionar (Location) para ${expectedCode}`);
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    assert.match(res.headers.get('content-type') || '', /text\/html/);
+    const html = await res.text();
+    assert.match(html, new RegExp(`data-error-code="${expectedCode}"`));
+  };
+
+  // response_type diferente de code -> 400 HTML sem Location
   const badRespType = await fetch(
     `${base}/api/oauth/authorize?response_type=token&client_id=${encodeURIComponent(client.client_id)}&redirect_uri=${encodeURIComponent('https://chatgpt.com/cb')}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=st_rt`,
     { redirect: 'manual' },
   );
-  assert.equal(badRespType.status, 302);
-  const rtLoc = new URL(badRespType.headers.get('location'));
-  assert.equal(rtLoc.searchParams.get('error'), 'unsupported_response_type');
-  assert.equal(rtLoc.searchParams.get('state'), 'st_rt');
+  await assertAuthorizeErrorPage(badRespType, 'unsupported_response_type');
 
-  // 2. Erro DEPOIS de validar cliente e retorno -> 302 no retorno com state
-  // resource diferente -> invalid_target
+  // resource diferente -> 400 HTML sem Location
   const badTarget = await fetch(
     `${base}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent(client.client_id)}&redirect_uri=${encodeURIComponent('https://chatgpt.com/cb')}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=st_target&resource=https://outro.exemplo/api/mcp`,
     { redirect: 'manual' },
   );
-  assert.equal(badTarget.status, 302);
-  assert.equal(badTarget.headers.get('cache-control'), 'no-store');
-  const targetLoc = new URL(badTarget.headers.get('location'));
-  assert.equal(targetLoc.origin + targetLoc.pathname, 'https://chatgpt.com/cb');
-  assert.equal(targetLoc.searchParams.get('error'), 'invalid_target');
-  assert.equal(targetLoc.searchParams.get('state'), 'st_target');
+  await assertAuthorizeErrorPage(badTarget, 'invalid_target');
 
-  // PKCE plain recusado
+  // PKCE plain recusado -> 400 HTML sem Location
   const plainPkce = await fetch(
     `${base}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent(client.client_id)}&redirect_uri=${encodeURIComponent('https://chatgpt.com/cb')}&code_challenge=${CHALLENGE}&code_challenge_method=plain&state=st_pkce`,
     { redirect: 'manual' },
   );
-  assert.equal(plainPkce.status, 302);
-  const pkceLoc = new URL(plainPkce.headers.get('location'));
-  assert.equal(pkceLoc.searchParams.get('error'), 'invalid_request');
-  assert.equal(pkceLoc.searchParams.get('state'), 'st_pkce');
+  await assertAuthorizeErrorPage(plainPkce, 'invalid_request');
 
-  // scope fora de SCOPES_SUPPORTED -> invalid_scope
+  // PKCE ausente -> 400 HTML sem Location
+  const missingPkce = await fetch(
+    `${base}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent(client.client_id)}&redirect_uri=${encodeURIComponent('https://chatgpt.com/cb')}&state=st_nopkce`,
+    { redirect: 'manual' },
+  );
+  await assertAuthorizeErrorPage(missingPkce, 'invalid_request');
+
+  // scope fora de SCOPES_SUPPORTED -> 400 HTML sem Location
   const badScope = await fetch(
     `${base}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent(client.client_id)}&redirect_uri=${encodeURIComponent('https://chatgpt.com/cb')}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=st_scope&scope=routine:read%20admin:all`,
     { redirect: 'manual' },
   );
-  assert.equal(badScope.status, 302);
-  const scopeLoc = new URL(badScope.headers.get('location'));
-  assert.equal(scopeLoc.searchParams.get('error'), 'invalid_scope');
-  assert.equal(scopeLoc.searchParams.get('state'), 'st_scope');
+  await assertAuthorizeErrorPage(badScope, 'invalid_scope');
 
   // 3. Sucesso (inclusive loopback com porta dinâmica): grava pedido de 10 min e redireciona para /conectar-ia/autorizar?pedido=<id>
   const okRes = await fetch(
@@ -683,4 +686,34 @@ test('D3 authorize (FROZEN 11.3, achado B1): teto global de 60 buscas CIMD/10 mi
     reqRows.map((r) => r.state),
     ['s58', 's59', 's60', 'sfresh', 'sstale'],
   );
+});
+
+test('D4 authorize sem redirecionamento (FROZEN 11.5, achado B3): ataque de phishing DCR com response_type=token, PKCE ausente, resource errado e scope inválido dão 400 HTML sem Location', async (t) => {
+  withEnv(t, { PRAXIS_MCP: '1', PRAXIS_PUBLIC_ORIGIN: ORIGIN, PRAXIS_MCP_ACCOUNTS: 'all' });
+  const db = setupDb(t);
+  const nowMs = Date.parse('2026-12-11T18:00:00.000Z');
+  const base = await startAuthApp(t, { controlDb: db, now: () => nowMs });
+
+  const { client } = registerDcrClient(db, {
+    client_name: 'Phishing DCR',
+    redirect_uris: ['https://evil.example/landing'],
+    token_endpoint_auth_method: 'none',
+  }, { now: () => nowMs });
+
+  const cid = encodeURIComponent(client.client_id);
+  const redir = encodeURIComponent('https://evil.example/landing');
+  const urls = [
+    `${base}/api/oauth/authorize?client_id=${cid}&redirect_uri=${redir}&response_type=token&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=phish`,
+    `${base}/api/oauth/authorize?client_id=${cid}&redirect_uri=${redir}&response_type=code&state=phish`,
+    `${base}/api/oauth/authorize?client_id=${cid}&redirect_uri=${redir}&response_type=code&code_challenge=${CHALLENGE}&code_challenge_method=S256&resource=https://evil.example/api/mcp&state=phish`,
+    `${base}/api/oauth/authorize?client_id=${cid}&redirect_uri=${redir}&response_type=code&code_challenge=${CHALLENGE}&code_challenge_method=S256&scope=admin:root&state=phish`,
+  ];
+
+  for (const url of urls) {
+    const res = await fetch(url, { redirect: 'manual' });
+    assert.equal(res.status, 400, `deveria responder 400 para ${url}`);
+    assert.equal(res.headers.get('location'), null, `não pode ter cabeçalho Location para ${url}`);
+    assert.match(res.headers.get('content-type') || '', /text\/html/);
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+  }
 });
