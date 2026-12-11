@@ -20,7 +20,16 @@ const privateColumns = new Set([
 ]);
 
 const controlTables = new Set([
-  'praxis_users', 'praxis_sessions', 'praxis_invites', 'praxis_access_requests',
+  'praxis_users',
+  'praxis_sessions',
+  'praxis_invites',
+  'praxis_access_requests',
+  'praxis_oauth_clients',
+  'praxis_oauth_requests',
+  'praxis_oauth_codes',
+  'praxis_oauth_tokens',
+  'praxis_oauth_grants',
+  'praxis_mcp_audit',
 ]);
 
 export function exportableName(table, column) {

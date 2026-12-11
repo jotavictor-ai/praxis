@@ -10,7 +10,19 @@ import { createSqliteDriver } from './storage/sqlite/driver.js';
 import { createFirestoreDriver } from './storage/firestore/driver.js';
 
 const manifesto = JSON.parse(fs.readFileSync(new URL('../docs/migration/schema-manifest.json', import.meta.url)));
-const tabelas = manifesto.tables.map(t => t.table).filter(t => !['praxis_users', 'praxis_sessions', 'praxis_invites', 'praxis_access_requests', 'push_subscriptions'].includes(t)).sort();
+const tabelas = manifesto.tables.map(t => t.table).filter(t => ![
+  'praxis_users',
+  'praxis_sessions',
+  'praxis_invites',
+  'praxis_access_requests',
+  'praxis_oauth_clients',
+  'praxis_oauth_requests',
+  'praxis_oauth_codes',
+  'praxis_oauth_tokens',
+  'praxis_oauth_grants',
+  'praxis_mcp_audit',
+  'push_subscriptions',
+].includes(t)).sort();
 const evento = '{"items":[{"nome":"visível","refreshToken":"restrito","authorization":"restrito"}]}';
 
 function prepararSqlite(t) {

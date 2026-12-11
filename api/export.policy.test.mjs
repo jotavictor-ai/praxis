@@ -6,6 +6,7 @@ import path from 'node:path';
 import * as sandbox from './test-support/sandboxApi.mjs';
 import { createTestDb } from './test-support/helpers.mjs';
 import { initAuthSchema } from './praxisAuth.js';
+import { ensureOAuthTables } from './lib/oauth/schema.js';
 import { initBusinessSchema } from './lib/businessSchema.js';
 import { initBusinessMoneySchema } from './lib/businessMoneySchema.js';
 import { initInfraSchema } from './lib/infraSchema.js';
@@ -20,6 +21,8 @@ const excluidos = [
   'finance_fixed_confirmation_requests.payload_hash', 'finance_obligation_confirmations.payload_hash',
   'finance_obligation_requests.payload_hash', 'finance_payments.intent_key', 'finance_transactions.intent_key',
   'praxis_access_requests.contact_key', 'praxis_invites.token_hash',
+  'praxis_oauth_clients.client_secret_hash', 'praxis_oauth_clients.token_endpoint_auth_method',
+  'praxis_oauth_codes.code_hash', 'praxis_oauth_tokens', 'praxis_oauth_tokens.token_hash',
   'praxis_sessions', 'praxis_sessions.token', 'praxis_users.password_hash',
   'push_subscriptions', 'push_subscriptions.auth', 'push_subscriptions.endpoint', 'push_subscriptions.p256dh',
 ];
@@ -32,7 +35,7 @@ const preservados = [
 test('o manifesto e o esquema SQLite real exigem decisão para todo nome sensível, inclusive token', t => {
   const db = createTestDb({ withFinance: true, withProjects: true, withPurchases: true, withCaptureQueue: true, withTaskRoutine: true });
   t.after(() => db.close());
-  for (const iniciar of [initAuthSchema, initBusinessSchema, initBusinessMoneySchema, initInfraSchema, initCrmSchema]) iniciar(db);
+  for (const iniciar of [initAuthSchema, ensureOAuthTables, initBusinessSchema, initBusinessMoneySchema, initInfraSchema, initCrmSchema]) iniciar(db);
   const nomes = new Set();
   function examinar(tabela, colunas) {
     if (isSensitiveName(tabela)) nomes.add(tabela);
@@ -58,6 +61,12 @@ test('nomes novos de credenciais são negados em tabelas e colunas antes de qual
   assert.equal(exportableName('praxis_users'), false);
   assert.equal(exportableName('praxis_invites'), false);
   assert.equal(exportableName('praxis_access_requests'), false);
+  assert.equal(exportableName('praxis_oauth_clients'), false);
+  assert.equal(exportableName('praxis_oauth_requests'), false);
+  assert.equal(exportableName('praxis_oauth_codes'), false);
+  assert.equal(exportableName('praxis_oauth_tokens'), false);
+  assert.equal(exportableName('praxis_oauth_grants'), false);
+  assert.equal(exportableName('praxis_mcp_audit'), false);
   assert.equal(exportableName('push_deliveries', 'devices_json'), false);
   assert.equal(exportableName('finance_subscriptions'), true);
 });
