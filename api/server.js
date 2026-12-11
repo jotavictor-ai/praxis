@@ -242,7 +242,10 @@ const userDbs = createUserDbs({
 });
 const tenant = createTenantDb({ bootDb: controlDb, open: userDbs.open });
 const db = tenant.db;
-const isLegacyScope = () => tenant.currentUserId() === LEGACY_OWNER;
+const findDemoFlag = controlDb.prepare('SELECT is_demo FROM praxis_users WHERE id = ?').pluck();
+const isDemoOwner = (owner) => Boolean(owner && owner !== LEGACY_OWNER && Number(findDemoFlag.get(owner)) === 1);
+const isDemoScope = (req) => Boolean(req?.praxisAuth?.user?.is_demo) || isDemoOwner(tenant.currentUserId());
+const isLegacyScope = () => tenant.currentUserId() === LEGACY_OWNER && !isDemoScope();
 
 // Camada de persistência assíncrona (migração): conexão dedicada por dono, mesmo arquivo do banco
 // dele. O preparo (criar/alinhar o banco) continua com a fachada legada; o dono vem do mesmo escopo.
@@ -280,6 +283,12 @@ async function forEachOwnerAsync(label, fn) {
  * dados de partida escritos no código) não existe para as outras contas.
  */
 const legacyOnly = (code, message) => (req, res, next) => {
+  if (isDemoScope(req)) {
+    return res.status(403).json({
+      error: 'Esta integração externa está desativada no modo demonstração.',
+      code: 'demo_blocked',
+    });
+  }
   if (isLegacyScope()) return next();
   return res.status(404).json({ error: message, code });
 };
@@ -338,7 +347,11 @@ app.use('/api/projects', createProjectsRouter({ projects: createProjectsService(
 app.use('/api/business/money', createBusinessMoneyRouter({ money: createBusinessMoneyService({ storage: storageRuntime.storage, today: () => getLocalDateString() }) }));
 app.use('/api/business', createBusinessRouter({ business: createBusinessService({ storage: storageRuntime.storage, today: () => getLocalDateString() }) }));
 app.use('/api/content', createContentRouter({ storage: storageRuntime.storage, tasks }));
-const crmRuntime = {storage:storageRuntime.storage,channel:createChannel({ownsChannel:isLegacyScope}),...dispatchTime()};
+const crmRuntime = {
+  storage: storageRuntime.storage,
+  channel: createChannel({ ownsChannel: () => isLegacyScope() && !isDemoScope(), isDemo: () => isDemoScope() }),
+  ...dispatchTime(),
+};
 const dispatchClock = createDispatchClock({...crmRuntime,forEachOwnerAsync,run:createDispatchRunner(crmRuntime)});
 app.use('/api/crm', createCrmRouter({...crmRuntime,onQueueChange:dispatchClock.wake,getLastClockRun:dispatchClock.lastRunAt}));
 app.use('/api/infra', createInfraRouter({ infra: createInfraService({ storage: storageRuntime.storage }) }));
@@ -383,7 +396,10 @@ await forEachOwnerAsync('virada do dia', () => dayRollover.run('subida'));
 tenant.seal();
 
 const clocks = [];
-const pushClock = createPushClock({ forEachOwnerAsync, runOwner: createReminderRunner({ storage: storageRuntime.storage, push }) });
+const pushClock = createPushClock({
+  forEachOwnerAsync: (label, fn) => forEachOwnerAsync(label, () => (isDemoScope() ? undefined : fn())),
+  runOwner: createReminderRunner({ storage: storageRuntime.storage, push }),
+});
 const server = app.listen(PORT, HOST, () => {
   if (vapid) pushClock.start();
   dispatchClock.start();

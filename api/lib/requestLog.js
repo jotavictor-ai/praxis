@@ -6,8 +6,10 @@ import { randomBytes } from 'crypto';
 import { execFileSync } from 'child_process';
 
 const SAFE_ID = /^[A-Za-z0-9_.:-]{6,64}$/;
+const SAFE_ACTOR = /^[a-z0-9][a-z0-9._-]{1,31}$/;
 const ROUTE_WORDS = new Set([
   'api', 'auth', 'login', 'logout', 'me', 'config', 'health', 'export', 'ops', 'backup-meta',
+  'agent-board', 'governance',
   'search', 'categories', 'purchases', 'projects', 'business', 'money', 'content', 'crm',
   'infra', 'finance', 'captures', 'transcribe', 'webhooks', 'capture-text', 'tasks', 'ideas',
   'habits', 'habit-logs', 'wellness', 'focus', 'goals', 'user', 'push', 'parse-voice',
@@ -53,6 +55,22 @@ function safeHeader(value) {
   return typeof text === 'string' && SAFE_ID.test(text) ? text : null;
 }
 
+function safeActor(value) {
+  const text = Array.isArray(value) ? value[0] : value;
+  if (typeof text !== 'string') return null;
+  const clean = text.trim().toLowerCase();
+  return SAFE_ACTOR.test(clean) ? clean : null;
+}
+
+function resolveScope(req) {
+  if (req.praxisAuth?.user?.is_demo) return 'demo';
+  if (req.praxisOwner === 'legacy') return 'legacy';
+  if (typeof req.praxisOwner === 'string' && req.praxisOwner.length > 0) {
+    return req.praxisOwner.slice(0, 8);
+  }
+  return null;
+}
+
 /**
  * @param {{ version?: string, write?: (line: string) => void }} [options]
  */
@@ -82,6 +100,10 @@ export function createRequestLog({ version = 'dev', write = (line) => console.lo
         client: safeHeader(req.headers['x-praxis-client']),
         auth: req.praxisAuth?.type || 'none',
       };
+      const actor = safeActor(req.headers['x-praxis-actor']);
+      if (actor) entry.actor = actor;
+      const scope = resolveScope(req);
+      if (scope) entry.scope = scope;
       if (status === 401 && res.locals.authFailure) entry.reason = res.locals.authFailure;
       try {
         write(`[req] ${JSON.stringify(entry)}`);

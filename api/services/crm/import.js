@@ -49,7 +49,7 @@ function mergeOrigin(old, incoming, counts) {
   return fields;
 }
 
-function makePlan(stored, tasks, counts, at) {
+function makePlan(stored, tasks, counts, at, actor = 'ana') {
   const ops = [];
   const accounts = new Map(stored.accounts.filter(r => r.source === source).map(r => [r.source_ref,r]));
   const cnpjs = new Map(stored.accounts.filter(r => r.cnpj).map(r => [r.cnpj,r.id]));
@@ -86,7 +86,7 @@ function makePlan(stored, tasks, counts, at) {
     if (old?.cnpj && old.cnpj !== row.cnpj) cnpjs.delete(old.cnpj);
     if (row.cnpj) cnpjs.set(row.cnpj,row.id);
     if (!old || Object.keys(fields).length) {
-      const event = eventRow(row.id,'importado',old ? 'Cadastro atualizado pela carga.' : 'Conta importada da carteira.','ana',at);
+      const event = eventRow(row.id,'importado',old ? 'Cadastro atualizado pela carga.' : 'Conta importada da carteira.',actor,at);
       save('events',null,event,() => event);
     }
   }
@@ -138,11 +138,11 @@ function makePlan(stored, tasks, counts, at) {
   return ops;
 }
 
-async function plan(tx,tasks,counts,at) {
+async function plan(tx,tasks,counts,at,actor = 'ana') {
   const needed = new Set(['accounts',...tasks.map(t => t.table)]);
   const stored = Object.fromEntries(await Promise.all(['accounts','contacts','purchases','goals'].map(async k =>
     [k,needed.has(k) ? await tx[countDomains[k]].list() : []])));
-  return makePlan(stored,tasks,counts,at);
+  return makePlan(stored,tasks,counts,at,actor);
 }
 function repeated(receipt,dry_run) {
   const counts = JSON.parse(receipt.counts_json);
@@ -165,7 +165,8 @@ function addCounts(total, batch) {
 }
 
 export function crmImporter(storage, now) {
-  return async (input, mode, rawHash) => {
+  return async (input, mode, rawHash, actor = 'ana') => {
+    const importActor = typeof actor === 'string' && actor.trim() ? actor.trim() : 'ana';
     const {dry_run:bodyMode,...data} = plainBody(input);
     if (bodyMode !== undefined && mode !== undefined && bodyMode !== mode) {
       throw invalid('invalid_mode','O modo do corpo precisa coincidir com o da URL.');
@@ -189,7 +190,7 @@ export function crmImporter(storage, now) {
         const at = now().toISOString(), from = saved?.cursor ?? 0;
         const end = dry_run ? tasks.length : Math.min(tasks.length,from+batchSize);
         const counts = emptyCounts();
-        const ops = await plan(tx,tasks.slice(from,end),counts,at);
+        const ops = await plan(tx,tasks.slice(from,end),counts,at,importActor);
         counts.imports.created = Number(end === tasks.length);
         if (dry_run) return {dry_run,counts,receipt:null,repeated:false};
         for (const op of ops) {
@@ -200,7 +201,7 @@ export function crmImporter(storage, now) {
         const cumulative = addCounts(saved ? JSON.parse(saved.counts_json) : emptyCounts(), counts);
         const fields = {cursor:end,counts_json:JSON.stringify(cumulative),applied_at:end === tasks.length ? at : null};
         const receipt = saved ? await tx.crmImports.patch(saved.id,fields)
-          : await tx.crmImports.create({id:hash,file_hash:hash,source,actor:'ana',...fields});
+          : await tx.crmImports.create({id:hash,file_hash:hash,source,actor:importActor,...fields});
         return {dry_run, counts, receipt, repeated:false};
       });
       if (dry_run || (result.repeated && !processedBatch)) return result;

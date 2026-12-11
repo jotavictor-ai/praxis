@@ -114,7 +114,8 @@ const SCENARIOS = [
       ADD({}), ADD({ amount: 0 }), ADD({ amount: -3 }), ADD({ amount: '5' }), ADD({ amount: true }), ADD({ amount: null }), ADD({ amount: [5] }), ADD({ amount: {} }), ADD([]),
       ['POST', '/add-xp', '"x"', true],
       ADD({ amount: 0.5, reason: 'meio' }), ADD({ amount: 12.9, reason: 'quase 13' }), ADD({ amount: 10, reason: '' }), ADD({ amount: 10, reason: 5 }),
-      ADD({ amount: 20, reason: 'sobe para o nível 4' }), ADD({ amount: 1e15, reason: 'enorme' }), ADD({ amount: 3, reason: 'ç é ã 🎯'.repeat(50) }),
+      // Teto de segurança intencional de 5000 XP manuais por chamada (acima disso retorna 400).
+      ADD({ amount: 20, reason: 'sobe para o nível 4' }), ADD({ amount: 5000, reason: 'teto' }), ADD({ amount: 3, reason: 'ç é ã 🎯'.repeat(50) }),
       GET, CHECK, GET,
     ],
     expect: { unlocked: 0 },
@@ -202,7 +203,7 @@ test('gamificação: diferenças intencionais viram erro explícito, sem gravar 
     const app = await makeParityApp(kind, baseSetup(scenario)); t.after(app.dispose);
     clock.reset();
     const now = await runParityScript(app, steps);
-    assert.equal(now[0].status, 500, kind); assert.match(now[0].body, /sqlite_coercion_unsupported/, kind);
+    assert.equal(now[0].status, 400, kind); assert.match(now[0].body, /xp_limit_exceeded/, kind);
     assert.equal(JSON.parse(now[1].body).xp_total, 5, `${kind}: nada gravado`);
   }
 });
