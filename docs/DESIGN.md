@@ -123,3 +123,13 @@ No quadro e na ficha, cada etapa usa uma marca de cor junto ao nome. As abas do 
 | Produzido | `--stage-produzido` | Turquesa |
 | Publicado | `--stage-publicado` | Verde |
 | Medido | `--stage-medido` | Sálvia |
+
+## Master Polish 2.0 (2026-12-11)
+
+- **Identidade oficial:** Obsidian (`--background: 240 10% 6%`, `--card: 240 8% 10%`, `--surface-elevated: 240 8% 14%`), dourado champanhe (`--primary` / `--gold: 40 58% 62%`, `#D4AF67`) e roxo ametista co-oficial (`--ai: 258 90% 66%`, `--ai-foreground: 255 92% 77%`) para praxIA, Modo Foco e automação.
+- **Tokens semânticos completos:** `--success` (`158 64% 52%`), `--warning` (`38 92% 58%`), `--info` (`213 94% 68%`) e `--destructive` (`0 82% 65%`), usados via `StatusBadge`, `SourceFreshnessBadge` e `StatTile` em vez de cores cruas do Tailwind.
+- **Contraste AA:** `--muted-foreground` elevado para `240 6% 66%` para garantir leitura confortável em telas móveis e desktop sob luz ambiente.
+- **Botões semânticos:** `variant="ai"` (roxo ametista + obsidian para IA e foco) e `variant="subtle"` (ações secundárias discretas como "Não rolou", sem competir com o CTA principal).
+- **praxIA:** `PraxiaAvatar` com 7 estados (`disponivel`, `pensando`, `consultando`, `executando`, `concluido`, `atencao`, `erro`) e `PraxiaDrawer` contextual acessível no cabeçalho de qualquer aba, respeitando `prefers-reduced-motion`.
+- **Navegação modular:** `src/lib/modules.js` + `src/lib/praxisNav.js`. Frentes sai do menu padrão (`hiddenByDefault: true`), mantendo rota e API para agentes e reativação opcional em Configurações. Barra inferior mobile ganha scrim suave (`.praxis-mobile-scrim`).
+- **Modo Demonstração:** `DemoBanner` deixa explícito quando a conta é sintética e todas as ações externas estão desativadas no servidor.

@@ -45,7 +45,8 @@ test('desktop mostra busca com atalho, streak e grupos de navegação', async ({
   await expect(search).toBeVisible();
   const nav = page.getByRole('navigation', { name: 'Navegação lateral' });
   await expect(nav.getByRole('heading', { name: 'Dia a dia' })).toBeVisible();
-  await expect(nav.getByRole('heading', { name: 'Frentes' })).toBeVisible();
+  // Decisão de 10/12: Frentes saiu do menu padrão; grupo renomeado para Trabalho e negócios.
+  await expect(nav.getByRole('heading', { name: 'Trabalho e negócios' })).toBeVisible();
   await expect(nav.getByRole('heading', { name: 'Organização' })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Hoje' })).toHaveAttribute('aria-current', 'page');
 
@@ -88,7 +89,7 @@ test('mobile mantém ilha, menu e busca acessíveis com resultado correto', asyn
   const menuButton = page.getByRole('button', { name: 'Menu' });
   await menuButton.click();
   const nav = page.getByRole('navigation', { name: 'Navegação lateral' });
-  await expect(nav.getByRole('heading', { name: 'Frentes' })).toBeVisible();
+  await expect(nav.getByRole('heading', { name: 'Trabalho e negócios' })).toBeVisible();
   await nav.getByRole('link', { name: 'CRM' }).click();
   await expect(menuButton).toHaveAttribute('aria-expanded', 'false');
   await expect(page).toHaveURL(/\/crm$/);

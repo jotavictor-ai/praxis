@@ -5,13 +5,13 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 
 /** Cabeçalho de página — kicker, título e descrição alinhados ao grid do conteúdo. */
-export function PageHero({ kicker, kickerIcon: Icon, kickerClassName, title, description, action, accessory, children, ...props }) {
+export function PageHero({ kicker, kickerIcon: Icon, kickerClassName, title, description, action, accessory, accent, children, className, ...props }) {
   return (
-    <header className="praxis-panel praxis-page-hero" {...props}>
+    <header className={cn(accent === 'ai' ? 'praxis-ai-panel' : 'praxis-panel', 'praxis-page-hero', className)} {...props}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="min-w-0 flex-auto space-y-1">
           {kicker ? (
-            <p className={cn('praxis-kicker-row', kickerClassName)}>
+            <p className={cn('praxis-kicker-row', accent === 'ai' && 'text-ai-foreground', kickerClassName)}>
               {Icon ? <Icon className="h-4 w-4 shrink-0 opacity-90" aria-hidden /> : null}
               <span>{kicker}</span>
             </p>
@@ -35,15 +35,25 @@ export function StatGrid({ children, className }) {
   return <div className={cn('mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4', className)}>{children}</div>;
 }
 
+const STAT_TONE_CLASS = {
+  amber: 'text-primary',
+  gold: 'text-primary',
+  ai: 'text-ai-foreground',
+  success: 'text-success-foreground',
+  warning: 'text-warning-foreground',
+  danger: 'text-destructive',
+  info: 'text-info-foreground',
+};
+
 export function StatTile({ label, value, valueClassName, icon: Icon, tone, emphasis, period, className }) {
   const hero = emphasis === 'hero';
   return (
-    <div className={cn('praxis-stat-tile', hero && 'praxis-stat-tile--hero', className)} data-testid={hero ? 'hero-stat' : undefined}>
+    <div className={cn('praxis-stat-tile', hero && 'praxis-stat-tile--hero', tone === 'ai' && 'border-ai/25 bg-ai/[0.06]', className)} data-testid={hero ? 'hero-stat' : undefined}>
       <p className="praxis-stat-label flex items-center gap-1.5">
-        {Icon && <Icon className="size-4 shrink-0" aria-hidden />}
+        {Icon && <Icon className={cn('size-4 shrink-0', tone === 'ai' ? 'text-ai-foreground' : 'text-muted-foreground')} aria-hidden />}
         {label}
       </p>
-      <p className={cn('praxis-stat-value', tone === 'amber' && 'text-primary', valueClassName)} data-testid={hero ? 'hero-value' : undefined}>{value ?? 'Sem dado'}</p>
+      <p className={cn('praxis-stat-value', STAT_TONE_CLASS[tone], valueClassName)} data-testid={hero ? 'hero-value' : undefined}>{value ?? 'Sem dado'}</p>
       {period && <p className="text-xs leading-relaxed text-muted-foreground" data-testid={hero ? 'hero-period' : undefined}>{period}</p>}
     </div>
   );

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { LogOut, X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -6,28 +6,36 @@ import { praxisApi } from '@/api/praxisClient';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/AuthContext';
 import { primaryNavItems, secondaryNavItems, filterSecondaryNav } from '@/lib/praxisNav';
+import { readEnabledModules, subscribeEnabledModules } from '@/lib/modules';
 import PraxisBrand from '@/components/brand/PraxisBrand';
 import { prefetchHandlers } from '@/lib/routePrefetch';
 
-const SECONDARY_GROUPS = ['Frentes', 'Organização', 'Ferramentas'];
+const SECONDARY_GROUPS = ['Trabalho e negócios', 'Organização', 'Sistema'];
 
 function AvatarRing({ progress, level }) {
   const size = 48;
-  const stroke = 4;
+  const stroke = 3.5;
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const offset = c * (1 - Math.max(0, Math.min(100, progress)) / 100);
+  const gradId = React.useId();
 
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90" aria-hidden>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="hsl(0 0% 100% / 0.06)" strokeWidth={stroke} />
+        <defs>
+          <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="hsl(var(--ai))" />
+            <stop offset="100%" stopColor="hsl(var(--primary))" />
+          </linearGradient>
+        </defs>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="hsl(0 0% 100% / 0.07)" strokeWidth={stroke} />
         <circle
           cx={size / 2}
           cy={size / 2}
           r={r}
           fill="none"
-          stroke="hsl(var(--domain-gold))"
+          stroke={`url(#${gradId})`}
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={c}
@@ -35,7 +43,7 @@ function AvatarRing({ progress, level }) {
           style={{ transition: 'stroke-dashoffset 700ms cubic-bezier(0.22, 1, 0.36, 1)' }}
         />
       </svg>
-      <div className="absolute inset-[7px] flex items-center justify-center rounded-full border border-domain-gold/15 bg-domain-gold/10">
+      <div className="absolute inset-[7px] flex items-center justify-center rounded-full border border-primary/20 bg-primary/10">
         <span className="text-sm font-bold tabular-nums text-foreground">{level}</span>
       </div>
     </div>
@@ -55,16 +63,16 @@ function SidebarGamificationBar() {
   const xpToNext = next_level_xp ? Math.max(0, next_level_xp - xp_total) : 0;
 
   return (
-    <div className="border-t border-sidebar-border/70 px-4 pb-4 pt-3">
-      <div className="flex items-center gap-3 rounded-2xl border border-white/[0.055] bg-white/[0.025] px-3 py-3">
+    <div className="border-t border-sidebar-border/70 px-4 pb-3.5 pt-3">
+      <div className="flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.025] px-3 py-2.5">
         <AvatarRing progress={progress_pct} level={level} />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-display text-sm font-semibold text-foreground/90">{level_name}</p>
-          <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">
+          <p className="truncate font-display text-sm font-semibold text-foreground/95">{level_name}</p>
+          <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
             {xp_total.toLocaleString('pt-BR')} XP
           </p>
           {next_level_xp ? (
-            <p className="mt-0.5 text-[10px] text-muted-foreground/65">
+            <p className="mt-0.5 text-[11px] text-muted-foreground/80">
               {xpToNext.toLocaleString('pt-BR')} para o próximo nível
             </p>
           ) : null}
@@ -86,6 +94,7 @@ function isNavActive(location, item) {
 
 function NavLinkRow({ item, isActive, onClose, density = 'primary' }) {
   const Icon = item.icon;
+  const isAiAccent = item.accent === 'ai';
   const LinkTag = item.external ? 'a' : Link;
   const linkProps = item.external
     ? { href: item.external, target: '_blank', rel: 'noopener noreferrer' }
@@ -96,25 +105,39 @@ function NavLinkRow({ item, isActive, onClose, density = 'primary' }) {
       {...linkProps}
       onClick={onClose}
       className={cn(
-        'praxis-interactive group relative flex min-h-11 items-center gap-3.5 rounded-xl border font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-200 active:scale-[0.98] motion-reduce:transform-none motion-reduce:transition-none',
-        density === 'primary' ? 'px-3.5 py-2.5 text-[15px]' : 'px-3.5 py-2.5 text-[14px]',
+        'praxis-interactive group relative flex min-h-11 items-center gap-3 rounded-xl border font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-200 active:scale-[0.98] motion-reduce:transform-none motion-reduce:transition-none',
+        density === 'primary' ? 'px-3.5 py-2.5 text-[15px]' : 'px-3.5 py-2 text-[14px]',
         isActive
-          ? 'border-domain-gold/20 bg-domain-gold/[0.10] text-foreground shadow-[inset_0_1px_0_hsl(0_0%_100%/0.035)]'
-          : 'border-transparent text-sidebar-foreground/58 hover:border-white/[0.045] hover:bg-white/[0.035] hover:text-sidebar-foreground',
+          ? isAiAccent
+            ? 'border-ai/25 bg-gradient-to-r from-ai/[0.15] via-ai/[0.06] to-transparent text-foreground shadow-[inset_0_1px_0_hsl(0_0%_100%/0.04)]'
+            : 'border-primary/22 bg-gradient-to-r from-primary/[0.13] via-primary/[0.05] to-transparent text-foreground shadow-[inset_0_1px_0_hsl(0_0%_100%/0.04)]'
+          : 'border-transparent text-sidebar-foreground/72 hover:border-white/[0.05] hover:bg-white/[0.035] hover:text-sidebar-foreground',
       )}
     >
+      {isActive ? (
+        <span
+          className={cn(
+            'absolute left-0 top-2.5 bottom-2.5 w-[2.5px] rounded-full',
+            isAiAccent ? 'bg-ai shadow-[0_0_10px_hsl(var(--ai)/0.7)]' : 'bg-primary shadow-[0_0_10px_hsl(var(--primary)/0.7)]',
+          )}
+          aria-hidden
+        />
+      ) : null}
       <span
         className={cn(
           'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors',
-          isActive ? 'bg-domain-gold/12 text-domain-gold' : 'text-sidebar-foreground/55 group-hover:text-sidebar-foreground/85',
+          isActive
+            ? isAiAccent
+              ? 'bg-ai/15 text-ai-foreground'
+              : 'bg-primary/14 text-primary'
+            : isAiAccent
+              ? 'text-ai-foreground/75 group-hover:text-ai-foreground'
+              : 'text-sidebar-foreground/60 group-hover:text-sidebar-foreground/90',
         )}
       >
         <Icon className="h-[17px] w-[17px]" aria-hidden />
       </span>
       <span className="min-w-0 truncate">{item.label}</span>
-      {isActive ? (
-        <span className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-domain-gold shadow-[0_0_12px_hsl(var(--domain-gold)/0.55)]" aria-hidden />
-      ) : null}
     </LinkTag>
   );
 }
@@ -123,6 +146,9 @@ export default function Sidebar({ open, onClose }) {
   const location = useLocation();
   const { logout } = useAuth();
   const closeRef = useRef(null);
+  const [enabledModules, setEnabledModules] = useState(() => readEnabledModules());
+
+  useEffect(() => subscribeEnabledModules(setEnabledModules), []);
 
   useEffect(() => {
     if (!open || !closeRef.current?.getClientRects().length) return undefined;
@@ -169,8 +195,12 @@ export default function Sidebar({ open, onClose }) {
 
   const unlockedAchievementCount = (gamificationNav?.achievements || []).filter((a) => a.unlocked).length;
 
+  const visiblePrimary = primaryNavItems.filter(
+    (item) => !item.moduleId || enabledModules[item.moduleId] !== false,
+  );
   const secondary = filterSecondaryNav(secondaryNavItems, {
     unlockedAchievementCount,
+    enabledModules,
   });
 
   return (
@@ -193,10 +223,10 @@ export default function Sidebar({ open, onClose }) {
           open ? 'translate-x-0' : 'hidden -translate-x-full lg:flex',
         )}
       >
-        <div className="flex h-24 shrink-0 items-center justify-between border-b border-sidebar-border/70 px-5">
+        <div className="flex h-20 shrink-0 items-center justify-between border-b border-sidebar-border/70 px-5">
           <PraxisBrand
-            tagline="Menos plano. Mais prática."
-            taglineClassName="whitespace-normal text-balance leading-snug text-sidebar-foreground/55 tracking-[0.06em]"
+            tagline="Você no comando."
+            taglineClassName="whitespace-normal text-balance leading-snug text-muted-foreground tracking-[0.1em]"
             nameClassName="text-sidebar-foreground"
             className="min-w-0"
           />
@@ -213,9 +243,9 @@ export default function Sidebar({ open, onClose }) {
 
         <div className="relative min-h-0 flex-1">
           <nav aria-label="Navegação lateral" className="praxis-sidebar-scroll h-full overflow-y-auto overscroll-contain px-4 py-4">
-            <h2 className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-sidebar-foreground/60">Dia a dia</h2>
+            <h2 className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Dia a dia</h2>
             <div className="space-y-1">
-              {primaryNavItems.map((item) => (
+              {visiblePrimary.map((item) => (
                 <NavLinkRow
                   key={item.path}
                   item={item}
@@ -231,7 +261,7 @@ export default function Sidebar({ open, onClose }) {
               if (!items.length) return null;
               return (
                 <section key={group} aria-label={group} className="mt-5 border-t border-sidebar-border/60 pt-4">
-                  <h2 className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-sidebar-foreground/60">{group}</h2>
+                  <h2 className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{group}</h2>
                   <div className="space-y-0.5">
                     {items.map((item) => (
                       <NavLinkRow
@@ -258,9 +288,9 @@ export default function Sidebar({ open, onClose }) {
           <button
             type="button"
             onClick={handleLogout}
-            className="group flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-sidebar-foreground/55 transition-colors hover:bg-white/[0.035] hover:text-sidebar-foreground"
+            className="group flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-white/[0.04] hover:text-sidebar-foreground"
           >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sidebar-foreground/55 group-hover:text-sidebar-foreground/85">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground group-hover:text-sidebar-foreground">
               <LogOut className="h-[17px] w-[17px]" aria-hidden />
             </span>
             <span className="truncate">Sair da conta</span>

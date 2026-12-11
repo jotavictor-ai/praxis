@@ -47,127 +47,161 @@
     --font-display: 'Bricolage Grotesque', 'Praxis Display Local', var(--font-sans);
     --font-mono: 'Geist Mono', 'Praxis Mono Local', monospace;
 
-    --background: 240 6% 7%;
-    --foreground: 0 0% 95%;
-    --card: 240 5% 10%;
-    --card-foreground: 0 0% 95%;
-    --popover: 240 5% 10%;
-    --popover-foreground: 0 0% 95%;
-    --primary: 38 85% 52%;
-    --primary-foreground: 240 6% 6%;
-    --secondary: 240 5% 14%;
-    --secondary-foreground: 0 0% 85%;
-    --muted: 240 4% 16%;
-    --muted-foreground: 240 5% 58%;
-    --accent: 160 45% 42%;
+    /* Praxis Master Polish 2.0 — Obsidian + Champagne Gold + Co-official Amethyst Violet */
+    --background: 240 10% 6%;
+    --foreground: 240 10% 95%;
+    --card: 240 8% 10%;
+    --card-foreground: 240 10% 95%;
+    --surface-elevated: 240 8% 14%;
+    --popover: 240 8% 11%;
+    --popover-foreground: 240 10% 95%;
+
+    /* Dourado champanhe refinado (#D4AF67) — alto contraste AAA em fundo obsidian */
+    --primary: 40 58% 62%;
+    --primary-foreground: 240 12% 7%;
+    --gold: 40 58% 62%;
+    --gold-soft: 40 52% 74%;
+
+    /* Roxo co-oficial (IA, foco e automação) — #8B5CF6 / texto AA #A78BFA */
+    --ai: 258 90% 66%;
+    --ai-foreground: 255 92% 77%;
+    --ai-surface: 258 38% 14%;
+
+    /* Tokens semânticos completos (WCAG 2.2 AA sobre superfícies escuras) */
+    --success: 158 64% 52%;
+    --success-foreground: 158 70% 70%;
+    --warning: 38 92% 58%;
+    --warning-foreground: 40 94% 72%;
+    --info: 213 94% 68%;
+    --info-foreground: 213 96% 80%;
+
+    --secondary: 240 7% 14%;
+    --secondary-foreground: 240 8% 86%;
+    --muted: 240 6% 16%;
+    --muted-foreground: 240 6% 66%;
+    --accent: 158 52% 45%;
     --accent-foreground: 0 0% 98%;
-    --destructive: 0 72% 55%;
+    --destructive: 0 82% 65%;
     --destructive-foreground: 0 0% 98%;
-    --border: 240 4% 18%;
-    --input: 240 4% 18%;
-    --ring: 38 85% 52%;
-    --chart-1: 38 85% 52%;
-    --chart-2: 160 80% 50%;
-    --chart-3: 200 80% 60%;
-    --chart-4: 40 90% 60%;
-    --chart-5: 330 80% 60%;
-    /* Negócios: o mesmo estágio tem a mesma cor no funil, nas listas e no detalhe. */
-    --stage-potencial: 210 32% 72%;
+    --border: 240 6% 18%;
+    --input: 240 6% 19%;
+    --ring: 40 58% 62%;
+
+    --chart-1: 40 58% 62%;
+    --chart-2: 158 64% 52%;
+    --chart-3: 213 90% 66%;
+    --chart-4: 258 86% 68%;
+    --chart-5: 335 65% 65%;
+
+    /* Negócios e Conteúdo: estágios consistentes com contraste AA */
+    --stage-potencial: 210 34% 72%;
     --stage-prospeccao: var(--chart-3);
     --stage-negociacao: var(--chart-1);
-    --stage-piloto: 155 33% 68%;
-    --stage-implantacao: var(--chart-4);
-    --stage-operacao: 160 52% 56%;
-    --stage-pausado: 225 8% 69%;
-    --stage-encerrado: 218 7% 60%;
-    --stage-perdido: 335 14% 64%;
-    --stage-ideia: 210 22% 71%;
-    --stage-pauta: 204 63% 70%;
-    --stage-roteiro: 254 42% 77%;
-    --stage-aprovacao: 39 83% 68%;
-    --stage-produzido: 176 37% 66%;
-    --stage-publicado: 146 42% 68%;
-    --stage-medido: 80 37% 72%;
-    --gold: 38 85% 52%;
+    --stage-piloto: 155 40% 66%;
+    --stage-implantacao: 38 86% 64%;
+    --stage-operacao: 158 58% 54%;
+    --stage-pausado: 225 10% 69%;
+    --stage-encerrado: 218 8% 62%;
+    --stage-perdido: 338 28% 68%;
+    --stage-ideia: 210 26% 72%;
+    --stage-pauta: 204 68% 70%;
+    --stage-roteiro: 256 68% 76%;
+    --stage-aprovacao: 40 80% 66%;
+    --stage-produzido: 176 46% 64%;
+    --stage-publicado: 154 56% 60%;
+    --stage-medido: 84 44% 68%;
+
     --radius: 0.75rem;
-    --sidebar-background: 240 7% 8%;
-    --sidebar-foreground: 0 0% 85%;
-    --sidebar-primary: 38 85% 52%;
-    --sidebar-primary-foreground: 20 10% 8%;
-    --sidebar-accent: 240 5% 13%;
-    --sidebar-accent-foreground: 0 0% 95%;
-    --sidebar-border: 240 4% 14%;
-    --sidebar-ring: 38 85% 52%;
+    --sidebar-background: 240 10% 7.5%;
+    --sidebar-foreground: 240 8% 86%;
+    --sidebar-primary: 40 58% 62%;
+    --sidebar-primary-foreground: 240 12% 7%;
+    --sidebar-accent: 240 8% 13%;
+    --sidebar-accent-foreground: 240 10% 96%;
+    --sidebar-border: 240 7% 14%;
+    --sidebar-ring: 40 58% 62%;
 
     /* Domain palette — semantic colors per area of the app */
-    --domain-ember: 38 85% 52%;
-    --domain-gold: 40 70% 50%;
-    --domain-focus: 38 85% 52%;
-    --domain-wellness: 160 45% 42%;
-    --domain-sky: 200 50% 48%;
-    --domain-pink: 330 45% 52%;
+    --domain-ember: 40 58% 62%;
+    --domain-gold: 40 58% 62%;
+    --domain-focus: 258 86% 68%;
+    --domain-wellness: 158 58% 48%;
+    --domain-sky: 213 76% 62%;
+    --domain-pink: 330 52% 62%;
 
-    /* Elevação — sombra com deslocamento + highlight interno no topo */
+    /* Elevação — sombra com deslocamento + hairline luminosa no topo */
     --elev-1:
-      inset 0 1px 0 hsl(0 0% 100% / 0.04),
-      0 1px 2px hsl(0 0% 0% / 0.24),
-      0 8px 22px -12px hsl(0 0% 0% / 0.55);
-    --elev-2:
       inset 0 1px 0 hsl(0 0% 100% / 0.05),
-      0 2px 4px hsl(0 0% 0% / 0.24),
-      0 16px 36px -16px hsl(0 0% 0% / 0.62);
+      0 1px 2px hsl(0 0% 0% / 0.28),
+      0 10px 26px -14px hsl(0 0% 0% / 0.6);
+    --elev-2:
+      inset 0 1px 0 hsl(0 0% 100% / 0.065),
+      0 2px 6px hsl(0 0% 0% / 0.3),
+      0 18px 40px -16px hsl(0 0% 0% / 0.68);
     --elev-3:
-      inset 0 1px 0 hsl(0 0% 100% / 0.06),
-      0 4px 10px hsl(0 0% 0% / 0.28),
-      0 24px 52px -18px hsl(0 0% 0% / 0.72);
+      inset 0 1px 0 hsl(0 0% 100% / 0.08),
+      0 6px 14px hsl(0 0% 0% / 0.34),
+      0 26px 56px -18px hsl(0 0% 0% / 0.78);
     --glow-gold:
-      inset 0 0 0 1px hsl(var(--primary) / 0.18),
-      0 10px 28px -14px hsl(var(--primary) / 0.32);
-    /* Topo da superfície um pouco mais claro; a cor de fundo continua livre pros utilitários bg-* */
-    --surface-sheen: linear-gradient(180deg, hsl(0 0% 100% / 0.03), hsl(0 0% 100% / 0) 55%);
+      inset 0 0 0 1px hsl(var(--primary) / 0.24),
+      0 12px 32px -16px hsl(var(--primary) / 0.3);
+    --glow-ai:
+      inset 0 0 0 1px hsl(var(--ai) / 0.28),
+      0 12px 34px -16px hsl(var(--ai) / 0.34);
+    --surface-sheen: linear-gradient(180deg, hsl(0 0% 100% / 0.032), hsl(0 0% 100% / 0) 52%);
   }
 
   .dark {
-    --background: 240 6% 6%;
-    --foreground: 0 0% 95%;
-    --card: 240 5% 10%;
-    --card-foreground: 0 0% 95%;
-    --popover: 240 5% 10%;
-    --popover-foreground: 0 0% 95%;
-    --primary: 38 85% 52%;
-    --primary-foreground: 240 6% 6%;
-    --secondary: 240 5% 14%;
-    --secondary-foreground: 0 0% 85%;
-    --muted: 240 4% 16%;
-    --muted-foreground: 240 5% 58%;
-    --accent: 160 45% 42%;
+    --background: 240 10% 6%;
+    --foreground: 240 10% 95%;
+    --card: 240 8% 10%;
+    --card-foreground: 240 10% 95%;
+    --surface-elevated: 240 8% 14%;
+    --popover: 240 8% 11%;
+    --popover-foreground: 240 10% 95%;
+    --primary: 40 58% 62%;
+    --primary-foreground: 240 12% 7%;
+    --gold: 40 58% 62%;
+    --gold-soft: 40 52% 74%;
+    --ai: 258 90% 66%;
+    --ai-foreground: 255 92% 77%;
+    --ai-surface: 258 38% 14%;
+    --success: 158 64% 52%;
+    --success-foreground: 158 70% 70%;
+    --warning: 38 92% 58%;
+    --warning-foreground: 40 94% 72%;
+    --info: 213 94% 68%;
+    --info-foreground: 213 96% 80%;
+    --secondary: 240 7% 14%;
+    --secondary-foreground: 240 8% 86%;
+    --muted: 240 6% 16%;
+    --muted-foreground: 240 6% 66%;
+    --accent: 158 52% 45%;
     --accent-foreground: 0 0% 98%;
-    --destructive: 0 72% 55%;
+    --destructive: 0 82% 65%;
     --destructive-foreground: 0 0% 98%;
-    --border: 240 4% 18%;
-    --input: 240 4% 18%;
-    --ring: 38 85% 52%;
-    --chart-1: 38 85% 52%;
-    --chart-2: 160 80% 50%;
-    --chart-3: 200 80% 60%;
-    --chart-4: 40 90% 60%;
-    --chart-5: 330 80% 60%;
-    --gold: 38 85% 52%;
-    --sidebar-background: 240 7% 8%;
-    --sidebar-foreground: 0 0% 85%;
-    --sidebar-primary: 38 85% 52%;
-    --sidebar-primary-foreground: 20 10% 8%;
-    --sidebar-accent: 240 5% 13%;
-    --sidebar-accent-foreground: 0 0% 95%;
-    --sidebar-border: 240 4% 14%;
-    --sidebar-ring: 38 85% 52%;
-
-    --domain-ember: 38 85% 52%;
-    --domain-gold: 40 70% 50%;
-    --domain-focus: 38 85% 52%;
-    --domain-wellness: 160 45% 42%;
-    --domain-sky: 200 50% 48%;
-    --domain-pink: 330 45% 52%;
+    --border: 240 6% 18%;
+    --input: 240 6% 19%;
+    --ring: 40 58% 62%;
+    --chart-1: 40 58% 62%;
+    --chart-2: 158 64% 52%;
+    --chart-3: 213 90% 66%;
+    --chart-4: 258 86% 68%;
+    --chart-5: 335 65% 65%;
+    --sidebar-background: 240 10% 7.5%;
+    --sidebar-foreground: 240 8% 86%;
+    --sidebar-primary: 40 58% 62%;
+    --sidebar-primary-foreground: 240 12% 7%;
+    --sidebar-accent: 240 8% 13%;
+    --sidebar-accent-foreground: 240 10% 96%;
+    --sidebar-border: 240 7% 14%;
+    --sidebar-ring: 40 58% 62%;
+    --domain-ember: 40 58% 62%;
+    --domain-gold: 40 58% 62%;
+    --domain-focus: 258 86% 68%;
+    --domain-wellness: 158 58% 48%;
+    --domain-sky: 213 76% 62%;
+    --domain-pink: 330 52% 62%;
   }
 }
 
@@ -179,7 +213,6 @@
     @apply font-display tracking-[-0.015em];
   }
 
-  /* Uma legenda em peso de leitura pode estar dentro do título ou do valor. */
   :where(h1, h2, h3, .praxis-title, .praxis-stat-value) :where([class~="font-normal"], [class~="font-medium"]) {
     font-family: var(--font-sans);
     letter-spacing: normal;
@@ -191,22 +224,20 @@
       font-size: 16px;
       text-rendering: geometricPrecision;
       background-color: hsl(var(--background));
-      /* One soft top wash — particles own the atmosphere; avoid competing orbs */
       background-image:
-        radial-gradient(ellipse 90% 55% at 50% -18%, hsl(38 70% 16% / 0.18), transparent 58%);
+        radial-gradient(ellipse 80% 48% at 50% -18%, hsl(40 58% 22% / 0.14), transparent 56%),
+        radial-gradient(ellipse 52% 38% at 88% -10%, hsl(258 64% 26% / 0.11), transparent 62%);
       background-attachment: fixed;
     }
 }
 
 @layer components {
-  /* Glass surface for hero and key elevated cards */
   .glass-surface {
     background: hsl(var(--card) / 0.92);
-    border: 1px solid hsl(0 0% 100% / 0.05);
-    box-shadow: 0 1px 0 hsl(0 0% 100% / 0.03);
+    border: 1px solid hsl(0 0% 100% / 0.06);
+    box-shadow: 0 1px 0 hsl(0 0% 100% / 0.035);
   }
 
-  /* Elevação em 3 níveis — glow-gold soma por cima do nível via --praxis-elev */
   .praxis-elev-1,
   .praxis-elev-2,
   .praxis-elev-3 {
@@ -225,11 +256,33 @@
     box-shadow: var(--praxis-elev);
   }
 
+  .praxis-surface-elevated {
+    --praxis-elev: var(--elev-2);
+    background-color: hsl(var(--surface-elevated) / 0.92);
+    background-image: var(--surface-sheen);
+    border: 1px solid hsl(0 0% 100% / 0.08);
+    box-shadow: var(--praxis-elev);
+  }
+
+  .praxis-ai-panel {
+    --praxis-elev: var(--elev-2);
+    background-color: hsl(var(--card) / 0.94);
+    background-image:
+      radial-gradient(ellipse 85% 65% at 100% 0%, hsl(var(--ai) / 0.12), transparent 58%),
+      radial-gradient(ellipse 60% 45% at 0% 100%, hsl(var(--primary) / 0.06), transparent 55%),
+      var(--surface-sheen);
+    border: 1px solid hsl(var(--ai) / 0.24);
+    box-shadow: var(--glow-ai), var(--praxis-elev);
+  }
+
   .praxis-glow-gold {
     box-shadow: var(--glow-gold), var(--praxis-elev, 0 0 #0000);
   }
 
-  /* Quadro — card: nível 1 em repouso, 2 no hover (com lift), 3 arrastando (leve rotação) */
+  .praxis-glow-ai {
+    box-shadow: var(--glow-ai), var(--praxis-elev, 0 0 #0000);
+  }
+
   .praxis-board-card {
     --praxis-elev: var(--elev-1);
     background-color: hsl(var(--card));
@@ -241,15 +294,14 @@
       background-color 150ms ease-out;
   }
   .praxis-board-card[data-done='true'] {
-    background-color: hsl(var(--domain-wellness) / 0.07);
-    box-shadow: var(--praxis-elev), inset 0 0 0 1px hsl(var(--domain-wellness) / 0.2);
+    background-color: hsl(var(--success) / 0.08);
+    box-shadow: var(--praxis-elev), inset 0 0 0 1px hsl(var(--success) / 0.24);
   }
   @media (hover: hover) and (pointer: fine) {
     .praxis-board-card:hover {
       --praxis-elev: var(--elev-2);
       transform: translateY(-1px);
     }
-    /* Ações rápidas: aparecem no hover e em qualquer foco dentro do card (teclado incluso) */
     .praxis-board-actions {
       opacity: 0;
       transition: opacity 120ms ease-out;
@@ -276,25 +328,23 @@
   }
 
   .praxis-board-card[data-skipped='true'] {
-    background-color: hsl(38 92% 50% / 0.06);
-    box-shadow: var(--praxis-elev), inset 0 0 0 1px hsl(38 92% 50% / 0.18);
+    background-color: hsl(var(--warning) / 0.06);
+    box-shadow: var(--praxis-elev), inset 0 0 0 1px hsl(var(--warning) / 0.2);
   }
 
-  /* Carteira — cartão de banco: gradiente da marca vem inline; aqui só relevo e movimento */
   .praxis-bank-card {
     --bank-ring: inset 0 0 0 1px hsl(0 0% 100% / 0.08);
     box-shadow: var(--elev-2), inset 0 1px 0 hsl(0 0% 100% / 0.18), var(--bank-ring);
     transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
   }
   .praxis-bank-card-neutral {
-    --bank-ring: inset 0 0 0 1px hsl(var(--primary) / 0.5);
+    --bank-ring: inset 0 0 0 1px hsl(var(--primary) / 0.45);
   }
   .praxis-bank-card[data-active='true'] {
     box-shadow: var(--elev-3), inset 0 1px 0 hsl(0 0% 100% / 0.18), var(--bank-ring);
   }
   .praxis-bank-slot {
     transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1);
-    /* cartão que entra na janela da pilha (‹ ›) aparece suave, sem pular */
     animation: praxis-bank-in 180ms ease-out;
   }
   @keyframes praxis-bank-in {
@@ -316,7 +366,6 @@
     }
   }
 
-  /* Skeleton — base neutra + varredura discreta (só transform) */
   .praxis-skeleton {
     position: relative;
     overflow: hidden;
@@ -335,7 +384,6 @@
     to { transform: translateX(100%); }
   }
 
-  /* Empty — medalhão com anel dourado suave */
   .praxis-empty-medal {
     position: relative;
     display: flex;
@@ -346,7 +394,7 @@
     border-radius: 9999px;
     background: linear-gradient(180deg, hsl(0 0% 100% / 0.06), hsl(0 0% 100% / 0.015));
     box-shadow:
-      inset 0 0 0 1px hsl(var(--primary) / 0.16),
+      inset 0 0 0 1px hsl(var(--primary) / 0.18),
       inset 0 1px 0 hsl(0 0% 100% / 0.06),
       0 8px 22px -12px hsl(var(--primary) / 0.22);
   }
@@ -361,21 +409,36 @@
   .praxis-empty-medal[data-tone='gold'] {
     background: linear-gradient(180deg, hsl(var(--primary) / 0.2), hsl(var(--primary) / 0.07));
     box-shadow:
-      inset 0 0 0 1px hsl(var(--primary) / 0.32),
+      inset 0 0 0 1px hsl(var(--primary) / 0.34),
       inset 0 1px 0 hsl(0 0% 100% / 0.08),
-      0 10px 28px -12px hsl(var(--primary) / 0.42);
+      0 10px 28px -12px hsl(var(--primary) / 0.4);
   }
   .praxis-empty-medal[data-tone='gold']::before {
-    border-color: hsl(var(--primary) / 0.14);
+    border-color: hsl(var(--primary) / 0.16);
+  }
+  .praxis-empty-medal[data-tone='ai'] {
+    background: linear-gradient(180deg, hsl(var(--ai) / 0.22), hsl(var(--ai) / 0.08));
+    box-shadow:
+      inset 0 0 0 1px hsl(var(--ai) / 0.36),
+      inset 0 1px 0 hsl(0 0% 100% / 0.08),
+      0 10px 28px -12px hsl(var(--ai) / 0.42);
   }
 
-  /* Navegação mobile em ilha */
   .praxis-nav-island {
-    background-color: hsl(240 6% 9% / 0.82);
+    background-color: hsl(240 10% 8.5% / 0.88);
     background-image: var(--surface-sheen);
-    box-shadow: var(--elev-3), 0 0 0 1px hsl(0 0% 100% / 0.07);
-    -webkit-backdrop-filter: blur(18px) saturate(140%);
-    backdrop-filter: blur(18px) saturate(140%);
+    box-shadow: var(--elev-3), 0 0 0 1px hsl(0 0% 100% / 0.08);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    backdrop-filter: blur(20px) saturate(140%);
+  }
+
+  .praxis-mobile-scrim {
+    background: linear-gradient(
+      to top,
+      hsl(var(--background) / 0.96) 0%,
+      hsl(var(--background) / 0.72) 55%,
+      transparent 100%
+    );
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -389,7 +452,6 @@
     @apply font-sans text-xs font-medium tracking-wide text-muted-foreground normal-case;
   }
 
-  /* Kicker com ícone — baseline alinhada ao bloco */
   .praxis-kicker-row {
     @apply flex items-center gap-2 font-sans text-xs font-medium tracking-wide text-muted-foreground normal-case;
   }
@@ -411,7 +473,7 @@
   }
 
   .praxis-stat-tile {
-    @apply flex min-w-0 flex-col justify-between gap-1.5 rounded-xl border border-border bg-background/40 p-3 text-left;
+    @apply flex min-w-0 flex-col justify-between gap-1.5 rounded-xl border border-border bg-background/45 p-3.5 text-left;
   }
 
   .praxis-stat-value {
@@ -424,7 +486,7 @@
   }
 
   .praxis-stat-tile--hero .praxis-stat-value {
-    @apply text-4xl leading-[1.08] sm:text-5xl;
+    @apply text-3xl leading-[1.08] sm:text-4xl;
   }
 
   .praxis-title,
@@ -436,7 +498,6 @@
     @apply font-display font-semibold tracking-[-0.015em];
   }
 
-  /* Domain card — borda sutil (Lote 7 quiet) */
   .card-domain {
     --domain: var(--domain-focus);
     position: relative;
@@ -447,39 +508,36 @@
     inset: 0;
     border-radius: inherit;
     pointer-events: none;
-    box-shadow: inset 0 0 0 1px hsl(var(--domain) / 0.08);
+    box-shadow: inset 0 0 0 1px hsl(var(--domain) / 0.1);
   }
 
-  /* Inset shadow for progress fill rails */
   .rail-inset {
     box-shadow: inset 0 1px 2px hsl(0 0% 0% / 0.4);
   }
 
-  /* Superpowers UI — Hardware Relevo & Glow */
-    .praxis-tactile-card {
-      background: hsl(var(--card) / 0.78);
-      border: 1px solid hsl(var(--border) / 0.9);
-      box-shadow:
-        inset 0 1px 0 0 rgba(255, 255, 255, 0.09),
-        0 8px 28px -8px rgba(0, 0, 0, 0.55),
-        0 0 0 1px rgba(245, 158, 11, 0.04);
-      backdrop-filter: blur(14px);
-      transition:
-        border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-        box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-        transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-    }
+  .praxis-tactile-card {
+    background: hsl(var(--card) / 0.84);
+    border: 1px solid hsl(var(--border) / 0.9);
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.08),
+      0 8px 28px -8px rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(14px);
+    transition:
+      border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+      transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
 
-    .praxis-tactile-card:hover {
-      border-color: hsl(var(--primary) / 0.45);
-      box-shadow:
-        inset 0 1px 0 0 rgba(255, 255, 255, 0.12),
-        0 10px 32px -8px rgba(0, 0, 0, 0.58),
-        0 0 24px -8px rgba(245, 158, 11, 0.18);
-    }
+  .praxis-tactile-card:hover {
+    border-color: hsl(var(--primary) / 0.38);
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.1),
+      0 10px 32px -8px rgba(0, 0, 0, 0.6),
+      0 0 24px -10px hsl(var(--primary) / 0.22);
+  }
 
   .praxis-glow-ember {
-    box-shadow: 0 0 20px -3px rgba(245, 158, 11, 0.35);
+    box-shadow: 0 0 20px -4px hsl(var(--primary) / 0.32);
   }
 
   .praxis-strike-anim {
@@ -515,7 +573,6 @@
   .text-domain { color: hsl(var(--domain)); }
   .bg-domain   { background-color: hsl(var(--domain)); }
 
-  /* Sparkle keyframe used by habit complete micro-animation */
   @keyframes spark-burst {
     0%   { transform: scale(0.95) translate(0, 0); opacity: 1; }
     60%  { opacity: 1; }
@@ -529,7 +586,6 @@
   }
   .ring-pulse { animation: ring-pulse 2.5s ease-in-out infinite; }
 
-  /* Recording / ambient pulse — opacity only (GPU-friendly, no scale thrash) */
   @keyframes praxis-opacity-pulse {
     0%, 100% { opacity: 0.55; }
     50%      { opacity: 1; }
@@ -538,20 +594,36 @@
     animation: praxis-opacity-pulse 1.4s ease-in-out infinite;
   }
 
-  /* Emil motion P0 — honor reduced motion (keep color/opacity; kill loops & big moves) */
+  @keyframes praxia-orbit {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  .praxia-orbit-slow {
+    animation: praxia-orbit 14s linear infinite;
+  }
+  .praxia-orbit-active {
+    animation: praxia-orbit 2.8s linear infinite;
+  }
+  @keyframes praxia-breathe {
+    0%, 100% { opacity: 0.72; transform: scale(1); }
+    50%      { opacity: 1; transform: scale(1.06); }
+  }
+  .praxia-breathe {
+    animation: praxia-breathe 3.6s ease-in-out infinite;
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .spark {
-      animation: none;
-      opacity: 0;
-    }
+    .spark { animation: none; opacity: 0; }
     .ring-pulse,
-    .praxis-opacity-pulse {
+    .praxis-opacity-pulse,
+    .praxia-orbit-slow,
+    .praxia-orbit-active,
+    .praxia-breathe {
       animation: none !important;
       opacity: 1;
+      transform: none !important;
     }
-    .animate-ping {
-      animation: none !important;
-    }
+    .animate-ping,
     .animate-pulse {
       animation: none !important;
     }
@@ -560,7 +632,6 @@
     }
   }
 
-  /* Onda 12 — viewport estreito (~390px): CTAs e listas sem overflow horizontal */
   .praxis-scroll-x {
     @apply overflow-x-auto max-w-full overscroll-x-contain;
     -webkit-overflow-scrolling: touch;
@@ -568,32 +639,26 @@
   .praxis-touch-target {
     @apply min-h-11 min-w-11 touch-manipulation;
   }
-
-  /* Onda 17 — safe areas (notch / home indicator) */
   .praxis-safe-bottom {
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }
 
-/* Praxis premium pass — interior do produto alinhado à landing. */
 .praxis-sidebar-scroll {
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
-
 .praxis-sidebar-scroll::-webkit-scrollbar {
   display: none;
   width: 0;
   height: 0;
 }
 
-/* Hide native OS scrollbars on chip rows / horizontal rails (João 2026-07-24) */
 .praxis-hide-scrollbar,
 .praxis-scroll-x {
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
-
 .praxis-hide-scrollbar::-webkit-scrollbar,
 .praxis-scroll-x::-webkit-scrollbar {
   display: none;
@@ -601,46 +666,34 @@
   height: 0;
 }
 
-/*
- * Dark app: thin muted scrollbars instead of Windows light chrome.
- * Dialogs / long lists keep scroll, without white trough + arrows.
- */
 .praxis-app,
 .praxis-app * {
   scrollbar-width: thin;
   scrollbar-color: hsl(var(--border)) transparent;
 }
-
 .praxis-app *::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
-
 .praxis-app *::-webkit-scrollbar-track {
   background: transparent;
 }
-
 .praxis-app *::-webkit-scrollbar-thumb {
   background-color: hsl(var(--border));
   border-radius: 999px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
-
 .praxis-app *::-webkit-scrollbar-thumb:hover {
   background-color: hsl(var(--muted-foreground) / 0.45);
 }
-
 .praxis-app *::-webkit-scrollbar-corner {
   background: transparent;
 }
-
-/* Prefer hide on intentional chip/rail scrollers even inside .praxis-app */
 .praxis-app .praxis-hide-scrollbar,
 .praxis-app .praxis-scroll-x {
   scrollbar-width: none;
 }
-
 .praxis-app .praxis-hide-scrollbar::-webkit-scrollbar,
 .praxis-app .praxis-scroll-x::-webkit-scrollbar {
   display: none;
@@ -658,11 +711,11 @@
 
 a:hover .praxis-brand-mark,
 a:focus-visible .praxis-brand-mark {
-  border-color: hsl(var(--domain-gold) / 0.22);
-  background-color: hsl(var(--domain-gold) / 0.055);
+  border-color: hsl(var(--domain-gold) / 0.28);
+  background-color: hsl(var(--domain-gold) / 0.06);
   box-shadow:
     inset 0 1px 0 hsl(0 0% 100% / 0.06),
-    0 0 30px hsl(var(--domain-gold) / 0.08);
+    0 0 30px hsl(var(--domain-gold) / 0.1);
   transform: translateY(-1px);
 }
 
@@ -670,37 +723,27 @@ a:focus-visible .praxis-brand-mark {
   width: 100%;
   max-width: 80rem;
 }
-
-/* Dashboard: só mais translúcido; sombra e brilho vêm do .praxis-panel (elev-1) */
 .praxis-dashboard .praxis-panel {
-  background-color: hsl(var(--card) / 0.76);
+  background-color: hsl(var(--card) / 0.84);
 }
-
 .praxis-dashboard .praxis-dashboard-card {
   transition:
     border-color 220ms ease,
     background-color 220ms ease,
     box-shadow 220ms ease;
 }
-
 .praxis-dashboard .praxis-dashboard-card:hover {
-  border-color: hsl(0 0% 100% / 0.085);
+  border-color: hsl(0 0% 100% / 0.1);
 }
-
 .praxis-dashboard-context .praxis-context-card {
-  background-color: hsl(var(--card) / 0.7);
+  background-color: hsl(var(--card) / 0.76);
 }
-
 .praxis-dashboard-summary,
 .praxis-now-card {
   --praxis-elev: var(--elev-2);
   box-shadow: var(--elev-2);
 }
 
-/*
- * Barra de progresso: o trilho (overflow-hidden) fica parado e o preenchimento escala no eixo X
- * a partir da esquerda. Só transform anima (nada de width). Valor em --p, de 0 a 1.
- */
 .praxis-progress-fill {
   height: 100%;
   width: 100%;
@@ -708,15 +751,12 @@ a:focus-visible .praxis-brand-mark {
   transform: scaleX(var(--p, 0));
   transition: transform var(--praxis-motion-progress) cubic-bezier(0.23, 1, 0.32, 1);
 }
-
 .praxis-day-progress {
   transition: transform var(--praxis-motion-progress) cubic-bezier(0.23, 1, 0.32, 1);
 }
-
 .praxis-check-mark {
   transition-duration: var(--praxis-motion-press);
 }
-
 .praxis-app :where(button, a[href], [role="combobox"]):where(.praxis-interactive),
 .praxis-app [data-testid="day-streak-pill"] {
   transition-duration: var(--praxis-motion-press);
@@ -725,76 +765,51 @@ a:focus-visible .praxis-brand-mark {
 @keyframes praxis-streak-confirm {
   50% { transform: scale(1.06); }
 }
-
 .praxis-streak-confirm {
   animation: praxis-streak-confirm var(--praxis-motion-feedback) cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-/* Entrada do Hoje: só na primeira visita da sessão (data-reveal="once" vem do Dashboard). */
 @keyframes praxis-dashboard-reveal {
   from {
     opacity: 0;
     transform: translateY(6px);
   }
 }
-
 [data-reveal='once'] .praxis-dashboard-reveal {
   animation: praxis-dashboard-reveal 320ms cubic-bezier(0.23, 1, 0.32, 1) both;
   animation-delay: var(--praxis-reveal-delay, 0ms);
 }
 
-/* Troca de aba: o conteúdo novo só aparece em opacidade (sem deslocar), o layout fica parado. */
 @keyframes praxis-route-fade {
-  from {
-    opacity: 0;
-  }
+  from { opacity: 0; }
 }
-
 .praxis-route-fade {
   animation: praxis-route-fade var(--praxis-motion-feedback) cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-/* Skeleton das telas: pulso discreto só de opacidade. */
 @keyframes praxis-skel-pulse {
-  50% {
-    opacity: 0.55;
-  }
+  50% { opacity: 0.55; }
 }
-
 .praxis-skel {
   background-color: hsl(0 0% 100% / 0.045);
   animation: praxis-skel-pulse 1.8s ease-in-out infinite;
 }
 
 @keyframes praxis-soft-ping {
-  0%, 100% {
-    opacity: 0.28;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0;
-    transform: scale(2.2);
-  }
+  0%, 100% { opacity: 0.28; transform: scale(1); }
+  50%      { opacity: 0; transform: scale(2.2); }
 }
-
 .praxis-now-pulse > span:first-child {
   animation: praxis-soft-ping 2.4s ease-in-out infinite;
 }
 
 @keyframes praxis-completion-glow {
-  0% {
-    opacity: 0;
-  }
-  35% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
+  0%   { opacity: 0; }
+  35%  { opacity: 1; }
+  100% { opacity: 0; }
 }
-
 .praxis-completion-glow {
-  box-shadow: inset 0 0 0 1px hsl(var(--domain-wellness) / 0.35), inset 0 0 24px hsl(var(--domain-wellness) / 0.10);
+  box-shadow: inset 0 0 0 1px hsl(var(--success) / 0.35), inset 0 0 24px hsl(var(--success) / 0.12);
   animation: praxis-completion-glow var(--praxis-motion-progress) cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
@@ -804,18 +819,15 @@ a:focus-visible .praxis-brand-mark {
   .praxis-skel {
     animation: none !important;
   }
-
   .praxis-progress-fill,
   .praxis-day-progress {
     transition: none !important;
   }
-
   .praxis-now-pulse > span:first-child,
   .praxis-completion-glow,
   .praxis-streak-confirm {
     animation: none !important;
   }
-
   .praxis-brand-mark {
     transition: none !important;
   }
@@ -825,7 +837,6 @@ a:focus-visible .praxis-brand-mark {
 .landing-page {
   --landing-grid-line: hsl(0 0% 100% / 0.035);
 }
-
 .landing-grid {
   background-image:
     linear-gradient(to right, var(--landing-grid-line) 1px, transparent 1px),
@@ -834,49 +845,34 @@ a:focus-visible .praxis-brand-mark {
   -webkit-mask-image: linear-gradient(to bottom, black 8%, transparent 92%);
   mask-image: linear-gradient(to bottom, black 8%, transparent 92%);
 }
-
 .landing-app-frame {
   transform: perspective(1400px) rotateY(-1.2deg) rotateX(0.8deg);
   transform-origin: center center;
 }
-
-/*
- * Seções da landing bem abaixo da dobra: o navegador só faz layout e pintura quando chegam
- * perto da tela. A altura estimada (contain-intrinsic-size, no JSX) é a medida real.
- */
 .landing-defer {
   content-visibility: auto;
 }
-
-/* Cartões da landing: leve subida só com mouse de verdade (toque não fica "preso" no hover). */
 .landing-lift {
   transition:
     transform 200ms cubic-bezier(0.23, 1, 0.32, 1),
     border-color 200ms ease-out,
     background-color 200ms ease-out;
 }
-
 @media (hover: hover) and (pointer: fine) {
   .landing-lift:hover {
     transform: translateY(-4px);
   }
 }
-
 @media (max-width: 1023px) {
   .landing-app-frame {
     transform: none;
   }
 }
 
-/*
- * Movimento reduzido no sistema: nenhuma animação nem transição de verdade, rolagem sem
- * suavizar. 0.01ms (e não 0) para eventos animationend/transitionend continuarem disparando.
- */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto !important;
   }
-
   *,
   *::before,
   *::after {
@@ -885,13 +881,10 @@ a:focus-visible .praxis-brand-mark {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-
-  /* Exceção de estado: o spinner precisa girar para dizer "carregando". */
   .animate-spin {
     animation-duration: 1.5s !important;
     animation-iteration-count: infinite !important;
   }
-
   .landing-lift:hover {
     transform: none;
   }
@@ -908,7 +901,6 @@ a:focus-visible .praxis-brand-mark {
   min-width: 44px;
 }
 
-/* A área de toque alcança 44 px sem esticar a caixa desenhada no item. */
 :where(.praxis-app, [role="dialog"]) :is([role="switch"], button[role="checkbox"], [role="slider"]) {
   position: relative;
 }

@@ -115,7 +115,19 @@ export default function PillTabs({ label, items, value, onChange, panelId, tabId
                 )}
               >
                 {item.icon && <item.icon className="size-4 shrink-0" aria-hidden />}
-                {item.label}
+                <span>{item.label}</span>
+                {item.badge !== undefined && item.badge !== null && item.badge !== '' ? (
+                  <span
+                    className={cn(
+                      'inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums',
+                      selected
+                        ? 'bg-primary/20 text-primary'
+                        : 'bg-white/[0.06] text-muted-foreground',
+                    )}
+                  >
+                    {item.badge}
+                  </span>
+                ) : null}
               </button>
             );
           })}

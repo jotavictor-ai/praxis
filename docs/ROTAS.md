@@ -60,13 +60,13 @@ O menu lateral junta as opções principais às ferramentas. O celular tem uma b
 | Barra do celular | Hábitos | `/habitos` |  |
 | Barra do celular | Tarefas | `/tarefas` |  |
 | Barra do celular | Finanças | `/financas` |  |
-| Ferramentas | Frentes | `/frentes` |  |
 | Ferramentas | Negócios | `/negocios` |  |
 | Ferramentas | CRM | `/crm` |  |
 | Ferramentas | Conteúdo | `/conteudo` |  |
-| Ferramentas | Ideias | `/ideias` |  |
-| Ferramentas | Metas | `/metas` |  |
+| Ferramentas | Frentes | `/frentes` |  |
 | Ferramentas | Finanças | `/financas` |  |
+| Ferramentas | Metas | `/metas` |  |
+| Ferramentas | Ideias | `/ideias` |  |
 | Ferramentas | Compras | `/compras` |  |
 | Ferramentas | Histórico | `/historico` |  |
 | Ferramentas | Praxis IA | `/praxis-ia` |  |

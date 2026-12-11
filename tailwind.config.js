@@ -18,11 +18,15 @@ module.exports = {
   			'elev-1': 'var(--elev-1)',
   			'elev-2': 'var(--elev-2)',
   			'elev-3': 'var(--elev-3)',
-  			'glow-gold': 'var(--glow-gold)'
+  			'glow-gold': 'var(--glow-gold)',
+  			'glow-ai': 'var(--glow-ai)'
   		},
   		colors: {
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
+  			surface: {
+  				elevated: 'hsl(var(--surface-elevated))'
+  			},
   			card: {
   				DEFAULT: 'hsl(var(--card))',
   				foreground: 'hsl(var(--card-foreground))'
@@ -34,6 +38,23 @@ module.exports = {
   			primary: {
   				DEFAULT: 'hsl(var(--primary))',
   				foreground: 'hsl(var(--primary-foreground))'
+  			},
+  			ai: {
+  				DEFAULT: 'hsl(var(--ai))',
+  				foreground: 'hsl(var(--ai-foreground))',
+  				surface: 'hsl(var(--ai-surface))'
+  			},
+  			success: {
+  				DEFAULT: 'hsl(var(--success))',
+  				foreground: 'hsl(var(--success-foreground))'
+  			},
+  			warning: {
+  				DEFAULT: 'hsl(var(--warning))',
+  				foreground: 'hsl(var(--warning-foreground))'
+  			},
+  			info: {
+  				DEFAULT: 'hsl(var(--info))',
+  				foreground: 'hsl(var(--info-foreground))'
   			},
   			secondary: {
   				DEFAULT: 'hsl(var(--secondary))',
@@ -61,15 +82,18 @@ module.exports = {
   				'4': 'hsl(var(--chart-4))',
   				'5': 'hsl(var(--chart-5))'
   			},
-  			gold: 'hsl(var(--gold))',
-			domain: {
-				ember: 'hsl(var(--domain-ember))',
-				gold: 'hsl(var(--domain-gold))',
-				focus: 'hsl(var(--domain-focus))',
-				wellness: 'hsl(var(--domain-wellness))',
-				sky: 'hsl(var(--domain-sky))',
-				pink: 'hsl(var(--domain-pink))',
-			},
+  			gold: {
+  				DEFAULT: 'hsl(var(--gold))',
+  				soft: 'hsl(var(--gold-soft))'
+  			},
+  			domain: {
+  				ember: 'hsl(var(--domain-ember))',
+  				gold: 'hsl(var(--domain-gold))',
+  				focus: 'hsl(var(--domain-focus))',
+  				wellness: 'hsl(var(--domain-wellness))',
+  				sky: 'hsl(var(--domain-sky))',
+  				pink: 'hsl(var(--domain-pink))',
+  			},
   			sidebar: {
   				DEFAULT: 'hsl(var(--sidebar-background))',
   				foreground: 'hsl(var(--sidebar-foreground))',
@@ -83,20 +107,12 @@ module.exports = {
   		},
   		keyframes: {
   			'accordion-down': {
-  				from: {
-  					height: '0'
-  				},
-  				to: {
-  					height: 'var(--radix-accordion-content-height)'
-  				}
+  				from: { height: '0' },
+  				to: { height: 'var(--radix-accordion-content-height)' }
   			},
   			'accordion-up': {
-  				from: {
-  					height: 'var(--radix-accordion-content-height)'
-  				},
-  				to: {
-  					height: '0'
-  				}
+  				from: { height: 'var(--radix-accordion-content-height)' },
+  				to: { height: '0' }
   			}
   		},
   		animation: {

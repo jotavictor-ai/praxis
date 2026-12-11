@@ -16,18 +16,17 @@ import {
   Briefcase,
   Clapperboard,
   UsersRound,
-  MessagesSquare,
+  Sparkles,
 } from "lucide-react";
 
 export const JOTA_FIT_URL = "https://jota-fit.web.app";
 
-/** Dia a dia — bottom nav + topo da sidebar (sem hub /mais) */
-// Falar fora do primary até o João pedir de volta
+/** Dia a dia — topo da sidebar */
 export const primaryNavItems = [
-  { path: "/", label: "Hoje", icon: LayoutDashboard, end: true },
-  { path: "/habitos-tarefas", label: "Hábitos e tarefas", shortLabel: "Hábitos", icon: ListTodo },
-  { path: "/foco", label: "Modo Foco", icon: Timer },
-  { path: "/revisao-semanal", label: "Revisar", icon: BookOpen },
+  { path: "/", label: "Hoje", icon: LayoutDashboard, end: true, moduleId: "hoje" },
+  { path: "/habitos-tarefas", label: "Hábitos e tarefas", shortLabel: "Hábitos", icon: ListTodo, moduleId: "habitos-tarefas" },
+  { path: "/foco", label: "Modo Foco", icon: Timer, moduleId: "foco", accent: "ai" },
+  { path: "/revisao-semanal", label: "Revisar", icon: BookOpen, moduleId: "revisao" },
 ];
 
 /** Barra de baixo do celular: o que se abre todo dia. O resto fica no menu do cabeçalho. */
@@ -38,31 +37,36 @@ export const mobileNavItems = [
   { path: "/financas", label: "Finanças", icon: Wallet },
 ];
 
-/** Ferramentas na aba lateral (sidebar / menu hambúrguer) — sem página hub */
+/** Ferramentas modulares na aba lateral (sidebar / menu hambúrguer) */
 export const secondaryNavItems = [
-  { path: "/frentes", label: "Frentes", icon: Layers, group: "Frentes" },
-  { path: "/negocios", label: "Negócios", icon: Briefcase, group: "Frentes" },
-  { path: "/crm", label: "CRM", icon: UsersRound, group: "Frentes" },
-  { path: "/conteudo", label: "Conteúdo", icon: Clapperboard, group: "Frentes" },
-  { path: "/ideias", label: "Ideias", icon: Lightbulb, group: "Frentes" },
-  { path: "/metas", label: "Metas", icon: Target, group: "Organização" },
-  { path: "/financas", label: "Finanças", icon: Wallet, group: "Organização" },
-  { path: "/compras", label: "Compras", icon: ShoppingBag, group: "Organização" },
-  { path: "/historico", label: "Histórico", icon: BarChart3, group: "Organização" },
-  { path: "/praxis-ia", label: "Praxis IA", icon: MessagesSquare, group: "Ferramentas" },
-  // Jota Fit virou app próprio (fase 7, 2026-10-15): a aba só abre o app novo.
-  { path: "/jota-fit", label: "Jota Fit", icon: Dumbbell, external: JOTA_FIT_URL, group: "Ferramentas" },
-  // /capturas fica acessível por links diretos — fora do menu (João 2026-07-16)
-  { path: "/conquistas", label: "Conquistas", icon: Trophy, requiresUnlockedAchievements: true, group: "Ferramentas" },
-  { path: "/configuracoes", label: "Configurações", icon: Settings, group: "Ferramentas" },
+  { path: "/negocios", label: "Negócios", icon: Briefcase, group: "Trabalho e negócios", moduleId: "negocios" },
+  { path: "/crm", label: "CRM", icon: UsersRound, group: "Trabalho e negócios", moduleId: "crm" },
+  { path: "/conteudo", label: "Conteúdo", icon: Clapperboard, group: "Trabalho e negócios", moduleId: "conteudo" },
+  // Decisão do João (10/12): Frentes oculta do menu padrão (dados e rotas /api/projects* intactos para agentes).
+  { path: "/frentes", label: "Frentes", icon: Layers, group: "Trabalho e negócios", moduleId: "frentes", hiddenByDefault: true },
+  { path: "/financas", label: "Finanças", icon: Wallet, group: "Organização", moduleId: "financas" },
+  { path: "/metas", label: "Metas", icon: Target, group: "Organização", moduleId: "metas" },
+  { path: "/ideias", label: "Ideias", icon: Lightbulb, group: "Organização", moduleId: "ideias" },
+  { path: "/compras", label: "Compras", icon: ShoppingBag, group: "Organização", moduleId: "compras" },
+  { path: "/historico", label: "Histórico", icon: BarChart3, group: "Organização", moduleId: "historico" },
+  { path: "/praxis-ia", label: "Praxis IA", icon: Sparkles, group: "Sistema", moduleId: "praxis-ia", accent: "ai" },
+  // Jota Fit segue produto independente (link externo oficial).
+  { path: "/jota-fit", label: "Jota Fit", icon: Dumbbell, external: JOTA_FIT_URL, group: "Sistema", moduleId: "jota-fit" },
+  { path: "/conquistas", label: "Conquistas", icon: Trophy, requiresUnlockedAchievements: true, group: "Sistema" },
+  { path: "/configuracoes", label: "Configurações", icon: Settings, group: "Sistema", moduleId: "configuracoes" },
 ];
 
-export function filterSecondaryNav(items, ctx) {
+export function filterSecondaryNav(items, ctx = {}) {
   const {
     unlockedAchievementCount = 0,
+    enabledModules = null,
   } = ctx;
   return items.filter((item) => {
     if (item.requiresUnlockedAchievements) return unlockedAchievementCount > 0;
+    if (enabledModules && item.moduleId && Object.prototype.hasOwnProperty.call(enabledModules, item.moduleId)) {
+      return Boolean(enabledModules[item.moduleId]);
+    }
+    if (item.hiddenByDefault) return false;
     return true;
   });
 }

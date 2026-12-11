@@ -10,8 +10,8 @@ const linkClass = ({ isActive }) =>
     "transition-[color,background-color,box-shadow,transform] ease-out active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70",
     isActive
-      ? "bg-primary/[0.12] text-primary shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.2)]"
-      : "text-muted-foreground",
+      ? "bg-primary/[0.14] text-primary shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.26)]"
+      : "text-muted-foreground hover:text-foreground",
   );
 
 /** A tela conjunta antiga acende o destino que ela está mostrando. */
@@ -20,34 +20,39 @@ function legacyDestination(location) {
   return new URLSearchParams(location.search).get("tab") === "habits" ? "/habitos" : "/tarefas";
 }
 
-// O menu (Revisar, Frentes, Foco e o resto) abre pelo botão do cabeçalho.
 export default function MobileBottomNav() {
   const location = useLocation();
   const legacy = legacyDestination(location);
 
   return (
-    <nav
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden"
-      aria-label="Navegação principal"
-    >
-      <div className="praxis-nav-island pointer-events-auto mx-auto flex h-16 max-w-md items-stretch gap-1 rounded-[22px] p-1.5">
-        {mobileNavItems.map((item) => {
-          const Icon = item.icon;
-          const isActive = location.pathname === item.path || (!item.end && location.pathname.startsWith(`${item.path}/`)) || legacy === item.path;
-          return (
-            <Link
-              key={item.path}
-              to={item.path}
-              aria-current={isActive ? 'page' : undefined}
-              {...prefetchHandlers(item.path)}
-              className={linkClass({ isActive })}
-            >
-              <Icon className="h-5 w-5 shrink-0" aria-hidden />
-              <span>{item.label}</span>
-            </Link>
-          );
-        })}
-      </div>
-    </nav>
+    <>
+      <div
+        aria-hidden="true"
+        className="praxis-mobile-scrim pointer-events-none fixed inset-x-0 bottom-0 z-30 h-28 lg:hidden"
+      />
+      <nav
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden"
+        aria-label="Navegação principal"
+      >
+        <div className="praxis-nav-island pointer-events-auto mx-auto flex h-16 max-w-md items-stretch gap-1 rounded-[22px] p-1.5">
+          {mobileNavItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = location.pathname === item.path || (!item.end && location.pathname.startsWith(`${item.path}/`)) || legacy === item.path;
+            return (
+              <Link
+                key={item.path}
+                to={item.path}
+                aria-current={isActive ? 'page' : undefined}
+                {...prefetchHandlers(item.path)}
+                className={linkClass({ isActive })}
+              >
+                <Icon className="h-5 w-5 shrink-0" aria-hidden />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    </>
   );
 }

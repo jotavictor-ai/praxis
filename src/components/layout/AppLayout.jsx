@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { praxisApi } from '@/api/praxisClient';
+import { useAuth } from '@/lib/AuthContext';
 import { useFortalezaToday } from '@/hooks/useFortalezaToday';
 import { MotionConfig } from 'framer-motion';
 import Sidebar from './Sidebar';
@@ -16,22 +17,26 @@ import { RouteSkeleton } from './PageSkeletons';
 import ParticleBackground from '@/components/shared/ParticleBackground';
 import PraxisLevelUpListener from '@/components/gamification/PraxisLevelUpListener';
 import OfflineBanner from '@/components/shared/OfflineBanner';
+import DemoBanner from '@/components/shared/DemoBanner';
 import WhatsNewDialog from '@/components/shared/WhatsNewDialog';
 import PendingIntentPrompt from '@/components/shared/PendingIntentPrompt';
+import PraxiaAvatar from '@/components/praxia/PraxiaAvatar';
+import PraxiaDrawer from '@/components/praxia/PraxiaDrawer';
 import { motionCssVars, tweenFast } from '@/lib/motion';
 import { mobileNavItems, primaryNavItems } from '@/lib/praxisNav';
 import { prefetchWhenIdle } from '@/lib/routePrefetch';
 
-// Abas do dia a dia: depois que a primeira tela assenta, já ficam baixadas.
 const IDLE_PREFETCH = [...new Set([...mobileNavItems, ...primaryNavItems].map((item) => item.path))];
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [praxiaOpen, setPraxiaOpen] = useState(false);
   const desktopSearchRef = useRef(null);
   const mobileSearchRef = useRef(null);
   const mobileMenuRef = useRef(null);
   const location = useLocation();
+  const { user } = useAuth();
   const isLogin = location.pathname === '/login';
   const today = useFortalezaToday();
   const streakQuery = useQuery({ queryKey: ['dayStreak', today], queryFn: praxisApi.insights.dayStreak, staleTime: 60_000 });
@@ -42,6 +47,7 @@ export default function AppLayout() {
 
   useEffect(() => {
     setSidebarOpen(false);
+    setPraxiaOpen(false);
   }, [location.pathname]);
 
   useEffect(() => prefetchWhenIdle(IDLE_PREFETCH), []);
@@ -72,8 +78,6 @@ export default function AppLayout() {
   }, []);
 
   return (
-    // reducedMotion="user": com movimento reduzido no sistema, o framer-motion não move nada.
-    // transition padrão = tween curto; sem mola implícita onde a tela não definiu transição.
     <MotionConfig reducedMotion="user" transition={tweenFast}>
       <DuplicateChoiceProvider>
       <div className="praxis-app min-h-screen bg-background relative" style={motionCssVars}>
@@ -82,22 +86,41 @@ export default function AppLayout() {
         <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
         <div className="lg:pl-72 relative z-10">
-          {!isLogin ? <MobileTopBar onSearch={() => setSearchOpen(true)} menuOpen={sidebarOpen} onOpenMenu={() => setSidebarOpen(true)} streakQuery={streakQuery} menuRef={mobileMenuRef} searchRef={mobileSearchRef} /> : null}
           {!isLogin ? (
-            <header className="sticky top-0 z-30 hidden h-16 border-b border-border bg-background/90 backdrop-blur-xl lg:block">
+            <MobileTopBar
+              onSearch={() => setSearchOpen(true)}
+              onOpenPraxia={() => setPraxiaOpen(true)}
+              menuOpen={sidebarOpen}
+              onOpenMenu={() => setSidebarOpen(true)}
+              streakQuery={streakQuery}
+              menuRef={mobileMenuRef}
+              searchRef={mobileSearchRef}
+            />
+          ) : null}
+          {!isLogin ? (
+            <header className="sticky top-0 z-30 hidden h-16 border-b border-border/90 bg-background/88 backdrop-blur-xl lg:block">
               <div className="mx-auto flex h-full max-w-[1480px] items-center justify-between gap-6 px-6">
                 <p className="min-w-0 truncate text-sm text-muted-foreground">
                   Praxis <span aria-hidden className="mx-2 text-border">/</span>
                   <span className="font-semibold text-foreground">{titleForPath(location.pathname)}</span>
                 </p>
-                <div className="flex shrink-0 items-center gap-3">
+                <div className="flex shrink-0 items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setPraxiaOpen(true)}
+                    aria-label="Abrir praxIA contextual"
+                    className="praxis-interactive flex h-11 items-center gap-2 rounded-full border border-ai/30 bg-ai/10 pl-2 pr-3.5 text-sm font-medium text-ai-foreground transition-[border-color,background-color,box-shadow] duration-200 hover:border-ai/50 hover:bg-ai/18 motion-reduce:transition-none"
+                  >
+                    <PraxiaAvatar state="disponivel" size="xs" />
+                    <span>praxIA</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => setSearchOpen(true)}
                     ref={desktopSearchRef}
                     aria-label="Buscar na Praxis, Ctrl K"
                     aria-keyshortcuts="Control+K Meta+K"
-                    className="flex h-11 min-w-64 items-center gap-3 rounded-xl border border-border bg-card px-3.5 text-sm text-muted-foreground transition-[border-color,background-color,color] duration-200 hover:border-domain-gold/40 hover:bg-secondary hover:text-foreground motion-reduce:transition-none"
+                    className="flex h-11 min-w-60 items-center gap-3 rounded-xl border border-border bg-card px-3.5 text-sm text-muted-foreground transition-[border-color,background-color,color] duration-200 hover:border-ai/40 hover:bg-secondary hover:text-foreground motion-reduce:transition-none"
                   >
                     <Search className="size-4 shrink-0" aria-hidden />
                     <span className="flex-1 text-left">Buscar na Praxis</span>
@@ -115,11 +138,11 @@ export default function AppLayout() {
                 : 'mx-auto max-w-[1480px] p-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:p-5 md:pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:p-6 lg:pb-10'
             }
           >
+            {!isLogin ? <DemoBanner user={user} /> : null}
             {!isLogin ? <OfflineBanner /> : null}
-            {/* Troca de aba: só o conteúdo entra em fade de opacidade; menu e topo ficam parados. */}
             <div key={location.pathname} className="praxis-route-fade">
               <Suspense fallback={<RouteSkeleton pathname={location.pathname} />}>
-                <Outlet context={{ streakQuery, today }} />
+                <Outlet context={{ streakQuery, today, openPraxia: () => setPraxiaOpen(true) }} />
               </Suspense>
             </div>
           </main>
@@ -127,6 +150,7 @@ export default function AppLayout() {
 
         {!isLogin ? <MobileBottomNav /> : null}
         <GlobalSearch open={searchOpen} onOpenChange={setSearchOpen} />
+        <PraxiaDrawer open={praxiaOpen} onClose={() => setPraxiaOpen(false)} />
         <WhatsNewDialog />
         <PendingIntentPrompt />
       </div>

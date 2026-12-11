@@ -2,6 +2,7 @@ import React from 'react';
 import { useLocation } from 'react-router-dom';
 import { Menu, Search } from 'lucide-react';
 import PraxisBrand from '@/components/brand/PraxisBrand';
+import PraxiaAvatar from '@/components/praxia/PraxiaAvatar';
 import DayStreakPill from './DayStreakPill';
 
 const ROUTE_TITLES = [
@@ -34,16 +35,16 @@ export function titleForPath(pathname) {
   return match?.title ?? 'Praxis';
 }
 
-export default function MobileTopBar({ onOpenMenu, onSearch, menuOpen, streakQuery, menuRef, searchRef }) {
+export default function MobileTopBar({ onOpenMenu, onSearch, onOpenPraxia, menuOpen, streakQuery, menuRef, searchRef }) {
   const { pathname } = useLocation();
   const title = titleForPath(pathname);
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur-xl pt-[env(safe-area-inset-top)] lg:hidden">
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border/90 bg-background/90 px-3 backdrop-blur-xl pt-[env(safe-area-inset-top)] lg:hidden">
       <button
         type="button"
         onClick={onOpenMenu}
-        className="praxis-touch-target -ml-2 flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
+        className="praxis-touch-target -ml-1 flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
         aria-label="Menu"
         aria-expanded={menuOpen}
         aria-controls="praxis-menu"
@@ -52,12 +53,29 @@ export default function MobileTopBar({ onOpenMenu, onSearch, menuOpen, streakQue
         <Menu className="h-5 w-5" />
       </button>
       <PraxisBrand compact markClassName="h-8 w-8 rounded-lg" />
-      <p className="praxis-title truncate text-lg font-semibold">{title}</p>
-      <button type="button" onClick={onSearch} aria-label="Buscar na Praxis" ref={searchRef}
-        className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-        <Search className="size-5" aria-hidden />
-      </button>
-      <DayStreakPill query={streakQuery} />
+      <p className="praxis-title min-w-0 truncate text-lg font-semibold">{title}</p>
+      <div className="ml-auto flex shrink-0 items-center gap-1">
+        {onOpenPraxia ? (
+          <button
+            type="button"
+            onClick={onOpenPraxia}
+            aria-label="Abrir praxIA"
+            className="flex size-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-ai/10 focus-visible:ring-2 focus-visible:ring-ai"
+          >
+            <PraxiaAvatar state="disponivel" size="xs" />
+          </button>
+        ) : null}
+        <button
+          type="button"
+          onClick={onSearch}
+          aria-label="Buscar na Praxis"
+          ref={searchRef}
+          className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Search className="size-5" aria-hidden />
+        </button>
+        <DayStreakPill query={streakQuery} />
+      </div>
     </header>
   );
 }
