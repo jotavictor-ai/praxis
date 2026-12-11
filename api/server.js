@@ -409,6 +409,7 @@ registerParseVoiceRoutes(app, {
   geminiApiKey: GEMINI_API_KEY,
   appTimeZone: APP_TIME_ZONE,
   isDemoScope,
+  isLegacyScope: (req) => isLegacyScope() && !isDemoScope(req),
 });
 // Conta sem agenda ligada: o dia dela simplesmente não tem eventos (a tela não precisa tratar erro).
 app.get('/api/calendar/today', (req, res, next) => (isLegacyScope() ? next() : res.json([])));
