@@ -73,10 +73,19 @@ const DEFAULT_LLM_MODEL = 'gemini-3.5-flash';
 /** PRAXIS_DEMO_AI=live liga o modelo nas rotas de texto da conta demo (sempre pela cota). */
 export const demoAiLiveFromEnv = () => process.env.PRAXIS_DEMO_AI === 'live';
 
+/** Sem a ligação do modo demo a rota não monta: esquecer o escopo não pode liberar o modelo em silêncio. */
+export function requireDemoScope(isDemoScope, registrar) {
+  if (typeof isDemoScope !== 'function') {
+    throw new TypeError(`${registrar}: informe isDemoScope (função que diz se a requisição é da conta demo)`);
+  }
+  return isDemoScope;
+}
+
 export function registerPraxiaRoutes(app, {
   insights, getLocalDateString, geminiApiKey, openaiApiKey, requestModel = fetch,
-  isDemoScope = () => false, demoAiLive = demoAiLiveFromEnv,
+  isDemoScope, demoAiLive = demoAiLiveFromEnv,
 }) {
+  requireDemoScope(isDemoScope, 'registerPraxiaRoutes');
   const apiKey = geminiApiKey || openaiApiKey;
   // Conta demo: por padrão nada sai para o modelo; ligada por PRAXIS_DEMO_AI=live, passa pela cota.
   const demoBlocked = (req) => isDemoScope(req) && !demoAiLive();

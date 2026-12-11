@@ -27,7 +27,7 @@ async function fixture(t, kind, model = {}) {
     registerIdeaToTaskRoute(r, { tasks });
     r.use('/api/habits', createHabitsRouter({ habits: createHabitsService({ storage, ...ctx, now }) }));
     registerHabitLogRoutes(r, { habitLogs: createHabitLogsService({ storage, ...ctx, now }) });
-    registerPraxiaRoutes(r, { insights: createInsightsService({ storage, now }), getLocalDateString: () => today, ...model });
+    registerPraxiaRoutes(r, { insights: createInsightsService({ storage, now }), getLocalDateString: () => today, isDemoScope: () => false, ...model });
     r.use('/api/search', createSearchRouter(storage));
     return r;
   } });

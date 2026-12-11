@@ -361,7 +361,7 @@ test('webhook /api/webhooks/capture-text usa comparação segura e rejeita segre
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'praxis-wh-'));
   const app = express();
   app.use(express.json());
-  registerCaptureRoutes(app, { db, apiDir: tmpDir });
+  registerCaptureRoutes(app, { db, apiDir: tmpDir, isDemoScope: () => false });
   const server = await startTestServer(app);
   t.after(async () => {
     await server.close();

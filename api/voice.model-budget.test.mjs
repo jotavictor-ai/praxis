@@ -17,8 +17,8 @@ test('voz e confronto enviam AbortSignal ao provedor falso e preservam fallback'
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => { req.praxisOwner = req.get('x-test-owner') || 'conta-a'; next(); });
-  registerParseVoiceRoutes(app, { getLocalDateString: () => '2026-12-06', addDaysLocal: () => '2026-12-07', openaiApiKey: 'falsa' });
-  registerPraxiaRoutes(app, { insights: { avoidance: async () => ({ headline: 'Sem pendências', bullets: [], items: [] }) }, getLocalDateString: () => '2026-12-06', openaiApiKey: 'falsa' });
+  registerParseVoiceRoutes(app, { getLocalDateString: () => '2026-12-06', addDaysLocal: () => '2026-12-07', openaiApiKey: 'falsa', isDemoScope: () => false });
+  registerPraxiaRoutes(app, { insights: { avoidance: async () => ({ headline: 'Sem pendências', bullets: [], items: [] }) }, getLocalDateString: () => '2026-12-06', openaiApiKey: 'falsa', isDemoScope: () => false });
   const server = await startTestServer(app); t.after(server.close);
   const post = (path, body) => realFetch(server.base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const voice = await post('/api/parse-voice', { text: 'Estudar hoje' });
@@ -41,8 +41,8 @@ test('limite de modelo é compartilhado entre rotas e separado por conta', async
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => { req.praxisOwner = req.get('x-test-owner') || 'conta-a'; next(); });
-  registerParseVoiceRoutes(app, { getLocalDateString: () => '2026-12-06', addDaysLocal: () => '2026-12-07', openaiApiKey: 'falsa' });
-  registerPraxiaRoutes(app, { insights: { avoidance: async () => ({ headline: 'Sem pendências', bullets: [], items: [] }) }, getLocalDateString: () => '2026-12-06', openaiApiKey: 'falsa' });
+  registerParseVoiceRoutes(app, { getLocalDateString: () => '2026-12-06', addDaysLocal: () => '2026-12-07', openaiApiKey: 'falsa', isDemoScope: () => false });
+  registerPraxiaRoutes(app, { insights: { avoidance: async () => ({ headline: 'Sem pendências', bullets: [], items: [] }) }, getLocalDateString: () => '2026-12-06', openaiApiKey: 'falsa', isDemoScope: () => false });
   const server = await startTestServer(app); t.after(server.close);
   const post = (path, owner) => realFetch(server.base + path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-test-owner': owner },
     body: JSON.stringify(path.includes('parse-voice') ? { text: 'Estudar hoje' } : { note: 'Rever' }) });

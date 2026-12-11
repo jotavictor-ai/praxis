@@ -18,7 +18,7 @@ function captureFixture(t, db) {
   const app = Object.fromEntries(['get', 'post', 'patch'].map(method => [
     method, (url, ...handlers) => routes.set(method + ' ' + url, handlers.at(-1)),
   ]));
-  registerCaptureRoutes(app, { apiDir: dir, db });
+  registerCaptureRoutes(app, { apiDir: dir, db, isDemoScope: () => false });
   return { dir, routes };
 }
 
@@ -81,7 +81,7 @@ test('a entrada de áudio explica em JSON o tipo incompatível e o limite de tam
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'praxis-formulario-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const app = express();
-  registerCaptureRoutes(app, { apiDir: dir, uploadDir: dir, maxAudioBytes: 16 });
+  registerCaptureRoutes(app, { apiDir: dir, uploadDir: dir, maxAudioBytes: 16, isDemoScope: () => false });
   const server = await startTestServer(app);
   t.after(server.close);
   for (const [url, type, bytes, status] of [
@@ -114,7 +114,7 @@ test('capturas autenticadas pelo webhook não esgotam o limite de tentativas inv
   initCaptureQueueSchema(db);
   const app = express();
   app.use(express.json());
-  registerCaptureRoutes(app, { apiDir: dir, db });
+  registerCaptureRoutes(app, { apiDir: dir, db, isDemoScope: () => false });
   const server = await startTestServer(app);
   t.after(server.close);
 
@@ -139,7 +139,7 @@ test('webhook público limita tentativas sem token válido', async t => {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const app = express();
   app.use(express.json());
-  registerCaptureRoutes(app, { apiDir: dir });
+  registerCaptureRoutes(app, { apiDir: dir, isDemoScope: () => false });
   const server = await startTestServer(app);
   t.after(server.close);
   const attempt = () => fetch(server.base + '/api/webhooks/capture-text', {
@@ -187,7 +187,7 @@ test('áudio recebido e áudio guardado ficam em pastas privadas inclusive quand
     else process.env.FORJA_TRANSCRIBE_PYTHON = previous;
   });
   const app = express();
-  registerCaptureRoutes(app, { apiDir: dir, db, uploadDir });
+  registerCaptureRoutes(app, { apiDir: dir, db, uploadDir, isDemoScope: () => false });
   const server = await startTestServer(app);
   t.after(server.close);
   const form = new FormData();

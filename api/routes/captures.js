@@ -16,6 +16,7 @@ import {
   CAPTURE_STATUSES,
   enqueueTextCapture,
 } from '../captureQueue.js';
+import { requireDemoScope } from './insights.js';
 
 function safeSecretEqual(candidate, expected) {
   if (!candidate || !expected) return false;
@@ -60,8 +61,9 @@ function privateAudioDirectory(dir) {
 export function registerCaptureRoutes(app, {
   db, apiDir, uploadDir = path.join(os.tmpdir(), 'praxis-audio-' + (process.getuid?.() ?? 'local')),
   maxAudioBytes = 10 * 1024 * 1024,
-  isDemoScope = () => false,
+  isDemoScope,
 }) {
+  requireDemoScope(isDemoScope, 'registerCaptureRoutes');
   // Áudio sai para o Gemini (transcribe_audio.py) e ocupa a vaga única de transcrição: bloqueado na demo,
   // antes de receber o arquivo, mesmo com PRAXIS_DEMO_AI=live.
   const blockDemoAudio = (req, res, next) => {

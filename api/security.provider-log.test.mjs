@@ -18,11 +18,11 @@ async function setup(t, failure = 'http') {
   const app = express();
   app.use(express.json());
   registerParseVoiceRoutes(app, {
-    getLocalDateString: () => '2026-12-06', addDaysLocal: () => '2026-12-07', openaiApiKey: 'chave-ficticia',
+    getLocalDateString: () => '2026-12-06', addDaysLocal: () => '2026-12-07', openaiApiKey: 'chave-ficticia', isDemoScope: () => false,
   });
   registerPraxiaRoutes(app, {
     insights: { avoidance: async () => ({ headline: 'Sem pendências', bullets: [], items: [] }) },
-    getLocalDateString: () => '2026-12-06', openaiApiKey: 'chave-ficticia',
+    getLocalDateString: () => '2026-12-06', openaiApiKey: 'chave-ficticia', isDemoScope: () => false,
   });
   const server = await startTestServer(app);
   t.after(server.close);
