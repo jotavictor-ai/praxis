@@ -29,7 +29,8 @@ async function signOut(page) {
   // O menu lateral (fora da tela no celular) tem um botão igual: usa o da página.
   await page.getByRole('main').getByRole('button', { name: 'Sair da conta' }).click({ timeout: 20_000 });
   // Sair leva para a página de apresentação: espera ela antes de olhar o que ficou guardado.
-  await page.getByText('Entrar no Praxis').first().waitFor({ timeout: 30_000 });
+  // A Landing nova (obra Porta de Entrada, 11/12/2026) não tem mais "Entrar no Praxis": espera o título dela.
+  await page.getByRole('heading', { level: 1, name: /Seu dia organizado/ }).waitFor({ timeout: 30_000 });
   expect(await page.evaluate(() => localStorage.getItem('praxis:account'))).toBeNull();
 }
 

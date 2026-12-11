@@ -8,6 +8,19 @@
  */
 export const changelog = [
   {
+    id: '2026-12-porta-de-entrada',
+    date: '2026-12-11',
+    title: 'Porta de entrada nova',
+    items: [
+      'Página inicial nova: mostra as telas de verdade do app e explica em poucas linhas o que ele faz.',
+      'Quem visita pode experimentar sem cadastro, numa conta de exemplo só dela, com dados inventados, que some sozinha depois de algumas horas.',
+      'Pedido de convite pela página inicial. Os pedidos chegam em Configurações, na seção Convites, onde você gera o link para mandar.',
+      'Quem recebe o link cria o próprio acesso em um minuto.',
+      'Conta nova começa com três passos rápidos: o que aparece no menu, até 3 hábitos e o que precisa sair hoje.',
+      'A conta de exemplo ganhou um tour de 1 minuto pelas telas principais.',
+    ],
+  },
+  {
     id: '2026-12-master-polish',
     date: '2026-12-11',
     title: 'Praxis de cara nova',

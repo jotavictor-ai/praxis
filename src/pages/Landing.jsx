@@ -610,7 +610,6 @@ export default function Landing() {
               className="inline-flex min-h-11 items-center px-2 transition-colors hover:text-foreground"
             >
               Entrar
-              <span className="sr-only"> no Praxis</span>
             </Link>
             <Link
               to="/pedir-acesso"
