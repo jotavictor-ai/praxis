@@ -45,7 +45,7 @@ test.describe('Frente B · Vitrine · Landing (B1)', () => {
       const h1 = page.locator('h1').first();
       await expect(h1).toBeVisible();
       await expect(h1).toContainText('Seu dia organizado.');
-      await expect(h1).toContainText('Pela praxIA ou por você.');
+      await expect(h1).toContainText('Pela sua IA ou por você.');
       await expect(h1).toHaveCSS('opacity', '1');
 
       await assertNoHorizontalOverflow(page, `Landing ${vp.name}`);
@@ -427,7 +427,7 @@ test.describe('Frente B · Vitrine · Head, SEO e busca (B3)', () => {
     await stubPorta(page);
     await page.goto('/');
 
-    const title = 'Praxis · Seu dia organizado, pela praxIA ou por você';
+    const title = 'Praxis · Seu dia organizado, pela sua IA ou por você';
     const description =
       'Tarefas, hábitos, foco e dinheiro num app só. Fale o que está na cabeça e a praxIA monta o seu dia. Teste sem cadastro.';
 

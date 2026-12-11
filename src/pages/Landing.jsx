@@ -215,7 +215,7 @@ export default function Landing() {
               <h1 className="praxis-title text-[clamp(3.25rem,12.8vw,3.85rem)] font-extrabold leading-[1.04] tracking-[-0.04em] lg:text-[3rem] xl:text-[3.25rem]">
                 Seu dia organizado.
                 <span className="landing-hero-gradient mt-1.5 block">
-                  Pela praxIA ou por você.
+                  Pela sua IA ou por você.
                 </span>
               </h1>
 
