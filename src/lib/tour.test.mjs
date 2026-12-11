@@ -204,3 +204,40 @@ test('DemoBanner segue o COPY parte D, formata expiração em America/Fortaleza 
   assert.ok(source.includes('Sair da demonstração'));
   assert.ok(source.includes('openDemoTour'));
 });
+
+test('AccessInvitesCard segue o COPY parte E, usa readState/AlertDialog e sem travessão', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+  const source = fs.readFileSync(path.join(root, 'src/components/settings/AccessInvitesCard.jsx'), 'utf8');
+  assert.equal(/[—–]/.test(source), false, 'AccessInvitesCard.jsx não pode conter travessão');
+  for (const required of [
+    'SectionHeading',
+    'buildSectionRead',
+    'SectionLoading',
+    'SectionLoadError',
+    'AlertDialog',
+    'America/Fortaleza',
+    'tabular-nums',
+    'role="status"',
+    'window.location.origin',
+    'navigator.clipboard',
+    'Quem pediu acesso e os convites que você gerou. Nada é enviado sozinho: você copia o link e manda.',
+    'Pedidos de acesso',
+    'Nenhum pedido por enquanto. Quem pedir convite pela página do Praxis aparece aqui.',
+    'Novo convite',
+    'Para quem?',
+    'Gerar link',
+    'Gerar convite',
+    'Dispensar',
+    'Revogar',
+    'Convite criado',
+    'Copiar link',
+    'Copiar mensagem',
+    'Link copiado.',
+    'Mensagem copiada.',
+    'O link aparece só agora. Se perder, gere outro.',
+    'Nenhum convite ainda.',
+    'Não deu para gerar o convite. Tente de novo.',
+  ]) {
+    assert.ok(source.includes(required), `AccessInvitesCard.jsx deve conter: ${required}`);
+  }
+});
