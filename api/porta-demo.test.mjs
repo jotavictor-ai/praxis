@@ -147,9 +147,14 @@ test('A2: POST /api/auth/demo cria conta descartável, devolve 200 na mesma sess
   assert.equal(sessRow.expires_at, '2099-12-11T16:30:00.000Z');
   assert.equal(fs.existsSync(path.join(dataDir, 'users', `${created.json.user.id}.db`)), true);
 
-  // Login por senha é recusado para conta de demonstração por visitante (401 igual a senha errada)
+  // Login por senha é recusado para conta de demonstração por visitante (401 igual a senha errada).
+  // A senha real é aleatória, então uma senha qualquer falharia mesmo sem a trava: grava uma senha
+  // conhecida e exige que até a senha CERTA seja recusada (sabotagem S4 da QA da A.N.A.).
+  const knownPassword = 'senha-conhecida-do-teste';
+  controlDb.prepare('UPDATE praxis_users SET password_hash = ? WHERE id = ?')
+    .run(bcrypt.hashSync(knownPassword, 4), created.json.user.id);
   const pwdAttempt = await httpJson(base, 'POST', '/api/auth/login', {
-    body: { username: created.json.user.username, password: 'qualquer-senha-longa' },
+    body: { username: created.json.user.username, password: knownPassword },
   });
   assert.equal(pwdAttempt.status, 401);
   assert.equal(pwdAttempt.json.error, 'Invalid password');
