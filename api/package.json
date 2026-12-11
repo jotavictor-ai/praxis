@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@google-cloud/firestore": "9.4.1",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "bcryptjs": "^2.4.3",
     "better-sqlite3": "^12.11.1",
     "cors": "^2.8.5",
