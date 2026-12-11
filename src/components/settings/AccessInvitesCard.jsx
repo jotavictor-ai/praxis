@@ -396,9 +396,12 @@ export default function AccessInvitesCard() {
             <span>
               Pedidos de acesso
               {isReadable(requestsRead) ? (
-                <span className="ml-1.5 font-sans text-sm font-medium tabular-nums text-muted-foreground">
-                  ({requests.length})
-                </span>
+                <>
+                  {' '}
+                  <span className="font-sans text-sm font-medium tabular-nums text-muted-foreground">
+                    ({requests.length})
+                  </span>
+                </>
               ) : null}
             </span>
           </CardTitle>

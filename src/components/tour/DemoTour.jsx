@@ -36,7 +36,8 @@ export default function DemoTour() {
   const navigate = useNavigate();
   const location = useLocation();
   const titleId = useId();
-  const maskId = useId();
+  const rawMaskId = useId();
+  const maskId = `tour-mask-${rawMaskId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
 
   const [tourState, setTourState] = useState(() => loadTourState(accountId));
   const [open, setOpen] = useState(() => isDemo && shouldAutoOpenTour(loadTourState(accountId)));
