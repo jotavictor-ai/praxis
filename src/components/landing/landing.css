@@ -1,0 +1,230 @@
+/* Estilos exclusivos da Landing (Frente B · Vitrine).
+   Somente transform e opacity em animacoes, com hover apenas em ponteiro fino
+   e estado final estatico em prefers-reduced-motion: reduce. */
+
+.landing-page {
+  overflow-x: clip;
+  --landing-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --praxia-cycle: 9s;
+}
+
+/* Mantem color nao transparente para o navegador contabilizar as duas linhas do h1 no LCP,
+   enquanto o preenchimento gradiente dourado para ametista segue identico. */
+.landing-hero-gradient {
+  color: hsl(var(--primary));
+  background-image: linear-gradient(
+    100deg,
+    hsl(var(--primary)),
+    hsl(var(--gold-soft)),
+    hsl(var(--ai-foreground))
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.landing-browser-frame {
+  border-radius: 1.5rem;
+  border: 1px solid hsl(0 0% 100% / 0.1);
+  background-color: hsl(var(--card) / 0.96);
+  background-image: var(--surface-sheen);
+  box-shadow: var(--elev-3), 0 0 0 1px hsl(0 0% 0% / 0.45);
+  overflow: hidden;
+}
+
+.landing-phone-frame {
+  border-radius: 2rem;
+  border: 1px solid hsl(0 0% 100% / 0.14);
+  background-color: hsl(240 10% 7%);
+  box-shadow:
+    var(--elev-3),
+    inset 0 1px 0 hsl(0 0% 100% / 0.12),
+    0 24px 60px -18px hsl(0 0% 0% / 0.85);
+  overflow: hidden;
+}
+
+.landing-praxia-card {
+  border-radius: 1.25rem;
+  border: 1px solid hsl(var(--ai) / 0.34);
+  background-color: hsl(240 9% 9% / 0.96);
+  background-image:
+    radial-gradient(ellipse 90% 70% at 100% 0%, hsl(var(--ai) / 0.14), transparent 62%),
+    radial-gradient(ellipse 65% 50% at 0% 100%, hsl(var(--primary) / 0.08), transparent 60%),
+    var(--surface-sheen);
+  box-shadow: var(--glow-ai), var(--elev-3);
+}
+
+/* Ciclo de 9s do cartao animado da praxIA:
+   0% a 32%: frase aparece digitada (6 trechos em sequencia)
+   35% a 64%: tres itens surgem um por vez
+   64% a 92%: selo muda para "Pronto" e pausa para leitura
+   93% a 100%: limpeza suave para recomecar */
+
+@keyframes landing-praxia-chunk-0 {
+  0%, 91% { opacity: 1; transform: translateY(0); }
+  94%, 99% { opacity: 0.25; transform: translateY(2px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes landing-praxia-chunk-1 {
+  0%, 4% { opacity: 0; transform: translateY(3px); }
+  9%, 91% { opacity: 1; transform: translateY(0); }
+  95%, 100% { opacity: 0; transform: translateY(3px); }
+}
+@keyframes landing-praxia-chunk-2 {
+  0%, 10% { opacity: 0; transform: translateY(3px); }
+  15%, 91% { opacity: 1; transform: translateY(0); }
+  95%, 100% { opacity: 0; transform: translateY(3px); }
+}
+@keyframes landing-praxia-chunk-3 {
+  0%, 16% { opacity: 0; transform: translateY(3px); }
+  21%, 91% { opacity: 1; transform: translateY(0); }
+  95%, 100% { opacity: 0; transform: translateY(3px); }
+}
+@keyframes landing-praxia-chunk-4 {
+  0%, 22% { opacity: 0; transform: translateY(3px); }
+  27%, 91% { opacity: 1; transform: translateY(0); }
+  95%, 100% { opacity: 0; transform: translateY(3px); }
+}
+@keyframes landing-praxia-chunk-5 {
+  0%, 28% { opacity: 0; transform: translateY(3px); }
+  33%, 91% { opacity: 1; transform: translateY(0); }
+  95%, 100% { opacity: 0; transform: translateY(3px); }
+}
+
+.landing-praxia-chunk {
+  display: inline-block;
+  animation-duration: var(--praxia-cycle);
+  animation-timing-function: var(--landing-ease-out);
+  animation-iteration-count: infinite;
+}
+.landing-praxia-chunk-0 { animation-name: landing-praxia-chunk-0; }
+.landing-praxia-chunk-1 { animation-name: landing-praxia-chunk-1; }
+.landing-praxia-chunk-2 { animation-name: landing-praxia-chunk-2; }
+.landing-praxia-chunk-3 { animation-name: landing-praxia-chunk-3; }
+.landing-praxia-chunk-4 { animation-name: landing-praxia-chunk-4; }
+.landing-praxia-chunk-5 { animation-name: landing-praxia-chunk-5; }
+
+@keyframes landing-praxia-caret {
+  0%, 8%, 16%, 24%, 32% { opacity: 1; }
+  4%, 12%, 20%, 28% { opacity: 0.15; }
+  36%, 96% { opacity: 0; }
+  100% { opacity: 1; }
+}
+.landing-praxia-caret {
+  animation: landing-praxia-caret var(--praxia-cycle) linear infinite;
+}
+
+@keyframes landing-praxia-item-0 {
+  0%, 34% { opacity: 0; transform: translateY(6px); }
+  40%, 91% { opacity: 1; transform: translateY(0); }
+  95%, 100% { opacity: 0; transform: translateY(4px); }
+}
+@keyframes landing-praxia-item-1 {
+  0%, 45% { opacity: 0; transform: translateY(6px); }
+  51%, 91% { opacity: 1; transform: translateY(0); }
+  95%, 100% { opacity: 0; transform: translateY(4px); }
+}
+@keyframes landing-praxia-item-2 {
+  0%, 56% { opacity: 0; transform: translateY(6px); }
+  62%, 91% { opacity: 1; transform: translateY(0); }
+  95%, 100% { opacity: 0; transform: translateY(4px); }
+}
+
+.landing-praxia-item {
+  animation-duration: var(--praxia-cycle);
+  animation-timing-function: var(--landing-ease-out);
+  animation-iteration-count: infinite;
+}
+.landing-praxia-item-0 { animation-name: landing-praxia-item-0; }
+.landing-praxia-item-1 { animation-name: landing-praxia-item-1; }
+.landing-praxia-item-2 { animation-name: landing-praxia-item-2; }
+
+@keyframes landing-praxia-status-busy {
+  0%, 60% { opacity: 1; transform: translateY(0); }
+  64%, 94% { opacity: 0; transform: translateY(-3px); }
+  98%, 100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes landing-praxia-status-ready {
+  0%, 60% { opacity: 0; transform: translateY(3px); }
+  64%, 91% { opacity: 1; transform: translateY(0); }
+  95%, 100% { opacity: 0; transform: translateY(-2px); }
+}
+.landing-praxia-status-busy {
+  animation: landing-praxia-status-busy var(--praxia-cycle) var(--landing-ease-out) infinite;
+}
+.landing-praxia-status-ready {
+  animation: landing-praxia-status-ready var(--praxia-cycle) var(--landing-ease-out) infinite;
+}
+
+/* Troca curta da imagem no painel "O app por dentro" */
+@keyframes landing-panel-in {
+  from {
+    opacity: 0.4;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.landing-panel-enter {
+  animation: landing-panel-in 190ms var(--landing-ease-out) both;
+}
+
+/* Microinteracoes de hover apenas em ponteiro fino (mouse/trackpad) */
+.landing-card-interactive {
+  transition:
+    transform 190ms var(--landing-ease-out),
+    border-color 180ms ease-out,
+    background-color 180ms ease-out;
+}
+@media (hover: hover) and (pointer: fine) {
+  .landing-card-interactive:hover {
+    transform: translateY(-2px);
+  }
+}
+
+.landing-faq-chevron {
+  transition: transform 200ms var(--landing-ease-out);
+}
+
+.landing-tabs-strip {
+  -webkit-mask-image: linear-gradient(to right, black 0%, black 90%, transparent 100%);
+  mask-image: linear-gradient(to right, black 0%, black 90%, transparent 100%);
+}
+@media (min-width: 1024px) {
+  .landing-tabs-strip {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
+/* Movimento reduzido: exibe direto o estado final do cartao, parado */
+@media (prefers-reduced-motion: reduce) {
+  .landing-praxia-chunk,
+  .landing-praxia-item,
+  .landing-panel-enter {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .landing-praxia-status-busy {
+    animation: none !important;
+    opacity: 0 !important;
+    transform: none !important;
+  }
+  .landing-praxia-status-ready {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .landing-praxia-caret {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+  .landing-card-interactive,
+  .landing-faq-chevron {
+    transition: none !important;
+    transform: none !important;
+  }
+}
