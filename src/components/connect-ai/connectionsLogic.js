@@ -18,6 +18,7 @@ export const CONNECTIONS_COPY = Object.freeze({
     'Quando ela pedir, entre no Praxis e toque em Permitir acesso.',
   ]),
   neverUsed: 'ainda não usou',
+  unverifiedBadge: 'Não verificada',
   disconnectButton: 'Desconectar',
   confirmTitle: (name) => `Desconectar ${name}?`,
   confirmBody: 'Ela perde o acesso na hora.',
@@ -35,6 +36,17 @@ const FORTALEZA_FULL_DATE = new Intl.DateTimeFormat('pt-BR', {
   month: '2-digit',
   year: 'numeric',
 });
+
+/** Retorna o host limpo da conexão (FROZEN 11.1) ou null quando ausente. */
+export function getConnectionHost(connection) {
+  const host = typeof connection?.host === 'string' ? connection.host.trim() : '';
+  return host || null;
+}
+
+/** Indica quando o cartão deve mostrar o selo "Não verificada" (verified === false). */
+export function isConnectionUnverified(connection) {
+  return connection?.verified === false;
+}
 
 /** O cartão some quando PRAXIS_MCP está desligado (404) ou a conta não está liberada/é demo (403). */
 export function shouldHideConnectionsCard(error) {
