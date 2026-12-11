@@ -219,6 +219,15 @@ test('conta demo isolada + seed-demo-user (--reset idempotente) + kill-switch re
   assert.equal(pushTest.status, 403);
   assert.equal(pushTest.json.code, 'demo_blocked');
 
+  // Áudio na demo (BK1): server.js entrega o escopo demo às rotas de captura; nada vai ao Gemini.
+  for (const url of ['/api/transcribe', '/api/captures', '/api/captures/qualquer/retry']) {
+    const form = new FormData();
+    form.append('audio', new Blob([Buffer.from('RIFF0000WAVE')], { type: 'audio/wav' }), 'voz.wav');
+    const res = await fetch(server.base + url, { method: 'POST', headers: { cookie: demoCookie }, body: form });
+    assert.equal(res.status, 403, url);
+    assert.equal((await res.json()).code, 'demo_blocked', url);
+  }
+
   const demoCal = await httpJson(server.base, 'GET', '/api/calendar/today', { cookie: demoCookie });
   assert.equal(demoCal.status, 200);
   assert.deepEqual(demoCal.json, []);

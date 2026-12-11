@@ -70,8 +70,16 @@ export function createInsightsRouter({ insights, getLocalDateString }) {
 const GEMINI_CHAT_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
 const DEFAULT_LLM_MODEL = 'gemini-3.5-flash';
 
-export function registerPraxiaRoutes(app, { insights, getLocalDateString, geminiApiKey, openaiApiKey, requestModel = fetch }) {
+/** PRAXIS_DEMO_AI=live liga o modelo nas rotas de texto da conta demo (sempre pela cota). */
+export const demoAiLiveFromEnv = () => process.env.PRAXIS_DEMO_AI === 'live';
+
+export function registerPraxiaRoutes(app, {
+  insights, getLocalDateString, geminiApiKey, openaiApiKey, requestModel = fetch,
+  isDemoScope = () => false, demoAiLive = demoAiLiveFromEnv,
+}) {
   const apiKey = geminiApiKey || openaiApiKey;
+  // Conta demo: por padrão nada sai para o modelo; ligada por PRAXIS_DEMO_AI=live, passa pela cota.
+  const demoBlocked = (req) => isDemoScope(req) && !demoAiLive();
   app.post('/api/praxia/ask', asyncRoute(async (req, res) => {
     const question = req.body?.question_id;
     if (!PRAXIA_QUESTIONS.includes(question)) {
@@ -79,7 +87,10 @@ export function registerPraxiaRoutes(app, { insights, getLocalDateString, gemini
     }
     const { facts, phrasings } = await insights.ask(question, getLocalDateString());
     const answer = { answer_lines: phrasings.map(([first]) => first), facts, generated_by: 'regra' };
-    if (!apiKey || !phrasings.some(group => group.length > 1)) return res.json(answer);
+    if (!apiKey || demoBlocked(req) || !phrasings.some(group => group.length > 1)) return res.json(answer);
+    // O caminho do titular segue sem cota em ask; a demo em modo live sempre passa por ela.
+    const release = isDemoScope(req) ? reserveModelCall(app, req, res) : () => {};
+    if (!release) return;
     try {
       const response = await requestModel(GEMINI_CHAT_URL, {
         method: 'POST',
@@ -102,7 +113,9 @@ export function registerPraxiaRoutes(app, { insights, getLocalDateString, gemini
           return res.json({ answer_lines: lines, facts, generated_by: 'modelo' });
         }
       }
-    } catch { /* A leitura já terminou. As frases por regra continuam disponíveis. */ }
+    } catch { /* A leitura já terminou. As frases por regra continuam disponíveis. */ } finally {
+      release();
+    }
     return res.json(answer);
   }));
 
@@ -114,7 +127,7 @@ export function registerPraxiaRoutes(app, { insights, getLocalDateString, gemini
       const avoidance = await insights.avoidance(today);
       const rulesMirror = buildRuleBasedPraxiaMirror(avoidance);
 
-      if (!apiKey) {
+      if (!apiKey || demoBlocked(req)) {
         return res.json({ ...rulesMirror, avoidance_headline: avoidance.headline });
       }
 
