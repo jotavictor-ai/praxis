@@ -69,6 +69,7 @@ const api = spawn(process.env.PRAXIS_API_NODE || process.execPath, ['server.js']
     PRAXIS_API_VERSION: 'e2e',
     // Sem isto o server.js da cópia carregaria a chave real da OpenAI da pasta de segredos.
     OPENAI_API_KEY: '',
+    GEMINI_API_KEY: '',
     FORJA_CALENDAR_ID: 'e2e-local',
     PRAXIS_DATA_DIR: path.join(apiDir, 'data'),
     FORJA_TRANSCRIBE_PYTHON: '/bin/false',

@@ -105,12 +105,12 @@ loadEnvFile('/root/.openclaw/secrets/gog.env', ['GOG_']);
 loadEnvFile('/root/.hermes/secrets/gog.env', ['GOG_']);
 loadEnvFile('/root/.hermes/secrets/forja-api.env', ['PRAXIS_', 'FORJA_']);
 
-let OPENAI_API_KEY = process.env.OPENAI_API_KEY;
-if (!OPENAI_API_KEY && !envOnly) {
+let GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+if (!GEMINI_API_KEY && !envOnly) {
   try {
-    const envFile = fs.readFileSync('/root/.hermes/secrets/api_keys.env', 'utf-8');
-    const match = envFile.match(/OPENAI_API_KEY\s*=\s*(.+)/);
-    if (match) OPENAI_API_KEY = match[1].trim();
+    const envFile = fs.readFileSync('/root/.hermes/secrets/gemini-api.env', 'utf-8');
+    const match = envFile.match(/^GEMINI_API_KEY\s*=\s*(.+)$/m);
+    if (match) GEMINI_API_KEY = match[1].trim().replace(/^['"]|['"]$/g, '');
   } catch { /* optional */ }
 }
 
@@ -133,7 +133,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Local .env fallback (dev). Does not override existing process.env.
 loadEnvFile(path.join(__dirname, '.env'));
 loadEnvFile(path.join(__dirname, '..', '.env'));
-if (!OPENAI_API_KEY && process.env.OPENAI_API_KEY) OPENAI_API_KEY = process.env.OPENAI_API_KEY;
+if (!GEMINI_API_KEY && process.env.GEMINI_API_KEY) GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 if (!FORJA_API_KEY && process.env.FORJA_API_KEY) FORJA_API_KEY = process.env.FORJA_API_KEY;
 
 // Motor da camada nova escolhido antes de abrir qualquer banco: valor desconhecido não sobe o servidor.
@@ -357,7 +357,7 @@ app.use('/api/push', createPushRouter(push));
 registerParseVoiceRoutes(app, {
   getLocalDateString,
   addDaysLocal,
-  openaiApiKey: OPENAI_API_KEY,
+  geminiApiKey: GEMINI_API_KEY,
   appTimeZone: APP_TIME_ZONE,
 });
 // Conta sem agenda ligada: o dia dela simplesmente não tem eventos (a tela não precisa tratar erro).
@@ -366,7 +366,7 @@ app.use('/api/calendar', legacyOnly('calendar_not_linked', 'Agenda não ligada a
 app.use('/api/rituals', createRitualsRouter({ habits, getLocalDateString }));
 const insightsService = createInsightsService({ storage: storageRuntime.storage });
 app.use('/api/insights', createInsightsRouter({ insights: insightsService, getLocalDateString }));
-registerPraxiaRoutes(app, { insights: insightsService, getLocalDateString, openaiApiKey: OPENAI_API_KEY });
+registerPraxiaRoutes(app, { insights: insightsService, getLocalDateString, geminiApiKey: GEMINI_API_KEY });
 app.use('/api/gamification', createGamificationRouter({ gamification }));
 app.use('/api/weekly-reviews', createWeeklyReviewsRouter({ weeklyReviews }));
 app.use('/api/review', createReviewSummaryRouter({ storage: storageRuntime.storage }));

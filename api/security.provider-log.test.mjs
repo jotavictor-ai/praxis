@@ -11,7 +11,7 @@ async function setup(t, failure = 'http') {
   const realFetch = globalThis.fetch;
   t.mock.method(console, 'error', (...parts) => logged.push(parts.join(' ')));
   t.mock.method(globalThis, 'fetch', (url, options) => {
-    if (!String(url).includes('api.openai.com')) return realFetch(url, options);
+    if (!String(url).includes('generativelanguage.googleapis.com')) return realFetch(url, options);
     if (failure === 'exception') throw new Error(secretText);
     return Promise.resolve(new Response(secretText, { status: 500 }));
   });

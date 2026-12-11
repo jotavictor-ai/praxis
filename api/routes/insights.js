@@ -67,7 +67,11 @@ export function createInsightsRouter({ insights, getLocalDateString }) {
   return router;
 }
 
-export function registerPraxiaRoutes(app, { insights, getLocalDateString, openaiApiKey, requestModel = fetch }) {
+const GEMINI_CHAT_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
+const DEFAULT_LLM_MODEL = 'gemini-3.5-flash';
+
+export function registerPraxiaRoutes(app, { insights, getLocalDateString, geminiApiKey, openaiApiKey, requestModel = fetch }) {
+  const apiKey = geminiApiKey || openaiApiKey;
   app.post('/api/praxia/ask', asyncRoute(async (req, res) => {
     const question = req.body?.question_id;
     if (!PRAXIA_QUESTIONS.includes(question)) {
@@ -75,14 +79,15 @@ export function registerPraxiaRoutes(app, { insights, getLocalDateString, openai
     }
     const { facts, phrasings } = await insights.ask(question, getLocalDateString());
     const answer = { answer_lines: phrasings.map(([first]) => first), facts, generated_by: 'regra' };
-    if (!openaiApiKey || !phrasings.some(group => group.length > 1)) return res.json(answer);
+    if (!apiKey || !phrasings.some(group => group.length > 1)) return res.json(answer);
     try {
-      const response = await requestModel('https://api.openai.com/v1/chat/completions', {
+      const response = await requestModel(GEMINI_CHAT_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${openaiApiKey}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
         signal: AbortSignal.timeout(8000),
         body: JSON.stringify({
-          model: process.env.FORJA_PRAXIA_MODEL || process.env.FORJA_PARSE_MODEL || 'gpt-4o-mini',
+          model: process.env.FORJA_PRAXIA_MODEL || process.env.FORJA_PARSE_MODEL || DEFAULT_LLM_MODEL,
+          reasoning_effort: 'none',
           messages: [
             { role: 'system', content: 'Você é a Praxis IA. Escolha a redação mais natural de cada grupo de frases equivalentes. Devolva JSON {"lines":[...]} com uma frase literal de cada grupo, na ordem recebida.' },
             { role: 'user', content: JSON.stringify(phrasings) },
@@ -109,7 +114,7 @@ export function registerPraxiaRoutes(app, { insights, getLocalDateString, openai
       const avoidance = await insights.avoidance(today);
       const rulesMirror = buildRuleBasedPraxiaMirror(avoidance);
 
-      if (!openaiApiKey) {
+      if (!apiKey) {
         return res.json({ ...rulesMirror, avoidance_headline: avoidance.headline });
       }
 
@@ -123,15 +128,16 @@ export function registerPraxiaRoutes(app, { insights, getLocalDateString, openai
           note ? `Nota do usuário: ${note}` : '',
         ].filter(Boolean).join('\n');
 
-        const openaiRes = await requestModel('https://api.openai.com/v1/chat/completions', {
+        const llmRes = await requestModel(GEMINI_CHAT_URL, {
           method: 'POST',
           signal: AbortSignal.timeout(8000),
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${openaiApiKey}`,
+            Authorization: `Bearer ${apiKey}`,
           },
           body: JSON.stringify({
-            model: process.env.FORJA_PRAXIA_MODEL || process.env.FORJA_PARSE_MODEL || 'gpt-4o-mini',
+            model: process.env.FORJA_PRAXIA_MODEL || process.env.FORJA_PARSE_MODEL || DEFAULT_LLM_MODEL,
+            reasoning_effort: 'none',
             messages: [
               {
                 role: 'system',
@@ -147,8 +153,8 @@ Sem listas numeradas dentro das strings. Sem emoji.`,
           }),
         });
 
-        if (openaiRes.ok) {
-          const data = await openaiRes.json();
+        if (llmRes.ok) {
+          const data = await llmRes.json();
           const parsed = JSON.parse(data.choices?.[0]?.message?.content || '{}');
           const lines = Array.isArray(parsed.lines)
             ? parsed.lines.map((s) => String(s).trim()).filter(Boolean).slice(0, 5)
@@ -161,8 +167,8 @@ Sem listas numeradas dentro das strings. Sem emoji.`,
             });
           }
         } else {
-          console.error('PraxIA LLM failed: HTTP', openaiRes.status);
-          await openaiRes.body?.cancel();
+          console.error('PraxIA LLM failed: HTTP', llmRes.status);
+          await llmRes.body?.cancel();
         }
       } catch (llmErr) {
         console.error('PraxIA confront error:', llmErr?.name || 'Error');

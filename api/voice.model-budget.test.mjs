@@ -9,7 +9,7 @@ test('voz e confronto enviam AbortSignal ao provedor falso e preservam fallback'
   const realFetch = globalThis.fetch;
   const signals = [];
   t.mock.method(globalThis, 'fetch', (url, init) => {
-    if (!String(url).includes('api.openai.com')) return realFetch(url, init);
+    if (!String(url).includes('generativelanguage.googleapis.com')) return realFetch(url, init);
     signals.push(init.signal);
     return Promise.reject(new Error('provedor indisponível'));
   });
@@ -33,7 +33,7 @@ test('limite de modelo é compartilhado entre rotas e separado por conta', async
   const realFetch = globalThis.fetch;
   let calls = 0;
   t.mock.method(globalThis, 'fetch', (url, init) => {
-    if (!String(url).includes('api.openai.com')) return realFetch(url, init);
+    if (!String(url).includes('generativelanguage.googleapis.com')) return realFetch(url, init);
     calls++;
     return Promise.resolve({ ok: false, text: async () => 'erro do teste' });
   });

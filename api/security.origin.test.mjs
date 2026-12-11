@@ -28,7 +28,7 @@ test('origem externa não lê resposta autenticada nem grava captura com cookie'
       PRAXIS_WEB_AUTH: '1', PRAXIS_APP_PASSWORD: 'senha-local-de-teste',
       FORJA_APP_PASSWORD: 'senha-local-de-teste', PRAXIS_COOKIE_SECURE: '0',
       FORJA_CALENDAR_SYNC_ENABLED: '0', FORJA_API_KEY: 'chave-local-de-teste',
-      OPENAI_API_KEY: '', PRAXIS_DATA_DIR: path.join(apiDir, 'data'),
+      OPENAI_API_KEY: '', GEMINI_API_KEY: '', PRAXIS_DATA_DIR: path.join(apiDir, 'data'),
     },
   });
   let output = '';

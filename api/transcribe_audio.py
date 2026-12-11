@@ -1,24 +1,38 @@
 #!/usr/bin/env python3
-"""STT helper for Praxis voice capture (OpenAI API, no local model).
+"""STT helper for Praxis voice capture (Gemini API paga, no local model).
 
 Reads an audio path and prints JSON: {"text": "...", "language": "pt"}.
-Uses the same OpenAI key and STT model as the Hermes house (stt.provider:
-openai). The key comes from OPENAI_API_KEY or, if absent, from the Hermes
-.env file. The Node API owns upload validation, timeouts and temp-file cleanup.
+Uses the same Gemini API key and transcription model as the Hermes house
+(`gemini-3.5-transcribe`). The key comes from GEMINI_API_KEY or, if absent,
+from `/root/.hermes/secrets/gemini-api.env` (or HERMES_ENV_FILE).
+The Node API owns upload validation, timeouts and temp-file cleanup.
 """
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import sys
 import urllib.error
 import urllib.request
-import uuid
 from pathlib import Path
 
-API_URL = "https://api.openai.com/v1/audio/transcriptions"
+GEMINI_SECRET_ENV = Path(os.environ.get("GEMINI_ENV_FILE", "/root/.hermes/secrets/gemini-api.env"))
 HERMES_ENV = Path(os.environ.get("HERMES_ENV_FILE", "/root/.hermes/.env"))
+
+MIME_BY_EXT = {
+    "webm": "audio/webm",
+    "wav": "audio/wav",
+    "ogg": "audio/ogg",
+    "oga": "audio/ogg",
+    "opus": "audio/ogg",
+    "mp3": "audio/mpeg",
+    "mp4": "audio/mp4",
+    "m4a": "audio/mp4",
+    "aac": "audio/aac",
+    "flac": "audio/flac",
+}
 
 
 def fail(message: str, code: int) -> int:
@@ -27,21 +41,24 @@ def fail(message: str, code: int) -> int:
 
 
 def load_api_key() -> str:
-    key = os.environ.get("OPENAI_API_KEY", "").strip()
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
     if key:
         return key
-    try:
-        for line in HERMES_ENV.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if line.startswith("OPENAI_API_KEY="):
-                return line.split("=", 1)[1].strip().strip("'\"")
-    except OSError:
-        pass
+    for env_path in (GEMINI_SECRET_ENV, HERMES_ENV):
+        try:
+            for line in env_path.read_text(encoding="utf-8").splitlines():
+                line = line.strip()
+                if line.startswith("GEMINI_API_KEY="):
+                    val = line.split("=", 1)[1].strip().strip("'\"")
+                    if val:
+                        return val
+        except OSError:
+            continue
     return ""
 
 
 def sniff_extension(path: Path) -> str:
-    """multer uploads have no extension; OpenAI infers the format from it."""
+    """multer uploads have no extension; sniff magic bytes for MIME type."""
     with path.open("rb") as fh:
         head = fh.read(16)
     if head.startswith(b"\x1a\x45\xdf\xa3"):
@@ -57,25 +74,6 @@ def sniff_extension(path: Path) -> str:
     return path.suffix.lstrip(".").lower() or "webm"
 
 
-def build_multipart(fields: dict[str, str], filename: str, data: bytes) -> tuple[bytes, str]:
-    boundary = uuid.uuid4().hex
-    parts: list[bytes] = []
-    for name, value in fields.items():
-        parts.append(
-            f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode()
-        )
-    parts.append(
-        (
-            f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{filename}"\r\n'
-            "Content-Type: application/octet-stream\r\n\r\n"
-        ).encode()
-        + data
-        + b"\r\n"
-    )
-    parts.append(f"--{boundary}--\r\n".encode())
-    return b"".join(parts), f"multipart/form-data; boundary={boundary}"
-
-
 def main() -> int:
     if len(sys.argv) < 2:
         return fail("audio path is required", 2)
@@ -86,32 +84,52 @@ def main() -> int:
 
     api_key = load_api_key()
     if not api_key:
-        return fail("OPENAI_API_KEY not available", 3)
+        return fail("GEMINI_API_KEY not available", 3)
 
-    model = os.environ.get("FORJA_STT_MODEL", "gpt-4o-transcribe")
+    model = os.environ.get("FORJA_STT_MODEL", "gemini-3.5-transcribe").strip() or "gemini-3.5-transcribe"
     timeout = float(os.environ.get("FORJA_STT_HTTP_TIMEOUT_S", "90"))
+    ext = sniff_extension(audio_path)
+    mime_type = MIME_BY_EXT.get(ext, "audio/webm")
+
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    body = json.dumps({
+        "contents": [{
+            "parts": [
+                {
+                    "text": (
+                        "Transcreva exatamente o que foi falado neste áudio em português brasileiro. "
+                        "Retorne somente o texto literal, sem comentários nem prefixos. "
+                        "Se não houver fala audível, retorne vazio."
+                    )
+                },
+                {
+                    "inline_data": {
+                        "mime_type": mime_type,
+                        "data": base64.b64encode(audio_path.read_bytes()).decode("ascii"),
+                    }
+                },
+            ]
+        }],
+        "generationConfig": {"temperature": 0},
+    }).encode("utf-8")
 
     try:
-        body, content_type = build_multipart(
-            {"model": model, "language": "pt", "response_format": "json"},
-            f"audio.{sniff_extension(audio_path)}",
-            audio_path.read_bytes(),
-        )
         request = urllib.request.Request(
-            API_URL,
+            url,
             data=body,
             method="POST",
-            headers={"Authorization": f"Bearer {api_key}", "Content-Type": content_type},
+            headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
         )
         with urllib.request.urlopen(request, timeout=timeout) as response:
             payload = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", "replace")[:300]
+        detail = exc.read().decode("utf-8", "replace")[:300].replace(api_key, "[REDACTED]")
         return fail(f"transcription failed: HTTP {exc.code} {detail}", 5)
     except Exception as exc:  # pragma: no cover - environment dependent
-        return fail(f"transcription failed: {exc}", 5)
+        return fail(f"transcription failed: {type(exc).__name__}", 5)
 
-    text = str(payload.get("text") or "").strip()
+    parts = (((payload.get("candidates") or [{}])[0].get("content") or {}).get("parts")) or []
+    text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
     if not text:
         return fail("empty transcription", 4)
     print(json.dumps({"text": text, "language": "pt"}, ensure_ascii=False))
