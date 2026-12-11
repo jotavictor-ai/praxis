@@ -11,7 +11,7 @@ import { FOCUS_RING } from '../BusinessBits';
 import { INFRA_COLORS, ImpactLine, StateBadge, StateDot, useInfraOverview, useNow } from './InfraBits';
 
 const LINK_BUTTON =
-  'inline-flex min-h-9 items-center rounded-full px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-white/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+  'inline-flex min-h-11 items-center rounded-full px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-white/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 /**
  * Bloco Infra da visão geral: contagem por estado e o pior item com o impacto, levando para a aba.

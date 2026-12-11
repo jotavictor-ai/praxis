@@ -106,10 +106,10 @@ export default function CampaignWizard({initial,serverMode,onClose,onQueued}) {
             <Textarea id="crm-mensagem" ref={editor} value={template} onChange={e => setTemplate(e.target.value)} rows={5}
               aria-describedby="crm-contador crm-erro-mensagem" aria-invalid={Boolean(template && editorError)} placeholder="Escreva o que você quer dizer à carteira."/>
             <p id="crm-contador" className="text-xs tabular-nums text-muted-foreground">{[...template].length} caracteres no editor. Até {MESSAGE_LIMIT} por conta após preencher os nomes.</p>
-            <p id="crm-erro-mensagem" aria-live="polite" className="text-sm text-amber-200">{template && editorError}</p>
+            <p id="crm-erro-mensagem" aria-live="polite" className="text-sm text-destructive">{template && editorError}</p>
           </div></>}
         {step === 2 && <Preview data={preview}/>}
-        {(prepare.error || enqueue.error) && <p role="alert" className="text-sm text-amber-200">{apiError(prepare.error || enqueue.error)}</p>}
+        {(prepare.error || enqueue.error) && <p role="alert" className="text-sm text-destructive">{apiError(prepare.error || enqueue.error)}</p>}
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
           {step > 0 && <SmallButton className="mr-auto" disabled={busy} onClick={back}><ArrowLeft aria-hidden/>Voltar</SmallButton>}{next}
         </div>

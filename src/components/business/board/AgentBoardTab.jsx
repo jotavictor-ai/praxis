@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { PraxisEmptyState, StatGrid, StatTile } from '@/components/layout/PraxisPage';
 import { SectionLoadError, SectionLoading } from '@/components/shared/SectionRead';
+import { SourceFreshnessBadge, StatusBadge } from '@/components/shared/StatusBadge';
 import { buildSectionRead, isReadable } from '@/lib/readState';
 import { actorLabel } from '@/lib/business';
 import { cn } from '@/lib/utils';
@@ -65,29 +66,22 @@ function ItemRow({ item, done = false }) {
 
   return (
     <li className="min-w-0 rounded-xl border border-white/[0.08] bg-card/70 p-3.5 transition-colors hover:border-white/15">
-      <div className="flex flex-wrap items-center gap-2 text-xs text-stone-400">
-        <span
-          className={cn(
-            'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium',
-            done
-              ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300'
-              : item.needs_attention
-                ? 'border-amber-500/30 bg-amber-500/10 text-amber-200'
-                : 'border-white/10 bg-white/5 text-stone-200',
-          )}
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <StatusBadge
+          tone={done ? 'success' : item.needs_attention ? 'warning' : 'neutral'}
+          icon={done ? CheckCircle2 : AlertCircle}
         >
-          {done ? <CheckCircle2 className="size-3" aria-hidden /> : <AlertCircle className="size-3" aria-hidden />}
           {done ? 'Concluído' : statusLabel(item.status)}
-        </span>
+        </StatusBadge>
         <span className="inline-flex items-center gap-1 font-medium text-stone-200">
           {from}
-          <ArrowRight className="size-3 text-stone-500" aria-hidden />
+          <ArrowRight className="size-3 text-muted-foreground" aria-hidden />
           {to}
         </span>
         {item.project ? (
           <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[11px] text-stone-300">{item.project}</span>
         ) : null}
-        {stamp ? <span className="ml-auto tabular-nums text-[11px] text-stone-400">{stamp}</span> : null}
+        {stamp ? <span className="ml-auto tabular-nums text-[11px] text-muted-foreground">{stamp}</span> : null}
       </div>
       <p className="mt-1.5 text-sm font-medium leading-snug text-stone-100 [overflow-wrap:anywhere]">{displayTitle}</p>
       {item.summary ? (
@@ -129,15 +123,20 @@ export default function AgentBoardTab() {
   return (
     <div className="space-y-6" data-testid="quadro-agentes-painel">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="inline-flex items-center gap-1.5 text-xs text-stone-400">
-          <Lock className="size-3.5 text-primary" aria-hidden />
-          Somente leitura · fonte única: quadro do Hermes · atualizado {formatFortalezaStamp(data.checked_at)}
-        </p>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <StatusBadge tone="neutral" icon={Lock}>Somente leitura</StatusBadge>
+          <SourceFreshnessBadge
+            source="Quadro do Hermes"
+            updatedLabel={formatFortalezaStamp(data.checked_at)}
+            state="fresh"
+          />
+        </div>
         <Button
           type="button"
-          variant="ghost"
+          variant="subtle"
+          shape="pill"
           size="sm"
-          className="min-h-10 gap-1.5 rounded-full border border-white/15 bg-card/70 px-3.5 text-xs text-stone-200 hover:bg-white/10 hover:text-white"
+          className="min-h-11 gap-1.5 px-4 text-xs"
           onClick={() => query.refetch()}
           disabled={query.isFetching}
         >

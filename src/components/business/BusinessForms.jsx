@@ -39,7 +39,7 @@ function Field({ id, label, hint, error, children, className }) {
       </div>
       {children}
       {error ? (
-        <p id={`${id}-erro`} className="text-xs text-rose-300">
+        <p id={`${id}-erro`} className="text-xs text-destructive">
           {error}
         </p>
       ) : null}

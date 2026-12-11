@@ -61,10 +61,11 @@ export default function Conteudo() {
   return <div className="praxis-page min-w-0 space-y-6">
     <PageHero kicker="Estúdio editorial" kickerIcon={Clapperboard} title="Conteúdo"
       action={start && <Button className="min-h-11 rounded-full px-4 transition-transform motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none" onClick={start}><Plus aria-hidden/>Nova peça</Button>}>
-      {cards?.length > 0 && <><ContentPipeline cards={cards} stage={stage} chooseStage={chooseStageFromHero}/>
-        <ContentStats overview={overview}/></>}
+      {cards?.length > 0 && <>
+        <ContentPipeline cards={cards} stage={stage} chooseStage={chooseStageFromHero}/>
+        <ContentStats overview={overview} stage={stage} onFilterApproval={chooseStageFromHero}/>
+      </>}
     </PageHero>
-    {cards?.length > 0 && <ContentWeek week={overview.week} open={id => navigate({ peca: id })}/>}
     <section id="quadro-de-pecas" tabIndex={-1} aria-label="Quadro de peças" className="min-w-0 space-y-4 focus:outline-none">
       <SectionHeading title="Quadro de peças" trailing={<div className="flex flex-wrap gap-3">
         <Field label="Buscar peças"><Input type="search" placeholder="Buscar peças" value={search} onChange={event => setSearch(event.target.value)} className="h-11 rounded-xl border-border bg-card text-base sm:text-sm"/></Field>
@@ -83,6 +84,7 @@ export default function Conteudo() {
           open={id => navigate({ peca: id })} create={start}/>}
       </SectionRead>
     </section>
+    {cards?.length > 0 && <ContentWeek week={overview.week} open={id => navigate({ peca: id })}/>}
     {id && <PieceDetail key={id} id={id} close={() => navigate({ peca: null })}/>}
     {creating && <ContentPanel title="Nova peça" description="A peça começa em Ideia, com a Íris." close={() => setCreating(false)}>
       <PieceForm profile={profile} save={fields => creation.mutate(fields)} busy={creation.isPending}

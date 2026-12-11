@@ -50,7 +50,7 @@ export function ConfirmedMoney({ deal }) {
   );
 }
 
-/** Data de retorno: vencido em dourado quieto, com a palavra (não só a cor). */
+/** Data de retorno: vencido em destaque semântico de alerta, com a palavra (não só a cor). */
 export function DueLabel({ deal, today, className }) {
   if (!deal?.next_step_due) return null;
   const overdue = isFollowupOverdue(deal, today);
@@ -58,13 +58,13 @@ export function DueLabel({ deal, today, className }) {
     <span
       className={cn(
         'inline-flex items-center gap-1 text-xs tabular-nums',
-        overdue ? 'font-medium text-domain-gold' : 'text-muted-foreground',
+        overdue ? 'font-medium text-destructive' : 'text-muted-foreground',
         className,
       )}
       data-overdue={overdue ? 'true' : 'false'}
     >
       {overdue ? (
-        <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-domain-gold" />
+        <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-destructive" />
       ) : null}
       Retorno {formatDueDate(deal.next_step_due, today)}
       {overdue ? <span>· vencido</span> : null}

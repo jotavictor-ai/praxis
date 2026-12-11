@@ -26,8 +26,8 @@ export default function PieceActions({ card, busy, begin, move }) {
       </DropdownMenu>}
       {actions.review && <>
         <Button className={buttonClass} disabled={busy} onClick={() => begin('approve')}>Aprovar</Button>
-        <Button variant="outline" className={buttonClass} disabled={busy} onClick={() => begin('request-adjustment')}>Pedir ajuste</Button>
-        <Button variant="outline" className={buttonClass} disabled={busy} onClick={() => begin('reject')}>Reprovar</Button>
+        <Button variant="subtle" className={buttonClass} disabled={busy} onClick={() => begin('request-adjustment')}>Pedir ajuste</Button>
+        <Button variant="outline" className="min-h-11 rounded-full border-destructive/35 px-4 text-destructive hover:bg-destructive/12 hover:text-destructive" disabled={busy} onClick={() => begin('reject')}>Reprovar</Button>
       </>}
       {actions.result && <Button className={buttonClass} disabled={busy} onClick={() => begin('result')}>{card.result ? 'Atualizar resultado' : 'Gravar resultado'}</Button>}
     </div>

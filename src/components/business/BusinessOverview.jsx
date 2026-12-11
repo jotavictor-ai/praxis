@@ -1,6 +1,8 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { ArrowUpRight, Layers3, Server, Wallet } from 'lucide-react';
 import { PraxisEmptyState, SectionHeading } from '@/components/layout/PraxisPage';
+import { SourceFreshnessBadge } from '@/components/shared/StatusBadge';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { opportunityColumns } from '@/lib/business';
@@ -18,9 +20,9 @@ export const MONEY_NO_READING = 'Os números entram quando o Midas começar a en
 export const INFRA_NO_READING = 'A saúde dos serviços entra quando o Argos começar a enviar.';
 
 const LINK_BUTTON =
-  'inline-flex min-h-9 items-center rounded-full px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-white/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+  'inline-flex min-h-11 items-center rounded-full px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-white/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
-/** Faixa curta de números reais. Retornos vencidos só ganham destaque quando existem. */
+/** Faixa curta de números reais. Retornos vencidos só ganham destaque semântico quando existem. */
 function CountsStrip({ counts }) {
   const overdue = counts?.followups_overdue || 0;
   const items = [
@@ -39,18 +41,18 @@ function CountsStrip({ counts }) {
           key={item.key}
           className={cn(
             'min-w-0 rounded-xl border border-white/[0.07] bg-card/40 px-3.5 py-3',
-            item.highlight && 'border-primary/25 bg-primary/[0.05]',
+            item.highlight && 'border-destructive/35 bg-destructive/[0.08]',
           )}
           data-testid={`numero-${item.key}`}
           data-highlight={item.highlight ? 'true' : 'false'}
         >
-          <dt className={cn('praxis-stat-label', item.highlight ? 'text-domain-gold' : 'text-muted-foreground')}>
+          <dt className={cn('praxis-stat-label', item.highlight ? 'text-destructive' : 'text-muted-foreground')}>
             {item.label}
           </dt>
           <dd
             className={cn(
               'praxis-stat-value mt-1.5',
-              item.highlight ? 'text-domain-gold' : 'text-stone-100',
+              item.highlight ? 'text-destructive' : 'text-stone-100',
             )}
           >
             {item.value}
@@ -61,6 +63,30 @@ function CountsStrip({ counts }) {
   );
 }
 
+function resolveBatchFreshness(entries) {
+  const withMonitor = entries.filter((entry) => entry.monitor && entry.freshness?.text);
+  if (!withMonitor.length) return null;
+  const freq = new Map();
+  for (const entry of withMonitor) {
+    const text = entry.freshness.text;
+    freq.set(text, (freq.get(text) || 0) + 1);
+  }
+  const uniqueTexts = [...freq.keys()];
+  const sharedText = uniqueTexts.length === 1
+    ? uniqueTexts[0]
+    : [...freq.entries()].sort((a, b) => b[1] - a[1])[0]?.[1] >= 2
+      ? [...freq.entries()].sort((a, b) => b[1] - a[1])[0][0]
+      : null;
+  if (!sharedText) return null;
+  const states = withMonitor.map((entry) => entry.monitor.state);
+  const badgeState = states.includes('falha')
+    ? 'error'
+    : states.includes('atencao') || states.includes('sem_leitura')
+      ? 'stale'
+      : 'fresh';
+  return { text: sharedText, state: badgeState };
+}
+
 function AgentFronts({ overview, onOpenDeal, onNewDeal }) {
   const infraQuery = useInfraOverview();
   const now = useNow();
@@ -68,31 +94,88 @@ function AgentFronts({ overview, onOpenDeal, onNewDeal }) {
   const deals = [...(overview?.portfolio?.clients || []).flatMap((group) => group.deals || []), ...(overview?.portfolio?.own || [])]
     .filter((deal) => deal.category === 'agente_ia' || deal.frente)
     .slice(0, 3);
+
+  const entries = deals.map((deal) => {
+    const linked = monitors.filter((monitor) => monitor.deals?.some((item) => item.id === deal.id));
+    const monitor = ['falha', 'atencao', 'sem_leitura', 'ok']
+      .map((state) => linked.find((item) => item.state === state)).find(Boolean) || null;
+    return { deal, monitor, freshness: monitor ? freshness(monitor, now) : null };
+  });
+  const batchFreshness = resolveBatchFreshness(entries);
+
   return (
     <Card className="min-w-0 space-y-4 p-4 sm:p-5" data-testid="mc-agent-fronts">
-      <SectionHeading title="Agentes e frentes" size="sm" icon={Layers3} />
-      {deals.length ? <div className="space-y-2.5">
-        {deals.map((deal) => {
-          const linked = monitors.filter((monitor) => monitor.deals?.some((item) => item.id === deal.id));
-          const monitor = ['falha', 'atencao', 'sem_leitura', 'ok']
-            .map((state) => linked.find((item) => item.state === state)).find(Boolean);
-          return <button key={deal.id} type="button" onClick={() => onOpenDeal(deal)}
-            className="group flex min-h-20 w-full min-w-0 items-center gap-3 rounded-xl border border-white/[0.08] bg-background/50 p-3 text-left transition-[background-color,border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:bg-background/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transform-none motion-reduce:transition-none">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary"><Layers3 className="size-5" aria-hidden /></span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold text-stone-100">{deal.title}</span>
-              <span className="mt-0.5 block truncate text-xs text-muted-foreground">{deal.frente?.name ? `Frente ${deal.frente.name}` : deal.client?.name || 'Produto próprio'}</span>
-              <span className="mt-1 block text-xs font-medium"><StageLabel stage={deal.stage} /></span>
-              <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-                {monitor ? <><StateBadge state={monitor.state} /><span>{freshness(monitor, now).text}</span></>
-                  : <span>{infraQuery.isError ? 'Leitura indisponível' : infraQuery.data ? 'Sem monitor ligado' : 'Lendo monitores'}</span>}
-              </span>
-            </span>
-            <ArrowUpRight className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
-          </button>;
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <SectionHeading title="Agentes e frentes" size="sm" icon={Layers3} iconClassName="text-ai-foreground" />
+        {batchFreshness ? (
+          <SourceFreshnessBadge
+            source="Argos"
+            updatedLabel={batchFreshness.text}
+            state={batchFreshness.state}
+          />
+        ) : null}
+      </div>
+      {entries.length ? <div className="space-y-2.5">
+        {entries.map(({ deal, monitor, freshness: itemFreshness }) => {
+          const isAgent = deal.category === 'agente_ia';
+          const frenteSlug = deal.frente?.slug || deal.frente_slug || null;
+          const showCardFreshness = Boolean(itemFreshness?.text && itemFreshness.text !== batchFreshness?.text);
+          return (
+            <div
+              key={deal.id}
+              className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-white/[0.08] bg-background/50 p-2 transition-[background-color,border-color] duration-200 hover:border-primary/25 hover:bg-background/80 sm:flex-row sm:items-center"
+            >
+              <button
+                type="button"
+                onClick={() => onOpenDeal(deal)}
+                className="group flex min-h-16 w-full min-w-0 flex-1 items-center gap-3 rounded-lg p-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span
+                  className={cn(
+                    'flex size-10 shrink-0 items-center justify-center rounded-xl border',
+                    isAgent
+                      ? 'border-ai/30 bg-ai/12 text-ai-foreground'
+                      : 'border-primary/20 bg-primary/10 text-primary',
+                  )}
+                >
+                  <Layers3 className="size-5" aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold text-stone-100">{deal.title}</span>
+                  <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                    {deal.frente?.name ? `Frente ${deal.frente.name}` : deal.client?.name || 'Produto próprio'}
+                  </span>
+                  <span className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
+                    <span className="font-medium"><StageLabel stage={deal.stage} /></span>
+                    {monitor ? (
+                      <>
+                        <StateBadge state={monitor.state} />
+                        {showCardFreshness ? <span className="text-muted-foreground">{itemFreshness.text}</span> : null}
+                      </>
+                    ) : (
+                      <span className="text-muted-foreground">
+                        {infraQuery.isError ? 'Leitura indisponível' : infraQuery.data ? 'Sem monitor ligado' : 'Lendo monitores'}
+                      </span>
+                    )}
+                  </span>
+                </span>
+                <ArrowUpRight className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
+              </button>
+              {frenteSlug ? (
+                <Link
+                  to="/frentes"
+                  className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 text-xs font-medium text-primary transition-colors hover:border-primary/30 hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:self-center"
+                  aria-label={`Abrir frente ${deal.frente?.name || deal.title}`}
+                >
+                  Abrir frente
+                  <ArrowUpRight className="size-3.5" aria-hidden />
+                </Link>
+              ) : null}
+            </div>
+          );
         })}
       </div> : <div className="flex min-h-44 flex-col items-center justify-center rounded-xl border border-dashed border-white/[0.1] bg-background/30 p-4 text-center">
-        <Layers3 className="mb-3 size-9 text-primary/70" aria-hidden />
+        <Layers3 className="mb-3 size-9 text-ai-foreground/80" aria-hidden />
         <p className="text-sm font-medium text-stone-100">Nenhum agente ou frente no portfólio</p>
         <Button type="button" variant="outline" className="mt-3 min-h-11 rounded-full" onClick={() => onNewDeal()}>Adicionar negócio</Button>
       </div>}

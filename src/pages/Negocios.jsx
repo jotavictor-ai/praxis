@@ -1,10 +1,9 @@
 import React, { lazy, Suspense, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, Briefcase, CheckCircle2, Plus, Server, UserPlus, Wallet } from 'lucide-react';
+import { AlertCircle, Briefcase, CheckCircle2, ClipboardList, Plus, Server, UserPlus, Wallet } from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PageHero, PraxisEmptyState, StatGrid, StatTile } from '@/components/layout/PraxisPage';
 import { SectionLoadError, SectionLoading } from '@/components/shared/SectionRead';
@@ -14,16 +13,25 @@ import BusinessOverview, { INFRA_NO_READING, MONEY_NO_READING, OverviewReadings 
 import BusinessPortfolio from '@/components/business/BusinessPortfolio';
 import BusinessOpportunities from '@/components/business/BusinessOpportunities';
 import BusinessSheet from '@/components/business/BusinessSheet';
+import { useInfraOverview, useNow } from '@/components/business/infra/InfraBits';
 import { useHideMoney } from '@/hooks/useHideMoney';
 import { buildSectionRead, isReadable } from '@/lib/readState';
-import { DEFAULT_BUSINESS_TAB, clientsOutsidePortfolio, isBusinessEmpty, resolveBusinessTab } from '@/lib/business';
+import {
+  DEFAULT_BUSINESS_TAB,
+  OPPORTUNITY_STAGES,
+  clientsOutsidePortfolio,
+  isBusinessEmpty,
+  needsMoneyConfirmation,
+  resolveBusinessTab,
+} from '@/lib/business';
+import { currentInfra, infraBlockState } from '@/lib/businessInfraSeries';
 import { fortalezaDateKey } from '@/lib/dates';
 
 const InfraTab = lazy(() => import('@/components/business/infra/InfraTab'));
 const BusinessMoneyTab = lazy(() => import('@/components/business/money/BusinessMoneyTab'));
 const AgentBoardTab = lazy(() => import('@/components/business/board/AgentBoardTab'));
 
-// Orientação para quem consulta, conforme as seções Midas e Argos do guia do Mission Control.
+// Orientação para quem consulta, conforme as seções Midas e Argos do guia do Controle de Missão.
 function SourceGuide({ money = false }) {
   return (
     <PraxisEmptyState compact icon={money ? Wallet : Server} title="Sem leitura"
@@ -49,36 +57,119 @@ function PanelSkeleton() {
   );
 }
 
-function CommandHero({ counts, activeDeals }) {
+function countUnconfirmedDeals(overview) {
+  if (!overview) return 0;
+  const portfolioDeals = [
+    ...(overview.portfolio?.clients || []).flatMap((group) => group.deals || []),
+    ...(overview.portfolio?.own || []),
+  ];
+  const opportunityDeals = OPPORTUNITY_STAGES.flatMap((stage) => overview.opportunities?.[stage] || []);
+  const seen = new Set();
+  let count = 0;
+  for (const deal of [...portfolioDeals, ...opportunityDeals]) {
+    if (!deal?.id || seen.has(deal.id)) continue;
+    seen.add(deal.id);
+    if (needsMoneyConfirmation(deal)) count += 1;
+  }
+  return count;
+}
+
+function resolveInfraIndicator(infraRead, infraOverview) {
+  const state = infraBlockState(infraRead, infraOverview);
+  if (state === 'loading') {
+    return { value: 'Lendo...', period: 'Consultando monitores', tone: undefined };
+  }
+  if (state === 'error') {
+    return { value: 'Indisponível', period: 'Erro ao consultar Argos', tone: 'danger' };
+  }
+  if (state === 'empty' || state === 'noReading') {
+    return { value: 'Sem leitura', period: 'Aguardando envio do Argos', tone: undefined };
+  }
+  const counts = infraOverview.counts || {};
+  const total = (counts.ok || 0) + (counts.atencao || 0) + (counts.falha || 0) + (counts.sem_leitura || 0);
+  if (counts.falha > 0) {
+    return {
+      value: `${counts.falha} ${counts.falha === 1 ? 'falha' : 'falhas'}`,
+      period: `${counts.ok} de ${total} saudáveis`,
+      tone: 'danger',
+    };
+  }
+  if (counts.atencao > 0) {
+    return {
+      value: `${counts.atencao} em atenção`,
+      period: `${counts.ok} de ${total} saudáveis`,
+      tone: 'warning',
+    };
+  }
+  if (counts.sem_leitura > 0) {
+    return {
+      value: `${counts.ok}/${total} ok`,
+      period: `${counts.sem_leitura} sem leitura atual`,
+      tone: 'warning',
+    };
+  }
+  return {
+    value: 'Saudável',
+    period: `${counts.ok} ${counts.ok === 1 ? 'monitor ativo' : 'monitores ativos'}`,
+    tone: 'success',
+  };
+}
+
+function CommandHero({ overview, activeDeals, infraRead, infraOverview, boardData }) {
+  const counts = overview?.counts;
   const portfolio = counts?.deals_portfolio ?? 0;
   const opportunities = counts?.deals_opportunities ?? 0;
   const overdue = counts?.followups_overdue ?? 0;
-  const portfolioShare = activeDeals > 0 ? portfolio / activeDeals * 100 : 0;
+  const infraMetric = resolveInfraIndicator(infraRead, infraOverview);
+
+  const unconfirmed = countUnconfirmedDeals(overview);
+  const boardOpen = boardData?.available && Number.isFinite(boardData?.summary?.open_count)
+    ? boardData.summary.open_count
+    : 0;
+  const pendingTotal = unconfirmed + boardOpen;
+  const pendingParts = [
+    unconfirmed > 0 ? `${unconfirmed} ${unconfirmed === 1 ? 'valor a confirmar' : 'valores a confirmar'}` : null,
+    boardOpen > 0 ? `${boardOpen} no quadro` : null,
+  ].filter(Boolean);
+
   return (
-    <Card data-testid="mc-command-hero" className="relative mt-4 overflow-hidden border-primary/20 bg-background/70 p-4 sm:p-5">
-      <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-1 bg-primary" />
-      <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-primary sm:mb-2">Estado dos negócios</p>
-      <div className="grid grid-cols-[minmax(0,0.7fr)_minmax(0,1fr)] items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(15rem,0.8fr)] sm:gap-5">
-        <div className="min-w-0">
-          <StatTile emphasis="hero" label="Negócios ativos" value={activeDeals}
-            period="Agora · portfólio + oportunidades" className="border-0 bg-transparent !p-0" valueClassName="!text-5xl sm:!text-7xl" />
-        </div>
-        <div className="min-w-0 space-y-2.5 rounded-xl border border-white/[0.08] bg-card/70 p-2.5 sm:p-4">
-          <p className="flex items-start gap-1.5 text-xs font-medium leading-snug text-stone-100 sm:items-center sm:text-sm">
-            {overdue ? <AlertCircle className="size-4 shrink-0 text-primary" aria-hidden /> : <CheckCircle2 className="size-4 shrink-0 text-primary" aria-hidden />}
-            {overdue ? `${overdue} ${overdue === 1 ? 'retorno vencido' : 'retornos vencidos'}` : 'Nenhum retorno vencido'}
-          </p>
-          <div className="flex h-1.5 overflow-hidden rounded-full bg-white/[0.08]" aria-hidden>
-            <span className="bg-primary" style={{ width: `${portfolioShare}%` }} />
-            <span className="bg-[hsl(var(--chart-3))]" style={{ width: `${activeDeals > 0 ? 100 - portfolioShare : 0}%` }} />
-          </div>
-          <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] tabular-nums text-stone-300 sm:text-xs">
-            <span>{portfolio} no portfólio</span>
-            <span>{opportunities} {opportunities === 1 ? 'oportunidade' : 'oportunidades'}</span>
-          </p>
-        </div>
-      </div>
-    </Card>
+    <div data-testid="mc-command-hero" className="mt-3">
+      <StatGrid className="mt-0 grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+        <StatTile
+          emphasis="hero"
+          icon={Briefcase}
+          tone="gold"
+          label="Negócios ativos"
+          value={activeDeals}
+          period={`${portfolio} no portfólio · ${opportunities} ${opportunities === 1 ? 'oportunidade' : 'oportunidades'}`}
+          className="min-w-0"
+        />
+        <StatTile
+          icon={overdue > 0 ? AlertCircle : CheckCircle2}
+          tone={overdue > 0 ? 'danger' : 'success'}
+          label="Retornos comerciais"
+          value={overdue > 0 ? overdue : 'Em dia'}
+          period={overdue > 0 ? (overdue === 1 ? 'Retorno vencido' : 'Retornos vencidos') : 'Nenhum retorno vencido'}
+          className="min-w-0"
+        />
+        <StatTile
+          icon={Server}
+          tone={infraMetric.tone}
+          label="Operação e infra"
+          value={infraMetric.value}
+          period={infraMetric.period}
+          className="min-w-0"
+        />
+        <StatTile
+          icon={pendingTotal > 0 ? ClipboardList : CheckCircle2}
+          tone={pendingTotal > 0 ? 'warning' : 'success'}
+          label="Decisões pendentes"
+          value={pendingTotal}
+          period={pendingTotal > 0 ? pendingParts.join(' · ') : 'Tudo confirmado'}
+          className="min-w-0"
+        />
+      </StatGrid>
+    </div>
   );
 }
 
@@ -87,17 +178,26 @@ export default function Negocios() {
   const tab = resolveBusinessTab(searchParams.get('aba'));
   const hide = useHideMoney();
   const today = fortalezaDateKey();
+  const now = useNow();
   const [panel, setPanel] = useState(null);
   const [archiveOpen, setArchiveOpen] = useState(false);
 
   const overviewQuery = useQuery({ queryKey: ['business', 'overview'], queryFn: () => praxisApi.business.overview() });
   const clientsQuery = useQuery({ queryKey: ['business', 'clients'], queryFn: () => praxisApi.business.clients.list() });
+  const infraQuery = useInfraOverview();
+  const boardQuery = useQuery({
+    queryKey: ['ops', 'agent-board'],
+    queryFn: () => praxisApi.ops.agentBoard(),
+    refetchInterval: 60_000,
+  });
   const archiveQuery = useQuery({
     queryKey: ['business', 'deals', 'todos'],
     queryFn: () => praxisApi.business.deals.list(),
     enabled: archiveOpen && tab === 'portfolio',
   });
   const read = buildSectionRead([overviewQuery, clientsQuery]);
+  const infraRead = buildSectionRead([infraQuery]);
+  const infraOverview = useMemo(() => currentInfra(infraQuery.data, now), [infraQuery.data, now]);
   const archiveRead = buildSectionRead([archiveQuery]);
   const overview = overviewQuery.data;
   const clients = clientsQuery.data;
@@ -105,6 +205,18 @@ export default function Negocios() {
   const empty = readable && isBusinessEmpty(overview, clients);
   const activeDeals = readable ? (overview.counts?.deals_portfolio || 0) + (overview.counts?.deals_opportunities || 0) : null;
   const otherClients = useMemo(() => (readable ? clientsOutsidePortfolio(clients, overview) : []), [readable, clients, overview]);
+
+  const tabBadges = useMemo(() => {
+    const out = {};
+    if (readable) {
+      out.portfolio = overview.counts?.deals_portfolio ?? 0;
+      out.oportunidades = overview.counts?.deals_opportunities ?? 0;
+    }
+    if (boardQuery.data?.available && Number.isFinite(boardQuery.data?.summary?.open_count)) {
+      out.quadro = boardQuery.data.summary.open_count;
+    }
+    return out;
+  }, [readable, overview, boardQuery.data]);
 
   /**
    * Aba nova entra no histórico (o voltar do navegador volta de aba); a visão geral não suja a URL.
@@ -204,7 +316,7 @@ export default function Negocios() {
 
   return (
     <div className="praxis-page space-y-6">
-      <PageHero data-testid="negocios-cabecalho" title="Negócios" kicker="Mission Control" kickerIcon={Briefcase}
+      <PageHero data-testid="negocios-cabecalho" title="Negócios" kicker="Controle de Missão" kickerIcon={Briefcase}
         accessory={<HideMoneyButton hide={hide} className="order-1 ml-auto sm:order-2" />}
         action={(
           <>
@@ -219,14 +331,47 @@ export default function Negocios() {
           </>
         )}
       >
-        {readable && tab !== 'dinheiro' && tab !== 'infra' && tab !== 'quadro' ? (tab === 'visao' ? <CommandHero counts={overview.counts} activeDeals={activeDeals} /> : <StatGrid className="sm:grid-cols-2">
-          <StatTile emphasis="hero" label="Negócios ativos" value={activeDeals} period="No portfólio e em oportunidades" />
-        </StatGrid>) : !readable && read.status !== 'error' && tab !== 'dinheiro' && tab !== 'infra' && tab !== 'quadro' ? <div data-testid="negocios-hero-skeleton" className="mt-4 rounded-2xl border border-border bg-background/40 p-4 sm:p-5" role="status" aria-label="Carregando negócios ativos">
-          <Skeleton className="h-4 w-32" /><Skeleton className="mt-3 h-11 w-16" /><Skeleton className="mt-3 h-3 w-44" />
-        </div> : null}
+        {readable && tab !== 'dinheiro' && tab !== 'infra' && tab !== 'quadro' ? (
+          tab === 'visao' ? (
+            <CommandHero
+              overview={overview}
+              activeDeals={activeDeals}
+              infraRead={infraRead}
+              infraOverview={infraOverview}
+              boardData={boardQuery.data}
+            />
+          ) : (
+            <StatGrid className="mt-3 grid-cols-1 sm:grid-cols-2">
+              <StatTile emphasis="hero" tone="gold" label="Negócios ativos" value={activeDeals} period="No portfólio e em oportunidades" />
+            </StatGrid>
+          )
+        ) : !readable && read.status !== 'error' && tab !== 'dinheiro' && tab !== 'infra' && tab !== 'quadro' ? (
+          <div data-testid="negocios-hero-skeleton" className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4" role="status" aria-label="Carregando negócios ativos">
+            <div className="rounded-xl border border-border bg-background/40 p-3.5">
+              <Skeleton className="h-3.5 w-24" />
+              <Skeleton className="mt-2.5 h-7 w-14" />
+              <Skeleton className="mt-2 h-3 w-36" />
+            </div>
+            <div className="hidden rounded-xl border border-border bg-background/40 p-3.5 sm:block">
+              <Skeleton className="h-3.5 w-28" />
+              <Skeleton className="mt-2.5 h-7 w-20" />
+              <Skeleton className="mt-2 h-3 w-32" />
+            </div>
+            <div className="hidden rounded-xl border border-border bg-background/40 p-3.5 lg:block">
+              <Skeleton className="h-3.5 w-24" />
+              <Skeleton className="mt-2.5 h-7 w-24" />
+              <Skeleton className="mt-2 h-3 w-32" />
+            </div>
+            <div className="hidden rounded-xl border border-border bg-background/40 p-3.5 lg:block">
+              <Skeleton className="h-3.5 w-28" />
+              <Skeleton className="mt-2.5 h-7 w-12" />
+              <Skeleton className="mt-2 h-3 w-28" />
+            </div>
+          </div>
+        ) : null}
       </PageHero>
 
-      <BusinessTabs tab={tab} onChange={goTab} />
+      <BusinessTabs tab={tab} onChange={goTab} badges={tabBadges} />
 
       <div
         id={BUSINESS_PANEL_ID}
