@@ -503,3 +503,67 @@ export function projectGovernance(raw, parentTrunc = null) {
     unchecked_domains: Array.isArray(raw.unchecked_domains) ? [...raw.unchecked_domains] : [],
   };
 }
+
+export function projectHabitLog(row, parentTrunc = null) {
+  const tr = createTruncator(parentTrunc);
+  const out = {
+    id: row.id,
+    habit_id: row.habit_id,
+    date: row.date,
+    completed: Number(row.completed ?? 0),
+    value: row.value ?? null,
+    outcome: row.outcome ?? null,
+    skip_reason: row.skip_reason ?? null,
+    note: tr.text(row.note ?? ''),
+    created_date: row.created_date ?? null,
+  };
+  if (tr.wasTruncated()) out.truncated = true;
+  return out;
+}
+
+export function projectCapture(row, parentTrunc = null) {
+  const tr = createTruncator(parentTrunc);
+  const out = {
+    capture_id: row.capture_id,
+    id: row.id,
+    text: tr.text(row.text ?? ''),
+    status: row.status ?? 'transcribed',
+    source: row.source ?? 'mcp',
+  };
+  if (tr.wasTruncated()) out.truncated = true;
+  return out;
+}
+
+export function projectPurchase(row, parentTrunc = null) {
+  const tr = createTruncator(parentTrunc);
+  const out = {
+    id: row.id,
+    title: tr.text(row.title ?? ''),
+    notes: tr.text(row.notes ?? ''),
+    horizon: row.horizon ?? 'medium',
+    status: row.status ?? 'want',
+    price_estimate: tr.text(row.price_estimate ?? ''),
+    url: row.url ?? '',
+    sort_order: row.sort_order ?? null,
+    created_date: row.created_date ?? null,
+    updated_date: row.updated_date ?? null,
+  };
+  if (tr.wasTruncated()) out.truncated = true;
+  return out;
+}
+
+export function projectBusinessEvent(row, parentTrunc = null) {
+  const tr = createTruncator(parentTrunc);
+  const out = {
+    id: row.id,
+    entity_type: row.entity_type,
+    entity_id: row.entity_id,
+    kind: row.kind,
+    summary: tr.text(row.summary ?? ''),
+    actor: row.actor,
+    date: row.date,
+    created_at: row.created_at ?? null,
+  };
+  if (tr.wasTruncated()) out.truncated = true;
+  return out;
+}

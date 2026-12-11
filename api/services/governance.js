@@ -13,6 +13,7 @@ const ACTOR_LABELS = Object.freeze({
   atlas: 'Atlas',
   iris: 'Íris',
   pierre: 'Pierre',
+  ia: 'IA conectada',
 });
 
 /**
@@ -45,7 +46,7 @@ function buildActorsMatrix({ isDemo }) {
     for (const actorId of actors) ensure(actorId).add('conteudo');
   }
 
-  const order = ['ana', 'alfred', 'midas', 'argos', 'seneca', 'athena', 'atlas', 'iris', 'pierre', 'joao'];
+  const order = ['ana', 'alfred', 'midas', 'argos', 'seneca', 'athena', 'atlas', 'iris', 'pierre', 'ia', 'joao'];
   const ids = [...new Set([...order, ...map.keys()])].filter((id) => map.has(id));
   return ids.map((id) => {
     const domains = [...map.get(id)].sort(

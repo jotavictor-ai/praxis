@@ -48,6 +48,7 @@ export const PERMISSIONS = deepFreeze({
       argos: { kinds: ['incidente'] },
       seneca: { kinds: ['decisao', 'nota'] },
       athena: { kinds: ['entrega', 'nota'], category: 'conteudo' },
+      ia: { kinds: ['nota', 'entrega', 'decisao'] },
     },
   },
   'money.ingest': { area: 'dinheiro', label: 'enviar o lote de dinheiro', actors: ['joao', 'midas'] },
@@ -61,7 +62,7 @@ export const PERMISSIONS = deepFreeze({
   'infra.monitor': { area: 'infra', label: 'ajustar monitor (ativo, ordem e negócios)', actors: OWNERS },
 });
 
-const NAMES = { joao: 'João', ana: 'A.N.A.', alfred: 'Alfred', midas: 'Midas', argos: 'Argos', seneca: 'Sêneca', athena: 'Athena', pierre: 'Pierre' };
+const NAMES = { joao: 'João', ana: 'A.N.A.', alfred: 'Alfred', midas: 'Midas', argos: 'Argos', seneca: 'Sêneca', athena: 'Athena', pierre: 'Pierre', ia: 'IA conectada' };
 const AREAS = { negocios: 'negócios', dinheiro: 'dinheiro do negócio', infra: 'infra', crm: 'CRM' };
 
 function eventLabel(rule) {
