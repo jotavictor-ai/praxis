@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   classifyRedirectUri,
   findMatchingRedirectUri,
+  formatRedirectDisplay,
   matchRedirectUri,
 } from './lib/oauth/redirects.js';
 import {
@@ -294,4 +295,35 @@ test('D1 redirects (FROZEN 11.2, achado M1): tabela completa de permissão e blo
     const actual = classifyRedirectUri(blocked);
     assert.equal(actual.ok, false, `deveria recusar ${blocked}`);
   }
+});
+
+test('F5 redirects e display (FROZEN 12.8, achados N8 e porta do N6): recusa x-* e vnd.*; app mostra query sem fragmento; https mostra porta não padrão', () => {
+  // As quatro linhas novas da tabela da FROZEN 12.8
+  assert.equal(classifyRedirectUri('x-apple.systempreferences:com.apple.preference').ok, false);
+  assert.equal(classifyRedirectUri('vnd.youtube://watch').ok, false);
+
+  const appWithQuery = classifyRedirectUri('com.example.app:/cb?x=1');
+  assert.deepEqual(appWithQuery, { ok: true, kind: 'app', label: 'com.example.app' });
+  assert.equal(formatRedirectDisplay('com.example.app:/cb?x=1', appWithQuery), 'com.example.app:/cb?x=1');
+
+  const httpsPort = classifyRedirectUri('https://evil.example:8443/cb');
+  assert.deepEqual(httpsPort, { ok: true, kind: 'https', label: 'evil.example' });
+  assert.equal(formatRedirectDisplay('https://evil.example:8443/cb', httpsPort), 'evil.example:8443');
+
+  // Casos extras da 12.8: outros prefixos x-* e vnd.*, porta padrão 443 omitida, vscode com query visível e loopback
+  for (const blocked of [
+    'x-vendor.app:/cb',
+    'X-Apple.SystemPreferences:com.apple.preference',
+    'vnd.ms.app:/cb',
+    'VND.youtube://watch',
+  ]) {
+    assert.equal(classifyRedirectUri(blocked).ok, false, `deveria recusar ${blocked}`);
+  }
+  assert.equal(formatRedirectDisplay('https://evil.example:443/cb'), 'evil.example');
+  assert.equal(formatRedirectDisplay('https://ChatGPT.COM/cb'), 'chatgpt.com');
+  assert.equal(
+    formatRedirectDisplay('vscode://vscode.git/clone?url=https%3A%2F%2Fevil.example%2Frepo.git'),
+    'vscode://vscode.git/clone?url=https%3A%2F%2Fevil.example%2Frepo.git',
+  );
+  assert.equal(formatRedirectDisplay('http://127.0.0.1:33418/cb'), 'localhost');
 });

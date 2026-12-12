@@ -29,11 +29,11 @@ const MAX_DISPLAY_NAME_LENGTH = 60;
 export const KNOWN_AI = Object.freeze([
   Object.freeze({
     name: 'ChatGPT',
-    domains: Object.freeze(['chatgpt.com', 'chat.openai.com', 'openai.com']),
+    domains: Object.freeze(['chatgpt.com', 'chat.openai.com']),
   }),
   Object.freeze({
     name: 'Claude',
-    domains: Object.freeze(['claude.ai', 'claude.com', 'anthropic.com']),
+    domains: Object.freeze(['claude.ai', 'claude.com']),
   }),
 ]);
 const MAX_DCR_CLIENT_NAME_LENGTH = 100;
@@ -86,12 +86,51 @@ function matchKnownAi(host) {
   const normalized = host.toLowerCase();
   for (const entry of KNOWN_AI) {
     for (const domain of entry.domains) {
-      if (normalized === domain || normalized.endsWith(`.${domain}`)) {
+      if (normalized === domain) {
         return entry;
       }
     }
   }
   return null;
+}
+
+function isSameApprovalDestination(previousRedirectUri, nextRedirectUri) {
+  if (typeof previousRedirectUri !== 'string' || !previousRedirectUri) return false;
+  if (typeof nextRedirectUri !== 'string' || !nextRedirectUri) return false;
+  const prevInfo = classifyRedirectUri(previousRedirectUri);
+  const nextInfo = classifyRedirectUri(nextRedirectUri);
+  if (!prevInfo.ok || !nextInfo.ok) return false;
+
+  const prevDisplay = formatRedirectDisplay(previousRedirectUri, prevInfo);
+  const nextDisplay = formatRedirectDisplay(nextRedirectUri, nextInfo);
+  if (!prevDisplay || !nextDisplay) return false;
+  if (prevDisplay === nextDisplay) return true;
+
+  // FROZEN 12.7 (N7): dois destinos https cujos hosts estão na mesma entrada da KNOWN_AI
+  // (na porta padrão) contam como o mesmo destino.
+  if (prevInfo.kind === 'https' && nextInfo.kind === 'https') {
+    const prevIsDefaultPort = prevDisplay === prevInfo.label;
+    const nextIsDefaultPort = nextDisplay === nextInfo.label;
+    if (prevIsDefaultPort && nextIsDefaultPort) {
+      const prevKnown = matchKnownAi(prevInfo.label);
+      const nextKnown = matchKnownAi(nextInfo.label);
+      if (prevKnown && nextKnown && prevKnown === nextKnown) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+function formatConnectionDestination(redirectUri) {
+  if (typeof redirectUri !== 'string' || !redirectUri) return null;
+  const info = classifyRedirectUri(redirectUri);
+  if (!info.ok) return null;
+  return {
+    kind: info.kind,
+    display: formatRedirectDisplay(redirectUri, info),
+  };
 }
 
 export function sanitizeClientDisplayName(rawName, fallback = FALLBACK_DISPLAY_NAME) {
@@ -963,11 +1002,9 @@ export function decideAuthorizationRequest(
       throw new OAuthStoreError(409, 'request_used', 'Este pedido de conexão já foi usado.');
     }
 
-    // FROZEN 11.4 (B2) e 11.4b: revoga todas as famílias vivas e invalida códigos ainda não trocados
-    // antes de emitir o novo código quando o escopo novo não contém o da concessão atual, ou quando o
-    // destino exibido muda. Sem a segunda regra, aprovar um pedido não verificado de evil.example e
-    // depois o do chatgpt.com no mesmo cliente deixaria Configurações mostrando chatgpt.com com o
-    // token de evil.example vivo. Loopback em outra porta tem o mesmo destino e não revoga.
+    // FROZEN 11.4 (B2), 11.4b, 12.7 (N7) e 12.8: revoga todas as famílias vivas e invalida códigos
+    // ainda não trocados antes de emitir o novo código quando o escopo novo não contém o da concessão
+    // atual, ou quando o destino exibido muda (exceto mesma entrada KNOWN_AI na porta padrão, ou loopback).
     const existingGrant = db.prepare(
       'SELECT scope, redirect_uri FROM praxis_oauth_grants WHERE user_id = ? AND client_id = ?',
     ).get(user.id, row.client_id);
@@ -975,11 +1012,7 @@ export function decideAuthorizationRequest(
       const existingScopes = existingGrant.scope.trim().split(/\s+/).filter(Boolean);
       const newScopeSet = new Set(grantedScopes);
       const containsExisting = existingScopes.every((s) => newScopeSet.has(s));
-      const previousDestination = typeof existingGrant.redirect_uri === 'string' && existingGrant.redirect_uri
-        ? formatRedirectDisplay(existingGrant.redirect_uri)
-        : '';
-      const sameDestination = previousDestination !== ''
-        && previousDestination === formatRedirectDisplay(row.redirect_uri);
+      const sameDestination = isSameApprovalDestination(existingGrant.redirect_uri, row.redirect_uri);
       if (!containsExisting || !sameDestination) {
         revokeUserClient(db, user.id, row.client_id, { now: nowMs });
         db.prepare(`
@@ -1368,6 +1401,7 @@ export function listUserConnections(db, userId) {
       name: screen.name,
       host: screen.client_id_host,
       verified: screen.verified,
+      destination: formatConnectionDestination(row.redirect_uri),
       scopes: typeof row.scope === 'string' && row.scope.trim()
         ? row.scope.trim().split(/\s+/).filter(Boolean)
         : [],

@@ -179,11 +179,13 @@ test('A6 connections: lista por conta com last_used_at isolado e DELETE revoga t
 
   const cimdEntry = ownerList.connections.find((c) => c.client_id === cimdId);
   const dcrEntry = ownerList.connections.find((c) => c.client_id === dcrClient.client_id);
-  // FROZEN 11.1: cada conexão inclui host e verified além dos campos originais.
+  // FROZEN 11.1 + 12.6 (N6): cada conexão inclui destination além de host e verified.
   assert.deepEqual(
     Object.keys(cimdEntry).sort(),
-    ['client_id', 'created_at', 'host', 'last_used_at', 'name', 'scopes', 'verified'],
+    ['client_id', 'created_at', 'destination', 'host', 'last_used_at', 'name', 'scopes', 'verified'],
   );
+  assert.equal(cimdEntry.destination, null);
+  assert.equal(dcrEntry.destination, null);
   assert.equal(cimdEntry.name, 'ChatGPT');
   assert.equal(cimdEntry.host, 'chatgpt.com');
   assert.equal(cimdEntry.verified, true);
@@ -534,4 +536,134 @@ test('D4b reaprovação com destino diferente (FROZEN 11.4b, achado da QA da A.N
   assert.equal(alive(pairLoop2), false);
   assert.equal(alive(pairLoop3), true);
   assertLiveTokensMatchGrantDestination();
+});
+
+test('F5 connections destination (FROZEN 12.6 e 12.8, achado N6): devolve destination para https (com porta), app (com query), loopback e null sem redirect_uri', async (t) => {
+  withEnv(t, { PRAXIS_MCP: '1', PRAXIS_PUBLIC_ORIGIN: ORIGIN, PRAXIS_MCP_ACCOUNTS: 'all' });
+  const db = setupDb(t);
+  const nowMs = Date.parse('2026-12-12T10:00:00.000Z');
+  const base = await startConnApp(t, { controlDb: db, now: () => nowMs });
+  const nowIso = new Date(nowMs).toISOString();
+
+  const { client: cHttps } = registerDcrClient(db, {
+    client_name: 'IA Porta',
+    redirect_uris: ['https://evil.example:8443/cb'],
+    token_endpoint_auth_method: 'none',
+  }, { now: () => nowMs });
+  const { client: cApp } = registerDcrClient(db, {
+    client_name: 'App Instalado',
+    redirect_uris: ['com.example.app:/oauth2redirect?x=1'],
+    token_endpoint_auth_method: 'none',
+  }, { now: () => nowMs });
+  const { client: cLoop } = registerDcrClient(db, {
+    client_name: 'CLI Local',
+    redirect_uris: ['http://127.0.0.1/cb'],
+    token_endpoint_auth_method: 'none',
+  }, { now: () => nowMs });
+  const { client: cNull } = registerDcrClient(db, {
+    client_name: 'Concessao Antiga',
+    redirect_uris: ['https://antiga.example/cb'],
+    token_endpoint_auth_method: 'none',
+  }, { now: () => nowMs });
+
+  const insertGrant = db.prepare(
+    'INSERT INTO praxis_oauth_grants (user_id, client_id, scope, redirect_uri, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+  );
+  insertGrant.run('owner-1', cHttps.client_id, 'routine:read', 'https://evil.example:8443/cb', nowIso, nowIso);
+  insertGrant.run('owner-1', cApp.client_id, 'routine:read', 'com.example.app:/oauth2redirect?x=1', nowIso, nowIso);
+  insertGrant.run('owner-1', cLoop.client_id, 'routine:read', 'http://127.0.0.1:43210/cb', nowIso, nowIso);
+  insertGrant.run('owner-1', cNull.client_id, 'routine:read', null, nowIso, nowIso);
+
+  const list = await (await fetch(`${base}/api/oauth/connections`, {
+    headers: { 'x-test-auth': 'session:owner-1' },
+  })).json();
+
+  const byId = new Map(list.connections.map((c) => [c.client_id, c]));
+  assert.deepEqual(byId.get(cHttps.client_id).destination, { kind: 'https', display: 'evil.example:8443' });
+  assert.equal(byId.get(cHttps.client_id).host, 'evil.example', 'host da identidade continua sem porta');
+  assert.deepEqual(byId.get(cApp.client_id).destination, { kind: 'app', display: 'com.example.app:/oauth2redirect?x=1' });
+  assert.equal(byId.get(cApp.client_id).host, null);
+  assert.deepEqual(byId.get(cLoop.client_id).destination, { kind: 'loopback', display: 'localhost' });
+  assert.equal(byId.get(cLoop.client_id).host, null);
+  assert.equal(byId.get(cNull.client_id).destination, null);
+});
+
+test('F5 reaprovação 11.4b (FROZEN 12.7 e 12.8, achados N7 e porta do N6): mesma KNOWN_AI não revoga; IAs diferentes ou porta diferente revogam', async (t) => {
+  withEnv(t, { PRAXIS_MCP: '1', PRAXIS_PUBLIC_ORIGIN: ORIGIN, PRAXIS_MCP_ACCOUNTS: 'all' });
+  const db = setupDb(t);
+  let nowMs = Date.parse('2026-12-12T10:00:00.000Z');
+  const verifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
+  const challenge = computeS256Challenge(verifier);
+  const owner = { id: 'owner-1', username: 'jota', display_name: 'João Victor', legacy_owner: true, is_demo: false };
+  const scopes = ['routine:read', 'offline_access'];
+
+  const approveAndExchange = (client, redirectUri) => {
+    nowMs += 1000;
+    const req = createAuthorizationRequest(db, {
+      clientId: client.client_id,
+      redirectUri,
+      scope: scopes.join(' '),
+      state: 'st',
+      codeChallenge: challenge,
+      resource: RESOURCE,
+      now: () => nowMs,
+    });
+    const { redirect } = decideAuthorizationRequest(db, req.id, owner, {
+      approve: true,
+      scopes,
+      csrfHeader: req.csrf,
+      now: () => nowMs,
+    });
+    const code = new URL(redirect).searchParams.get('code');
+    return exchangeAuthorizationCode(db, {
+      client, code, codeVerifier: verifier, redirectUri, resource: RESOURCE, now: () => nowMs,
+    });
+  };
+  const alive = (pair) => Boolean(verifyAccessToken(db, pair.access_token, { resource: RESOURCE, now: nowMs + 1 }));
+
+  // 1. FROZEN 12.7 caso 1: claude.ai e depois claude.com no mesmo cliente e escopo -> ambas as famílias seguem vivas
+  const claudeCimdId = 'https://claude.ai/.well-known/oauth-client.json';
+  const claudeClient = upsertCimdClient(db, {
+    client_id: claudeCimdId,
+    client_name: 'Claude',
+    client_uri: null,
+    logo_uri: null,
+    redirect_uris: ['https://claude.ai/api/mcp/auth_callback', 'https://claude.com/api/mcp/auth_callback'],
+  }, { now: () => nowMs });
+  const pairClaudeAi = approveAndExchange(claudeClient, 'https://claude.ai/api/mcp/auth_callback');
+  const pairClaudeCom = approveAndExchange(claudeClient, 'https://claude.com/api/mcp/auth_callback');
+  assert.equal(alive(pairClaudeAi), true, 'claude.ai e claude.com são a mesma IA verificada e não devem revogar');
+  assert.equal(alive(pairClaudeCom), true);
+
+  // Também vale para chatgpt.com e chat.openai.com; mas trocar de chatgpt.com para claude.ai revoga! (FROZEN 12.7 caso 2)
+  const { client: mixedClient } = registerDcrClient(db, {
+    client_name: 'Multi Host',
+    redirect_uris: [
+      'https://chatgpt.com/connector_platform_oauth_redirect',
+      'https://chat.openai.com/connector_platform_oauth_redirect',
+      'https://claude.ai/api/mcp/auth_callback',
+    ],
+    token_endpoint_auth_method: 'none',
+  }, { now: () => nowMs });
+  const pairGpt1 = approveAndExchange(mixedClient, 'https://chatgpt.com/connector_platform_oauth_redirect');
+  const pairGpt2 = approveAndExchange(mixedClient, 'https://chat.openai.com/connector_platform_oauth_redirect');
+  assert.equal(alive(pairGpt1), true, 'chatgpt.com e chat.openai.com são a mesma entrada KNOWN_AI');
+  assert.equal(alive(pairGpt2), true);
+
+  const pairClaudeOnSameClient = approveAndExchange(mixedClient, 'https://claude.ai/api/mcp/auth_callback');
+  assert.equal(alive(pairGpt1), false, 'chatgpt.com seguido de claude.ai no mesmo cliente deve revogar');
+  assert.equal(alive(pairGpt2), false, 'chat.openai.com seguido de claude.ai no mesmo cliente deve revogar');
+  assert.equal(alive(pairClaudeOnSameClient), true);
+
+  // 2. FROZEN 12.8 / 11.4b com porta: aprovar em https://evil.example/cb e depois em https://evil.example:8443/cb revoga a 1ª família
+  const { client: portClient } = registerDcrClient(db, {
+    client_name: 'IA Porta',
+    redirect_uris: ['https://evil.example/cb', 'https://evil.example:8443/cb'],
+    token_endpoint_auth_method: 'none',
+  }, { now: () => nowMs });
+  const pairDefaultPort = approveAndExchange(portClient, 'https://evil.example/cb');
+  assert.equal(alive(pairDefaultPort), true);
+  const pairAltPort = approveAndExchange(portClient, 'https://evil.example:8443/cb');
+  assert.equal(alive(pairDefaultPort), false, 'trocar de porta (evil.example -> evil.example:8443) deve revogar a família anterior');
+  assert.equal(alive(pairAltPort), true);
 });

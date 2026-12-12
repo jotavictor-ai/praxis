@@ -754,12 +754,12 @@ test('D1 DCR (FROZEN 11.2, achado M1): registro com esquema recusado devolve 400
 });
 
 test('D2 identidade e nome (FROZEN 11.1, achados A1 e B4): KNOWN_AI, formatClientForScreen e sanitizeClientDisplayName', () => {
-  // KNOWN_AI exportada com os domínios exatos da FROZEN 11.1
+  // FROZEN 12.5 (achado N5): KNOWN_AI compara só o host exato, sem sufixo; openai.com e anthropic.com saem da lista.
   assert.ok(Array.isArray(KNOWN_AI) && KNOWN_AI.length === 2);
   const chatgptEntry = KNOWN_AI.find((item) => item.name === 'ChatGPT');
   const claudeEntry = KNOWN_AI.find((item) => item.name === 'Claude');
-  assert.deepEqual(chatgptEntry?.domains, ['chatgpt.com', 'chat.openai.com', 'openai.com']);
-  assert.deepEqual(claudeEntry?.domains, ['claude.ai', 'claude.com', 'anthropic.com']);
+  assert.deepEqual(chatgptEntry?.domains, ['chatgpt.com', 'chat.openai.com']);
+  assert.deepEqual(claudeEntry?.domains, ['claude.ai', 'claude.com']);
 
   // Ataque A1: DCR fingindo ser ChatGPT com 1º redirect em chatgpt.com e pedido em evil.example
   const spoofDcr = {
@@ -781,8 +781,8 @@ test('D2 identidade e nome (FROZEN 11.1, achados A1 e B4): KNOWN_AI, formatClien
     verified: true,
     client_id_host: 'chatgpt.com',
   });
-  // Subdomínio de domínio conhecido é verificado; prefixo/sufixo falso não é
-  assert.equal(formatClientForScreen(spoofDcr, 'https://sub.openai.com/cb').verified, true);
+  // FROZEN 12.5 (N5): subdomínios, openai.com e anthropic.com não são verificados; apenas hosts exatos da KNOWN_AI.
+  assert.equal(formatClientForScreen(spoofDcr, 'https://sub.openai.com/cb').verified, false);
   assert.equal(formatClientForScreen(spoofDcr, 'https://evilchatgpt.com/cb').verified, false);
   assert.equal(formatClientForScreen(spoofDcr, 'https://chatgpt.com.evil.example/cb').verified, false);
 
@@ -844,5 +844,60 @@ test('D2 identidade e nome (FROZEN 11.1, achados A1 e B4): KNOWN_AI, formatClien
 
   // B4: ChatGPT em largura total vira ChatGPT pelo NFKC
   assert.equal(sanitizeClientDisplayName('\uFF23\uFF48\uFF41\uFF54\uFF27\uFF30\uFF34'), 'ChatGPT');
+});
+
+test('F5 KNOWN_AI por host exato (FROZEN 12.5, achado N5): lista verificada e não verificada em DCR e CIMD', () => {
+  const dcr = { client_id: 'pxc_n5', kind: 'dcr', name: 'IA Teste', redirect_uris: [] };
+
+  const verifiedHosts = [
+    ['chatgpt.com', 'ChatGPT'],
+    ['chat.openai.com', 'ChatGPT'],
+    ['CHATGPT.COM', 'ChatGPT'],
+    ['claude.ai', 'Claude'],
+    ['claude.com', 'Claude'],
+    ['Claude.AI', 'Claude'],
+  ];
+  for (const [host, expectedName] of verifiedHosts) {
+    const dcrRes = formatClientForScreen(dcr, `https://${host}/cb`);
+    assert.equal(dcrRes.verified, true, `DCR em ${host} deveria ser verificado`);
+    assert.equal(dcrRes.name, expectedName);
+    assert.equal(dcrRes.client_id_host, host.toLowerCase());
+
+    const cimdRes = formatClientForScreen({
+      client_id: `https://${host}/.well-known/oauth-client.json`,
+      kind: 'cimd',
+      name: 'Qualquer',
+    });
+    assert.equal(cimdRes.verified, true, `CIMD em ${host} deveria ser verificado`);
+    assert.equal(cimdRes.name, expectedName);
+    assert.equal(cimdRes.client_id_host, host.toLowerCase());
+  }
+
+  // Identidade continua pelo nome do host sem porta (FROZEN 12.8)
+  const withPort = formatClientForScreen(dcr, 'https://evil.example:8443/cb');
+  assert.equal(withPort.client_id_host, 'evil.example');
+  assert.equal(withPort.verified, false);
+
+  const unverifiedHosts = [
+    'community.openai.com',
+    'support.anthropic.com',
+    'x.chatgpt.com',
+    'openai.com',
+    'anthropic.com',
+    'chatgpt.com.',
+    'claude.ai.',
+  ];
+  for (const host of unverifiedHosts) {
+    const dcrRes = formatClientForScreen(dcr, `https://${host}/cb`);
+    assert.equal(dcrRes.verified, false, `DCR em ${host} NÃO pode ser verificado`);
+    assert.equal(dcrRes.name, 'IA Teste');
+
+    const cimdRes = formatClientForScreen({
+      client_id: `https://${host}/.well-known/oauth-client.json`,
+      kind: 'cimd',
+      name: 'Claude',
+    });
+    assert.equal(cimdRes.verified, false, `CIMD em ${host} NÃO pode ser verificado`);
+  }
 });
 

@@ -543,7 +543,7 @@ test('D2 authorize/requests (FROZEN 11.1, achados A1 e B4): identidade sai do re
     display: 'localhost',
   });
 
-  // 3. Retorno app com query -> display igual ao endereço inteiro sem a query
+  // 3. FROZEN 12.8 (achado N8): retorno app com query passa a exibir o endereço inteiro sem fragmento, COM a query
   const { client: dcrApp } = registerDcrClient(db, {
     client_name: 'Meu App',
     redirect_uris: ['com.example.app:/oauth2redirect?source=praxis'],
@@ -556,7 +556,7 @@ test('D2 authorize/requests (FROZEN 11.1, achados A1 e B4): identidade sai do re
   assert.deepEqual(onApp.body.redirect, {
     kind: 'app',
     label: 'com.example.app',
-    display: 'com.example.app:/oauth2redirect',
+    display: 'com.example.app:/oauth2redirect?source=praxis',
   });
   assert.equal(onApp.body.client.client_id_host, null);
   assert.equal(onApp.body.client.verified, false);
