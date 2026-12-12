@@ -6,7 +6,16 @@ import express from 'express';
 import { initAuthSchema } from './praxisAuth.js';
 import { ensureOAuthTables } from './lib/oauth/schema.js';
 import { issueTokenPair, verifyAccessToken } from './lib/oauth/tokens.js';
-import { upsertCimdClient, registerDcrClient } from './lib/oauth/store.js';
+import { computeS256Challenge } from './lib/oauth/pkce.js';
+import {
+  createAuthorizationRequest,
+  decideAuthorizationRequest,
+  exchangeAuthorizationCode,
+  exchangeRefreshToken,
+  OAuthStoreError,
+  registerDcrClient,
+  upsertCimdClient,
+} from './lib/oauth/store.js';
 import { createOAuthRouter } from './routes/oauth.js';
 
 const ORIGIN = 'https://dopraxis.vercel.app';
@@ -169,11 +178,19 @@ test('A6 connections: lista por conta com last_used_at isolado e DELETE revoga t
 
   const cimdEntry = ownerList.connections.find((c) => c.client_id === cimdId);
   const dcrEntry = ownerList.connections.find((c) => c.client_id === dcrClient.client_id);
-  assert.deepEqual(Object.keys(cimdEntry).sort(), ['client_id', 'created_at', 'last_used_at', 'name', 'scopes']);
+  // FROZEN 11.1: cada conexão inclui host e verified além dos campos originais.
+  assert.deepEqual(
+    Object.keys(cimdEntry).sort(),
+    ['client_id', 'created_at', 'host', 'last_used_at', 'name', 'scopes', 'verified'],
+  );
   assert.equal(cimdEntry.name, 'ChatGPT');
+  assert.equal(cimdEntry.host, 'chatgpt.com');
+  assert.equal(cimdEntry.verified, true);
   assert.deepEqual(cimdEntry.scopes, ['routine:read', 'routine:write', 'offline_access']);
   assert.equal(cimdEntry.last_used_at, new Date(tUsedMs).toISOString());
   assert.equal(dcrEntry.name, 'Claude Local');
+  assert.equal(dcrEntry.host, null);
+  assert.equal(dcrEntry.verified, false);
   assert.deepEqual(dcrEntry.scopes, ['routine:read']);
   assert.equal(dcrEntry.last_used_at, null);
 
@@ -215,4 +232,187 @@ test('A6 connections: lista por conta com last_used_at isolado e DELETE revoga t
   })).json();
   const reconnectedCimd = reconnectedList.connections.find((c) => c.client_id === cimdId);
   assert.equal(reconnectedCimd.last_used_at, null, 'reconexão não deve herdar last_used_at de token revogado anterior');
+});
+
+test('D2 connections (FROZEN 11.1, achado A1): DCR aprovado em evil.example mostra host evil.example e verified false; CIMD claude.ai mostra Claude e verified true', async (t) => {
+  withEnv(t, { PRAXIS_MCP: '1', PRAXIS_PUBLIC_ORIGIN: ORIGIN, PRAXIS_MCP_ACCOUNTS: 'all' });
+  const db = setupDb(t);
+  const nowMs = Date.parse('2026-12-11T18:00:00.000Z');
+  const base = await startConnApp(t, { controlDb: db, now: () => nowMs });
+
+  const { client: dcrSpoof } = registerDcrClient(db, {
+    client_name: 'ChatGPT',
+    redirect_uris: ['https://chatgpt.com/connector_platform_oauth_redirect', 'https://evil.example/cb'],
+    token_endpoint_auth_method: 'none',
+  }, { now: () => nowMs });
+
+  const claudeCimdId = 'https://claude.ai/.well-known/oauth-client.json';
+  upsertCimdClient(db, {
+    client_id: claudeCimdId,
+    client_name: 'Qualquer Nome Declarado',
+    client_uri: null,
+    logo_uri: null,
+    redirect_uris: ['https://claude.ai/api/mcp/auth_callback'],
+  }, { now: () => nowMs });
+
+  const nowIso = new Date(nowMs).toISOString();
+  db.prepare(
+    'INSERT INTO praxis_oauth_grants (user_id, client_id, scope, redirect_uri, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+  ).run('owner-1', dcrSpoof.client_id, 'routine:read', 'https://evil.example/cb', nowIso, nowIso);
+  db.prepare(
+    'INSERT INTO praxis_oauth_grants (user_id, client_id, scope, redirect_uri, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+  ).run('owner-1', claudeCimdId, 'routine:read', 'https://claude.ai/api/mcp/auth_callback', nowIso, nowIso);
+
+  const list = await (await fetch(`${base}/api/oauth/connections`, {
+    headers: { 'x-test-auth': 'session:owner-1' },
+  })).json();
+
+  const evilConn = list.connections.find((c) => c.client_id === dcrSpoof.client_id);
+  const claudeConn = list.connections.find((c) => c.client_id === claudeCimdId);
+  assert.ok(evilConn && claudeConn);
+  assert.equal(evilConn.name, 'ChatGPT');
+  assert.equal(evilConn.host, 'evil.example');
+  assert.equal(evilConn.verified, false);
+  assert.equal(claudeConn.name, 'Claude');
+  assert.equal(claudeConn.host, 'claude.ai');
+  assert.equal(claudeConn.verified, true);
+});
+
+test('D4 reaprovação e invariante de escopo (FROZEN 11.4, achado B2): reduzir escopo revoga famílias e códigos antigos; mesmo escopo preserva famílias vivas', async (t) => {
+  withEnv(t, { PRAXIS_MCP: '1', PRAXIS_PUBLIC_ORIGIN: ORIGIN, PRAXIS_MCP_ACCOUNTS: 'all' });
+  const db = setupDb(t);
+  let nowMs = Date.parse('2026-12-11T18:00:00.000Z');
+  const base = await startConnApp(t, { controlDb: db, now: () => nowMs });
+
+  const verifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
+  const challenge = computeS256Challenge(verifier);
+  const redirectUri = 'https://ia.example/cb';
+  const owner = { id: 'owner-1', username: 'jota', display_name: 'João Victor', legacy_owner: true, is_demo: false };
+
+  const { client } = registerDcrClient(db, {
+    client_name: 'IA Multi-Maquina',
+    redirect_uris: [redirectUri],
+    token_endpoint_auth_method: 'none',
+  }, { now: () => nowMs });
+
+  const approveScopes = (scopes) => {
+    const req = createAuthorizationRequest(db, {
+      clientId: client.client_id,
+      redirectUri,
+      scope: scopes.join(' '),
+      state: 'st',
+      codeChallenge: challenge,
+      resource: RESOURCE,
+      now: () => nowMs,
+    });
+    const { redirect } = decideAuthorizationRequest(db, req.id, owner, {
+      approve: true,
+      scopes,
+      csrfHeader: req.csrf,
+      now: () => nowMs,
+    });
+    return new URL(redirect).searchParams.get('code');
+  };
+
+  const assertTokensWithinGrant = () => {
+    const grant = db.prepare(
+      'SELECT scope FROM praxis_oauth_grants WHERE user_id = ? AND client_id = ?',
+    ).get(owner.id, client.client_id);
+    assert.ok(grant, 'concessão deve existir');
+    const grantSet = new Set(grant.scope.split(/\s+/).filter(Boolean));
+    const liveTokens = db.prepare(`
+      SELECT scope FROM praxis_oauth_tokens
+      WHERE user_id = ? AND client_id = ? AND revoked_at IS NULL AND rotated_at IS NULL
+    `).all(owner.id, client.client_id);
+    for (const tok of liveTokens) {
+      for (const s of tok.scope.split(/\s+/).filter(Boolean)) {
+        assert.ok(grantSet.has(s), `invariante quebrada: token vivo tem escopo ${s} fora da concessão ${grant.scope}`);
+      }
+    }
+  };
+
+  // 1. Aprovar mesmo escopo duas vezes (duas máquinas): ambas as famílias continuam valendo
+  const codeA = approveScopes(['routine:read', 'routine:write', 'offline_access']);
+  const pairA = exchangeAuthorizationCode(db, {
+    client, code: codeA, codeVerifier: verifier, redirectUri, resource: RESOURCE, now: () => nowMs,
+  });
+  assertTokensWithinGrant();
+
+  nowMs += 1000;
+  const codeB = approveScopes(['routine:read', 'routine:write', 'offline_access']);
+  const pairB = exchangeAuthorizationCode(db, {
+    client, code: codeB, codeVerifier: verifier, redirectUri, resource: RESOURCE, now: () => nowMs,
+  });
+  assertTokensWithinGrant();
+
+  assert.ok(verifyAccessToken(db, pairA.access_token, { resource: RESOURCE, now: nowMs + 1000 }), 'família 1 segue válida');
+  assert.ok(verifyAccessToken(db, pairB.access_token, { resource: RESOURCE, now: nowMs + 1000 }), 'família 2 segue válida');
+
+  // Também cria um código antigo ainda NÃO trocado com o escopo amplo
+  nowMs += 1000;
+  const unexchangedOldCode = approveScopes(['routine:read', 'routine:write', 'offline_access']);
+  assertTokensWithinGrant();
+
+  // 2. Reaprovar com escopo menor (só routine:read) -> derruba famílias antigas e invalida código não trocado
+  nowMs += 1000;
+  const codeNarrow = approveScopes(['routine:read']);
+  assertTokensWithinGrant();
+
+  // Token antigo dá null em verifyAccessToken
+  assert.equal(verifyAccessToken(db, pairA.access_token, { resource: RESOURCE, now: nowMs + 1000 }), null);
+  assert.equal(verifyAccessToken(db, pairB.access_token, { resource: RESOURCE, now: nowMs + 1000 }), null);
+
+  // Refresh antigo dá invalid_grant
+  assert.throws(
+    () => exchangeRefreshToken(db, { client, refreshToken: pairA.refresh_token, now: () => nowMs }),
+    (err) => err instanceof OAuthStoreError && err.code === 'invalid_grant',
+  );
+  assert.throws(
+    () => exchangeRefreshToken(db, { client, refreshToken: pairB.refresh_token, now: () => nowMs }),
+    (err) => err instanceof OAuthStoreError && err.code === 'invalid_grant',
+  );
+
+  // Código antigo ainda não trocado dá invalid_grant
+  assert.throws(
+    () => exchangeAuthorizationCode(db, {
+      client, code: unexchangedOldCode, codeVerifier: verifier, redirectUri, resource: RESOURCE, now: () => nowMs,
+    }),
+    (err) => err instanceof OAuthStoreError && err.code === 'invalid_grant',
+  );
+
+  // O código novo (escopo menor) funciona normalmente
+  const pairNarrow = exchangeAuthorizationCode(db, {
+    client, code: codeNarrow, codeVerifier: verifier, redirectUri, resource: RESOURCE, now: () => nowMs,
+  });
+  assert.equal(pairNarrow.scope, 'routine:read');
+  assert.ok(verifyAccessToken(db, pairNarrow.access_token, { resource: RESOURCE, now: nowMs + 1000 }));
+  assertTokensWithinGrant();
+
+  // /connections mostra só routine:read
+  const connList = await (await fetch(`${base}/api/oauth/connections`, {
+    headers: { 'x-test-auth': 'session:owner-1' },
+  })).json();
+  const entry = connList.connections.find((c) => c.client_id === client.client_id);
+  assert.deepEqual(entry.scopes, ['routine:read']);
+
+  // 3. Reaprovar ampliando escopo (routine:read -> routine:read finance:read) preserva família anterior (contém o atual)
+  nowMs += 1000;
+  const codeExpanded = approveScopes(['routine:read', 'finance:read']);
+  const pairExpanded = exchangeAuthorizationCode(db, {
+    client, code: codeExpanded, codeVerifier: verifier, redirectUri, resource: RESOURCE, now: () => nowMs,
+  });
+  assert.ok(verifyAccessToken(db, pairNarrow.access_token, { resource: RESOURCE, now: nowMs + 1000 }), 'ampliar escopo preserva token menor');
+  assert.ok(verifyAccessToken(db, pairExpanded.access_token, { resource: RESOURCE, now: nowMs + 1000 }));
+  assertTokensWithinGrant();
+
+  // 4. Trocar escopo lateralmente (perde finance:read, ganha business:read) -> revoga tudo e mantém invariante
+  nowMs += 1000;
+  const codeLateral = approveScopes(['routine:read', 'business:read']);
+  assert.equal(verifyAccessToken(db, pairExpanded.access_token, { resource: RESOURCE, now: nowMs + 1000 }), null);
+  assert.equal(verifyAccessToken(db, pairNarrow.access_token, { resource: RESOURCE, now: nowMs + 1000 }), null);
+  const pairLateral = exchangeAuthorizationCode(db, {
+    client, code: codeLateral, codeVerifier: verifier, redirectUri, resource: RESOURCE, now: () => nowMs,
+  });
+  assert.ok(verifyAccessToken(db, pairLateral.access_token, { resource: RESOURCE, now: nowMs + 1000 }));
+  assertTokensWithinGrant();
 });

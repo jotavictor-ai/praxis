@@ -99,6 +99,8 @@ test('A1: oauth-authorization-server e openid-configuration devolvem o mesmo doc
     token_endpoint_auth_methods_supported: ['none', 'client_secret_post', 'client_secret_basic'],
     scopes_supported: [...SCOPES_SUPPORTED],
     client_id_metadata_document_supported: true,
+    // FROZEN 11.6 (RFC 9207): anuncia suporte ao parâmetro iss na resposta de autorização.
+    authorization_response_iss_parameter_supported: true,
   };
 
   const resOauth = await fetch(`${base}/.well-known/oauth-authorization-server`, {

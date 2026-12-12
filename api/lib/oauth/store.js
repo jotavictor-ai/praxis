@@ -11,18 +11,37 @@ import {
   parseCimdUrl,
   validateCimdDocument,
 } from './cimd.js';
-import { isAccountAllowed, mcpResource, SCOPES_SUPPORTED } from './config.js';
+import { isAccountAllowed, mcpResource, publicOrigin, SCOPES_SUPPORTED } from './config.js';
 import { verifyPkceS256 } from './pkce.js';
-import { classifyRedirectUri, firstHttpsRedirectHost } from './redirects.js';
+import { classifyRedirectUri, formatRedirectDisplay } from './redirects.js';
 import { constantTimeEqual, hashToken, issueTokenPair, revokeFamily, revokeUserClient } from './tokens.js';
 
-const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F-\u009F]+/g;
+const CONTROL_CHARS_RE = /\p{Cc}+/gu;
+const HAS_CONTROL_CHAR_RE = /\p{Cc}/u;
+const FORMAT_CHARS_RE = /\p{Cf}+/gu;
+const LATIN_SCRIPT_RE = /\p{Script=Latin}/u;
+const CONFUSABLE_SCRIPT_RE = /[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}]/u;
+const FALLBACK_DISPLAY_NAME = 'Aplicativo IA';
 const MAX_DISPLAY_NAME_LENGTH = 60;
+
+export const KNOWN_AI = Object.freeze([
+  Object.freeze({
+    name: 'ChatGPT',
+    domains: Object.freeze(['chatgpt.com', 'chat.openai.com', 'openai.com']),
+  }),
+  Object.freeze({
+    name: 'Claude',
+    domains: Object.freeze(['claude.ai', 'claude.com', 'anthropic.com']),
+  }),
+]);
 const MAX_DCR_CLIENT_NAME_LENGTH = 100;
 const MAX_REDIRECT_URIS = 20;
 export const REQUEST_TTL_MS = 10 * 60 * 1000;
 export const AUTH_CODE_TTL_MS = 5 * 60 * 1000;
 export const REFRESH_REUSE_GRACE_MS = 60 * 1000;
+export const DEFAULT_MAX_UNUSED_DCR_CLIENTS = 1000;
+export const DEFAULT_MAX_STORED_REQUESTS = 5000;
+const UNUSED_DCR_RECENT_REQUEST_MS = 15 * 60 * 1000;
 const MAX_TOKEN_LENGTH = 512;
 const SUPPORTED_SCOPE_SET = new Set(SCOPES_SUPPORTED);
 
@@ -35,12 +54,15 @@ export const ALLOWED_TOKEN_AUTH_METHODS = Object.freeze([
 const ALLOWED_GRANT_TYPES = new Set(['authorization_code', 'refresh_token']);
 
 export class OAuthStoreError extends Error {
-  constructor(status, code, description) {
+  constructor(status, code, description, { retryAfterSeconds } = {}) {
     super(description);
     this.name = 'OAuthStoreError';
     this.status = status;
     this.code = code;
     this.description = description;
+    if (retryAfterSeconds !== undefined) {
+      this.retryAfterSeconds = retryAfterSeconds;
+    }
   }
 }
 
@@ -51,20 +73,52 @@ function resolveNowMs(now) {
   return Date.now();
 }
 
-export function sanitizeClientDisplayName(rawName, fallback = 'Aplicativo IA') {
+function hasMixedConfusableScripts(text) {
+  return LATIN_SCRIPT_RE.test(text) && CONFUSABLE_SCRIPT_RE.test(text);
+}
+
+function matchKnownAi(host) {
+  if (typeof host !== 'string' || !host) return null;
+  const normalized = host.toLowerCase();
+  for (const entry of KNOWN_AI) {
+    for (const domain of entry.domains) {
+      if (normalized === domain || normalized.endsWith(`.${domain}`)) {
+        return entry;
+      }
+    }
+  }
+  return null;
+}
+
+export function sanitizeClientDisplayName(rawName, fallback = FALLBACK_DISPLAY_NAME) {
   const clean = (value) => {
     if (typeof value !== 'string') return '';
     return value
+      .replace(FORMAT_CHARS_RE, '')
+      .replace(CONTROL_CHARS_RE, ' ')
+      .normalize('NFKC')
+      .replace(FORMAT_CHARS_RE, '')
       .replace(CONTROL_CHARS_RE, ' ')
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, MAX_DISPLAY_NAME_LENGTH)
       .trim();
   };
-  return clean(rawName) || clean(fallback) || 'Aplicativo IA';
+  const cleanedRaw = clean(rawName);
+  if (cleanedRaw) {
+    if (hasMixedConfusableScripts(cleanedRaw)) {
+      return FALLBACK_DISPLAY_NAME;
+    }
+    return cleanedRaw;
+  }
+  const cleanedFallback = clean(fallback);
+  if (cleanedFallback && !hasMixedConfusableScripts(cleanedFallback)) {
+    return cleanedFallback;
+  }
+  return FALLBACK_DISPLAY_NAME;
 }
 
-export function getClientIdHost(client) {
+export function getClientIdHost(client, redirectUri = null) {
   if (!client || typeof client !== 'object') return null;
   if (client.kind === 'cimd') {
     try {
@@ -73,13 +127,27 @@ export function getClientIdHost(client) {
       return null;
     }
   }
-  return firstHttpsRedirectHost(client.redirect_uris);
+  if (typeof redirectUri === 'string' && redirectUri) {
+    const info = classifyRedirectUri(redirectUri);
+    if (info.ok && info.kind === 'https') {
+      return info.label;
+    }
+  }
+  return null;
 }
 
-export function formatClientForScreen(client) {
-  const host = getClientIdHost(client);
+export function formatClientForScreen(client, redirectUri = null) {
+  const kind = client?.kind === 'cimd' ? 'cimd' : 'dcr';
+  const host = getClientIdHost(client, redirectUri);
+  const known = matchKnownAi(host);
+  const verified = Boolean(known);
+  const name = known
+    ? known.name
+    : sanitizeClientDisplayName(client?.name, host || FALLBACK_DISPLAY_NAME);
   return {
-    name: sanitizeClientDisplayName(client?.name, host || 'Aplicativo IA'),
+    name,
+    kind,
+    verified,
     client_id_host: host,
   };
 }
@@ -163,39 +231,59 @@ export function upsertCimdClient(db, validatedDoc, { now } = {}) {
   return getClientById(db, validatedDoc.client_id);
 }
 
-export async function resolveClient(
+export async function resolveClientWithMeta(
   db,
   clientId,
-  { now, fetchCimd = fetchCimdDocument } = {},
+  { now, fetchCimd = fetchCimdDocument, consumeCimdFetch, forceRefresh = false } = {},
 ) {
   if (typeof clientId !== 'string' || !clientId.trim()) {
-    return null;
+    return { client: null, fromCache: false };
   }
 
   if (isCimdClientId(clientId)) {
     parseCimdUrl(clientId);
     const nowMs = resolveNowMs(now);
     const cached = getClientById(db, clientId);
-    if (cached && cached.kind === 'cimd' && cached.fetched_at) {
+    if (!forceRefresh && cached && cached.kind === 'cimd' && cached.fetched_at) {
       const fetchedMs = Date.parse(cached.fetched_at);
       if (Number.isFinite(fetchedMs) && nowMs - fetchedMs < CIMD_CACHE_TTL_MS) {
-        return cached;
+        return { client: cached, fromCache: true };
+      }
+    }
+
+    if (typeof consumeCimdFetch === 'function') {
+      const fetchLimit = consumeCimdFetch();
+      if (!fetchLimit.allowed) {
+        if (cached && cached.kind === 'cimd') {
+          return { client: cached, fromCache: true };
+        }
+        throw new OAuthStoreError(
+          429,
+          'too_many_requests',
+          'Muitas buscas de documentos de IA em pouco tempo. Tente novamente em instantes.',
+          { retryAfterSeconds: fetchLimit.retryAfterSeconds },
+        );
       }
     }
 
     const rawDoc = await fetchCimd(clientId);
     const validated = validateCimdDocument(clientId, rawDoc);
-    return upsertCimdClient(db, validated, { now: nowMs });
+    return { client: upsertCimdClient(db, validated, { now: nowMs }), fromCache: false };
   }
 
   const client = getClientById(db, clientId);
-  if (!client || client.kind !== 'dcr') return null;
+  if (!client || client.kind !== 'dcr') return { client: null, fromCache: false };
+  return { client, fromCache: false };
+}
+
+export async function resolveClient(db, clientId, options = {}) {
+  const { client } = await resolveClientWithMeta(db, clientId, options);
   return client;
 }
 
 function validateOptionalUri(value, fieldName) {
   if (value === undefined || value === null || value === '') return null;
-  if (typeof value !== 'string' || value.length > 2048 || CONTROL_CHARS_RE.test(value)) {
+  if (typeof value !== 'string' || value.length > 2048 || HAS_CONTROL_CHAR_RE.test(value)) {
     throw new OAuthStoreError(400, 'invalid_client_metadata', `${fieldName} inválido.`);
   }
   let parsed;
@@ -210,7 +298,40 @@ function validateOptionalUri(value, fieldName) {
   return value;
 }
 
-export function registerDcrClient(db, payload, { now } = {}) {
+function normalizedGrantTypesKey(grantTypes) {
+  const list = Array.isArray(grantTypes) && grantTypes.length > 0
+    ? grantTypes
+    : ['authorization_code', 'refresh_token'];
+  return [...new Set(list)].sort().join(',');
+}
+
+function buildDcrResponseFromExisting(existing) {
+  const createdMs = Date.parse(existing.created_at);
+  const issuedAtSeconds = Number.isFinite(createdMs) ? Math.floor(createdMs / 1000) : 0;
+  const grantTypes = Array.isArray(existing.metadata?.grant_types) && existing.metadata.grant_types.length > 0
+    ? [...existing.metadata.grant_types]
+    : ['authorization_code', 'refresh_token'];
+  const responseTypes = Array.isArray(existing.metadata?.response_types) && existing.metadata.response_types.length > 0
+    ? [...existing.metadata.response_types]
+    : ['code'];
+  return {
+    client_id: existing.client_id,
+    client_id_issued_at: issuedAtSeconds,
+    client_name: existing.metadata?.client_name ?? existing.name,
+    redirect_uris: [...existing.redirect_uris],
+    grant_types: grantTypes,
+    response_types: responseTypes,
+    token_endpoint_auth_method: existing.token_endpoint_auth_method || 'none',
+    ...(existing.uri ? { client_uri: existing.uri } : {}),
+    ...(existing.logo_uri ? { logo_uri: existing.logo_uri } : {}),
+  };
+}
+
+export function registerDcrClient(
+  db,
+  payload,
+  { now, maxUnusedDcrClients = DEFAULT_MAX_UNUSED_DCR_CLIENTS, onBeforeCreate } = {},
+) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     throw new OAuthStoreError(400, 'invalid_client_metadata', 'Corpo JSON inválido.');
   }
@@ -283,60 +404,118 @@ export function registerDcrClient(db, payload, { now } = {}) {
   const nowMs = resolveNowMs(now);
   const nowIso = new Date(nowMs).toISOString();
   const issuedAtSeconds = Math.floor(nowMs / 1000);
-  const clientId = `pxc_${randomBytes(18).toString('base64url')}`;
+  const displayName = sanitizeClientDisplayName(rawClientName ?? '', FALLBACK_DISPLAY_NAME);
+  const storedClientName = rawClientName ?? displayName;
+  const redirectUrisJson = JSON.stringify(redirectUris);
+  const expectedGrantKey = normalizedGrantTypesKey(grantTypes);
 
-  const needsSecret = rawAuthMethod === 'client_secret_post' || rawAuthMethod === 'client_secret_basic';
-  const clientSecret = needsSecret ? `pxs_${randomBytes(32).toString('base64url')}` : null;
-  const clientSecretHash = clientSecret ? hashToken(clientSecret) : null;
+  return db.transaction(() => {
+    // FROZEN 11.3: registro público idêntico devolve o cliente existente sem gravar linha nova.
+    if (rawAuthMethod === 'none') {
+      const candidates = db.prepare(`
+        SELECT client_id, kind, name, uri, logo_uri, redirect_uris,
+               token_endpoint_auth_method, client_secret_hash, metadata_json,
+               fetched_at, created_at, last_used_at
+        FROM praxis_oauth_clients
+        WHERE kind = 'dcr'
+          AND token_endpoint_auth_method = 'none'
+          AND redirect_uris = ?
+        ORDER BY created_at ASC, rowid ASC
+      `).all(redirectUrisJson);
 
-  const fallbackHost = firstHttpsRedirectHost(redirectUris) || 'Aplicativo IA';
-  const displayName = sanitizeClientDisplayName(rawClientName ?? '', fallbackHost);
+      for (const row of candidates) {
+        const existing = hydrateClientRow(row);
+        const existingName = existing.metadata?.client_name ?? existing.name;
+        const existingGrantKey = normalizedGrantTypesKey(existing.metadata?.grant_types);
+        if (
+          existing.name === displayName &&
+          existingName === storedClientName &&
+          existingGrantKey === expectedGrantKey
+        ) {
+          return {
+            client: existing,
+            response: buildDcrResponseFromExisting(existing),
+            reused: true,
+          };
+        }
+      }
+    }
 
-  const storedMetadata = {
-    client_name: rawClientName ?? displayName,
-    redirect_uris: [...redirectUris],
-    grant_types: grantTypes,
-    response_types: responseTypes,
-    token_endpoint_auth_method: rawAuthMethod,
-    ...(clientUri ? { client_uri: clientUri } : {}),
-    ...(logoUri ? { logo_uri: logoUri } : {}),
-  };
+    if (typeof onBeforeCreate === 'function') {
+      onBeforeCreate();
+    }
 
-  db.prepare(`
-    INSERT INTO praxis_oauth_clients (
-      client_id, kind, name, uri, logo_uri, redirect_uris,
-      token_endpoint_auth_method, client_secret_hash, metadata_json,
-      fetched_at, created_at, last_used_at
-    ) VALUES (?, 'dcr', ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL)
-  `).run(
-    clientId,
-    displayName,
-    clientUri,
-    logoUri,
-    JSON.stringify(redirectUris),
-    rawAuthMethod,
-    clientSecretHash,
-    JSON.stringify(storedMetadata),
-    nowIso,
-  );
+    const clientId = `pxc_${randomBytes(18).toString('base64url')}`;
+    const needsSecret = rawAuthMethod === 'client_secret_post' || rawAuthMethod === 'client_secret_basic';
+    const clientSecret = needsSecret ? `pxs_${randomBytes(32).toString('base64url')}` : null;
+    const clientSecretHash = clientSecret ? hashToken(clientSecret) : null;
 
-  const response = {
-    client_id: clientId,
-    client_id_issued_at: issuedAtSeconds,
-    ...(needsSecret ? { client_secret: clientSecret, client_secret_expires_at: 0 } : {}),
-    client_name: storedMetadata.client_name,
-    redirect_uris: [...redirectUris],
-    grant_types: grantTypes,
-    response_types: responseTypes,
-    token_endpoint_auth_method: rawAuthMethod,
-    ...(clientUri ? { client_uri: clientUri } : {}),
-    ...(logoUri ? { logo_uri: logoUri } : {}),
-  };
+    const storedMetadata = {
+      client_name: storedClientName,
+      redirect_uris: [...redirectUris],
+      grant_types: grantTypes,
+      response_types: responseTypes,
+      token_endpoint_auth_method: rawAuthMethod,
+      ...(clientUri ? { client_uri: clientUri } : {}),
+      ...(logoUri ? { logo_uri: logoUri } : {}),
+    };
 
-  return {
-    client: getClientById(db, clientId),
-    response,
-  };
+    db.prepare(`
+      INSERT INTO praxis_oauth_clients (
+        client_id, kind, name, uri, logo_uri, redirect_uris,
+        token_endpoint_auth_method, client_secret_hash, metadata_json,
+        fetched_at, created_at, last_used_at
+      ) VALUES (?, 'dcr', ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL)
+    `).run(
+      clientId,
+      displayName,
+      clientUri,
+      logoUri,
+      redirectUrisJson,
+      rawAuthMethod,
+      clientSecretHash,
+      JSON.stringify(storedMetadata),
+      nowIso,
+    );
+
+    if (Number.isInteger(maxUnusedDcrClients) && maxUnusedDcrClients >= 0) {
+      const recentCutoff = new Date(nowMs - UNUSED_DCR_RECENT_REQUEST_MS).toISOString();
+      db.prepare(`
+        DELETE FROM praxis_oauth_clients
+        WHERE client_id IN (
+          SELECT c.client_id
+          FROM praxis_oauth_clients c
+          WHERE c.kind = 'dcr'
+            AND NOT EXISTS (SELECT 1 FROM praxis_oauth_grants g WHERE g.client_id = c.client_id)
+            AND NOT EXISTS (
+              SELECT 1 FROM praxis_oauth_requests r
+              WHERE r.client_id = c.client_id AND r.created_at >= ?
+            )
+          ORDER BY c.created_at DESC, c.rowid DESC
+          LIMIT -1 OFFSET ?
+        )
+      `).run(recentCutoff, maxUnusedDcrClients);
+    }
+
+    const response = {
+      client_id: clientId,
+      client_id_issued_at: issuedAtSeconds,
+      ...(needsSecret ? { client_secret: clientSecret, client_secret_expires_at: 0 } : {}),
+      client_name: storedMetadata.client_name,
+      redirect_uris: [...redirectUris],
+      grant_types: grantTypes,
+      response_types: responseTypes,
+      token_endpoint_auth_method: rawAuthMethod,
+      ...(clientUri ? { client_uri: clientUri } : {}),
+      ...(logoUri ? { logo_uri: logoUri } : {}),
+    };
+
+    return {
+      client: getClientById(db, clientId),
+      response,
+      reused: false,
+    };
+  })();
 }
 
 export function touchClientLastUsed(db, clientId, { now } = {}) {
@@ -385,11 +564,21 @@ export function pruneExpiredOAuthRows(db, { now } = {}) {
   if (last !== undefined && nowMs - last < PRUNE_INTERVAL_MS) return null;
   lastPruneByDb.set(db, nowMs);
   const cutoff = new Date(nowMs - PRUNE_GRACE_MS).toISOString();
-  return db.transaction(() => ({
-    requests: db.prepare('DELETE FROM praxis_oauth_requests WHERE expires_at < ?').run(cutoff).changes,
-    codes: db.prepare('DELETE FROM praxis_oauth_codes WHERE expires_at < ?').run(cutoff).changes,
-    tokens: db.prepare('DELETE FROM praxis_oauth_tokens WHERE expires_at < ?').run(cutoff).changes,
-  }))();
+  return db.transaction(() => {
+    const requests = db.prepare('DELETE FROM praxis_oauth_requests WHERE expires_at < ?').run(cutoff).changes;
+    const codes = db.prepare('DELETE FROM praxis_oauth_codes WHERE expires_at < ?').run(cutoff).changes;
+    const tokens = db.prepare('DELETE FROM praxis_oauth_tokens WHERE expires_at < ?').run(cutoff).changes;
+    const clients = db.prepare(`
+      DELETE FROM praxis_oauth_clients
+      WHERE NOT EXISTS (SELECT 1 FROM praxis_oauth_grants g WHERE g.client_id = praxis_oauth_clients.client_id)
+        AND NOT EXISTS (SELECT 1 FROM praxis_oauth_requests r WHERE r.client_id = praxis_oauth_clients.client_id)
+        AND (
+          (kind = 'dcr' AND created_at < ?)
+          OR (kind = 'cimd' AND COALESCE(fetched_at, created_at) < ?)
+        )
+    `).run(cutoff, cutoff).changes;
+    return { requests, codes, tokens, clients };
+  })();
 }
 
 function pruneQuietly(db, nowMs) {
@@ -402,7 +591,16 @@ function pruneQuietly(db, nowMs) {
 
 export function createAuthorizationRequest(
   db,
-  { clientId, redirectUri, scope = null, state = null, codeChallenge, resource, now },
+  {
+    clientId,
+    redirectUri,
+    scope = null,
+    state = null,
+    codeChallenge,
+    resource,
+    now,
+    maxRequests = DEFAULT_MAX_STORED_REQUESTS,
+  },
 ) {
   const nowMs = resolveNowMs(now);
   pruneQuietly(db, nowMs);
@@ -411,23 +609,36 @@ export function createAuthorizationRequest(
   const id = randomBytes(18).toString('base64url');
   const csrf = randomBytes(24).toString('base64url');
 
-  db.prepare(`
-    INSERT INTO praxis_oauth_requests (
-      id, client_id, user_id, redirect_uri, scope, state,
-      code_challenge, resource, csrf, status, created_at, expires_at
-    ) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
-  `).run(
-    id,
-    clientId,
-    redirectUri,
-    scope,
-    state,
-    codeChallenge,
-    resource,
-    csrf,
-    createdAt,
-    expiresAt,
-  );
+  db.transaction(() => {
+    db.prepare(`
+      INSERT INTO praxis_oauth_requests (
+        id, client_id, user_id, redirect_uri, scope, state,
+        code_challenge, resource, csrf, status, created_at, expires_at
+      ) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+    `).run(
+      id,
+      clientId,
+      redirectUri,
+      scope,
+      state,
+      codeChallenge,
+      resource,
+      csrf,
+      createdAt,
+      expiresAt,
+    );
+
+    if (Number.isInteger(maxRequests) && maxRequests >= 0) {
+      db.prepare(`
+        DELETE FROM praxis_oauth_requests
+        WHERE id IN (
+          SELECT id FROM praxis_oauth_requests
+          ORDER BY created_at DESC, rowid DESC
+          LIMIT -1 OFFSET ?
+        )
+      `).run(maxRequests);
+    }
+  })();
 
   return { id, csrf, created_at: createdAt, expires_at: expiresAt };
 }
@@ -490,8 +701,12 @@ export function openAuthorizationRequest(db, requestId, user, { now } = {}) {
       : null;
 
     return {
-      client: formatClientForScreen(client),
-      redirect: { kind: redirectInfo.kind, label: redirectInfo.label },
+      client: formatClientForScreen(client, row.redirect_uri),
+      redirect: {
+        kind: redirectInfo.kind,
+        label: redirectInfo.label,
+        display: formatRedirectDisplay(row.redirect_uri, redirectInfo),
+      },
       requested_scopes: requestedScopes,
       account: {
         display_name: user.display_name || user.username || '',
@@ -592,6 +807,7 @@ export function decideAuthorizationRequest(
         redirect: buildRedirectUrl(row.redirect_uri, {
           error: 'access_denied',
           ...(row.state ? { state: row.state } : {}),
+          iss: publicOrigin(),
         }),
       };
     }
@@ -607,6 +823,25 @@ export function decideAuthorizationRequest(
 
     if (approved.changes === 0) {
       throw new OAuthStoreError(409, 'request_used', 'Este pedido de conexão já foi usado.');
+    }
+
+    // FROZEN 11.4 (B2): se o escopo novo não contém o escopo da concessão atual,
+    // revoga todas as famílias vivas e invalida códigos ainda não trocados antes de emitir o novo código.
+    const existingGrant = db.prepare(
+      'SELECT scope FROM praxis_oauth_grants WHERE user_id = ? AND client_id = ?',
+    ).get(user.id, row.client_id);
+    if (existingGrant && typeof existingGrant.scope === 'string') {
+      const existingScopes = existingGrant.scope.trim().split(/\s+/).filter(Boolean);
+      const newScopeSet = new Set(grantedScopes);
+      const containsExisting = existingScopes.every((s) => newScopeSet.has(s));
+      if (!containsExisting) {
+        revokeUserClient(db, user.id, row.client_id, { now: nowMs });
+        db.prepare(`
+          UPDATE praxis_oauth_codes
+          SET used_at = COALESCE(used_at, ?)
+          WHERE user_id = ? AND client_id = ? AND used_at IS NULL
+        `).run(nowIso, user.id, row.client_id);
+      }
     }
 
     const code = randomBytes(32).toString('base64url');
@@ -630,17 +865,19 @@ export function decideAuthorizationRequest(
     );
 
     db.prepare(`
-      INSERT INTO praxis_oauth_grants (user_id, client_id, scope, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?)
+      INSERT INTO praxis_oauth_grants (user_id, client_id, scope, redirect_uri, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT(user_id, client_id) DO UPDATE SET
         scope = excluded.scope,
+        redirect_uri = excluded.redirect_uri,
         updated_at = excluded.updated_at
-    `).run(user.id, row.client_id, scopeStr, nowIso, nowIso);
+    `).run(user.id, row.client_id, scopeStr, row.redirect_uri, nowIso, nowIso);
 
     return {
       redirect: buildRedirectUrl(row.redirect_uri, {
         code,
         ...(row.state ? { state: row.state } : {}),
+        iss: publicOrigin(),
       }),
     };
   })();
@@ -686,7 +923,7 @@ function isClientGrantTypeAllowed(client, grantType) {
 
 export function exchangeAuthorizationCode(
   db,
-  { client, code, codeVerifier, redirectUri, resource, now },
+  { client, code, codeVerifier, redirectUri, resource, now, consumeAccountClientLimit },
 ) {
   if (!isClientGrantTypeAllowed(client, 'authorization_code')) {
     throw new OAuthStoreError(400, 'unauthorized_client', 'Cliente não autorizado para authorization_code.');
@@ -754,6 +991,19 @@ export function exchangeAuthorizationCode(
       return { ok: false, status: 400, code: 'invalid_grant', description: 'Conta sem permissão para conexão MCP.' };
     }
 
+    if (typeof consumeAccountClientLimit === 'function') {
+      const rateLimit = consumeAccountClientLimit(codeRow.user_id, codeRow.client_id);
+      if (!rateLimit.allowed) {
+        return {
+          ok: false,
+          status: 429,
+          code: 'too_many_requests',
+          description: 'Limite de requisições de token atingido. Tente novamente em instantes.',
+          retryAfterSeconds: rateLimit.retryAfterSeconds,
+        };
+      }
+    }
+
     const familyId = randomBytes(16).toString('hex');
     const claimed = db.prepare(`
       UPDATE praxis_oauth_codes
@@ -786,14 +1036,16 @@ export function exchangeAuthorizationCode(
   })();
 
   if (!outcome.ok) {
-    throw new OAuthStoreError(outcome.status, outcome.code, outcome.description);
+    throw new OAuthStoreError(outcome.status, outcome.code, outcome.description, {
+      retryAfterSeconds: outcome.retryAfterSeconds,
+    });
   }
   return outcome.response;
 }
 
 export function exchangeRefreshToken(
   db,
-  { client, refreshToken, scope, resource, now },
+  { client, refreshToken, scope, resource, now, consumeAccountClientLimit },
 ) {
   if (!isClientGrantTypeAllowed(client, 'refresh_token')) {
     throw new OAuthStoreError(400, 'unauthorized_client', 'Cliente não autorizado para refresh_token.');
@@ -868,6 +1120,19 @@ export function exchangeRefreshToken(
       effectiveScope = unique.join(' ');
     }
 
+    if (typeof consumeAccountClientLimit === 'function') {
+      const rateLimit = consumeAccountClientLimit(row.user_id, row.client_id);
+      if (!rateLimit.allowed) {
+        return {
+          ok: false,
+          status: 429,
+          code: 'too_many_requests',
+          description: 'Limite de requisições de token atingido. Tente novamente em instantes.',
+          retryAfterSeconds: rateLimit.retryAfterSeconds,
+        };
+      }
+    }
+
     const rotated = db.prepare(`
       UPDATE praxis_oauth_tokens
       SET rotated_at = ?, last_used_at = ?
@@ -895,7 +1160,9 @@ export function exchangeRefreshToken(
   })();
 
   if (!outcome.ok) {
-    throw new OAuthStoreError(outcome.status, outcome.code, outcome.description);
+    throw new OAuthStoreError(outcome.status, outcome.code, outcome.description, {
+      retryAfterSeconds: outcome.retryAfterSeconds,
+    });
   }
   return outcome.response;
 }
@@ -923,10 +1190,10 @@ export function listUserConnections(db, userId) {
     SELECT
       g.client_id,
       g.scope,
+      g.redirect_uri,
       g.created_at,
       c.name AS client_name,
       c.kind AS client_kind,
-      c.redirect_uris AS client_redirect_uris,
       (
         SELECT MAX(t.last_used_at)
         FROM praxis_oauth_tokens t
@@ -941,23 +1208,20 @@ export function listUserConnections(db, userId) {
   `).all(userId);
 
   return rows.map((row) => {
-    let fallback = row.client_id;
-    if (row.client_kind === 'cimd') {
-      try {
-        fallback = new URL(row.client_id).hostname.toLowerCase();
-      } catch {
-        fallback = 'Aplicativo IA';
-      }
-    } else if (row.client_redirect_uris) {
-      try {
-        fallback = firstHttpsRedirectHost(JSON.parse(row.client_redirect_uris)) || 'Aplicativo IA';
-      } catch {
-        fallback = 'Aplicativo IA';
-      }
-    }
+    const clientKind = row.client_kind || (isCimdClientId(row.client_id) ? 'cimd' : 'dcr');
+    const screen = formatClientForScreen(
+      {
+        client_id: row.client_id,
+        kind: clientKind,
+        name: row.client_name,
+      },
+      row.redirect_uri,
+    );
     return {
       client_id: row.client_id,
-      name: sanitizeClientDisplayName(row.client_name ?? '', fallback),
+      name: screen.name,
+      host: screen.client_id_host,
+      verified: screen.verified,
       scopes: typeof row.scope === 'string' && row.scope.trim()
         ? row.scope.trim().split(/\s+/).filter(Boolean)
         : [],

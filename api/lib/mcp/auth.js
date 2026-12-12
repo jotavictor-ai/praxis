@@ -18,6 +18,8 @@ export const MCP_WRITE_TOOLS = Object.freeze(new Set([
 export const DEFAULT_MCP_READ_LIMIT = 120;
 export const DEFAULT_MCP_WRITE_LIMIT = 30;
 export const DEFAULT_MCP_WINDOW_MS = 60_000;
+export const DEFAULT_MCP_MAX_TRACKED_KEYS = 5000;
+export const DEFAULT_MCP_MAX_TRACKED_KEYS_PER_ACCOUNT = 500;
 
 export function resourceMetadataUrl() {
   return `${publicOrigin()}/.well-known/oauth-protected-resource/api/mcp`;
@@ -116,34 +118,89 @@ export function createMcpRateLimiter({
   windowMs = DEFAULT_MCP_WINDOW_MS,
   maxReads = DEFAULT_MCP_READ_LIMIT,
   maxWrites = DEFAULT_MCP_WRITE_LIMIT,
-  maxTrackedKeys = 5000,
+  maxTrackedKeys = DEFAULT_MCP_MAX_TRACKED_KEYS,
+  maxTrackedKeysPerAccount = DEFAULT_MCP_MAX_TRACKED_KEYS_PER_ACCOUNT,
   now = () => Date.now(),
   writeTools = MCP_WRITE_TOOLS,
 } = {}) {
-  const readBuckets = new Map();
-  const writeBuckets = new Map();
+  const accounts = new Map();
+  let totalEntries = 0;
 
-  function sweep(map, cutoff) {
-    for (const [key, list] of map) {
-      pruneWindow(list, cutoff);
-      if (list.length === 0) map.delete(key);
+  function accountKeyOf(userId) {
+    return String(userId ?? '');
+  }
+
+  function clientKeyOf(clientId) {
+    return String(clientId ?? '');
+  }
+
+  function deleteBucket(acctKey, acctMap, cliKey) {
+    if (!acctMap || !acctMap.delete(cliKey)) return false;
+    totalEntries -= 1;
+    if (acctMap.size === 0) accounts.delete(acctKey);
+    return true;
+  }
+
+  function sweepAccountExpired(acctKey, cutoff) {
+    const acctMap = accounts.get(acctKey);
+    if (!acctMap) return;
+    for (const [cliKey, entry] of acctMap) {
+      pruneWindow(entry.reads, cutoff);
+      pruneWindow(entry.writes, cutoff);
+      if (entry.reads.length === 0 && entry.writes.length === 0) {
+        acctMap.delete(cliKey);
+        totalEntries -= 1;
+      }
     }
-    while (map.size >= maxTrackedKeys) {
-      const oldestKey = map.keys().next().value;
-      if (oldestKey === undefined) break;
-      map.delete(oldestKey);
+    if (acctMap.size === 0) accounts.delete(acctKey);
+  }
+
+  function sweepAllExpired(cutoff) {
+    for (const acctKey of [...accounts.keys()]) {
+      sweepAccountExpired(acctKey, cutoff);
     }
   }
 
-  function getBucket(map, key, cutoff) {
-    const list = map.get(key);
-    if (!list) return null;
-    pruneWindow(list, cutoff);
-    if (list.length === 0) {
-      map.delete(key);
+  function evictOldestFromAccount(acctKey) {
+    const acctMap = accounts.get(acctKey);
+    if (!acctMap || acctMap.size === 0) return false;
+    const oldestKey = acctMap.keys().next().value;
+    if (oldestKey === undefined) return false;
+    return deleteBucket(acctKey, acctMap, oldestKey);
+  }
+
+  function ensureCapacityFor(acctKey, cutoff) {
+    const acctMap = accounts.get(acctKey);
+    if (acctMap && acctMap.size >= maxTrackedKeysPerAccount) {
+      sweepAccountExpired(acctKey, cutoff);
+      while ((accounts.get(acctKey)?.size ?? 0) >= maxTrackedKeysPerAccount) {
+        if (!evictOldestFromAccount(acctKey)) break;
+      }
+    }
+
+    if (totalEntries >= maxTrackedKeys) {
+      sweepAllExpired(cutoff);
+    }
+
+    // Se ainda atingir o teto global, expulsa primeiro da própria conta (nunca da vizinha).
+    while (totalEntries >= maxTrackedKeys && (accounts.get(acctKey)?.size ?? 0) > 0) {
+      if (!evictOldestFromAccount(acctKey)) break;
+    }
+
+    return totalEntries < maxTrackedKeys;
+  }
+
+  function getBucket(acctKey, cliKey, cutoff) {
+    const acctMap = accounts.get(acctKey);
+    const entry = acctMap?.get(cliKey);
+    if (!entry) return null;
+    pruneWindow(entry.reads, cutoff);
+    pruneWindow(entry.writes, cutoff);
+    if (entry.reads.length === 0 && entry.writes.length === 0) {
+      deleteBucket(acctKey, acctMap, cliKey);
       return null;
     }
-    return list;
+    return entry;
   }
 
   function retryAfter(list, current) {
@@ -154,46 +211,52 @@ export function createMcpRateLimiter({
   function consume({ userId, clientId, body }) {
     const current = now();
     const cutoff = current - windowMs;
-    const key = `${userId}::${clientId}`;
+    const acctKey = accountKeyOf(userId);
+    const cliKey = clientKeyOf(clientId);
     const { reads, writes } = classifyMcpCallCounts(body, writeTools);
 
-    const readList = getBucket(readBuckets, key, cutoff);
-    const writeList = getBucket(writeBuckets, key, cutoff);
+    let entry = getBucket(acctKey, cliKey, cutoff);
 
-    if (writes > 0 && (writeList ? writeList.length : 0) + writes > maxWrites) {
-      return { allowed: false, bucket: 'write', retryAfterSeconds: retryAfter(writeList, current) };
+    if (writes > 0 && (entry ? entry.writes.length : 0) + writes > maxWrites) {
+      return { allowed: false, bucket: 'write', retryAfterSeconds: retryAfter(entry?.writes, current) };
     }
-    if (reads > 0 && (readList ? readList.length : 0) + reads > maxReads) {
-      return { allowed: false, bucket: 'read', retryAfterSeconds: retryAfter(readList, current) };
+    if (reads > 0 && (entry ? entry.reads.length : 0) + reads > maxReads) {
+      return { allowed: false, bucket: 'read', retryAfterSeconds: retryAfter(entry?.reads, current) };
     }
 
-    if (reads > 0) {
-      let target = readList;
-      if (!target) {
-        if (readBuckets.size >= maxTrackedKeys) sweep(readBuckets, cutoff);
-        target = [];
-        readBuckets.set(key, target);
+    if (!entry) {
+      if (ensureCapacityFor(acctKey, cutoff)) {
+        let acctMap = accounts.get(acctKey);
+        if (!acctMap) {
+          acctMap = new Map();
+          accounts.set(acctKey, acctMap);
+        }
+        entry = { reads: [], writes: [] };
+        acctMap.set(cliKey, entry);
+        totalEntries += 1;
       }
-      for (let i = 0; i < reads; i += 1) target.push(current);
     }
 
-    if (writes > 0) {
-      let target = writeList;
-      if (!target) {
-        if (writeBuckets.size >= maxTrackedKeys) sweep(writeBuckets, cutoff);
-        target = [];
-        writeBuckets.set(key, target);
-      }
-      for (let i = 0; i < writes; i += 1) target.push(current);
+    if (entry) {
+      for (let i = 0; i < reads; i += 1) entry.reads.push(current);
+      for (let i = 0; i < writes; i += 1) entry.writes.push(current);
     }
 
     return { allowed: true };
   }
 
-  function reset() {
-    readBuckets.clear();
-    writeBuckets.clear();
+  function sizeForAccount(userId) {
+    return accounts.get(accountKeyOf(userId))?.size ?? 0;
   }
 
-  return { consume, reset };
+  function size() {
+    return totalEntries;
+  }
+
+  function reset() {
+    accounts.clear();
+    totalEntries = 0;
+  }
+
+  return { consume, reset, sizeForAccount, size };
 }

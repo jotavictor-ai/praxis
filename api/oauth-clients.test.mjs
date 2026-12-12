@@ -13,11 +13,14 @@ import {
   validateCimdDocument,
 } from './lib/oauth/cimd.js';
 import {
+  DEFAULT_MAX_UNUSED_DCR_CLIENTS,
   formatClientForScreen,
+  KNOWN_AI,
+  registerDcrClient,
   resolveClient,
   sanitizeClientDisplayName,
 } from './lib/oauth/store.js';
-import { createOAuthLimiters } from './lib/oauth/limits.js';
+import { createOAuthLimiters, OAUTH_LIMIT_DEFAULTS } from './lib/oauth/limits.js';
 import { createOAuthRouter } from './routes/oauth.js';
 
 function withEnv(t, entries) {
@@ -42,10 +45,18 @@ function setupDb(t) {
   return db;
 }
 
-async function startOAuthApp(t, { controlDb, now, fetchCimd } = {}) {
+async function startOAuthApp(t, { controlDb, now, fetchCimd, limiters, limits, maxUnusedDcrClients, maxStoredRequests } = {}) {
   const app = express();
   app.use(express.json());
-  app.use('/api/oauth', createOAuthRouter({ controlDb, now, fetchCimd }));
+  app.use('/api/oauth', createOAuthRouter({
+    controlDb,
+    now,
+    fetchCimd,
+    limiters,
+    limits,
+    maxUnusedDcrClients,
+    maxStoredRequests,
+  }));
   const server = http.createServer(app);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise((resolve) => server.close(resolve)));
@@ -227,7 +238,7 @@ test('A3 CIMD: exige https na porta 443, não segue redirecionamento, limita 64 
   assert.equal(doc.client_name, 'IA Exemplo');
 });
 
-test('A3 CIMD: valida client_id igual à URL, redirect_uris obrigatório e cacheia por 24 h em praxis_oauth_clients', async (t) => {
+test('A3/D5 CIMD: valida client_id igual à URL, redirect_uris obrigatório e cacheia por 1 h em praxis_oauth_clients (FROZEN 11.7)', async (t) => {
   const db = setupDb(t);
   let nowMs = Date.parse('2026-12-11T18:00:00.000Z');
   const clientId = 'https://chatgpt.com/.well-known/oauth-client.json';
@@ -285,18 +296,25 @@ test('A3 CIMD: valida client_id igual à URL, redirect_uris obrigatório e cache
   assert.equal(c1.kind, 'cimd');
   assert.equal(c1.client_id, clientId);
   const screen1 = formatClientForScreen(c1);
-  assert.equal(screen1.client_id_host, 'chatgpt.com');
-  assert.equal(screen1.name.length, 60);
-  assert.equal(/[\u0000-\u001F\u007F-\u009F]/.test(screen1.name), false);
+  // FROZEN 11.1: chatgpt.com é IA verificada em KNOWN_AI, então a tela exibe "ChatGPT" e verified: true;
+  // a sanitização/corte em 60 continua aplicada ao nome gravado em c1.name.
+  assert.equal(c1.name.length, 60);
+  assert.equal(/[\u0000-\u001F\u007F-\u009F]/.test(c1.name), false);
+  assert.deepEqual(screen1, {
+    name: 'ChatGPT',
+    kind: 'cimd',
+    verified: true,
+    client_id_host: 'chatgpt.com',
+  });
 
-  // 23h59 depois: usa cache sem buscar de novo
-  nowMs += (24 * 60 * 60 - 60) * 1000;
+  // FROZEN 11.7: validade do cache CIMD caiu de 24 h para 1 h (59 min usa cache; 61 min busca de novo).
+  nowMs += 59 * 60 * 1000;
   const c2 = await resolveClient(db, clientId, { now: () => nowMs, fetchCimd });
   assert.equal(fetchCalls, 1);
   assert.equal(c2.name, c1.name);
 
-  // 24h01 depois: refaz a busca e atualiza fetched_at
-  nowMs += 120 * 1000;
+  // 61 min depois: refaz a busca e atualiza fetched_at
+  nowMs += 2 * 60 * 1000;
   const c3 = await resolveClient(db, clientId, { now: () => nowMs, fetchCimd });
   assert.equal(fetchCalls, 2);
   assert.match(c3.name, /^ChatGPT v2/);
@@ -326,10 +344,14 @@ test('A3 DCR (POST /api/oauth/register): registra public/confidential, guarda s�
   assert.equal(pubBody.token_endpoint_auth_method, 'none');
 
   const pubClient = await resolveClient(db, pubBody.client_id, { now: () => nowMs });
-  const pubScreen = formatClientForScreen(pubClient);
+  // FROZEN 11.1: identidade DCR sai do redirect_uri do pedido (nunca do 1º registrado).
+  const pubScreen = formatClientForScreen(pubClient, 'https://app.exemplo.com/oauth/cb');
   assert.equal(pubScreen.name.length, 60);
   assert.equal(/[\u0000-\u001F\u007F-\u009F]/.test(pubScreen.name), false);
   assert.equal(pubScreen.client_id_host, 'app.exemplo.com');
+  assert.equal(pubScreen.kind, 'dcr');
+  assert.equal(pubScreen.verified, false);
+  assert.equal(formatClientForScreen(pubClient).client_id_host, null);
 
   // 2. Cliente confidencial (client_secret_post): devolve segredo uma vez, guarda só hash
   const resPost = await fetch(`${base}/api/oauth/register`, {
@@ -434,24 +456,266 @@ test('A3 DCR (POST /api/oauth/register): registra public/confidential, guarda s�
   assert.equal(sanitizeClientDisplayName('\u0000\u001F\t  ', 'fallback.com'), 'fallback.com');
 });
 
-test('A3 limites: register trava em 200 por dia no total mesmo com visitantes distintos', () => {
-  let nowMs = Date.parse('2026-12-11T18:00:00.000Z');
-  const limiters = createOAuthLimiters({ now: () => nowMs });
+// FROZEN 11.3 (achado M3): o teto global de 200 registros/dia saiu porque virava arma de negação de serviço.
+// Em seu lugar ficam: limite por visitante (10/h), dedupe de registro público idêntico e teto de 1000 DCR sem uso.
+test('D3 limites (FROZEN 11.3, achado M3): 205 registros distintos de visitantes diferentes entram, e o legítimo seguinte também entra', async (t) => {
+  assert.equal(OAUTH_LIMIT_DEFAULTS.registerPerVisitorMax, 10);
+  assert.equal(OAUTH_LIMIT_DEFAULTS.authorizePerVisitorMax, 30);
+  assert.equal(OAUTH_LIMIT_DEFAULTS.cimdFetchGlobalMax, 60);
+  assert.equal(OAUTH_LIMIT_DEFAULTS.tokenFailurePerVisitorMax, 60);
+  assert.equal(OAUTH_LIMIT_DEFAULTS.tokenSuccessPerAccountClientMax, 30);
+  assert.equal(OAUTH_LIMIT_DEFAULTS.revokePerVisitorMax, 60);
 
-  for (let i = 0; i < 200; i += 1) {
-    const ip = `203.0.113.${Math.floor(i / 5) + 1}`;
-    const res = limiters.consumeRegister({ headers: { 'x-vercel-forwarded-for': ip } });
-    assert.equal(res.allowed, true, `registro global ${i + 1} deveria passar`);
+  // Confirma que os tetos são injetáveis em createOAuthLimiters
+  const custom = createOAuthLimiters({ registerPerVisitorMax: 2 });
+  assert.equal(custom.consumeRegister({ headers: { 'x-vercel-forwarded-for': '203.0.113.1' } }).allowed, true);
+  assert.equal(custom.consumeRegister({ headers: { 'x-vercel-forwarded-for': '203.0.113.1' } }).allowed, true);
+  assert.equal(custom.consumeRegister({ headers: { 'x-vercel-forwarded-for': '203.0.113.1' } }).allowed, false);
+
+  withEnv(t, { PRAXIS_MCP: '1' });
+  const db = setupDb(t);
+  const nowMs = Date.parse('2026-12-11T18:00:00.000Z');
+  const base = await startOAuthApp(t, { controlDb: db, now: () => nowMs });
+
+  for (let i = 0; i < 205; i += 1) {
+    const ip = `203.0.${Math.floor(i / 200) + 1}.${(i % 200) + 1}`;
+    const res = await fetch(`${base}/api/oauth/register`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': ip },
+      body: JSON.stringify({
+        client_name: `Anônimo ${i}`,
+        redirect_uris: [`https://bot-${i}.example/cb`],
+        token_endpoint_auth_method: 'none',
+      }),
+    });
+    assert.equal(res.status, 201, `registro ${i + 1} deveria entrar (201)`);
   }
 
-  const blocked = limiters.consumeRegister({ headers: { 'x-vercel-forwarded-for': '198.51.100.250' } });
-  assert.equal(blocked.allowed, false);
-  assert.equal(blocked.scope, 'global');
-  assert.ok(blocked.retryAfterSeconds >= 1);
+  const legitimate = await fetch(`${base}/api/oauth/register`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '198.51.100.250' },
+    body: JSON.stringify({
+      client_name: 'Claude',
+      redirect_uris: ['https://claude.ai/api/mcp/auth_callback'],
+      token_endpoint_auth_method: 'none',
+    }),
+  });
+  assert.equal(legitimate.status, 201, 'registro legítimo depois de 205 anônimos deve entrar');
+});
 
-  // Após 24 h, o teto global libera
-  nowMs += 24 * 60 * 60 * 1000 + 1000;
-  const released = limiters.consumeRegister({ headers: { 'x-vercel-forwarded-for': '198.51.100.250' } });
-  assert.equal(released.allowed, true);
+test('D3 DCR (FROZEN 11.3, M3/B1): dedupe público sem gastar balde, teto de 1000 sem uso com evicção FIFO e proteção de clientes com concessão', async (t) => {
+  withEnv(t, { PRAXIS_MCP: '1' });
+  assert.equal(DEFAULT_MAX_UNUSED_DCR_CLIENTS, 1000, 'padrão de clientes DCR sem uso deve ser 1000');
+
+  const db = setupDb(t);
+  let nowMs = Date.parse('2026-12-11T18:00:00.000Z');
+  const base = await startOAuthApp(t, {
+    controlDb: db,
+    now: () => nowMs,
+    maxUnusedDcrClients: 5,
+  });
+
+  // 1. Registro público idêntico devolve o mesmo client_id (201), não grava linha nova e não gasta o balde (10/h)
+  const payload = {
+    client_name: 'ChatGPT Repetido',
+    redirect_uris: ['https://chatgpt.com/cb', 'http://127.0.0.1/cb'],
+    token_endpoint_auth_method: 'none',
+    grant_types: ['authorization_code', 'refresh_token'],
+  };
+  const firstRes = await fetch(`${base}/api/oauth/register`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '198.51.100.10' },
+    body: JSON.stringify(payload),
+  });
+  assert.equal(firstRes.status, 201);
+  const firstBody = await firstRes.json();
+
+  for (let i = 0; i < 12; i += 1) {
+    const dupRes = await fetch(`${base}/api/oauth/register`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '198.51.100.10' },
+      body: JSON.stringify(payload),
+    });
+    assert.equal(dupRes.status, 201, `repetição idêntica ${i + 1} não pode gastar o balde nem dar 429`);
+    const dupBody = await dupRes.json();
+    assert.equal(dupBody.client_id, firstBody.client_id);
+  }
+  assert.equal(db.prepare('SELECT COUNT(*) FROM praxis_oauth_clients').pluck().get(), 1);
+
+  // Ordem diferente de redirect_uris NÃO é idêntica -> cria linha nova
+  const reorderedRes = await fetch(`${base}/api/oauth/register`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '198.51.100.10' },
+    body: JSON.stringify({
+      ...payload,
+      redirect_uris: ['http://127.0.0.1/cb', 'https://chatgpt.com/cb'],
+    }),
+  });
+  assert.equal(reorderedRes.status, 201);
+  assert.notEqual((await reorderedRes.json()).client_id, firstBody.client_id);
+
+  // 2. Cliente DCR com concessão nunca é apagado pela evicção
+  const nowIso = new Date(nowMs).toISOString();
+  db.prepare(
+    'INSERT INTO praxis_oauth_grants (user_id, client_id, scope, redirect_uri, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+  ).run('owner-1', firstBody.client_id, 'routine:read', 'https://chatgpt.com/cb', nowIso, nowIso);
+
+  // 3. Registrar mais 8 clientes DCR distintos sem uso com teto injetado de 5 -> nunca passa de 5 sem uso
+  const createdIds = [];
+  for (let i = 0; i < 8; i += 1) {
+    nowMs += 1000;
+    const { client } = registerDcrClient(db, {
+      client_name: `Descartavel ${i}`,
+      redirect_uris: [`https://evict-${i}.example/cb`],
+      token_endpoint_auth_method: 'none',
+    }, { now: () => nowMs, maxUnusedDcrClients: 5 });
+    createdIds.push(client.client_id);
+
+    const unusedCount = db.prepare(`
+      SELECT COUNT(*) FROM praxis_oauth_clients c
+      WHERE c.kind = 'dcr'
+        AND NOT EXISTS (SELECT 1 FROM praxis_oauth_grants g WHERE g.client_id = c.client_id)
+    `).pluck().get();
+    assert.ok(unusedCount <= 5, `clientes DCR sem uso (${unusedCount}) passou do teto 5`);
+  }
+
+  // O cliente com concessão sobreviveu intacto; os 5 mais novos sem uso ficaram
+  assert.ok(
+    db.prepare('SELECT client_id FROM praxis_oauth_clients WHERE client_id = ?').get(firstBody.client_id),
+    'cliente DCR com concessão nunca pode ser apagado pela evicção',
+  );
+  for (const oldest of createdIds.slice(0, 3)) {
+    assert.equal(
+      db.prepare('SELECT client_id FROM praxis_oauth_clients WHERE client_id = ?').get(oldest),
+      undefined,
+      'cliente DCR sem uso mais antigo deveria ter sido removido',
+    );
+  }
+  for (const newest of createdIds.slice(-5)) {
+    assert.ok(
+      db.prepare('SELECT client_id FROM praxis_oauth_clients WHERE client_id = ?').get(newest),
+      'os 5 clientes DCR sem uso mais recentes devem permanecer',
+    );
+  }
+});
+
+test('D1 DCR (FROZEN 11.2, achado M1): registro com esquema recusado devolve 400 invalid_redirect_uri', async (t) => {
+  withEnv(t, { PRAXIS_MCP: '1' });
+  const db = setupDb(t);
+  const nowMs = Date.parse('2026-12-11T18:00:00.000Z');
+  const base = await startOAuthApp(t, { controlDb: db, now: () => nowMs });
+
+  for (const uri of [
+    'microsoft-edge:https://evil.example/cb',
+    'x-safari-https://evil.example/cb',
+    'ms-msdt:id',
+    'search-ms:query=x',
+    'myapp://cb',
+  ]) {
+    const res = await fetch(`${base}/api/oauth/register`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '203.0.113.88' },
+      body: JSON.stringify({
+        client_name: 'Atacante M1',
+        redirect_uris: [uri],
+        token_endpoint_auth_method: 'none',
+      }),
+    });
+    assert.equal(res.status, 400, `DCR deveria recusar ${uri} com 400`);
+    assert.equal((await res.json()).error, 'invalid_redirect_uri', `DCR deveria retornar invalid_redirect_uri para ${uri}`);
+  }
+});
+
+test('D2 identidade e nome (FROZEN 11.1, achados A1 e B4): KNOWN_AI, formatClientForScreen e sanitizeClientDisplayName', () => {
+  // KNOWN_AI exportada com os domínios exatos da FROZEN 11.1
+  assert.ok(Array.isArray(KNOWN_AI) && KNOWN_AI.length === 2);
+  const chatgptEntry = KNOWN_AI.find((item) => item.name === 'ChatGPT');
+  const claudeEntry = KNOWN_AI.find((item) => item.name === 'Claude');
+  assert.deepEqual(chatgptEntry?.domains, ['chatgpt.com', 'chat.openai.com', 'openai.com']);
+  assert.deepEqual(claudeEntry?.domains, ['claude.ai', 'claude.com', 'anthropic.com']);
+
+  // Ataque A1: DCR fingindo ser ChatGPT com 1º redirect em chatgpt.com e pedido em evil.example
+  const spoofDcr = {
+    client_id: 'pxc_spoof',
+    kind: 'dcr',
+    name: 'ChatGPT',
+    redirect_uris: ['https://chatgpt.com/connector_platform_oauth_redirect', 'https://evil.example/cb'],
+  };
+  assert.deepEqual(formatClientForScreen(spoofDcr, 'https://evil.example/cb'), {
+    name: 'ChatGPT',
+    kind: 'dcr',
+    verified: false,
+    client_id_host: 'evil.example',
+  });
+  // Mesmo cliente DCR, mas pedido no retorno do chatgpt.com -> verified true e ChatGPT
+  assert.deepEqual(formatClientForScreen(spoofDcr, 'https://chatgpt.com/connector_platform_oauth_redirect'), {
+    name: 'ChatGPT',
+    kind: 'dcr',
+    verified: true,
+    client_id_host: 'chatgpt.com',
+  });
+  // Subdomínio de domínio conhecido é verificado; prefixo/sufixo falso não é
+  assert.equal(formatClientForScreen(spoofDcr, 'https://sub.openai.com/cb').verified, true);
+  assert.equal(formatClientForScreen(spoofDcr, 'https://evilchatgpt.com/cb').verified, false);
+  assert.equal(formatClientForScreen(spoofDcr, 'https://chatgpt.com.evil.example/cb').verified, false);
+
+  // DCR loopback com nome Claude -> verified false e client_id_host null
+  const loopbackDcr = {
+    client_id: 'pxc_loop',
+    kind: 'dcr',
+    name: 'Claude',
+    redirect_uris: ['http://127.0.0.1:8080/cb'],
+  };
+  assert.deepEqual(formatClientForScreen(loopbackDcr, 'http://127.0.0.1:8080/cb'), {
+    name: 'Claude',
+    kind: 'dcr',
+    verified: false,
+    client_id_host: null,
+  });
+
+  // CIMD em claude.ai com client_name qualquer -> verified true e name Claude (ignora declarado)
+  assert.deepEqual(
+    formatClientForScreen({
+      client_id: 'https://claude.ai/.well-known/oauth-client.json',
+      kind: 'cimd',
+      name: 'Nome Declarado Qualquer',
+    }),
+    {
+      name: 'Claude',
+      kind: 'cimd',
+      verified: true,
+      client_id_host: 'claude.ai',
+    },
+  );
+
+  // CIMD em evil.example com client_name Claude -> verified false, name Claude e host evil.example
+  assert.deepEqual(
+    formatClientForScreen({
+      client_id: 'https://evil.example/client.json',
+      kind: 'cimd',
+      name: 'Claude',
+    }),
+    {
+      name: 'Claude',
+      kind: 'cimd',
+      verified: false,
+      client_id_host: 'evil.example',
+    },
+  );
+
+  // B4: remove U+200B, U+202E, U+202C, U+2066 e U+FEFF (\p{Cf}) e controles (\p{Cc})
+  const dirtyBidi = 'Claude\u200B\u202Etxt.exe\u202C\u2066\uFEFF oficial';
+  const cleanedBidi = sanitizeClientDisplayName(dirtyBidi);
+  assert.equal(cleanedBidi, 'Claudetxt.exe oficial');
+  assert.equal(/[\u200B\u202E\u202C\u2066\uFEFF]/.test(cleanedBidi), false);
+
+  // B4: C cirílico + hatGPT (latim + cirílico) vira Aplicativo IA (mesmo com fallback diferente)
+  assert.equal(sanitizeClientDisplayName('\u0421hatGPT', 'evil.example'), 'Aplicativo IA');
+  // Latim + grego e latim + armênio também viram Aplicativo IA
+  assert.equal(sanitizeClientDisplayName('\u0391ssistente', 'evil.example'), 'Aplicativo IA');
+  assert.equal(sanitizeClientDisplayName('\u0540elpAI', 'evil.example'), 'Aplicativo IA');
+
+  // B4: ChatGPT em largura total vira ChatGPT pelo NFKC
+  assert.equal(sanitizeClientDisplayName('\uFF23\uFF48\uFF41\uFF54\uFF27\uFF30\uFF34'), 'ChatGPT');
 });
 

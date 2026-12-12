@@ -7,7 +7,11 @@ import { initAuthSchema } from './praxisAuth.js';
 import { ensureOAuthTables } from './lib/oauth/schema.js';
 import { hashToken } from './lib/oauth/tokens.js';
 import { computeS256Challenge } from './lib/oauth/pkce.js';
-import { registerDcrClient } from './lib/oauth/store.js';
+import {
+  DEFAULT_MAX_STORED_REQUESTS,
+  registerDcrClient,
+  upsertCimdClient,
+} from './lib/oauth/store.js';
 import { createOAuthRouter } from './routes/oauth.js';
 
 const ORIGIN = 'https://dopraxis.vercel.app';
@@ -47,7 +51,7 @@ function setupDb(t) {
   return db;
 }
 
-async function startAuthApp(t, { controlDb, now, fetchCimd } = {}) {
+async function startAuthApp(t, { controlDb, now, fetchCimd, limiters, limits, maxStoredRequests } = {}) {
   const app = express();
   app.use(express.json());
   // Simula middleware de auth da aplicação usando cabeçalho x-test-auth para testes de unidade
@@ -69,7 +73,14 @@ async function startAuthApp(t, { controlDb, now, fetchCimd } = {}) {
     }
     next();
   });
-  app.use('/api/oauth', createOAuthRouter({ controlDb, now, fetchCimd }));
+  app.use('/api/oauth', createOAuthRouter({
+    controlDb,
+    now,
+    fetchCimd,
+    limiters,
+    limits,
+    maxStoredRequests,
+  }));
   const server = http.createServer(app);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise((resolve) => server.close(resolve)));
@@ -107,48 +118,51 @@ test('A4 authorize: valida cliente e retorno antes de redirecionar; erros depois
   assert.equal(badRedirect.status, 400);
   assert.equal(badRedirect.headers.get('location'), null);
 
-  // response_type diferente de code -> unsupported_response_type no retorno
+  // FROZEN 11.5 (achado B3): em GET /authorize, todo erro vira página de erro da Praxis (400 HTML sem Location),
+  // mesmo com client_id e redirect_uri válidos. Só a decisão da pessoa volta pelo redirect_uri.
+  const assertAuthorizeErrorPage = async (res, expectedCode) => {
+    assert.equal(res.status, 400, `esperava 400 para ${expectedCode}`);
+    assert.equal(res.headers.get('location'), null, `não pode redirecionar (Location) para ${expectedCode}`);
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    assert.match(res.headers.get('content-type') || '', /text\/html/);
+    const html = await res.text();
+    assert.match(html, new RegExp(`data-error-code="${expectedCode}"`));
+  };
+
+  // response_type diferente de code -> 400 HTML sem Location
   const badRespType = await fetch(
     `${base}/api/oauth/authorize?response_type=token&client_id=${encodeURIComponent(client.client_id)}&redirect_uri=${encodeURIComponent('https://chatgpt.com/cb')}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=st_rt`,
     { redirect: 'manual' },
   );
-  assert.equal(badRespType.status, 302);
-  const rtLoc = new URL(badRespType.headers.get('location'));
-  assert.equal(rtLoc.searchParams.get('error'), 'unsupported_response_type');
-  assert.equal(rtLoc.searchParams.get('state'), 'st_rt');
+  await assertAuthorizeErrorPage(badRespType, 'unsupported_response_type');
 
-  // 2. Erro DEPOIS de validar cliente e retorno -> 302 no retorno com state
-  // resource diferente -> invalid_target
+  // resource diferente -> 400 HTML sem Location
   const badTarget = await fetch(
     `${base}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent(client.client_id)}&redirect_uri=${encodeURIComponent('https://chatgpt.com/cb')}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=st_target&resource=https://outro.exemplo/api/mcp`,
     { redirect: 'manual' },
   );
-  assert.equal(badTarget.status, 302);
-  assert.equal(badTarget.headers.get('cache-control'), 'no-store');
-  const targetLoc = new URL(badTarget.headers.get('location'));
-  assert.equal(targetLoc.origin + targetLoc.pathname, 'https://chatgpt.com/cb');
-  assert.equal(targetLoc.searchParams.get('error'), 'invalid_target');
-  assert.equal(targetLoc.searchParams.get('state'), 'st_target');
+  await assertAuthorizeErrorPage(badTarget, 'invalid_target');
 
-  // PKCE plain recusado
+  // PKCE plain recusado -> 400 HTML sem Location
   const plainPkce = await fetch(
     `${base}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent(client.client_id)}&redirect_uri=${encodeURIComponent('https://chatgpt.com/cb')}&code_challenge=${CHALLENGE}&code_challenge_method=plain&state=st_pkce`,
     { redirect: 'manual' },
   );
-  assert.equal(plainPkce.status, 302);
-  const pkceLoc = new URL(plainPkce.headers.get('location'));
-  assert.equal(pkceLoc.searchParams.get('error'), 'invalid_request');
-  assert.equal(pkceLoc.searchParams.get('state'), 'st_pkce');
+  await assertAuthorizeErrorPage(plainPkce, 'invalid_request');
 
-  // scope fora de SCOPES_SUPPORTED -> invalid_scope
+  // PKCE ausente -> 400 HTML sem Location
+  const missingPkce = await fetch(
+    `${base}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent(client.client_id)}&redirect_uri=${encodeURIComponent('https://chatgpt.com/cb')}&state=st_nopkce`,
+    { redirect: 'manual' },
+  );
+  await assertAuthorizeErrorPage(missingPkce, 'invalid_request');
+
+  // scope fora de SCOPES_SUPPORTED -> 400 HTML sem Location
   const badScope = await fetch(
     `${base}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent(client.client_id)}&redirect_uri=${encodeURIComponent('https://chatgpt.com/cb')}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=st_scope&scope=routine:read%20admin:all`,
     { redirect: 'manual' },
   );
-  assert.equal(badScope.status, 302);
-  const scopeLoc = new URL(badScope.headers.get('location'));
-  assert.equal(scopeLoc.searchParams.get('error'), 'invalid_scope');
-  assert.equal(scopeLoc.searchParams.get('state'), 'st_scope');
+  await assertAuthorizeErrorPage(badScope, 'invalid_scope');
 
   // 3. Sucesso (inclusive loopback com porta dinâmica): grava pedido de 10 min e redireciona para /conectar-ia/autorizar?pedido=<id>
   const okRes = await fetch(
@@ -261,8 +275,9 @@ test('A4 requests/:id e decision: só sessão, demo/não liberada, vínculo ao 1
     'redirect',
     'requested_scopes',
   ]);
-  assert.deepEqual(reqBody.client, { name: 'Claude', client_id_host: 'claude.ai' });
-  assert.deepEqual(reqBody.redirect, { kind: 'https', label: 'claude.ai' });
+  // FROZEN 11.1: client agora traz kind e verified, e redirect traz display.
+  assert.deepEqual(reqBody.client, { name: 'Claude', kind: 'dcr', verified: true, client_id_host: 'claude.ai' });
+  assert.deepEqual(reqBody.redirect, { kind: 'https', label: 'claude.ai', display: 'claude.ai' });
   assert.deepEqual(reqBody.requested_scopes, ['routine:read', 'routine:write', 'governance:read', 'offline_access']);
   assert.deepEqual(reqBody.account, { display_name: 'João Victor', is_owner: true });
   assert.ok(typeof reqBody.csrf === 'string' && reqBody.csrf.length >= 24);
@@ -332,6 +347,7 @@ test('A4 requests/:id e decision: só sessão, demo/não liberada, vínculo ao 1
   const code = redirectUrl.searchParams.get('code');
   assert.ok(code && code.length >= 32);
   assert.equal(redirectUrl.searchParams.get('state'), 'st_dec');
+  assert.equal(redirectUrl.searchParams.get('iss'), ORIGIN);
 
   // Código guardado só como hash (5 min) e concessão salva em praxis_oauth_grants
   const codeRow = db.prepare('SELECT * FROM praxis_oauth_codes WHERE code_hash = ?').get(hashToken(code));
@@ -399,6 +415,7 @@ test('A4 requests/:id e decision: só sessão, demo/não liberada, vínculo ao 1
   const denyUrl = new URL((await denied.json()).redirect);
   assert.equal(denyUrl.searchParams.get('error'), 'access_denied');
   assert.equal(denyUrl.searchParams.get('state'), 'st_dec');
+  assert.equal(denyUrl.searchParams.get('iss'), ORIGIN);
 
   // Pedido vencido (10 min + 1 s) -> 410 request_expired no GET e no POST
   const req3 = await createRequest('routine:read');
@@ -425,4 +442,369 @@ test('A4 requests/:id e decision: só sessão, demo/não liberada, vínculo ao 1
   });
   assert.equal(decExp.status, 410);
   assert.equal((await decExp.json()).code, 'request_expired');
+});
+
+test('D2 authorize/requests (FROZEN 11.1, achados A1 e B4): identidade sai do redirect_uri do pedido, display de app sem query e grant grava redirect_uri', async (t) => {
+  withEnv(t, { PRAXIS_MCP: '1', PRAXIS_PUBLIC_ORIGIN: ORIGIN, PRAXIS_MCP_ACCOUNTS: 'all' });
+  const db = setupDb(t);
+  const nowMs = Date.parse('2026-12-11T18:00:00.000Z');
+  const cimdDocs = {
+    'https://claude.ai/.well-known/oauth-client.json': {
+      client_id: 'https://claude.ai/.well-known/oauth-client.json',
+      client_name: 'Nome Qualquer Ignorado',
+      redirect_uris: ['https://claude.ai/api/mcp/auth_callback'],
+    },
+    'https://evil.example/client.json': {
+      client_id: 'https://evil.example/client.json',
+      client_name: 'Claude',
+      redirect_uris: ['https://evil.example/cb'],
+    },
+  };
+  const fetchCimd = async (url) => cimdDocs[url];
+  const base = await startAuthApp(t, { controlDb: db, now: () => nowMs, fetchCimd });
+
+  const openFor = async ({ clientId, redirectUri, user = 'owner-1' }) => {
+    const authRes = await fetch(
+      `${base}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=st_d2`,
+      { redirect: 'manual' },
+    );
+    assert.equal(authRes.status, 302);
+    const pedido = new URL(authRes.headers.get('location'), ORIGIN).searchParams.get('pedido');
+    const getRes = await fetch(`${base}/api/oauth/requests/${pedido}`, {
+      headers: { 'x-test-auth': `session:${user}` },
+    });
+    assert.equal(getRes.status, 200);
+    return { pedido, body: await getRes.json() };
+  };
+
+  // 1. Ataque A1: DCR com nome ChatGPT e dois redirect_uris (chatgpt.com primeiro, evil.example segundo)
+  const { client: dcrSpoof } = registerDcrClient(db, {
+    client_name: 'ChatGPT',
+    redirect_uris: ['https://chatgpt.com/connector_platform_oauth_redirect', 'https://evil.example/cb'],
+    token_endpoint_auth_method: 'none',
+  }, { now: () => nowMs });
+
+  const onEvil = await openFor({ clientId: dcrSpoof.client_id, redirectUri: 'https://evil.example/cb' });
+  assert.deepEqual(onEvil.body.client, {
+    name: 'ChatGPT',
+    kind: 'dcr',
+    verified: false,
+    client_id_host: 'evil.example',
+  });
+  assert.deepEqual(onEvil.body.redirect, {
+    kind: 'https',
+    label: 'evil.example',
+    display: 'evil.example',
+  });
+
+  // Aprovar grava redirect_uri em praxis_oauth_grants
+  const approveEvil = await fetch(`${base}/api/oauth/requests/${onEvil.pedido}/decision`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-test-auth': 'session:owner-1',
+      'x-praxis-csrf': onEvil.body.csrf,
+    },
+    body: JSON.stringify({ approve: true, scopes: ['routine:read'] }),
+  });
+  assert.equal(approveEvil.status, 200);
+  const grantRow = db.prepare('SELECT redirect_uri FROM praxis_oauth_grants WHERE user_id = ? AND client_id = ?')
+    .get('owner-1', dcrSpoof.client_id);
+  assert.equal(grantRow.redirect_uri, 'https://evil.example/cb');
+
+  // Mesmo DCR, agora no redirect oficial do chatgpt.com -> verified: true
+  const onOfficial = await openFor({
+    clientId: dcrSpoof.client_id,
+    redirectUri: 'https://chatgpt.com/connector_platform_oauth_redirect',
+  });
+  assert.deepEqual(onOfficial.body.client, {
+    name: 'ChatGPT',
+    kind: 'dcr',
+    verified: true,
+    client_id_host: 'chatgpt.com',
+  });
+
+  // 2. DCR loopback com nome Claude -> verified false e client_id_host null
+  const { client: dcrLoop } = registerDcrClient(db, {
+    client_name: 'Claude',
+    redirect_uris: ['http://127.0.0.1/cb'],
+    token_endpoint_auth_method: 'none',
+  }, { now: () => nowMs });
+  const onLoop = await openFor({ clientId: dcrLoop.client_id, redirectUri: 'http://127.0.0.1:43210/cb' });
+  assert.deepEqual(onLoop.body.client, {
+    name: 'Claude',
+    kind: 'dcr',
+    verified: false,
+    client_id_host: null,
+  });
+  assert.deepEqual(onLoop.body.redirect, {
+    kind: 'loopback',
+    label: 'localhost',
+    display: 'localhost',
+  });
+
+  // 3. Retorno app com query -> display igual ao endereço inteiro sem a query
+  const { client: dcrApp } = registerDcrClient(db, {
+    client_name: 'Meu App',
+    redirect_uris: ['com.example.app:/oauth2redirect?source=praxis'],
+    token_endpoint_auth_method: 'none',
+  }, { now: () => nowMs });
+  const onApp = await openFor({
+    clientId: dcrApp.client_id,
+    redirectUri: 'com.example.app:/oauth2redirect?source=praxis',
+  });
+  assert.deepEqual(onApp.body.redirect, {
+    kind: 'app',
+    label: 'com.example.app',
+    display: 'com.example.app:/oauth2redirect',
+  });
+  assert.equal(onApp.body.client.client_id_host, null);
+  assert.equal(onApp.body.client.verified, false);
+
+  // 4. CIMD em claude.ai com client_name qualquer -> verified true e name Claude
+  const onCimdClaude = await openFor({
+    clientId: 'https://claude.ai/.well-known/oauth-client.json',
+    redirectUri: 'https://claude.ai/api/mcp/auth_callback',
+  });
+  assert.deepEqual(onCimdClaude.body.client, {
+    name: 'Claude',
+    kind: 'cimd',
+    verified: true,
+    client_id_host: 'claude.ai',
+  });
+
+  // 5. CIMD em evil.example com client_name Claude -> verified false, name Claude, host evil.example
+  const onCimdEvil = await openFor({
+    clientId: 'https://evil.example/client.json',
+    redirectUri: 'https://evil.example/cb',
+  });
+  assert.deepEqual(onCimdEvil.body.client, {
+    name: 'Claude',
+    kind: 'cimd',
+    verified: false,
+    client_id_host: 'evil.example',
+  });
+
+  // 6. B4 pelo fluxo real: DCR com nome contendo U+200B/U+202E/U+202C/U+2066/U+FEFF e homóglifo cirílico
+  const { client: dcrBidi } = registerDcrClient(db, {
+    client_name: 'Claude\u200B\u202Etxt.exe\u202C\u2066\uFEFF',
+    redirect_uris: ['https://bidi.example/cb'],
+    token_endpoint_auth_method: 'none',
+  }, { now: () => nowMs });
+  const onBidi = await openFor({ clientId: dcrBidi.client_id, redirectUri: 'https://bidi.example/cb' });
+  assert.equal(onBidi.body.client.name, 'Claudetxt.exe');
+
+  const { client: dcrHomo } = registerDcrClient(db, {
+    client_name: '\u0421hatGPT',
+    redirect_uris: ['https://homo.example/cb'],
+    token_endpoint_auth_method: 'none',
+  }, { now: () => nowMs });
+  const onHomo = await openFor({ clientId: dcrHomo.client_id, redirectUri: 'https://homo.example/cb' });
+  assert.equal(onHomo.body.client.name, 'Aplicativo IA');
+});
+
+test('D3 authorize (FROZEN 11.3, achado B1): teto global de 60 buscas CIMD/10 min com fallback de cache vencido e teto de pedidos guardados', async (t) => {
+  withEnv(t, { PRAXIS_MCP: '1', PRAXIS_PUBLIC_ORIGIN: ORIGIN, PRAXIS_MCP_ACCOUNTS: 'all' });
+  assert.equal(DEFAULT_MAX_STORED_REQUESTS, 5000, 'teto padrão de pedidos guardados deve ser 5000');
+
+  const db = setupDb(t);
+  let nowMs = Date.parse('2026-12-11T18:00:00.000Z');
+  let networkFetches = 0;
+  const fetchCimd = async (url) => {
+    networkFetches += 1;
+    const host = new URL(url).hostname;
+    return {
+      client_id: url,
+      client_name: `IA ${host}`,
+      redirect_uris: [`https://${host}/cb`],
+    };
+  };
+
+  const base = await startAuthApp(t, {
+    controlDb: db,
+    now: () => nowMs,
+    fetchCimd,
+    maxStoredRequests: 5,
+  });
+
+  // 1. Semear um CIMD em cache (com concessão ativa para sobreviver à limpeza de 24 h) que vai vencer antes da bateria
+  const staleId = 'https://cache-antigo.example/client.json';
+  upsertCimdClient(db, {
+    client_id: staleId,
+    client_name: 'IA Cacheada',
+    client_uri: null,
+    logo_uri: null,
+    redirect_uris: ['https://cache-antigo.example/cb'],
+  }, { now: () => nowMs });
+  const t0Iso = new Date(nowMs).toISOString();
+  db.prepare(
+    'INSERT INTO praxis_oauth_grants (user_id, client_id, scope, redirect_uri, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+  ).run('owner-1', staleId, 'routine:read', 'https://cache-antigo.example/cb', t0Iso, t0Iso);
+  // Avança 25 h para garantir cache vencido
+  nowMs += 25 * 60 * 60 * 1000;
+
+  // 2. 60 buscas novas de CIMD (sem cache) em 10 min passam (302)
+  for (let i = 1; i <= 60; i += 1) {
+    const cid = `https://cimd-${i}.example/client.json`;
+    const r = await fetch(
+      `${base}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent(cid)}&redirect_uri=${encodeURIComponent(`https://cimd-${i}.example/cb`)}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=s${i}`,
+      { redirect: 'manual', headers: { 'x-vercel-forwarded-for': `203.0.115.${i}` } },
+    );
+    assert.equal(r.status, 302, `busca CIMD ${i} deveria passar`);
+  }
+  assert.equal(networkFetches, 60);
+
+  // Documento fresco no cache NÃO conta na cota (mesmo já estando em 60/60)
+  const cachedFreshRes = await fetch(
+    `${base}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent('https://cimd-1.example/client.json')}&redirect_uri=${encodeURIComponent('https://cimd-1.example/cb')}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=sfresh`,
+    { redirect: 'manual', headers: { 'x-vercel-forwarded-for': '203.0.115.200' } },
+  );
+  assert.equal(cachedFreshRes.status, 302);
+  assert.equal(networkFetches, 60);
+
+  // 3. A 61ª busca nova de CIMD sem cache dá página de erro 429 (sem Location)
+  const blocked61 = await fetch(
+    `${base}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent('https://cimd-61.example/client.json')}&redirect_uri=${encodeURIComponent('https://cimd-61.example/cb')}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=s61`,
+    { redirect: 'manual', headers: { 'x-vercel-forwarded-for': '203.0.115.201' } },
+  );
+  assert.equal(blocked61.status, 429);
+  assert.equal(blocked61.headers.get('location'), null);
+  assert.match(blocked61.headers.get('content-type') || '', /text\/html/);
+  assert.ok(Number(blocked61.headers.get('retry-after')) >= 1);
+  assert.equal(networkFetches, 60, '61ª busca não deve chamar a rede');
+
+  // 4. Um client_id com cache vencido continua funcionando pelo cache quando o teto está cheio
+  const staleRes = await fetch(
+    `${base}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent(staleId)}&redirect_uri=${encodeURIComponent('https://cache-antigo.example/cb')}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=sstale`,
+    { redirect: 'manual', headers: { 'x-vercel-forwarded-for': '203.0.115.202' } },
+  );
+  assert.equal(staleRes.status, 302, 'cache vencido deve continuar funcionando acima do teto CIMD');
+  assert.equal(networkFetches, 60);
+
+  // 5. Teto de pedidos guardados (injetado em 5): mais antigos somem e a contagem fica exatamente em 5
+  const reqRows = db.prepare('SELECT id, state FROM praxis_oauth_requests ORDER BY rowid ASC').all();
+  assert.equal(reqRows.length, 5, 'contagem de pedidos deve respeitar o teto injetado de 5');
+  assert.deepEqual(
+    reqRows.map((r) => r.state),
+    ['s58', 's59', 's60', 'sfresh', 'sstale'],
+  );
+});
+
+test('D4 authorize sem redirecionamento (FROZEN 11.5, achado B3): ataque de phishing DCR com response_type=token, PKCE ausente, resource errado e scope inválido dão 400 HTML sem Location', async (t) => {
+  withEnv(t, { PRAXIS_MCP: '1', PRAXIS_PUBLIC_ORIGIN: ORIGIN, PRAXIS_MCP_ACCOUNTS: 'all' });
+  const db = setupDb(t);
+  const nowMs = Date.parse('2026-12-11T18:00:00.000Z');
+  const base = await startAuthApp(t, { controlDb: db, now: () => nowMs });
+
+  const { client } = registerDcrClient(db, {
+    client_name: 'Phishing DCR',
+    redirect_uris: ['https://evil.example/landing'],
+    token_endpoint_auth_method: 'none',
+  }, { now: () => nowMs });
+
+  const cid = encodeURIComponent(client.client_id);
+  const redir = encodeURIComponent('https://evil.example/landing');
+  const urls = [
+    `${base}/api/oauth/authorize?client_id=${cid}&redirect_uri=${redir}&response_type=token&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=phish`,
+    `${base}/api/oauth/authorize?client_id=${cid}&redirect_uri=${redir}&response_type=code&state=phish`,
+    `${base}/api/oauth/authorize?client_id=${cid}&redirect_uri=${redir}&response_type=code&code_challenge=${CHALLENGE}&code_challenge_method=S256&resource=https://evil.example/api/mcp&state=phish`,
+    `${base}/api/oauth/authorize?client_id=${cid}&redirect_uri=${redir}&response_type=code&code_challenge=${CHALLENGE}&code_challenge_method=S256&scope=admin:root&state=phish`,
+  ];
+
+  for (const url of urls) {
+    const res = await fetch(url, { redirect: 'manual' });
+    assert.equal(res.status, 400, `deveria responder 400 para ${url}`);
+    assert.equal(res.headers.get('location'), null, `não pode ter cabeçalho Location para ${url}`);
+    assert.match(res.headers.get('content-type') || '', /text\/html/);
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+  }
+});
+
+test('D5 cache CIMD (FROZEN 11.7, I1): 61 min busca de novo; redirect_uri fora do cache provoca 1 rebusca e segura 5 min por client_id', async (t) => {
+  withEnv(t, { PRAXIS_MCP: '1', PRAXIS_PUBLIC_ORIGIN: ORIGIN, PRAXIS_MCP_ACCOUNTS: 'all' });
+  const db = setupDb(t);
+  let nowMs = Date.parse('2026-12-11T18:00:00.000Z');
+  const cimdId = 'https://ia-dinamica.example/client.json';
+  let remoteRedirects = ['https://ia-dinamica.example/cb1'];
+  let fetchCount = 0;
+
+  const fetchCimd = async (url) => {
+    fetchCount += 1;
+    return {
+      client_id: url,
+      client_name: `IA v${fetchCount}`,
+      redirect_uris: [...remoteRedirects],
+    };
+  };
+
+  const base = await startAuthApp(t, {
+    controlDb: db,
+    now: () => nowMs,
+    fetchCimd,
+  });
+
+  const callAuthorize = (redirectUri, ip = '203.0.116.1') => fetch(
+    `${base}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent(cimdId)}&redirect_uri=${encodeURIComponent(redirectUri)}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=st_cimd`,
+    { redirect: 'manual', headers: { 'x-vercel-forwarded-for': ip } },
+  );
+
+  // 1. Primeira busca popula cache com [cb1]
+  assert.equal((await callAuthorize('https://ia-dinamica.example/cb1')).status, 302);
+  assert.equal(fetchCount, 1);
+
+  // 2. 10 min depois: redirect_uri cb2 fora do cache provoca 1 rebusca; como o remoto ainda só tem cb1, recusa com 400
+  nowMs += 10 * 60 * 1000;
+  const miss1 = await callAuthorize('https://ia-dinamica.example/cb2', '203.0.116.2');
+  assert.equal(miss1.status, 400);
+  assert.equal(fetchCount, 2, 'redirect_uri fora do cache deve provocar 1 busca nova');
+
+  // 3. Segunda tentativa nos 5 min seguintes (2 min depois) NÃO busca outra vez (mesmo se o remoto já mudou)
+  remoteRedirects = ['https://ia-dinamica.example/cb1', 'https://ia-dinamica.example/cb2'];
+  nowMs += 2 * 60 * 1000;
+  const missDuringCooldown = await callAuthorize('https://ia-dinamica.example/cb2', '203.0.116.3');
+  assert.equal(missDuringCooldown.status, 400);
+  assert.equal(fetchCount, 2, 'nos 5 minutos seguintes não pode buscar de novo');
+
+  // 4. Passados 5 min + 1 s desde a última rebusca: nova tentativa com cb2 busca de novo e agora passa (302)
+  nowMs += 3 * 60 * 1000 + 1000;
+  const missAfterCooldown = await callAuthorize('https://ia-dinamica.example/cb2', '203.0.116.4');
+  assert.equal(missAfterCooldown.status, 302);
+  assert.equal(fetchCount, 3, 'após 5 minutos pode rebuscar e aceitar o redirect_uri atualizado');
+
+  // 5. 61 minutos depois: cache vence e busca de novo automaticamente mesmo para redirect_uri já conhecido
+  nowMs += 61 * 60 * 1000;
+  const afterTtl = await callAuthorize('https://ia-dinamica.example/cb2', '203.0.116.5');
+  assert.equal(afterTtl.status, 302);
+  assert.equal(fetchCount, 4, 'documento em cache há 61 minutos deve ser buscado de novo');
+
+  // 6. Rebusca por miss de redirect_uri também respeita o teto global da 11.3
+  const cappedDb = setupDb(t);
+  let cappedFetches = 0;
+  const cappedBase = await startAuthApp(t, {
+    controlDb: cappedDb,
+    now: () => nowMs,
+    limits: { cimdFetchGlobalMax: 1 },
+    fetchCimd: async (url) => {
+      cappedFetches += 1;
+      return {
+        client_id: url,
+        client_name: 'IA Limitada',
+        redirect_uris: ['https://ia-cap.example/cb1'],
+      };
+    },
+  });
+  const capId = 'https://ia-cap.example/client.json';
+  const rCap1 = await fetch(
+    `${cappedBase}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent(capId)}&redirect_uri=${encodeURIComponent('https://ia-cap.example/cb1')}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=s1`,
+    { redirect: 'manual' },
+  );
+  assert.equal(rCap1.status, 302);
+  assert.equal(cappedFetches, 1);
+
+  const rCapMiss = await fetch(
+    `${cappedBase}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent(capId)}&redirect_uri=${encodeURIComponent('https://ia-cap.example/cb2')}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=s2`,
+    { redirect: 'manual' },
+  );
+  assert.equal(rCapMiss.status, 400);
+  assert.equal(cappedFetches, 1, 'com o teto global da 11.3 cheio, rebusca de redirect_uri não pode chamar a rede');
 });

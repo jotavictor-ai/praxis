@@ -1,28 +1,67 @@
 /**
- * Validação, classificação e comparação de redirect_uri (FROZEN seção 7, RFC 8252).
+ * Validação, classificação e comparação de redirect_uri (FROZEN seções 7 e 11.2, RFC 8252).
  */
 
 const MAX_REDIRECT_URI_LENGTH = 2048;
 const CONTROL_OR_SPACE_RE = /[\u0000-\u001F\u007F-\u009F\s]/;
 const SCHEME_RE = /^[a-z][a-z0-9+.-]*$/;
+const REVERSE_DOMAIN_SCHEME_RE = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$/;
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '[::1]', 'localhost']);
 
-const FORBIDDEN_SCHEMES = new Set([
-  'http',
+const FORBIDDEN_SCHEME_PREFIXES = Object.freeze([
+  'ms-',
+  'microsoft',
+  'search-ms',
+  'x-safari',
+  'googlechrome',
+  'firefox',
+  'opera',
+  'brave',
+  'edge',
+  'chrome',
+  'moz-',
+]);
+
+const FORBIDDEN_EXACT_SCHEMES = new Set([
+  'view-source',
+  'jar',
+  'intent',
+  'res',
+  'shell',
+  'file',
+  'smb',
   'javascript',
   'data',
-  'file',
   'vbscript',
   'blob',
   'about',
   'ws',
   'wss',
   'ftp',
+  'mk',
+  'its',
+]);
+
+const ALLOWED_APP_SCHEMES = new Set([
+  'cursor',
+  'vscode',
+  'vscode-insiders',
+  'windsurf',
+  'zed',
+  'raycast',
 ]);
 
 function reject(reason) {
   return { ok: false, reason };
+}
+
+function isForbiddenScheme(scheme) {
+  if (FORBIDDEN_EXACT_SCHEMES.has(scheme)) return true;
+  for (const prefix of FORBIDDEN_SCHEME_PREFIXES) {
+    if (scheme.startsWith(prefix)) return true;
+  }
+  return false;
 }
 
 export function classifyRedirectUri(uri) {
@@ -54,6 +93,12 @@ export function classifyRedirectUri(uri) {
     return reject('invalid_scheme');
   }
 
+  // 1. Recusados sempre, antes de qualquer outra regra (FROZEN 11.2).
+  if (isForbiddenScheme(scheme)) {
+    return reject('forbidden_scheme');
+  }
+
+  // 2. https sem usuário e senha.
   if (scheme === 'https') {
     const host = parsed.hostname.toLowerCase();
     if (!host || parsed.username || parsed.password) {
@@ -62,6 +107,7 @@ export function classifyRedirectUri(uri) {
     return { ok: true, kind: 'https', label: host };
   }
 
+  // 3. http só com host de loopback.
   if (scheme === 'http') {
     const host = parsed.hostname.toLowerCase();
     if (!LOOPBACK_HOSTS.has(host) || parsed.username || parsed.password) {
@@ -70,11 +116,13 @@ export function classifyRedirectUri(uri) {
     return { ok: true, kind: 'loopback', label: 'localhost' };
   }
 
-  if (FORBIDDEN_SCHEMES.has(scheme)) {
-    return reject('forbidden_scheme');
+  // 4. Esquema próprio por lista de permissão (domínio invertido ou lista curta).
+  if (REVERSE_DOMAIN_SCHEME_RE.test(scheme) || ALLOWED_APP_SCHEMES.has(scheme)) {
+    return { ok: true, kind: 'app', label: scheme };
   }
 
-  return { ok: true, kind: 'app', label: scheme };
+  // 5. O resto é recusado.
+  return reject('forbidden_scheme');
 }
 
 export function matchRedirectUri(registeredUri, requestedUri) {
@@ -120,4 +168,14 @@ export function firstHttpsRedirectHost(redirectUris) {
     }
   }
   return null;
+}
+
+export function formatRedirectDisplay(uri, redirectInfo = classifyRedirectUri(uri)) {
+  if (!redirectInfo?.ok) return '';
+  if (redirectInfo.kind === 'https') return redirectInfo.label;
+  if (redirectInfo.kind === 'loopback') return 'localhost';
+  const parsed = new URL(uri);
+  parsed.search = '';
+  parsed.hash = '';
+  return parsed.toString();
 }
