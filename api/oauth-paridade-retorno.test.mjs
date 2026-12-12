@@ -38,6 +38,11 @@ const CASES = [
   ['data:text/html,oi', null],
   ['file:///etc/passwd', null],
   ['https://chatgpt.com/cb#frag', null],
+  // FROZEN 12.8 (reteste do Argos, achado N8): domínio invertido não vale para x- e vnd.
+  ['x-apple.systempreferences:com.apple.preference', null],
+  ['vnd.youtube://watch', null],
+  ['com.example.app:/cb?x=1', 'app'],
+  ['https://evil.example:8443/cb', 'https'],
 ];
 
 function withCode(uri) {
