@@ -18,7 +18,7 @@ Ao mudar o esquema, atualize o manifesto e a ficha da tabela. Rode `node scripts
 
 <!-- docs-gen:inicio tabelas -->
 
-O manifesto contém 91 tabelas e 959 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
+O manifesto contém 91 tabelas e 960 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
 
 ### Rotina
 
@@ -292,7 +292,7 @@ O manifesto contém 91 tabelas e 959 colunas. O registro de storage também ofer
 | `praxis_mcp_audit` | `id TEXT`, `ts TEXT`, `user_id TEXT`, `client_id TEXT`, `tool TEXT`, `status TEXT`, `ms INTEGER`, `rid TEXT` |
 | `praxis_oauth_clients` | `client_id TEXT`, `kind TEXT`, `name TEXT`, `uri TEXT`, `logo_uri TEXT`, `redirect_uris TEXT`, `token_endpoint_auth_method TEXT`, `client_secret_hash TEXT`, `metadata_json TEXT`, `fetched_at TEXT`, `created_at TEXT`, `last_used_at TEXT` |
 | `praxis_oauth_codes` | `code_hash TEXT`, `client_id TEXT`, `user_id TEXT`, `redirect_uri TEXT`, `scope TEXT`, `code_challenge TEXT`, `resource TEXT`, `family_id TEXT`, `expires_at TEXT`, `used_at TEXT` |
-| `praxis_oauth_grants` | `user_id TEXT`, `client_id TEXT`, `scope TEXT`, `created_at TEXT`, `updated_at TEXT` |
+| `praxis_oauth_grants` | `user_id TEXT`, `client_id TEXT`, `scope TEXT`, `redirect_uri TEXT`, `created_at TEXT`, `updated_at TEXT` |
 | `praxis_oauth_requests` | `id TEXT`, `client_id TEXT`, `user_id TEXT`, `redirect_uri TEXT`, `scope TEXT`, `state TEXT`, `code_challenge TEXT`, `resource TEXT`, `csrf TEXT`, `status TEXT`, `created_at TEXT`, `expires_at TEXT` |
 | `praxis_oauth_tokens` | `token_hash TEXT`, `kind TEXT`, `family_id TEXT`, `client_id TEXT`, `user_id TEXT`, `scope TEXT`, `resource TEXT`, `created_at TEXT`, `expires_at TEXT`, `last_used_at TEXT`, `rotated_at TEXT`, `revoked_at TEXT` |
 | `praxis_sessions` | `id TEXT`, `user_id TEXT`, `token TEXT`, `expires_at TEXT`, `created_date TEXT` |

@@ -825,16 +825,24 @@ export function decideAuthorizationRequest(
       throw new OAuthStoreError(409, 'request_used', 'Este pedido de conexão já foi usado.');
     }
 
-    // FROZEN 11.4 (B2): se o escopo novo não contém o escopo da concessão atual,
-    // revoga todas as famílias vivas e invalida códigos ainda não trocados antes de emitir o novo código.
+    // FROZEN 11.4 (B2) e 11.4b: revoga todas as famílias vivas e invalida códigos ainda não trocados
+    // antes de emitir o novo código quando o escopo novo não contém o da concessão atual, ou quando o
+    // destino exibido muda. Sem a segunda regra, aprovar um pedido não verificado de evil.example e
+    // depois o do chatgpt.com no mesmo cliente deixaria Configurações mostrando chatgpt.com com o
+    // token de evil.example vivo. Loopback em outra porta tem o mesmo destino e não revoga.
     const existingGrant = db.prepare(
-      'SELECT scope FROM praxis_oauth_grants WHERE user_id = ? AND client_id = ?',
+      'SELECT scope, redirect_uri FROM praxis_oauth_grants WHERE user_id = ? AND client_id = ?',
     ).get(user.id, row.client_id);
     if (existingGrant && typeof existingGrant.scope === 'string') {
       const existingScopes = existingGrant.scope.trim().split(/\s+/).filter(Boolean);
       const newScopeSet = new Set(grantedScopes);
       const containsExisting = existingScopes.every((s) => newScopeSet.has(s));
-      if (!containsExisting) {
+      const previousDestination = typeof existingGrant.redirect_uri === 'string' && existingGrant.redirect_uri
+        ? formatRedirectDisplay(existingGrant.redirect_uri)
+        : '';
+      const sameDestination = previousDestination !== ''
+        && previousDestination === formatRedirectDisplay(row.redirect_uri);
+      if (!containsExisting || !sameDestination) {
         revokeUserClient(db, user.id, row.client_id, { now: nowMs });
         db.prepare(`
           UPDATE praxis_oauth_codes

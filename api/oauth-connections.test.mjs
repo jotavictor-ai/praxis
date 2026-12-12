@@ -17,6 +17,7 @@ import {
   upsertCimdClient,
 } from './lib/oauth/store.js';
 import { createOAuthRouter } from './routes/oauth.js';
+import { formatRedirectDisplay } from './lib/oauth/redirects.js';
 
 const ORIGIN = 'https://dopraxis.vercel.app';
 const RESOURCE = `${ORIGIN}/api/mcp`;
@@ -415,4 +416,122 @@ test('D4 reaprovação e invariante de escopo (FROZEN 11.4, achado B2): reduzir 
   });
   assert.ok(verifyAccessToken(db, pairLateral.access_token, { resource: RESOURCE, now: nowMs + 1000 }));
   assertTokensWithinGrant();
+});
+
+test('D4b reaprovação com destino diferente (FROZEN 11.4b, achado da QA da A.N.A.): revoga o que foi entregue no destino anterior; loopback em outra porta não revoga', async (t) => {
+  withEnv(t, { PRAXIS_MCP: '1', PRAXIS_PUBLIC_ORIGIN: ORIGIN, PRAXIS_MCP_ACCOUNTS: 'all' });
+  const db = setupDb(t);
+  let nowMs = Date.parse('2026-12-11T18:00:00.000Z');
+  const base = await startConnApp(t, { controlDb: db, now: () => nowMs });
+
+  const verifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
+  const challenge = computeS256Challenge(verifier);
+  const CHATGPT = 'https://chatgpt.com/connector_platform_oauth_redirect';
+  const EVIL = 'https://evil.example/cb';
+  const owner = { id: 'owner-1', username: 'jota', display_name: 'João Victor', legacy_owner: true, is_demo: false };
+  const scopes = ['routine:read', 'offline_access'];
+
+  // O mesmo cliente DCR registra o retorno do ChatGPT, o do atacante e um de loopback.
+  const { client } = registerDcrClient(db, {
+    client_name: 'ChatGPT',
+    redirect_uris: [CHATGPT, EVIL, 'http://127.0.0.1/cb'],
+    token_endpoint_auth_method: 'none',
+  }, { now: () => nowMs });
+
+  const approveAndExchange = (redirectUri) => {
+    nowMs += 1000;
+    const req = createAuthorizationRequest(db, {
+      clientId: client.client_id,
+      redirectUri,
+      scope: scopes.join(' '),
+      state: 'st',
+      codeChallenge: challenge,
+      resource: RESOURCE,
+      now: () => nowMs,
+    });
+    const { redirect } = decideAuthorizationRequest(db, req.id, owner, {
+      approve: true,
+      scopes,
+      csrfHeader: req.csrf,
+      now: () => nowMs,
+    });
+    const code = new URL(redirect).searchParams.get('code');
+    return exchangeAuthorizationCode(db, {
+      client, code, codeVerifier: verifier, redirectUri, resource: RESOURCE, now: () => nowMs,
+    });
+  };
+  const alive = (pair) => Boolean(verifyAccessToken(db, pair.access_token, { resource: RESOURCE, now: nowMs + 1 }));
+  const connection = async () => {
+    const list = await (await fetch(`${base}/api/oauth/connections`, {
+      headers: { 'x-test-auth': 'session:owner-1' },
+    })).json();
+    return list.connections.find((c) => c.client_id === client.client_id);
+  };
+  // Invariante: todo token vivo veio de um código entregue no mesmo destino que a concessão mostra.
+  const assertLiveTokensMatchGrantDestination = () => {
+    const grant = db.prepare(
+      'SELECT redirect_uri FROM praxis_oauth_grants WHERE user_id = ? AND client_id = ?',
+    ).get(owner.id, client.client_id);
+    const live = db.prepare(`
+      SELECT c.redirect_uri AS delivered_to
+      FROM praxis_oauth_tokens t
+      JOIN praxis_oauth_codes c ON c.family_id = t.family_id
+      WHERE t.user_id = ? AND t.client_id = ? AND t.revoked_at IS NULL AND t.rotated_at IS NULL
+    `).all(owner.id, client.client_id);
+    for (const row of live) {
+      assert.equal(
+        formatRedirectDisplay(row.delivered_to),
+        formatRedirectDisplay(grant.redirect_uri),
+        `token vivo entregue em ${row.delivered_to}, mas Configurações mostra ${grant.redirect_uri}`,
+      );
+    }
+  };
+
+  // 1. A pessoa aprova o pedido não verificado que volta para evil.example.
+  const pairEvil = approveAndExchange(EVIL);
+  let conn = await connection();
+  assert.equal(conn.host, 'evil.example');
+  assert.equal(conn.verified, false);
+  assertLiveTokensMatchGrantDestination();
+
+  // 2. Depois aprova o do chatgpt.com, com o mesmo escopo: o token do evil.example cai.
+  const pairChatgpt = approveAndExchange(CHATGPT);
+  assert.equal(alive(pairEvil), false, 'token entregue em evil.example não pode continuar vivo');
+  assert.throws(
+    () => exchangeRefreshToken(db, { client, refreshToken: pairEvil.refresh_token, now: () => nowMs }),
+    (err) => err instanceof OAuthStoreError && err.code === 'invalid_grant',
+  );
+  assert.equal(alive(pairChatgpt), true);
+  conn = await connection();
+  assert.equal(conn.host, 'chatgpt.com', 'a concessão passa a mostrar o destino aprovado agora');
+  assert.equal(conn.verified, true);
+  assert.equal(conn.name, 'ChatGPT');
+  assertLiveTokensMatchGrantDestination();
+
+  // 3. Aprovar de novo no mesmo destino não derruba a outra máquina.
+  const pairChatgpt2 = approveAndExchange(CHATGPT);
+  assert.equal(alive(pairChatgpt), true, 'mesmo destino e mesmo escopo preservam a família anterior');
+  assert.equal(alive(pairChatgpt2), true);
+  assertLiveTokensMatchGrantDestination();
+
+  // 4. Loopback: trocar de destino revoga; outra porta no mesmo loopback não revoga.
+  const pairLoop1 = approveAndExchange('http://127.0.0.1:5555/cb');
+  assert.equal(alive(pairChatgpt), false);
+  assert.equal(alive(pairChatgpt2), false);
+  const pairLoop2 = approveAndExchange('http://127.0.0.1:6666/cb');
+  assert.equal(alive(pairLoop1), true, 'loopback em outra porta é o mesmo destino');
+  assert.equal(alive(pairLoop2), true);
+  conn = await connection();
+  assert.equal(conn.host, null);
+  assert.equal(conn.verified, false);
+  assertLiveTokensMatchGrantDestination();
+
+  // 5. Concessão sem destino gravado conta como destino diferente.
+  db.prepare('UPDATE praxis_oauth_grants SET redirect_uri = NULL WHERE user_id = ? AND client_id = ?')
+    .run(owner.id, client.client_id);
+  const pairLoop3 = approveAndExchange('http://127.0.0.1:7777/cb');
+  assert.equal(alive(pairLoop1), false);
+  assert.equal(alive(pairLoop2), false);
+  assert.equal(alive(pairLoop3), true);
+  assertLiveTokensMatchGrantDestination();
 });
