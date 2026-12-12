@@ -213,14 +213,16 @@ const ALLOWED_APP_SCHEMES = new Set([
   'zed',
   'raycast',
 ]);
+const FORBIDDEN_REVERSE_DOMAIN_PREFIXES = Object.freeze(['x-', 'vnd.']);
 const REVERSE_DOMAIN_SCHEME_RE = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$/;
 
 /**
- * Segunda trava do retorno por lista de permissão (FROZEN 11.2):
+ * Segunda trava do retorno por lista de permissão (FROZEN 11.2 e 12.8):
  * 1. Recusa prefixos perigosos e esquemas exatos proibidos antes de qualquer regra;
  * 2. Aceita https sem usuário e senha;
  * 3. Aceita http apenas em loopback (127.0.0.1, [::1], localhost) sem usuário e senha;
- * 4. Aceita esquema próprio em domínio invertido com ponto (RFC 8252 §7.1) ou da lista curta;
+ * 4. Aceita esquema próprio da lista curta ou em domínio invertido com ponto (RFC 8252 §7.1),
+ *    recusando prefixos x- e vnd. no domínio invertido;
  * 5. Recusa todo o resto.
  */
 export function isNavigableRedirect(url) {
@@ -261,7 +263,15 @@ export function isNavigableRedirect(url) {
     return LOOPBACK_HOSTS.has(host) && !parsed.username && !parsed.password;
   }
 
-  return ALLOWED_APP_SCHEMES.has(scheme) || REVERSE_DOMAIN_SCHEME_RE.test(scheme);
+  if (ALLOWED_APP_SCHEMES.has(scheme)) {
+    return true;
+  }
+
+  if (FORBIDDEN_REVERSE_DOMAIN_PREFIXES.some((prefix) => scheme.startsWith(prefix))) {
+    return false;
+  }
+
+  return REVERSE_DOMAIN_SCHEME_RE.test(scheme);
 }
 
 /** Primeira letra maiúscula do nome da IA para o círculo de identidade (sem logo na V1). */

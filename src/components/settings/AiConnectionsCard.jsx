@@ -22,6 +22,7 @@ import {
   copyEndpointText,
   formatConnectionDate,
   formatLastUsed,
+  getConnectionDestination,
   getConnectionHost,
   isConnectionUnverified,
   shouldHideConnectionsCard,
@@ -248,6 +249,8 @@ export default function AiConnectionsCard() {
                 const lastUsed = formatLastUsed(conn.last_used_at);
                 const lastUsedStamp = fortalezaStamp(conn.last_used_at);
                 const host = getConnectionHost(conn);
+                const destinationText = getConnectionDestination(conn);
+                const isMonospaceTarget = Boolean(host) || conn.destination?.kind !== 'loopback';
                 const unverified = isConnectionUnverified(conn);
 
                 return (
@@ -258,7 +261,7 @@ export default function AiConnectionsCard() {
                   >
                     <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
                       <AiInitialAvatar name={conn.name} size="sm" className="mt-0.5 sm:mt-0" />
-                      <p className="min-w-0 flex-1 break-words text-sm leading-relaxed tabular-nums text-muted-foreground">
+                      <p className="min-w-0 flex-1 text-sm leading-relaxed tabular-nums text-muted-foreground [overflow-wrap:anywhere]">
                         <span className="font-medium text-foreground">{conn.name}</span>
                         {unverified ? (
                           <>
@@ -272,14 +275,18 @@ export default function AiConnectionsCard() {
                             </span>
                           </>
                         ) : null}
-                        {host ? (
+                        {destinationText ? (
                           <>
                             {' · '}
                             <span
-                              data-testid="connection-host"
-                              className="font-mono text-xs text-secondary-foreground [overflow-wrap:anywhere]"
+                              data-testid={host ? 'connection-host' : 'connection-destination'}
+                              className={
+                                isMonospaceTarget
+                                  ? 'font-mono text-xs text-secondary-foreground [overflow-wrap:anywhere]'
+                                  : 'text-secondary-foreground [overflow-wrap:anywhere]'
+                              }
                             >
-                              {host}
+                              {destinationText}
                             </span>
                           </>
                         ) : null}

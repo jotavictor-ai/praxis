@@ -1,5 +1,5 @@
-// Respostas do contrato FROZEN (§3 e §11.1) da obra MCP por pessoa (autorização e conexões de IA).
-// A Frente E usa isto para testar todos os estados no formato 11.1 sem depender do servidor OAuth real.
+// Respostas do contrato FROZEN (§3, §11.1, §12.6 e §12.8) da obra MCP por pessoa (autorização e conexões de IA).
+// As frentes de tela usam isto para testar todos os estados do contrato sem depender do servidor OAuth real.
 // Depois da junção, a A.N.A. roda specs de fluxo real, sem stubs, contra a API de verdade.
 
 const inMinutes = (m) => new Date(Date.now() + m * 60_000).toISOString();
@@ -13,6 +13,12 @@ export const MCP_REDIRECTS = {
     kind: 'app',
     label: 'com.example.app',
     display: 'com.example.app:/oauth2redirect',
+  },
+  appLongQuery: {
+    kind: 'app',
+    label: 'com.example.app',
+    display:
+      'com.example.app:/oauth2redirect?x=1&y=2&tenant=abcdefghijklmnopqrstuvwxyz0123456789abcdefghij',
   },
   loopback: { kind: 'loopback', label: 'localhost', display: 'localhost' },
 };
@@ -54,6 +60,16 @@ export const MCP = {
     },
     redirect: MCP_REDIRECTS.app,
   },
+  requestAppLongQuery: {
+    ...baseRequest,
+    client: {
+      name: 'App de exemplo',
+      kind: 'dcr',
+      verified: false,
+      client_id_host: null,
+    },
+    redirect: MCP_REDIRECTS.appLongQuery,
+  },
   requestLoopback: {
     ...baseRequest,
     client: {
@@ -85,6 +101,12 @@ export const MCP = {
   },
   decisionBlockedSchemeDeny: {
     redirect: 'microsoft-edge:https://evil.example/cb?error=access_denied&state=state_stub_1',
+  },
+  decisionBlockedXScheme: {
+    redirect: 'x-apple.systempreferences:com.apple.preference?code=x&state=y',
+  },
+  decisionBlockedVndScheme: {
+    redirect: 'vnd.youtube://watch?code=x&state=y',
   },
   connections: {
     endpoint: 'https://dopraxis.vercel.app/api/mcp',
@@ -128,6 +150,47 @@ export const MCP = {
         host: null,
         scopes: ['routine:read', 'offline_access'],
         created_at: daysAgo(3),
+        last_used_at: null,
+      },
+    ],
+  },
+  connectionsWithDestinations: {
+    endpoint: 'https://dopraxis.vercel.app/api/mcp',
+    connections: [
+      {
+        client_id: 'dcr_stub_app_dest_1',
+        name: 'Cursor',
+        verified: false,
+        host: null,
+        destination: {
+          kind: 'app',
+          display: 'com.example.app:/oauth2redirect',
+        },
+        scopes: ['routine:read', 'routine:write', 'offline_access'],
+        created_at: daysAgo(2),
+        last_used_at: null,
+      },
+      {
+        client_id: 'dcr_stub_loopback_dest_1',
+        name: 'Cliente local',
+        verified: false,
+        host: null,
+        destination: {
+          kind: 'loopback',
+          display: 'localhost',
+        },
+        scopes: ['routine:read', 'offline_access'],
+        created_at: daysAgo(3),
+        last_used_at: hoursAgo(5),
+      },
+      {
+        client_id: 'dcr_stub_null_dest_1',
+        name: 'Conector legado',
+        verified: false,
+        host: null,
+        destination: null,
+        scopes: ['routine:read', 'offline_access'],
+        created_at: daysAgo(6),
         last_used_at: null,
       },
     ],

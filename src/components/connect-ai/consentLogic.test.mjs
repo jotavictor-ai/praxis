@@ -438,3 +438,61 @@ test('todos os textos de C1 seguem COPY.md, sem travessão e sem pronome tu', ()
   assert.equal(/[\u2014\u2013]/.test(allStrings), false, 'nenhum travessão permitido');
   assert.equal(/\btu\b/i.test(allStrings), false, 'nunca usar pronome tu');
 });
+
+test('isNavigableRedirect segue a tabela nova da FROZEN 12.8 e recusa x- e vnd.', () => {
+  const allowed128 = [
+    // Linhas aceitas da tabela da FROZEN 12.8 (com code e state no fim)
+    'com.example.app:/cb?x=1&code=x&state=y',
+    'https://evil.example:8443/cb?code=x&state=y',
+    // Domínio invertido que contém x- ou vnd. no meio (não começa com o prefixo) e vnd sem ponto
+    'com.x-example.app:/cb?code=x&state=y',
+    'com.vnd.app:/cb?code=x&state=y',
+    'vndapp.example:/cb?code=x&state=y',
+  ];
+  for (const url of allowed128) {
+    assert.equal(isNavigableRedirect(url), true, `deveria permitir: ${url}`);
+  }
+
+  const rejected128 = [
+    // Linhas recusadas da tabela da FROZEN 12.8 (com ?code=x&state=y no fim)
+    'x-apple.systempreferences:com.apple.preference?code=x&state=y',
+    'vnd.youtube://watch?code=x&state=y',
+    // Variantes de x- e vnd. (maiúsculas, com pontos extras, sem ponto)
+    'X-APPLE.SYSTEMPREFERENCES:com.apple.preference?code=x&state=y',
+    'VND.YOUTUBE://watch?code=x&state=y',
+    'x-custom.app:/cb?code=x&state=y',
+    'x-custom://cb?code=x&state=y',
+    'vnd.com.example.app:/cb?code=x&state=y',
+  ];
+  for (const url of rejected128) {
+    assert.equal(isNavigableRedirect(url), false, `deveria recusar: ${url}`);
+  }
+
+  // formatRedirectDestination preserva query no app e porta no https (FROZEN 12.8)
+  assert.equal(
+    formatRedirectDestination({
+      kind: 'app',
+      label: 'com.example.app',
+      display: 'com.example.app:/cb?x=1',
+    }),
+    'Depois de permitir, você volta para o app com.example.app:/cb?x=1.',
+  );
+  assert.equal(
+    formatRedirectDestination({
+      kind: 'https',
+      label: 'evil.example',
+      display: 'evil.example:8443',
+    }),
+    'Depois de permitir, você volta para evil.example:8443.',
+  );
+  const longAppDisplay =
+    'com.example.app:/oauth2redirect?x=1&y=2&tenant=abcdefghijklmnopqrstuvwxyz0123456789abcdefghij';
+  assert.equal(
+    formatRedirectDestination({
+      kind: 'app',
+      label: 'com.example.app',
+      display: longAppDisplay,
+    }),
+    `Depois de permitir, você volta para o app ${longAppDisplay}.`,
+  );
+});
