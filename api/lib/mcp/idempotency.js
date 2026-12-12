@@ -42,6 +42,7 @@ export function createMcpIdempotencyStore({
 } = {}) {
   const accounts = new Map();
   const inFlight = new Map();
+  const inFlightByAccount = new Map();
   let totalCompleted = 0;
 
   function accountKeyOf(userId) {
@@ -82,6 +83,8 @@ export function createMcpIdempotencyStore({
   }
 
   function ensureCapacityFor(acctKey, currentNow) {
+    if (maxEntries <= 0 || maxEntriesPerAccount <= 0) return false;
+
     const acctMap = accounts.get(acctKey);
     if (acctMap && acctMap.size >= maxEntriesPerAccount) {
       sweepAccountExpired(acctKey, currentNow);
@@ -101,6 +104,30 @@ export function createMcpIdempotencyStore({
 
     // Se a própria conta está vazia e o teto global está cheio com outras contas, não expulsa outra conta.
     return totalCompleted < maxEntries;
+  }
+
+  function canAccept(acctKey, currentNow) {
+    if (maxEntries <= 0 || maxEntriesPerAccount <= 0) return false;
+    if (totalCompleted + inFlight.size < maxEntries) return true;
+    sweepAllExpired(currentNow);
+    if (totalCompleted + inFlight.size < maxEntries) return true;
+    const ownCompleted = accounts.get(acctKey)?.size ?? 0;
+    const ownInFlight = inFlightByAccount.get(acctKey) ?? 0;
+    return ownCompleted > ownInFlight;
+  }
+
+  function retryAfterCapacity(currentNow) {
+    let earliestFreeMs = Infinity;
+    for (const acctMap of accounts.values()) {
+      for (const entry of acctMap.values()) {
+        const freeAt = entry.createdAt + ttlMs;
+        if (freeAt < earliestFreeMs) earliestFreeMs = freeAt;
+      }
+    }
+    if (!Number.isFinite(earliestFreeMs)) {
+      return Math.max(1, Math.ceil(ttlMs / 1000));
+    }
+    return Math.max(1, Math.ceil((earliestFreeMs - currentNow) / 1000));
   }
 
   function makeKey({ userId, clientId, toolName, input }) {
@@ -127,8 +154,31 @@ export function createMcpIdempotencyStore({
       return { result, replayed: true };
     }
 
+    // FROZEN 12.9 (N9): com o total cheio e a conta sem entrada própria para liberar vaga,
+    // a escrita idempotente não executa e devolve 429 rate_limited (retryable: true).
+    if (!canAccept(acctKey, currentNow)) {
+      const retryAfterSeconds = retryAfterCapacity(currentNow);
+      const errorPayload = {
+        code: 'rate_limited',
+        message: 'Limite temporário de memória MCP atingido. Tente novamente em instantes.',
+        retryable: true,
+      };
+      return {
+        result: {
+          content: [{ type: 'text', text: JSON.stringify({ error: errorPayload }) }],
+          isError: true,
+        },
+        replayed: false,
+        rejected: true,
+        status: 429,
+        error: errorPayload,
+        retryAfterSeconds,
+      };
+    }
+
     const promise = Promise.resolve().then(() => execute());
     inFlight.set(key, promise);
+    inFlightByAccount.set(acctKey, (inFlightByAccount.get(acctKey) ?? 0) + 1);
     try {
       const result = await promise;
       if (result && !result.isError) {
@@ -149,6 +199,9 @@ export function createMcpIdempotencyStore({
       return { result, replayed: false };
     } finally {
       inFlight.delete(key);
+      const remainingInFlight = (inFlightByAccount.get(acctKey) ?? 1) - 1;
+      if (remainingInFlight <= 0) inFlightByAccount.delete(acctKey);
+      else inFlightByAccount.set(acctKey, remainingInFlight);
     }
   }
 
@@ -163,6 +216,7 @@ export function createMcpIdempotencyStore({
   function clear() {
     accounts.clear();
     inFlight.clear();
+    inFlightByAccount.clear();
     totalCompleted = 0;
   }
 

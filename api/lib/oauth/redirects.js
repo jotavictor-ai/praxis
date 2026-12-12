@@ -1,5 +1,5 @@
 /**
- * Validação, classificação e comparação de redirect_uri (FROZEN seções 7 e 11.2, RFC 8252).
+ * Validação, classificação e comparação de redirect_uri (FROZEN seções 7, 11.2 e 12.8, RFC 8252).
  */
 
 const MAX_REDIRECT_URI_LENGTH = 2048;
@@ -116,8 +116,11 @@ export function classifyRedirectUri(uri) {
     return { ok: true, kind: 'loopback', label: 'localhost' };
   }
 
-  // 4. Esquema próprio por lista de permissão (domínio invertido ou lista curta).
-  if (REVERSE_DOMAIN_SCHEME_RE.test(scheme) || ALLOWED_APP_SCHEMES.has(scheme)) {
+  // 4. Esquema próprio por lista de permissão (lista curta ou domínio invertido sem prefixo x-/vnd.; FROZEN 11.2 e 12.8).
+  if (
+    ALLOWED_APP_SCHEMES.has(scheme) ||
+    (REVERSE_DOMAIN_SCHEME_RE.test(scheme) && !scheme.startsWith('x-') && !scheme.startsWith('vnd.'))
+  ) {
     return { ok: true, kind: 'app', label: scheme };
   }
 
@@ -172,10 +175,11 @@ export function firstHttpsRedirectHost(redirectUris) {
 
 export function formatRedirectDisplay(uri, redirectInfo = classifyRedirectUri(uri)) {
   if (!redirectInfo?.ok) return '';
-  if (redirectInfo.kind === 'https') return redirectInfo.label;
+  if (redirectInfo.kind === 'https') {
+    return new URL(uri).host.toLowerCase();
+  }
   if (redirectInfo.kind === 'loopback') return 'localhost';
   const parsed = new URL(uri);
-  parsed.search = '';
   parsed.hash = '';
   return parsed.toString();
 }

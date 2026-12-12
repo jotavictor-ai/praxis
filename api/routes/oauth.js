@@ -25,7 +25,6 @@ import {
   OAuthStoreError,
   openAuthorizationRequest,
   registerDcrClient,
-  resolveClient,
   resolveClientWithMeta,
   revokeTokenByValue,
 } from '../lib/oauth/store.js';
@@ -272,6 +271,7 @@ export function createOAuthRouter({
   limiters,
   limits,
   maxUnusedDcrClients,
+  hardMaxDcrClients,
   maxStoredRequests,
 } = {}) {
   const router = Router();
@@ -315,12 +315,20 @@ export function createOAuthRouter({
         return sendAuthorizeErrorPage(res, 400, 'invalid_redirect_uri', 'Endereço de retorno não permitido.');
       }
 
+      const cimdRefetchOptions = {
+        checkCimdRefetch: (id) => activeLimiters.checkCimdRefetch(id),
+        recordCimdRefetch: (id) => activeLimiters.recordCimdRefetch(id),
+        checkCimdFailure: (id) => activeLimiters.checkCimdFailure(id),
+        recordCimdFailure: (id) => activeLimiters.recordCimdFailure(id),
+      };
+
       let resolved;
       try {
         resolved = await resolveClientWithMeta(controlDb, clientId, {
           now,
           fetchCimd,
-          consumeCimdFetch: () => activeLimiters.consumeCimdFetch(),
+          consumeCimdFirstFetch: () => activeLimiters.consumeCimdFirstFetch(req),
+          ...cimdRefetchOptions,
         });
       } catch (error) {
         if (error instanceof OAuthStoreError && error.status === 429) {
@@ -346,28 +354,22 @@ export function createOAuthRouter({
       }
 
       let matchedRedirect = findMatchingRedirectUri(client.redirect_uris, redirectUri);
-      // FROZEN 11.7 (I1): se redirect_uri não está no documento CIMD em cache, rebusca uma vez
-      // (máx. 1x a cada 5 min por client_id e respeitando o teto global 60/10 min da 11.3).
+      // FROZEN 11.7 + 12.4 (I1/N1): se redirect_uri não está no documento CIMD em cache, rebusca uma vez
+      // sem gastar o teto global, respeitando apenas o intervalo de 5 min e cache negativo por client_id.
       if (!matchedRedirect && client.kind === 'cimd' && resolved.fromCache) {
-        const missCheck = activeLimiters.checkCimdMissRefresh(client.client_id);
-        if (missCheck.allowed) {
-          const fetchLimit = activeLimiters.consumeCimdFetch();
-          if (fetchLimit.allowed) {
-            activeLimiters.recordCimdMissRefresh(client.client_id);
-            try {
-              const refreshed = await resolveClient(controlDb, client.client_id, {
-                now,
-                fetchCimd,
-                forceRefresh: true,
-              });
-              if (refreshed) {
-                client = refreshed;
-                matchedRedirect = findMatchingRedirectUri(client.redirect_uris, redirectUri);
-              }
-            } catch {
-              matchedRedirect = null;
-            }
+        try {
+          const refreshed = await resolveClientWithMeta(controlDb, client.client_id, {
+            now,
+            fetchCimd,
+            forceRefresh: true,
+            ...cimdRefetchOptions,
+          });
+          if (refreshed?.client && !refreshed.fromCache) {
+            client = refreshed.client;
+            matchedRedirect = findMatchingRedirectUri(client.redirect_uris, redirectUri);
           }
+        } catch {
+          matchedRedirect = null;
         }
       }
       if (!matchedRedirect) {
@@ -471,37 +473,40 @@ export function createOAuthRouter({
   router.post('/token', FORM_URLENCODED, (req, res) => {
     res.set('Cache-Control', 'no-store');
 
-    const failureCheck = activeLimiters.checkTokenFailure(req);
-    if (!failureCheck.allowed) {
-      res.set('Retry-After', String(failureCheck.retryAfterSeconds));
-      return sendOAuthProtocolError(
-        res,
-        429,
-        'too_many_requests',
-        'Limite de requisições de token atingido. Tente novamente em instantes.',
-      );
-    }
+    // FROZEN 12.1 (N4): o balde de falhas do visitante só é conferido quando a tentativa falha,
+    // para que falhas de terceiros com o mesmo IP nunca barrem troca de código nem refresh válidos.
+    const sendTokenFailure = (status, error, description, options) => {
+      const failureCheck = activeLimiters.checkTokenFailure(req);
+      if (!failureCheck.allowed) {
+        res.set('Retry-After', String(failureCheck.retryAfterSeconds));
+        return sendOAuthProtocolError(
+          res,
+          429,
+          'too_many_requests',
+          'Limite de requisições de token atingido. Tente novamente em instantes.',
+        );
+      }
+      activeLimiters.recordTokenFailure(failureCheck);
+      return sendOAuthProtocolError(res, status, error, description, options);
+    };
 
     const authInfo = extractClientAuth(req);
     if (!authInfo.ok) {
-      activeLimiters.recordTokenFailure(failureCheck);
-      return sendOAuthProtocolError(res, authInfo.status, authInfo.error, authInfo.description, {
+      return sendTokenFailure(authInfo.status, authInfo.error, authInfo.description, {
         basicHeader: authInfo.basicHeader,
       });
     }
 
     const authResult = authenticateClient(controlDb, authInfo);
     if (!authResult.ok) {
-      activeLimiters.recordTokenFailure(failureCheck);
-      return sendOAuthProtocolError(res, authResult.status, authResult.error, authResult.description, {
+      return sendTokenFailure(authResult.status, authResult.error, authResult.description, {
         basicHeader: authResult.basicHeader,
       });
     }
 
     const grantType = formString(req.body, 'grant_type');
     if (grantType === null || !grantType) {
-      activeLimiters.recordTokenFailure(failureCheck);
-      return sendOAuthProtocolError(res, 400, 'invalid_request', 'grant_type é obrigatório.');
+      return sendTokenFailure(400, 'invalid_request', 'grant_type é obrigatório.');
     }
 
     const consumeAccountClientLimit = (userId, clientId) =>
@@ -514,8 +519,7 @@ export function createOAuthRouter({
         const redirectUri = formString(req.body, 'redirect_uri');
         const resource = formString(req.body, 'resource');
         if (code === null || codeVerifier === null || redirectUri === null || resource === null) {
-          activeLimiters.recordTokenFailure(failureCheck);
-          return sendOAuthProtocolError(res, 400, 'invalid_request', 'Parâmetros inválidos.');
+          return sendTokenFailure(400, 'invalid_request', 'Parâmetros inválidos.');
         }
         const tokenPayload = exchangeAuthorizationCode(controlDb, {
           client: authResult.client,
@@ -534,8 +538,7 @@ export function createOAuthRouter({
         const scope = formString(req.body, 'scope');
         const resource = formString(req.body, 'resource');
         if (refreshToken === null || scope === null || resource === null) {
-          activeLimiters.recordTokenFailure(failureCheck);
-          return sendOAuthProtocolError(res, 400, 'invalid_request', 'Parâmetros inválidos.');
+          return sendTokenFailure(400, 'invalid_request', 'Parâmetros inválidos.');
         }
         const tokenPayload = exchangeRefreshToken(controlDb, {
           client: authResult.client,
@@ -548,8 +551,7 @@ export function createOAuthRouter({
         return res.status(200).json(tokenPayload);
       }
 
-      activeLimiters.recordTokenFailure(failureCheck);
-      return sendOAuthProtocolError(res, 400, 'unsupported_grant_type', 'grant_type não suportado.');
+      return sendTokenFailure(400, 'unsupported_grant_type', 'grant_type não suportado.');
     } catch (error) {
       if (error instanceof OAuthStoreError) {
         if (error.status === 429) {
@@ -558,8 +560,7 @@ export function createOAuthRouter({
           }
           return sendOAuthProtocolError(res, 429, error.code, error.description);
         }
-        activeLimiters.recordTokenFailure(failureCheck);
-        return sendOAuthProtocolError(res, error.status, error.code, error.description);
+        return sendTokenFailure(error.status, error.code, error.description);
       }
       return sendOAuthProtocolError(res, 500, 'server_error', 'Erro interno ao emitir token.');
     }
@@ -573,6 +574,7 @@ export function createOAuthRouter({
       const { response, reused } = registerDcrClient(controlDb, req.body, {
         now,
         ...(maxUnusedDcrClients !== undefined ? { maxUnusedDcrClients } : {}),
+        ...(hardMaxDcrClients !== undefined ? { hardMaxDcrClients } : {}),
         onBeforeCreate: () => {
           if (!limitCheck.allowed) {
             throw new OAuthStoreError(

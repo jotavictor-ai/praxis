@@ -6,6 +6,8 @@
 import { randomBytes } from 'node:crypto';
 import {
   CIMD_CACHE_TTL_MS,
+  CIMD_STALE_FALLBACK_MAX_MS,
+  CimdError,
   fetchCimdDocument,
   isCimdClientId,
   parseCimdUrl,
@@ -27,11 +29,11 @@ const MAX_DISPLAY_NAME_LENGTH = 60;
 export const KNOWN_AI = Object.freeze([
   Object.freeze({
     name: 'ChatGPT',
-    domains: Object.freeze(['chatgpt.com', 'chat.openai.com', 'openai.com']),
+    domains: Object.freeze(['chatgpt.com', 'chat.openai.com']),
   }),
   Object.freeze({
     name: 'Claude',
-    domains: Object.freeze(['claude.ai', 'claude.com', 'anthropic.com']),
+    domains: Object.freeze(['claude.ai', 'claude.com']),
   }),
 ]);
 const MAX_DCR_CLIENT_NAME_LENGTH = 100;
@@ -40,8 +42,10 @@ export const REQUEST_TTL_MS = 10 * 60 * 1000;
 export const AUTH_CODE_TTL_MS = 5 * 60 * 1000;
 export const REFRESH_REUSE_GRACE_MS = 60 * 1000;
 export const DEFAULT_MAX_UNUSED_DCR_CLIENTS = 1000;
+export const DEFAULT_HARD_MAX_DCR_CLIENTS = 5000;
 export const DEFAULT_MAX_STORED_REQUESTS = 5000;
-const UNUSED_DCR_RECENT_REQUEST_MS = 15 * 60 * 1000;
+const UNUSED_DCR_AGE_MS = 6 * 60 * 60 * 1000;
+const DCR_HARD_CAP_RETRY_AFTER_SECONDS = 3600;
 const MAX_TOKEN_LENGTH = 512;
 const SUPPORTED_SCOPE_SET = new Set(SCOPES_SUPPORTED);
 
@@ -82,12 +86,51 @@ function matchKnownAi(host) {
   const normalized = host.toLowerCase();
   for (const entry of KNOWN_AI) {
     for (const domain of entry.domains) {
-      if (normalized === domain || normalized.endsWith(`.${domain}`)) {
+      if (normalized === domain) {
         return entry;
       }
     }
   }
   return null;
+}
+
+function isSameApprovalDestination(previousRedirectUri, nextRedirectUri) {
+  if (typeof previousRedirectUri !== 'string' || !previousRedirectUri) return false;
+  if (typeof nextRedirectUri !== 'string' || !nextRedirectUri) return false;
+  const prevInfo = classifyRedirectUri(previousRedirectUri);
+  const nextInfo = classifyRedirectUri(nextRedirectUri);
+  if (!prevInfo.ok || !nextInfo.ok) return false;
+
+  const prevDisplay = formatRedirectDisplay(previousRedirectUri, prevInfo);
+  const nextDisplay = formatRedirectDisplay(nextRedirectUri, nextInfo);
+  if (!prevDisplay || !nextDisplay) return false;
+  if (prevDisplay === nextDisplay) return true;
+
+  // FROZEN 12.7 (N7): dois destinos https cujos hosts estão na mesma entrada da KNOWN_AI
+  // (na porta padrão) contam como o mesmo destino.
+  if (prevInfo.kind === 'https' && nextInfo.kind === 'https') {
+    const prevIsDefaultPort = prevDisplay === prevInfo.label;
+    const nextIsDefaultPort = nextDisplay === nextInfo.label;
+    if (prevIsDefaultPort && nextIsDefaultPort) {
+      const prevKnown = matchKnownAi(prevInfo.label);
+      const nextKnown = matchKnownAi(nextInfo.label);
+      if (prevKnown && nextKnown && prevKnown === nextKnown) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+function formatConnectionDestination(redirectUri) {
+  if (typeof redirectUri !== 'string' || !redirectUri) return null;
+  const info = classifyRedirectUri(redirectUri);
+  if (!info.ok) return null;
+  return {
+    kind: info.kind,
+    display: formatRedirectDisplay(redirectUri, info),
+  };
 }
 
 export function sanitizeClientDisplayName(rawName, fallback = FALLBACK_DISPLAY_NAME) {
@@ -234,7 +277,17 @@ export function upsertCimdClient(db, validatedDoc, { now } = {}) {
 export async function resolveClientWithMeta(
   db,
   clientId,
-  { now, fetchCimd = fetchCimdDocument, consumeCimdFetch, forceRefresh = false } = {},
+  {
+    now,
+    fetchCimd = fetchCimdDocument,
+    consumeCimdFirstFetch,
+    consumeCimdFetch,
+    checkCimdRefetch,
+    recordCimdRefetch,
+    checkCimdFailure,
+    recordCimdFailure,
+    forceRefresh = false,
+  } = {},
 ) {
   if (typeof clientId !== 'string' || !clientId.trim()) {
     return { client: null, fromCache: false };
@@ -244,19 +297,59 @@ export async function resolveClientWithMeta(
     parseCimdUrl(clientId);
     const nowMs = resolveNowMs(now);
     const cached = getClientById(db, clientId);
-    if (!forceRefresh && cached && cached.kind === 'cimd' && cached.fetched_at) {
-      const fetchedMs = Date.parse(cached.fetched_at);
-      if (Number.isFinite(fetchedMs) && nowMs - fetchedMs < CIMD_CACHE_TTL_MS) {
+    const hasCached = Boolean(cached && cached.kind === 'cimd');
+
+    if (hasCached) {
+      const fetchedMs = cached.fetched_at ? Date.parse(cached.fetched_at) : NaN;
+      const ageMs = Number.isFinite(fetchedMs) ? nowMs - fetchedMs : Infinity;
+      if (!forceRefresh && ageMs < CIMD_CACHE_TTL_MS) {
         return { client: cached, fromCache: true };
+      }
+
+      // FROZEN 12.4 (N1): rebusca de client_id já em cache não gasta teto global;
+      // respeita só o intervalo de 5 min por client_id e o cache negativo de 5 min.
+      // Reserva vencida só vale até fetched_at + 1 h + 24 h.
+      const canUseStaleFallback = ageMs <= CIMD_STALE_FALLBACK_MAX_MS;
+      const failureBlocked = typeof checkCimdFailure === 'function' && !checkCimdFailure(clientId).allowed;
+      const cooldownBlocked = typeof checkCimdRefetch === 'function' && !checkCimdRefetch(clientId).allowed;
+      if (failureBlocked || cooldownBlocked) {
+        if (canUseStaleFallback) {
+          return { client: cached, fromCache: true };
+        }
+        throw new CimdError('CIMD_STALE_EXPIRED', 'Documento CIMD vencido e indisponível para atualização.');
+      }
+
+      if (typeof recordCimdRefetch === 'function') {
+        recordCimdRefetch(clientId);
+      }
+
+      try {
+        const rawDoc = await fetchCimd(clientId);
+        const validated = validateCimdDocument(clientId, rawDoc);
+        return { client: upsertCimdClient(db, validated, { now: nowMs }), fromCache: false };
+      } catch (err) {
+        if (typeof recordCimdFailure === 'function') {
+          recordCimdFailure(clientId);
+        }
+        if (canUseStaleFallback) {
+          return { client: cached, fromCache: true };
+        }
+        throw err;
       }
     }
 
-    if (typeof consumeCimdFetch === 'function') {
-      const fetchLimit = consumeCimdFetch();
+    // FROZEN 12.4 (N1): primeira busca de client_id sem linha.
+    // Falha recente (5 min) responde erro sem ir à rede e sem gastar baldes.
+    if (typeof checkCimdFailure === 'function' && !checkCimdFailure(clientId).allowed) {
+      throw new CimdError('CIMD_FETCH_FAILED', 'Busca recente do documento CIMD falhou.');
+    }
+
+    const firstFetchLimiter = typeof consumeCimdFirstFetch === 'function'
+      ? consumeCimdFirstFetch
+      : consumeCimdFetch;
+    if (typeof firstFetchLimiter === 'function') {
+      const fetchLimit = firstFetchLimiter();
       if (!fetchLimit.allowed) {
-        if (cached && cached.kind === 'cimd') {
-          return { client: cached, fromCache: true };
-        }
         throw new OAuthStoreError(
           429,
           'too_many_requests',
@@ -266,9 +359,16 @@ export async function resolveClientWithMeta(
       }
     }
 
-    const rawDoc = await fetchCimd(clientId);
-    const validated = validateCimdDocument(clientId, rawDoc);
-    return { client: upsertCimdClient(db, validated, { now: nowMs }), fromCache: false };
+    try {
+      const rawDoc = await fetchCimd(clientId);
+      const validated = validateCimdDocument(clientId, rawDoc);
+      return { client: upsertCimdClient(db, validated, { now: nowMs }), fromCache: false };
+    } catch (err) {
+      if (typeof recordCimdFailure === 'function') {
+        recordCimdFailure(clientId);
+      }
+      throw err;
+    }
   }
 
   const client = getClientById(db, clientId);
@@ -330,7 +430,12 @@ function buildDcrResponseFromExisting(existing) {
 export function registerDcrClient(
   db,
   payload,
-  { now, maxUnusedDcrClients = DEFAULT_MAX_UNUSED_DCR_CLIENTS, onBeforeCreate } = {},
+  {
+    now,
+    maxUnusedDcrClients = DEFAULT_MAX_UNUSED_DCR_CLIENTS,
+    hardMaxDcrClients = DEFAULT_HARD_MAX_DCR_CLIENTS,
+    onBeforeCreate,
+  } = {},
 ) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     throw new OAuthStoreError(400, 'invalid_client_metadata', 'Corpo JSON inválido.');
@@ -445,6 +550,26 @@ export function registerDcrClient(
       onBeforeCreate();
     }
 
+    // FROZEN 12.3 (N3): teto duro de 5000 clientes DCR sem concessão criados nas últimas 6 h.
+    const sixHoursCutoff = new Date(nowMs - UNUSED_DCR_AGE_MS).toISOString();
+    if (Number.isInteger(hardMaxDcrClients) && hardMaxDcrClients >= 0) {
+      const recentUngrantedCount = db.prepare(`
+        SELECT COUNT(*)
+        FROM praxis_oauth_clients c
+        WHERE c.kind = 'dcr'
+          AND c.created_at >= ?
+          AND NOT EXISTS (SELECT 1 FROM praxis_oauth_grants g WHERE g.client_id = c.client_id)
+      `).pluck().get(sixHoursCutoff);
+      if (recentUngrantedCount >= hardMaxDcrClients) {
+        throw new OAuthStoreError(
+          429,
+          'too_many_requests',
+          'Limite de registros atingido. Tente novamente mais tarde.',
+          { retryAfterSeconds: DCR_HARD_CAP_RETRY_AFTER_SECONDS },
+        );
+      }
+    }
+
     const clientId = `pxc_${randomBytes(18).toString('base64url')}`;
     const needsSecret = rawAuthMethod === 'client_secret_post' || rawAuthMethod === 'client_secret_basic';
     const clientSecret = needsSecret ? `pxs_${randomBytes(32).toString('base64url')}` : null;
@@ -478,23 +603,38 @@ export function registerDcrClient(
       nowIso,
     );
 
+    // FROZEN 12.3 (N3): evicção só apaga clientes DCR criados há mais de 6 h,
+    // sem concessão e sem pedido nas últimas 6 h. Se nenhum cumpre, o total passa do teto mole.
     if (Number.isInteger(maxUnusedDcrClients) && maxUnusedDcrClients >= 0) {
-      const recentCutoff = new Date(nowMs - UNUSED_DCR_RECENT_REQUEST_MS).toISOString();
-      db.prepare(`
-        DELETE FROM praxis_oauth_clients
-        WHERE client_id IN (
-          SELECT c.client_id
-          FROM praxis_oauth_clients c
-          WHERE c.kind = 'dcr'
-            AND NOT EXISTS (SELECT 1 FROM praxis_oauth_grants g WHERE g.client_id = c.client_id)
-            AND NOT EXISTS (
-              SELECT 1 FROM praxis_oauth_requests r
-              WHERE r.client_id = c.client_id AND r.created_at >= ?
-            )
-          ORDER BY c.created_at DESC, c.rowid DESC
-          LIMIT -1 OFFSET ?
-        )
-      `).run(recentCutoff, maxUnusedDcrClients);
+      const ungrantedIdleCount = db.prepare(`
+        SELECT COUNT(*)
+        FROM praxis_oauth_clients c
+        WHERE c.kind = 'dcr'
+          AND NOT EXISTS (SELECT 1 FROM praxis_oauth_grants g WHERE g.client_id = c.client_id)
+          AND NOT EXISTS (
+            SELECT 1 FROM praxis_oauth_requests r
+            WHERE r.client_id = c.client_id AND r.created_at >= ?
+          )
+      `).pluck().get(sixHoursCutoff);
+      const excess = ungrantedIdleCount - maxUnusedDcrClients;
+      if (excess > 0) {
+        db.prepare(`
+          DELETE FROM praxis_oauth_clients
+          WHERE client_id IN (
+            SELECT c.client_id
+            FROM praxis_oauth_clients c
+            WHERE c.kind = 'dcr'
+              AND c.created_at < ?
+              AND NOT EXISTS (SELECT 1 FROM praxis_oauth_grants g WHERE g.client_id = c.client_id)
+              AND NOT EXISTS (
+                SELECT 1 FROM praxis_oauth_requests r
+                WHERE r.client_id = c.client_id AND r.created_at >= ?
+              )
+            ORDER BY c.created_at ASC, c.rowid ASC
+            LIMIT ?
+          )
+        `).run(sixHoursCutoff, sixHoursCutoff, excess);
+      }
     }
 
     const response = {
@@ -629,14 +769,51 @@ export function createAuthorizationRequest(
     );
 
     if (Number.isInteger(maxRequests) && maxRequests >= 0) {
-      db.prepare(`
-        DELETE FROM praxis_oauth_requests
-        WHERE id IN (
-          SELECT id FROM praxis_oauth_requests
-          ORDER BY created_at DESC, rowid DESC
-          LIMIT -1 OFFSET ?
-        )
-      `).run(maxRequests);
+      const total = db.prepare('SELECT COUNT(*) FROM praxis_oauth_requests').pluck().get();
+      let excess = total - maxRequests;
+
+      // FROZEN 12.2 (N2): ordem de saída ao passar do teto:
+      // 1. vencidos;
+      // 2. mais antigos sem conta do mesmo client_id do pedido novo;
+      // 3. mais antigos sem conta (user_id nulo).
+      // Pedido com conta (user_id preenchido) e dentro da validade nunca sai pelo teto.
+      if (excess > 0) {
+        const expiredDeleted = db.prepare(`
+          DELETE FROM praxis_oauth_requests
+          WHERE id IN (
+            SELECT id FROM praxis_oauth_requests
+            WHERE expires_at <= ? AND id != ?
+            ORDER BY expires_at ASC, created_at ASC, rowid ASC
+            LIMIT ?
+          )
+        `).run(createdAt, id, excess).changes;
+        excess -= expiredDeleted;
+      }
+
+      if (excess > 0) {
+        const sameClientDeleted = db.prepare(`
+          DELETE FROM praxis_oauth_requests
+          WHERE id IN (
+            SELECT id FROM praxis_oauth_requests
+            WHERE client_id = ? AND user_id IS NULL AND id != ?
+            ORDER BY created_at ASC, rowid ASC
+            LIMIT ?
+          )
+        `).run(clientId, id, excess).changes;
+        excess -= sameClientDeleted;
+      }
+
+      if (excess > 0) {
+        db.prepare(`
+          DELETE FROM praxis_oauth_requests
+          WHERE id IN (
+            SELECT id FROM praxis_oauth_requests
+            WHERE user_id IS NULL AND id != ?
+            ORDER BY created_at ASC, rowid ASC
+            LIMIT ?
+          )
+        `).run(id, excess);
+      }
     }
   })();
 
@@ -825,11 +1002,9 @@ export function decideAuthorizationRequest(
       throw new OAuthStoreError(409, 'request_used', 'Este pedido de conexão já foi usado.');
     }
 
-    // FROZEN 11.4 (B2) e 11.4b: revoga todas as famílias vivas e invalida códigos ainda não trocados
-    // antes de emitir o novo código quando o escopo novo não contém o da concessão atual, ou quando o
-    // destino exibido muda. Sem a segunda regra, aprovar um pedido não verificado de evil.example e
-    // depois o do chatgpt.com no mesmo cliente deixaria Configurações mostrando chatgpt.com com o
-    // token de evil.example vivo. Loopback em outra porta tem o mesmo destino e não revoga.
+    // FROZEN 11.4 (B2), 11.4b, 12.7 (N7) e 12.8: revoga todas as famílias vivas e invalida códigos
+    // ainda não trocados antes de emitir o novo código quando o escopo novo não contém o da concessão
+    // atual, ou quando o destino exibido muda (exceto mesma entrada KNOWN_AI na porta padrão, ou loopback).
     const existingGrant = db.prepare(
       'SELECT scope, redirect_uri FROM praxis_oauth_grants WHERE user_id = ? AND client_id = ?',
     ).get(user.id, row.client_id);
@@ -837,11 +1012,7 @@ export function decideAuthorizationRequest(
       const existingScopes = existingGrant.scope.trim().split(/\s+/).filter(Boolean);
       const newScopeSet = new Set(grantedScopes);
       const containsExisting = existingScopes.every((s) => newScopeSet.has(s));
-      const previousDestination = typeof existingGrant.redirect_uri === 'string' && existingGrant.redirect_uri
-        ? formatRedirectDisplay(existingGrant.redirect_uri)
-        : '';
-      const sameDestination = previousDestination !== ''
-        && previousDestination === formatRedirectDisplay(row.redirect_uri);
+      const sameDestination = isSameApprovalDestination(existingGrant.redirect_uri, row.redirect_uri);
       if (!containsExisting || !sameDestination) {
         revokeUserClient(db, user.id, row.client_id, { now: nowMs });
         db.prepare(`
@@ -1230,6 +1401,7 @@ export function listUserConnections(db, userId) {
       name: screen.name,
       host: screen.client_id_host,
       verified: screen.verified,
+      destination: formatConnectionDestination(row.redirect_uri),
       scopes: typeof row.scope === 'string' && row.scope.trim()
         ? row.scope.trim().split(/\s+/).filter(Boolean)
         : [],

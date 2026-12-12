@@ -170,6 +170,8 @@ export function createMcpRateLimiter({
   }
 
   function ensureCapacityFor(acctKey, cutoff) {
+    if (maxTrackedKeys <= 0 || maxTrackedKeysPerAccount <= 0) return false;
+
     const acctMap = accounts.get(acctKey);
     if (acctMap && acctMap.size >= maxTrackedKeysPerAccount) {
       sweepAccountExpired(acctKey, cutoff);
@@ -188,6 +190,25 @@ export function createMcpRateLimiter({
     }
 
     return totalEntries < maxTrackedKeys;
+  }
+
+  function retryAfterCapacity(current) {
+    let earliestFreeMs = Infinity;
+    for (const acctMap of accounts.values()) {
+      for (const entry of acctMap.values()) {
+        const lastRead = entry.reads.length > 0 ? entry.reads[entry.reads.length - 1] : -Infinity;
+        const lastWrite = entry.writes.length > 0 ? entry.writes[entry.writes.length - 1] : -Infinity;
+        const lastTs = Math.max(lastRead, lastWrite);
+        if (Number.isFinite(lastTs)) {
+          const freeAt = lastTs + windowMs;
+          if (freeAt < earliestFreeMs) earliestFreeMs = freeAt;
+        }
+      }
+    }
+    if (!Number.isFinite(earliestFreeMs)) {
+      return Math.max(1, Math.ceil(windowMs / 1000));
+    }
+    return Math.max(1, Math.ceil((earliestFreeMs - current) / 1000));
   }
 
   function getBucket(acctKey, cliKey, cutoff) {
@@ -218,29 +239,51 @@ export function createMcpRateLimiter({
     let entry = getBucket(acctKey, cliKey, cutoff);
 
     if (writes > 0 && (entry ? entry.writes.length : 0) + writes > maxWrites) {
-      return { allowed: false, bucket: 'write', retryAfterSeconds: retryAfter(entry?.writes, current) };
+      return {
+        allowed: false,
+        status: 429,
+        code: 'rate_limited',
+        retryable: true,
+        bucket: 'write',
+        retryAfterSeconds: retryAfter(entry?.writes, current),
+      };
     }
     if (reads > 0 && (entry ? entry.reads.length : 0) + reads > maxReads) {
-      return { allowed: false, bucket: 'read', retryAfterSeconds: retryAfter(entry?.reads, current) };
+      return {
+        allowed: false,
+        status: 429,
+        code: 'rate_limited',
+        retryable: true,
+        bucket: 'read',
+        retryAfterSeconds: retryAfter(entry?.reads, current),
+      };
     }
 
     if (!entry) {
-      if (ensureCapacityFor(acctKey, cutoff)) {
-        let acctMap = accounts.get(acctKey);
-        if (!acctMap) {
-          acctMap = new Map();
-          accounts.set(acctKey, acctMap);
-        }
-        entry = { reads: [], writes: [] };
-        acctMap.set(cliKey, entry);
-        totalEntries += 1;
+      // FROZEN 12.9 (N9): com memória cheia e conta sem entrada, falha fechada (429 rate_limited retryable)
+      // em vez de deixar passar sem contar.
+      if (!ensureCapacityFor(acctKey, cutoff)) {
+        return {
+          allowed: false,
+          status: 429,
+          code: 'rate_limited',
+          retryable: true,
+          bucket: 'capacity',
+          retryAfterSeconds: retryAfterCapacity(current),
+        };
       }
+      let acctMap = accounts.get(acctKey);
+      if (!acctMap) {
+        acctMap = new Map();
+        accounts.set(acctKey, acctMap);
+      }
+      entry = { reads: [], writes: [] };
+      acctMap.set(cliKey, entry);
+      totalEntries += 1;
     }
 
-    if (entry) {
-      for (let i = 0; i < reads; i += 1) entry.reads.push(current);
-      for (let i = 0; i < writes; i += 1) entry.writes.push(current);
-    }
+    for (let i = 0; i < reads; i += 1) entry.reads.push(current);
+    for (let i = 0; i < writes; i += 1) entry.writes.push(current);
 
     return { allowed: true };
   }
