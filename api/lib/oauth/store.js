@@ -629,14 +629,51 @@ export function createAuthorizationRequest(
     );
 
     if (Number.isInteger(maxRequests) && maxRequests >= 0) {
-      db.prepare(`
-        DELETE FROM praxis_oauth_requests
-        WHERE id IN (
-          SELECT id FROM praxis_oauth_requests
-          ORDER BY created_at DESC, rowid DESC
-          LIMIT -1 OFFSET ?
-        )
-      `).run(maxRequests);
+      const total = db.prepare('SELECT COUNT(*) FROM praxis_oauth_requests').pluck().get();
+      let excess = total - maxRequests;
+
+      // FROZEN 12.2 (N2): ordem de saída ao passar do teto:
+      // 1. vencidos;
+      // 2. mais antigos sem conta do mesmo client_id do pedido novo;
+      // 3. mais antigos sem conta (user_id nulo).
+      // Pedido com conta (user_id preenchido) e dentro da validade nunca sai pelo teto.
+      if (excess > 0) {
+        const expiredDeleted = db.prepare(`
+          DELETE FROM praxis_oauth_requests
+          WHERE id IN (
+            SELECT id FROM praxis_oauth_requests
+            WHERE expires_at <= ? AND id != ?
+            ORDER BY expires_at ASC, created_at ASC, rowid ASC
+            LIMIT ?
+          )
+        `).run(createdAt, id, excess).changes;
+        excess -= expiredDeleted;
+      }
+
+      if (excess > 0) {
+        const sameClientDeleted = db.prepare(`
+          DELETE FROM praxis_oauth_requests
+          WHERE id IN (
+            SELECT id FROM praxis_oauth_requests
+            WHERE client_id = ? AND user_id IS NULL AND id != ?
+            ORDER BY created_at ASC, rowid ASC
+            LIMIT ?
+          )
+        `).run(clientId, id, excess).changes;
+        excess -= sameClientDeleted;
+      }
+
+      if (excess > 0) {
+        db.prepare(`
+          DELETE FROM praxis_oauth_requests
+          WHERE id IN (
+            SELECT id FROM praxis_oauth_requests
+            WHERE user_id IS NULL AND id != ?
+            ORDER BY created_at ASC, rowid ASC
+            LIMIT ?
+          )
+        `).run(id, excess);
+      }
     }
   })();
 

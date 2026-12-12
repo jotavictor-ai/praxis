@@ -808,3 +808,133 @@ test('D5 cache CIMD (FROZEN 11.7, I1): 61 min busca de novo; redirect_uri fora d
   assert.equal(rCapMiss.status, 400);
   assert.equal(cappedFetches, 1, 'com o teto global da 11.3 cheio, rebusca de redirect_uri não pode chamar a rede');
 });
+
+test('F2 teto de pedidos (FROZEN 12.2, achado N2): pedido aberto nunca sai pelo teto, vencido sai primeiro e cliente B apaga o próprio mais antigo', async (t) => {
+  withEnv(t, { PRAXIS_MCP: '1', PRAXIS_PUBLIC_ORIGIN: ORIGIN, PRAXIS_MCP_ACCOUNTS: 'all' });
+  const db = setupDb(t);
+  let nowMs = Date.parse('2026-12-12T10:00:00.000Z');
+  const base = await startAuthApp(t, {
+    controlDb: db,
+    now: () => nowMs,
+    maxStoredRequests: 3,
+  });
+
+  const { client: clientA } = registerDcrClient(db, {
+    client_name: 'Cliente A',
+    redirect_uris: ['https://cliente-a.example/cb'],
+    token_endpoint_auth_method: 'none',
+  }, { now: () => nowMs });
+  const { client: clientB } = registerDcrClient(db, {
+    client_name: 'Cliente B',
+    redirect_uris: ['https://cliente-b.example/cb'],
+    token_endpoint_auth_method: 'none',
+  }, { now: () => nowMs });
+
+  const startAuth = async (client, redirectUri, state, ip) => {
+    nowMs += 1000;
+    const res = await fetch(
+      `${base}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent(client.client_id)}&redirect_uri=${encodeURIComponent(redirectUri)}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=${encodeURIComponent(state)}&scope=${encodeURIComponent('routine:read offline_access')}`,
+      { redirect: 'manual', headers: { 'x-vercel-forwarded-for': ip } },
+    );
+    assert.equal(res.status, 302, `authorize ${state} deveria responder 302`);
+    return new URL(res.headers.get('location'), ORIGIN).searchParams.get('pedido');
+  };
+
+  // 1. Cenário N2: pessoa abre pedido do cliente A; cliente B inunda várias vezes acima do teto (3).
+  const pedidoA = await startAuth(clientA, 'https://cliente-a.example/cb', 'a-aberto', '198.51.100.1');
+  const openA = await fetch(`${base}/api/oauth/requests/${pedidoA}`, {
+    headers: { 'x-test-auth': 'session:owner-1' },
+  });
+  assert.equal(openA.status, 200);
+  const openABody = await openA.json();
+
+  for (let i = 1; i <= 10; i += 1) {
+    await startAuth(clientB, 'https://cliente-b.example/cb', `b-flood-${i}`, `203.0.113.${i}`);
+  }
+
+  // O pedido aberto de A sobreviveu intacto: decisão dá 200 e o código troca no /token!
+  const decA = await fetch(`${base}/api/oauth/requests/${pedidoA}/decision`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-test-auth': 'session:owner-1',
+      'x-praxis-csrf': openABody.csrf,
+    },
+    body: JSON.stringify({ approve: true, scopes: ['routine:read', 'offline_access'] }),
+  });
+  assert.equal(decA.status, 200, 'pedido aberto com conta não pode ter sido apagado pelo teto');
+  const codeA = new URL((await decA.json()).redirect).searchParams.get('code');
+  assert.ok(codeA);
+
+  const tokA = await fetch(`${base}/api/oauth/token`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      code: codeA,
+      code_verifier: VERIFIER,
+      redirect_uri: 'https://cliente-a.example/cb',
+      client_id: clientA.client_id,
+    }).toString(),
+  });
+  assert.equal(tokA.status, 200, 'código do pedido protegido deve trocar com sucesso');
+  assert.match((await tokA.json()).access_token, /^pxa_/);
+
+  // 2. Só sobram pedidos com conta e dentro da validade -> novo pedido entra e total passa do teto (3 -> 4)
+  db.prepare('DELETE FROM praxis_oauth_requests').run();
+  const claimedIds = [];
+  for (let i = 1; i <= 3; i += 1) {
+    const pid = await startAuth(clientA, 'https://cliente-a.example/cb', `claimed-${i}`, `198.51.101.${i}`);
+    const r = await fetch(`${base}/api/oauth/requests/${pid}`, {
+      headers: { 'x-test-auth': `session:${i === 1 ? 'owner-1' : 'member-1'}` },
+    });
+    assert.equal(r.status, 200);
+    claimedIds.push(pid);
+  }
+  const overCapId = await startAuth(clientB, 'https://cliente-b.example/cb', 'entra-acima', '198.51.101.99');
+  const allRowsOverCap = db.prepare('SELECT id FROM praxis_oauth_requests').all().map((r) => r.id);
+  assert.equal(allRowsOverCap.length, 4, 'com só pedidos abertos válidos, pedido novo entra e total passa do teto');
+  for (const id of [...claimedIds, overCapId]) {
+    assert.ok(allRowsOverCap.includes(id), `pedido ${id} deveria permanecer`);
+  }
+
+  // 3. Teto cheio só de pedidos do B (e também um pedido sem conta de A): novo pedido do B apaga o mais antigo do próprio B
+  db.prepare('DELETE FROM praxis_oauth_requests').run();
+  const b1 = await startAuth(clientB, 'https://cliente-b.example/cb', 'b-1', '198.51.102.1');
+  const b2 = await startAuth(clientB, 'https://cliente-b.example/cb', 'b-2', '198.51.102.2');
+  const b3 = await startAuth(clientB, 'https://cliente-b.example/cb', 'b-3', '198.51.102.3');
+  const b4 = await startAuth(clientB, 'https://cliente-b.example/cb', 'b-4', '198.51.102.4');
+  const rowsOnlyB = db.prepare('SELECT id FROM praxis_oauth_requests ORDER BY rowid ASC').all().map((r) => r.id);
+  assert.deepEqual(rowsOnlyB, [b2, b3, b4], 'novo pedido do B deve apagar o mais antigo do próprio B');
+  assert.equal(rowsOnlyB.includes(b1), false);
+
+  // Mesmo com um pedido mais antigo sem conta de A, o novo pedido de B apaga o mais antigo de B antes de tocar em A
+  db.prepare('DELETE FROM praxis_oauth_requests').run();
+  const aUnclaimed = await startAuth(clientA, 'https://cliente-a.example/cb', 'a-sem-conta', '198.51.103.1');
+  const bOld = await startAuth(clientB, 'https://cliente-b.example/cb', 'b-old', '198.51.103.2');
+  const bMid = await startAuth(clientB, 'https://cliente-b.example/cb', 'b-mid', '198.51.103.3');
+  const bNew = await startAuth(clientB, 'https://cliente-b.example/cb', 'b-new', '198.51.103.4');
+  const rowsPreferSameClient = db.prepare('SELECT id FROM praxis_oauth_requests ORDER BY rowid ASC').all().map((r) => r.id);
+  assert.deepEqual(rowsPreferSameClient, [aUnclaimed, bMid, bNew], 'mesmo client_id deve sair antes de sem conta de outro cliente');
+  assert.equal(rowsPreferSameClient.includes(bOld), false);
+
+  // 4. Vencido sai antes de qualquer outro (mesmo antes de pedido do mesmo client_id ou sem conta)
+  db.prepare('DELETE FROM praxis_oauth_requests').run();
+  const expiredClaimed = await startAuth(clientA, 'https://cliente-a.example/cb', 'a-vencido', '198.51.104.1');
+  assert.equal(
+    (await fetch(`${base}/api/oauth/requests/${expiredClaimed}`, { headers: { 'x-test-auth': 'session:owner-1' } })).status,
+    200,
+  );
+  // Avança 11 minutos: expiredClaimed vence; depois cria 2 pedidos válidos do cliente B
+  nowMs += 11 * 60 * 1000;
+  const bFresh1 = await startAuth(clientB, 'https://cliente-b.example/cb', 'b-fresh-1', '198.51.104.2');
+  const bFresh2 = await startAuth(clientB, 'https://cliente-b.example/cb', 'b-fresh-2', '198.51.104.3');
+  const bFresh3 = await startAuth(clientB, 'https://cliente-b.example/cb', 'b-fresh-3', '198.51.104.4');
+  const rowsAfterExpiredEvict = db.prepare('SELECT id FROM praxis_oauth_requests ORDER BY rowid ASC').all().map((r) => r.id);
+  assert.deepEqual(
+    rowsAfterExpiredEvict,
+    [bFresh1, bFresh2, bFresh3],
+    'pedido vencido deve sair antes de qualquer pedido válido, mesmo do mesmo client_id',
+  );
+  assert.equal(rowsAfterExpiredEvict.includes(expiredClaimed), false);
+});
