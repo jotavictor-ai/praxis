@@ -19,6 +19,8 @@ export const CONNECTIONS_COPY = Object.freeze({
   ]),
   neverUsed: 'ainda não usou',
   unverifiedBadge: 'Não verificada',
+  appDestination: (display) => `app ${display}`,
+  loopbackDestination: 'um programa no seu computador',
   disconnectButton: 'Desconectar',
   confirmTitle: (name) => `Desconectar ${name}?`,
   confirmBody: 'Ela perde o acesso na hora.',
@@ -41,6 +43,35 @@ const FORTALEZA_FULL_DATE = new Intl.DateTimeFormat('pt-BR', {
 export function getConnectionHost(connection) {
   const host = typeof connection?.host === 'string' ? connection.host.trim() : '';
   return host || null;
+}
+
+/**
+ * Devolve o texto exibido no lugar do domínio na linha de Configurações (FROZEN 12.6 + COPY):
+ * - quando há host, mantém o host;
+ * - sem host, usa destination (app -> "app {display}", loopback -> "um programa no seu computador",
+ *   https -> "{display}");
+ * - sem host e sem destination válido, devolve null.
+ */
+export function getConnectionDestination(connection) {
+  const host = getConnectionHost(connection);
+  if (host) return host;
+
+  const destination = connection?.destination;
+  if (!destination || typeof destination !== 'object') return null;
+
+  const kind = destination.kind;
+  const display = typeof destination.display === 'string' ? destination.display.trim() : '';
+
+  if (kind === 'loopback') {
+    return CONNECTIONS_COPY.loopbackDestination;
+  }
+  if (kind === 'app') {
+    return display ? CONNECTIONS_COPY.appDestination(display) : null;
+  }
+  if (kind === 'https') {
+    return display || null;
+  }
+  return null;
 }
 
 /** Indica quando o cartão deve mostrar o selo "Não verificada" (verified === false). */

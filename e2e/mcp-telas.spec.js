@@ -12,6 +12,7 @@ const LOCAL = process.env.PRAXIS_E2E_LOCAL_STACK === '1';
 const BASE = process.env.PRAXIS_E2E_BASE || '';
 const PASSWORD = process.env.PRAXIS_E2E_PASSWORD || '';
 const CAPTURE_DIR = '.agent-context/capturas';
+const SHOTS_DIR = '.agent-context/shots';
 
 const PHONE = { name: '390', viewport: { width: 390, height: 844 }, mobile: true };
 const DESKTOP = { name: '1440', viewport: { width: 1440, height: 900 }, mobile: false };
@@ -1016,3 +1017,85 @@ test('E3/C2: conexão sem host omite o domínio, plano B de cópia, estado vazio
     }
   }
 });
+
+for (const size of VIEWPORTS) {
+  test(`G1 (${size.name}px): Configurações mostra destino de app, loopback e omite separador quando destination é null`, async ({ browser }) => {
+    const { context, page } = await openSignedIn(browser, size);
+    const { consoleErrors, pageErrors } = trackErrors(page);
+
+    try {
+      await stubMcp(page, {
+        listConnections: { status: 200, body: MCP.connectionsWithDestinations },
+      });
+      await page.goto('/configuracoes');
+
+      const section = page.locator('#settings-conexoes-ia');
+      const list = section.getByTestId('ai-connections-list');
+      await expect(list).toBeVisible({ timeout: 30_000 });
+
+      const appRow = list.locator('li[data-client-id="dcr_stub_app_dest_1"]');
+      const loopbackRow = list.locator('li[data-client-id="dcr_stub_loopback_dest_1"]');
+      const nullRow = list.locator('li[data-client-id="dcr_stub_null_dest_1"]');
+
+      await expect(appRow.getByTestId('connection-unverified-badge')).toHaveText('Não verificada');
+      await expect(appRow.getByTestId('connection-host')).toHaveCount(0);
+      await expect(appRow.getByTestId('connection-destination')).toHaveText(
+        'app com.example.app:/oauth2redirect',
+      );
+      await expect(appRow).toContainText(
+        /Cursor\s+Não verificada\s*·\s*app com\.example\.app:\/oauth2redirect\s*·\s*conectada em \d{2}\/\d{2}\/\d{4}\s*·\s*ainda não usou/,
+      );
+
+      await expect(loopbackRow.getByTestId('connection-unverified-badge')).toHaveText('Não verificada');
+      await expect(loopbackRow.getByTestId('connection-host')).toHaveCount(0);
+      await expect(loopbackRow.getByTestId('connection-destination')).toHaveText(
+        'um programa no seu computador',
+      );
+      await expect(loopbackRow).toContainText(
+        /Cliente local\s+Não verificada\s*·\s*um programa no seu computador\s*·\s*conectada em \d{2}\/\d{2}\/\d{4}\s*·\s*último uso há \d+ h/,
+      );
+
+      await expect(nullRow.getByTestId('connection-unverified-badge')).toHaveText('Não verificada');
+      await expect(nullRow.getByTestId('connection-host')).toHaveCount(0);
+      await expect(nullRow.getByTestId('connection-destination')).toHaveCount(0);
+      const nullRowText = await nullRow.innerText();
+      expect(nullRowText, `sem separador duplo (${size.name}px)`).not.toMatch(/·\s*·/);
+      await expect(nullRow).toContainText(
+        /Conector legado\s+Não verificada\s*·\s*conectada em \d{2}\/\d{2}\/\d{4}\s*·\s*ainda não usou/,
+      );
+
+      await assertNoHorizontalOverflow(page, `conexoes destinos ${size.name}px`);
+      await assertTouchTargets(section, `conexoes destinos ${size.name}px`);
+      await assertZeroTravessao(section, `conexoes destinos ${size.name}px`);
+      await verificarContrasteAA(appRow.getByTestId('connection-destination'), 4.5);
+      await verificarContrasteAA(loopbackRow.getByTestId('connection-destination'), 4.5);
+
+      if (process.env.PRAXIS_MCP_CAPTURAS !== '0') {
+        await mkdir(SHOTS_DIR, { recursive: true });
+        if (size.name === '390') {
+          const box = await section.boundingBox();
+          const tallHeight = Math.max(size.viewport.height, Math.ceil((box?.height || 1000) + 180));
+          await page.setViewportSize({ width: size.viewport.width, height: tallHeight });
+          await section.evaluate((el) => {
+            const top = el.getBoundingClientRect().top + window.scrollY;
+            window.scrollTo(0, Math.max(0, top - 80));
+          });
+        } else {
+          await section.scrollIntoViewIfNeeded();
+        }
+        await section.screenshot({
+          path: `${SHOTS_DIR}/conexoes-destinos-${size.name}.png`,
+          animations: 'disabled',
+        });
+        if (size.name === '390') {
+          await page.setViewportSize(size.viewport);
+        }
+      }
+
+      expect(consoleErrors, `sem erros de console em destinos (${size.name}px)`).toEqual([]);
+      expect(pageErrors, `sem pageerrors em destinos (${size.name}px)`).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+}

@@ -5,6 +5,7 @@ import {
   copyEndpointText,
   formatConnectionDate,
   formatLastUsed,
+  getConnectionDestination,
   getConnectionHost,
   isConnectionUnverified,
   shouldHideConnectionsCard,
@@ -157,4 +158,109 @@ test('todos os textos de C2 seguem COPY.md, sem travessão e sem pronome tu', ()
 
   assert.equal(/[\u2014\u2013]/.test(allText), false, 'nenhum travessão permitido');
   assert.equal(/\btu\b/i.test(allText), false, 'nunca usar pronome tu');
+});
+
+test('getConnectionDestination devolve host ou texto do destino conforme FROZEN 12.6 e COPY', () => {
+  // Quando há host, mantém o host
+  assert.equal(
+    getConnectionDestination({
+      host: 'chatgpt.com',
+      destination: { kind: 'https', display: 'chatgpt.com' },
+    }),
+    'chatgpt.com',
+  );
+  assert.equal(
+    getConnectionDestination({
+      host: '  evil.example  ',
+      destination: { kind: 'https', display: 'evil.example:8443' },
+    }),
+    'evil.example',
+  );
+
+  // Sem host: app
+  assert.equal(
+    getConnectionDestination({
+      host: null,
+      destination: { kind: 'app', display: 'com.example.app:/oauth2redirect' },
+    }),
+    'app com.example.app:/oauth2redirect',
+  );
+  assert.equal(
+    getConnectionDestination({
+      host: null,
+      destination: { kind: 'app', display: 'com.example.app:/oauth2redirect?x=1' },
+    }),
+    'app com.example.app:/oauth2redirect?x=1',
+  );
+  assert.equal(
+    getConnectionDestination({
+      host: '',
+      destination: { kind: 'app', display: '   ' },
+    }),
+    null,
+  );
+
+  // Sem host: loopback
+  assert.equal(
+    getConnectionDestination({
+      host: null,
+      destination: { kind: 'loopback', display: 'localhost' },
+    }),
+    'um programa no seu computador',
+  );
+  assert.equal(
+    getConnectionDestination({
+      host: null,
+      destination: { kind: 'loopback' },
+    }),
+    'um programa no seu computador',
+  );
+
+  // Sem host: https
+  assert.equal(
+    getConnectionDestination({
+      host: null,
+      destination: { kind: 'https', display: 'evil.example:8443' },
+    }),
+    'evil.example:8443',
+  );
+  assert.equal(
+    getConnectionDestination({
+      host: null,
+      destination: { kind: 'https', display: 'evil.example' },
+    }),
+    'evil.example',
+  );
+  assert.equal(
+    getConnectionDestination({
+      host: null,
+      destination: { kind: 'https', display: '   ' },
+    }),
+    null,
+  );
+
+  // Campo ausente, nulo ou inválido
+  assert.equal(getConnectionDestination({ host: null }), null);
+  assert.equal(getConnectionDestination({}), null);
+  assert.equal(getConnectionDestination({ host: null, destination: null }), null);
+  assert.equal(getConnectionDestination({ host: null, destination: undefined }), null);
+  assert.equal(
+    getConnectionDestination({ host: null, destination: { kind: 'desconhecido', display: 'x' } }),
+    null,
+  );
+  assert.equal(getConnectionDestination(null), null);
+  assert.equal(getConnectionDestination(undefined), null);
+
+  // Textos do COPY para destinos sem travessão e sem pronome tu
+  assert.equal(
+    CONNECTIONS_COPY.appDestination('com.example.app:/oauth2redirect'),
+    'app com.example.app:/oauth2redirect',
+  );
+  assert.equal(CONNECTIONS_COPY.loopbackDestination, 'um programa no seu computador');
+  const destinationCopy = [
+    CONNECTIONS_COPY.appDestination('com.example.app:/oauth2redirect'),
+    CONNECTIONS_COPY.loopbackDestination,
+  ].join('\n');
+  assert.equal(/[\u2014\u2013]/.test(destinationCopy), false, 'nenhum travessão permitido');
+  assert.equal(/\btu\b/i.test(destinationCopy), false, 'nunca usar pronome tu');
 });
