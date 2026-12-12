@@ -6,6 +6,8 @@
 import { randomBytes } from 'node:crypto';
 import {
   CIMD_CACHE_TTL_MS,
+  CIMD_STALE_FALLBACK_MAX_MS,
+  CimdError,
   fetchCimdDocument,
   isCimdClientId,
   parseCimdUrl,
@@ -236,7 +238,17 @@ export function upsertCimdClient(db, validatedDoc, { now } = {}) {
 export async function resolveClientWithMeta(
   db,
   clientId,
-  { now, fetchCimd = fetchCimdDocument, consumeCimdFetch, forceRefresh = false } = {},
+  {
+    now,
+    fetchCimd = fetchCimdDocument,
+    consumeCimdFirstFetch,
+    consumeCimdFetch,
+    checkCimdRefetch,
+    recordCimdRefetch,
+    checkCimdFailure,
+    recordCimdFailure,
+    forceRefresh = false,
+  } = {},
 ) {
   if (typeof clientId !== 'string' || !clientId.trim()) {
     return { client: null, fromCache: false };
@@ -246,19 +258,59 @@ export async function resolveClientWithMeta(
     parseCimdUrl(clientId);
     const nowMs = resolveNowMs(now);
     const cached = getClientById(db, clientId);
-    if (!forceRefresh && cached && cached.kind === 'cimd' && cached.fetched_at) {
-      const fetchedMs = Date.parse(cached.fetched_at);
-      if (Number.isFinite(fetchedMs) && nowMs - fetchedMs < CIMD_CACHE_TTL_MS) {
+    const hasCached = Boolean(cached && cached.kind === 'cimd');
+
+    if (hasCached) {
+      const fetchedMs = cached.fetched_at ? Date.parse(cached.fetched_at) : NaN;
+      const ageMs = Number.isFinite(fetchedMs) ? nowMs - fetchedMs : Infinity;
+      if (!forceRefresh && ageMs < CIMD_CACHE_TTL_MS) {
         return { client: cached, fromCache: true };
+      }
+
+      // FROZEN 12.4 (N1): rebusca de client_id já em cache não gasta teto global;
+      // respeita só o intervalo de 5 min por client_id e o cache negativo de 5 min.
+      // Reserva vencida só vale até fetched_at + 1 h + 24 h.
+      const canUseStaleFallback = ageMs <= CIMD_STALE_FALLBACK_MAX_MS;
+      const failureBlocked = typeof checkCimdFailure === 'function' && !checkCimdFailure(clientId).allowed;
+      const cooldownBlocked = typeof checkCimdRefetch === 'function' && !checkCimdRefetch(clientId).allowed;
+      if (failureBlocked || cooldownBlocked) {
+        if (canUseStaleFallback) {
+          return { client: cached, fromCache: true };
+        }
+        throw new CimdError('CIMD_STALE_EXPIRED', 'Documento CIMD vencido e indisponível para atualização.');
+      }
+
+      if (typeof recordCimdRefetch === 'function') {
+        recordCimdRefetch(clientId);
+      }
+
+      try {
+        const rawDoc = await fetchCimd(clientId);
+        const validated = validateCimdDocument(clientId, rawDoc);
+        return { client: upsertCimdClient(db, validated, { now: nowMs }), fromCache: false };
+      } catch (err) {
+        if (typeof recordCimdFailure === 'function') {
+          recordCimdFailure(clientId);
+        }
+        if (canUseStaleFallback) {
+          return { client: cached, fromCache: true };
+        }
+        throw err;
       }
     }
 
-    if (typeof consumeCimdFetch === 'function') {
-      const fetchLimit = consumeCimdFetch();
+    // FROZEN 12.4 (N1): primeira busca de client_id sem linha.
+    // Falha recente (5 min) responde erro sem ir à rede e sem gastar baldes.
+    if (typeof checkCimdFailure === 'function' && !checkCimdFailure(clientId).allowed) {
+      throw new CimdError('CIMD_FETCH_FAILED', 'Busca recente do documento CIMD falhou.');
+    }
+
+    const firstFetchLimiter = typeof consumeCimdFirstFetch === 'function'
+      ? consumeCimdFirstFetch
+      : consumeCimdFetch;
+    if (typeof firstFetchLimiter === 'function') {
+      const fetchLimit = firstFetchLimiter();
       if (!fetchLimit.allowed) {
-        if (cached && cached.kind === 'cimd') {
-          return { client: cached, fromCache: true };
-        }
         throw new OAuthStoreError(
           429,
           'too_many_requests',
@@ -268,9 +320,16 @@ export async function resolveClientWithMeta(
       }
     }
 
-    const rawDoc = await fetchCimd(clientId);
-    const validated = validateCimdDocument(clientId, rawDoc);
-    return { client: upsertCimdClient(db, validated, { now: nowMs }), fromCache: false };
+    try {
+      const rawDoc = await fetchCimd(clientId);
+      const validated = validateCimdDocument(clientId, rawDoc);
+      return { client: upsertCimdClient(db, validated, { now: nowMs }), fromCache: false };
+    } catch (err) {
+      if (typeof recordCimdFailure === 'function') {
+        recordCimdFailure(clientId);
+      }
+      throw err;
+    }
   }
 
   const client = getClientById(db, clientId);

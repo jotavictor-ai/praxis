@@ -25,7 +25,6 @@ import {
   OAuthStoreError,
   openAuthorizationRequest,
   registerDcrClient,
-  resolveClient,
   resolveClientWithMeta,
   revokeTokenByValue,
 } from '../lib/oauth/store.js';
@@ -316,12 +315,20 @@ export function createOAuthRouter({
         return sendAuthorizeErrorPage(res, 400, 'invalid_redirect_uri', 'Endereço de retorno não permitido.');
       }
 
+      const cimdRefetchOptions = {
+        checkCimdRefetch: (id) => activeLimiters.checkCimdRefetch(id),
+        recordCimdRefetch: (id) => activeLimiters.recordCimdRefetch(id),
+        checkCimdFailure: (id) => activeLimiters.checkCimdFailure(id),
+        recordCimdFailure: (id) => activeLimiters.recordCimdFailure(id),
+      };
+
       let resolved;
       try {
         resolved = await resolveClientWithMeta(controlDb, clientId, {
           now,
           fetchCimd,
-          consumeCimdFetch: () => activeLimiters.consumeCimdFetch(),
+          consumeCimdFirstFetch: () => activeLimiters.consumeCimdFirstFetch(req),
+          ...cimdRefetchOptions,
         });
       } catch (error) {
         if (error instanceof OAuthStoreError && error.status === 429) {
@@ -347,28 +354,22 @@ export function createOAuthRouter({
       }
 
       let matchedRedirect = findMatchingRedirectUri(client.redirect_uris, redirectUri);
-      // FROZEN 11.7 (I1): se redirect_uri não está no documento CIMD em cache, rebusca uma vez
-      // (máx. 1x a cada 5 min por client_id e respeitando o teto global 60/10 min da 11.3).
+      // FROZEN 11.7 + 12.4 (I1/N1): se redirect_uri não está no documento CIMD em cache, rebusca uma vez
+      // sem gastar o teto global, respeitando apenas o intervalo de 5 min e cache negativo por client_id.
       if (!matchedRedirect && client.kind === 'cimd' && resolved.fromCache) {
-        const missCheck = activeLimiters.checkCimdMissRefresh(client.client_id);
-        if (missCheck.allowed) {
-          const fetchLimit = activeLimiters.consumeCimdFetch();
-          if (fetchLimit.allowed) {
-            activeLimiters.recordCimdMissRefresh(client.client_id);
-            try {
-              const refreshed = await resolveClient(controlDb, client.client_id, {
-                now,
-                fetchCimd,
-                forceRefresh: true,
-              });
-              if (refreshed) {
-                client = refreshed;
-                matchedRedirect = findMatchingRedirectUri(client.redirect_uris, redirectUri);
-              }
-            } catch {
-              matchedRedirect = null;
-            }
+        try {
+          const refreshed = await resolveClientWithMeta(controlDb, client.client_id, {
+            now,
+            fetchCimd,
+            forceRefresh: true,
+            ...cimdRefetchOptions,
+          });
+          if (refreshed?.client && !refreshed.fromCache) {
+            client = refreshed.client;
+            matchedRedirect = findMatchingRedirectUri(client.redirect_uris, redirectUri);
           }
+        } catch {
+          matchedRedirect = null;
         }
       }
       if (!matchedRedirect) {

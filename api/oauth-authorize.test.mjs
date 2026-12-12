@@ -603,7 +603,7 @@ test('D2 authorize/requests (FROZEN 11.1, achados A1 e B4): identidade sai do re
   assert.equal(onHomo.body.client.name, 'Aplicativo IA');
 });
 
-test('D3 authorize (FROZEN 11.3, achado B1): teto global de 60 buscas CIMD/10 min com fallback de cache vencido e teto de pedidos guardados', async (t) => {
+test('D3 authorize (FROZEN 11.3 / 12.4, achados B1 e N1): teto global na primeira busca CIMD, rebusca fora do global e teto de pedidos guardados', async (t) => {
   withEnv(t, { PRAXIS_MCP: '1', PRAXIS_PUBLIC_ORIGIN: ORIGIN, PRAXIS_MCP_ACCOUNTS: 'all' });
   assert.equal(DEFAULT_MAX_STORED_REQUESTS, 5000, 'teto padrão de pedidos guardados deve ser 5000');
 
@@ -620,10 +620,12 @@ test('D3 authorize (FROZEN 11.3, achado B1): teto global de 60 buscas CIMD/10 mi
     };
   };
 
+  // FROZEN 12.4 (N1): teto global padrão subiu para 300/10 min; injeta 60 aqui para testar o comportamento ao atingir o teto.
   const base = await startAuthApp(t, {
     controlDb: db,
     now: () => nowMs,
     fetchCimd,
+    limits: { cimdFetchGlobalMax: 60 },
     maxStoredRequests: 5,
   });
 
@@ -640,8 +642,8 @@ test('D3 authorize (FROZEN 11.3, achado B1): teto global de 60 buscas CIMD/10 mi
   db.prepare(
     'INSERT INTO praxis_oauth_grants (user_id, client_id, scope, redirect_uri, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
   ).run('owner-1', staleId, 'routine:read', 'https://cache-antigo.example/cb', t0Iso, t0Iso);
-  // Avança 25 h para garantir cache vencido
-  nowMs += 25 * 60 * 60 * 1000;
+  // Avança 2 h para deixar o cache vencido (dentro da reserva de 25 h)
+  nowMs += 2 * 60 * 60 * 1000;
 
   // 2. 60 buscas novas de CIMD (sem cache) em 10 min passam (302)
   for (let i = 1; i <= 60; i += 1) {
@@ -671,15 +673,15 @@ test('D3 authorize (FROZEN 11.3, achado B1): teto global de 60 buscas CIMD/10 mi
   assert.equal(blocked61.headers.get('location'), null);
   assert.match(blocked61.headers.get('content-type') || '', /text\/html/);
   assert.ok(Number(blocked61.headers.get('retry-after')) >= 1);
-  assert.equal(networkFetches, 60, '61ª busca não deve chamar a rede');
+  assert.equal(networkFetches, 60, '61ª busca nova não deve chamar a rede');
 
-  // 4. Um client_id com cache vencido continua funcionando pelo cache quando o teto está cheio
+  // 4. FROZEN 12.4 (N1): rebusca de client_id que já tem linha NÃO gasta o teto global, então rebusca mesmo com global cheio
   const staleRes = await fetch(
     `${base}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent(staleId)}&redirect_uri=${encodeURIComponent('https://cache-antigo.example/cb')}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=sstale`,
     { redirect: 'manual', headers: { 'x-vercel-forwarded-for': '203.0.115.202' } },
   );
-  assert.equal(staleRes.status, 302, 'cache vencido deve continuar funcionando acima do teto CIMD');
-  assert.equal(networkFetches, 60);
+  assert.equal(staleRes.status, 302);
+  assert.equal(networkFetches, 61, 'rebusca de cliente já em cache não pode ser barrada pelo teto global');
 
   // 5. Teto de pedidos guardados (injetado em 5): mais antigos somem e a contagem fica exatamente em 5
   const reqRows = db.prepare('SELECT id, state FROM praxis_oauth_requests ORDER BY rowid ASC').all();
@@ -777,7 +779,8 @@ test('D5 cache CIMD (FROZEN 11.7, I1): 61 min busca de novo; redirect_uri fora d
   assert.equal(afterTtl.status, 302);
   assert.equal(fetchCount, 4, 'documento em cache há 61 minutos deve ser buscado de novo');
 
-  // 6. Rebusca por miss de redirect_uri também respeita o teto global da 11.3
+  // 6. FROZEN 12.4 (N1): rebusca de client_id que já tem linha NÃO gasta o teto global (só respeita 5 min por client_id),
+  // enquanto um client_id novo continua bloqueado pelo teto global.
   const cappedDb = setupDb(t);
   let cappedFetches = 0;
   const cappedBase = await startAuthApp(t, {
@@ -796,17 +799,24 @@ test('D5 cache CIMD (FROZEN 11.7, I1): 61 min busca de novo; redirect_uri fora d
   const capId = 'https://ia-cap.example/client.json';
   const rCap1 = await fetch(
     `${cappedBase}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent(capId)}&redirect_uri=${encodeURIComponent('https://ia-cap.example/cb1')}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=s1`,
-    { redirect: 'manual' },
+    { redirect: 'manual', headers: { 'x-vercel-forwarded-for': '203.0.116.10' } },
   );
   assert.equal(rCap1.status, 302);
   assert.equal(cappedFetches, 1);
 
   const rCapMiss = await fetch(
     `${cappedBase}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent(capId)}&redirect_uri=${encodeURIComponent('https://ia-cap.example/cb2')}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=s2`,
-    { redirect: 'manual' },
+    { redirect: 'manual', headers: { 'x-vercel-forwarded-for': '203.0.116.10' } },
   );
   assert.equal(rCapMiss.status, 400);
-  assert.equal(cappedFetches, 1, 'com o teto global da 11.3 cheio, rebusca de redirect_uri não pode chamar a rede');
+  assert.equal(cappedFetches, 2, 'rebusca de client_id já em cache não gasta teto global e executa 1 vez');
+
+  const rCapNewBlocked = await fetch(
+    `${cappedBase}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent('https://outro-novo.example/client.json')}&redirect_uri=${encodeURIComponent('https://outro-novo.example/cb')}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=s3`,
+    { redirect: 'manual', headers: { 'x-vercel-forwarded-for': '203.0.116.11' } },
+  );
+  assert.equal(rCapNewBlocked.status, 429, 'primeira busca de client_id novo respeita o teto global');
+  assert.equal(cappedFetches, 2);
 });
 
 test('F2 teto de pedidos (FROZEN 12.2, achado N2): pedido aberto nunca sai pelo teto, vencido sai primeiro e cliente B apaga o próprio mais antigo', async (t) => {
@@ -937,4 +947,141 @@ test('F2 teto de pedidos (FROZEN 12.2, achado N2): pedido aberto nunca sai pelo 
     'pedido vencido deve sair antes de qualquer pedido válido, mesmo do mesmo client_id',
   );
   assert.equal(rowsAfterExpiredEvict.includes(expiredClaimed), false);
+});
+
+test('F4 busca CIMD (FROZEN 12.4, achado N1): 60 lixos de 2 visitantes não travam rebusca nem 3º visitante; 6º novo dá 429; cache negativo 5 min; retorno removido cai; > 25 h sem rede dá erro', async (t) => {
+  withEnv(t, { PRAXIS_MCP: '1', PRAXIS_PUBLIC_ORIGIN: ORIGIN, PRAXIS_MCP_ACCOUNTS: 'all' });
+  const db = setupDb(t);
+  let nowMs = Date.parse('2026-12-12T10:00:00.000Z');
+  const MINUTE = 60 * 1000;
+  const HOUR = 60 * MINUTE;
+
+  const claudeId = 'https://claude.ai/.well-known/oauth-client.json';
+  let claudeRedirects = ['https://claude.ai/api/mcp/auth_callback', 'https://claude.ai/vazado'];
+  let claudeFailing = false;
+  let claudeFetchCount = 0;
+  let garbageFetchCount = 0;
+  const fetchCountByUrl = new Map();
+
+  const fetchCimd = async (url) => {
+    fetchCountByUrl.set(url, (fetchCountByUrl.get(url) || 0) + 1);
+    if (url === claudeId) {
+      claudeFetchCount += 1;
+      if (claudeFailing) {
+        throw new Error('ECONNREFUSED');
+      }
+      return {
+        client_id: url,
+        client_name: 'Claude',
+        redirect_uris: [...claudeRedirects],
+      };
+    }
+    if (url.includes('.invalid/')) {
+      garbageFetchCount += 1;
+      throw new Error('ENOTFOUND');
+    }
+    const host = new URL(url).hostname;
+    return {
+      client_id: url,
+      client_name: `IA ${host}`,
+      redirect_uris: [`https://${host}/cb`],
+    };
+  };
+
+  const base = await startAuthApp(t, { controlDb: db, now: () => nowMs, fetchCimd });
+  const callAuth = (clientId, redirectUri, ip) => fetch(
+    `${base}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=st_f4`,
+    { redirect: 'manual', headers: { 'x-vercel-forwarded-for': ip } },
+  );
+
+  // 1. Primeira conexão do Claude com retorno `vazado` popula o cache (com concessão para não sumir na limpeza)
+  assert.equal((await callAuth(claudeId, 'https://claude.ai/vazado', '198.51.100.1')).status, 302);
+  assert.equal(claudeFetchCount, 1);
+  const t0Iso = new Date(nowMs).toISOString();
+  db.prepare(
+    'INSERT INTO praxis_oauth_grants (user_id, client_id, scope, redirect_uri, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+  ).run('owner-1', claudeId, 'routine:read', 'https://claude.ai/api/mcp/auth_callback', t0Iso, t0Iso);
+
+  // Fornecedor remove `vazado` do documento e passam 2 h (cache venceu)
+  claudeRedirects = ['https://claude.ai/api/mcp/auth_callback'];
+  nowMs += 2 * HOUR;
+
+  // Ataque N1: 60 buscas de lixo de 2 visitantes (30 cada)
+  for (let v = 1; v <= 2; v += 1) {
+    const ip = `203.0.113.${v}`;
+    for (let i = 1; i <= 30; i += 1) {
+      const lixoId = `https://lixo-${v}-${i}.invalid/c.json`;
+      const res = await callAuth(lixoId, 'https://lixo.example/cb', ip);
+      if (i <= 5) {
+        assert.equal(res.status, 400, `lixo ${v}-${i} deveria falhar na busca (400)`);
+      } else {
+        assert.equal(res.status, 429, `lixo ${v}-${i} acima de 5/10 min por visitante deveria dar 429`);
+        assert.ok(Number(res.headers.get('retry-after')) >= 1);
+      }
+    }
+  }
+  assert.equal(garbageFetchCount, 10, 'cada visitante só pode fazer 5 primeiras buscas em 10 min');
+
+  // Cache negativo de 5 min: repetir um client_id que acabou de falhar (mesmo de outro visitante!) não vai à rede
+  const repeatedFailedId = 'https://lixo-1-1.invalid/c.json';
+  const beforeNeg = fetchCountByUrl.get(repeatedFailedId) || 0;
+  const negRes = await callAuth(repeatedFailedId, 'https://lixo.example/cb', '198.51.100.50');
+  assert.equal(negRes.status, 400);
+  assert.equal(fetchCountByUrl.get(repeatedFailedId), beforeNeg, 'cache negativo de 5 min impede nova ida à rede');
+
+  // 2. Mesmo depois das 60 buscas de lixo:
+  //    a) rebusca do Claude em cache vencido funciona E o retorno `vazado` tirado do documento deixa de valer na 1ª rebusca!
+  const revokedRedirectRes = await callAuth(claudeId, 'https://claude.ai/vazado', '198.51.100.2');
+  assert.equal(revokedRedirectRes.status, 400, 'retorno tirado do documento deve deixar de valer na primeira rebusca permitida');
+  assert.equal(claudeFetchCount, 2);
+
+  // Retorno oficial restante continua funcionando pelo cache atualizado (sem nova ida à rede)
+  const validRedirectRes = await callAuth(claudeId, 'https://claude.ai/api/mcp/auth_callback', '198.51.100.2');
+  assert.equal(validRedirectRes.status, 302);
+  assert.equal(claudeFetchCount, 2);
+
+  //    b) primeira busca de um terceiro visitante também funciona!
+  const thirdVisitorFirst = await callAuth('https://nova-ia-1.example/c.json', 'https://nova-ia-1.example/cb', '198.51.100.3');
+  assert.equal(thirdVisitorFirst.status, 302);
+
+  // 3. O 6º client_id novo do mesmo visitante em 10 minutos dá 429 (o 3º visitante já gastou 1 acima; mais 4 passam e o 6º barra)
+  for (let i = 2; i <= 5; i += 1) {
+    const r = await callAuth(`https://nova-ia-${i}.example/c.json`, `https://nova-ia-${i}.example/cb`, '198.51.100.3');
+    assert.equal(r.status, 302, `client_id novo ${i} do visitante deveria passar`);
+  }
+  const sixthNew = await callAuth('https://nova-ia-6.example/c.json', 'https://nova-ia-6.example/cb', '198.51.100.3');
+  assert.equal(sixthNew.status, 429, 'o 6º client_id novo do mesmo visitante em 10 min deve dar 429');
+  assert.equal(sixthNew.headers.get('location'), null);
+  assert.ok(Number(sixthNew.headers.get('retry-after')) >= 1);
+  assert.equal(fetchCountByUrl.get('https://nova-ia-6.example/c.json') || 0, 0, '6º bloqueado por 429 não pode ir à rede');
+
+  // Após 5 min + 1 s, o cache negativo do lixo expira e uma nova tentativa volta a buscar na rede
+  nowMs += 5 * MINUTE + 1000;
+  const afterNegExp = await callAuth(repeatedFailedId, 'https://lixo.example/cb', '198.51.100.51');
+  assert.equal(afterNegExp.status, 400);
+  assert.equal(fetchCountByUrl.get(repeatedFailedId), beforeNeg + 1, 'após 5 min o cache negativo expira');
+
+  // 4. Reserva vencida: só até fetched_at + 1 h + 24 h (= 25 h).
+  //    Último fetch bem-sucedido do Claude foi em T0 + 2 h.
+  //    Em +24 h após esse fetch (dentro das 25 h), com a rede falhando, ainda serve da reserva vencida (302).
+  claudeFailing = true;
+  nowMs += 24 * HOUR - (5 * MINUTE + 1000); // exatamente 24 h após o fetch bem-sucedido em T0 + 2 h
+  const staleOk = await callAuth(claudeId, 'https://claude.ai/api/mcp/auth_callback', '198.51.100.60');
+  assert.equal(staleOk.status, 302, 'documento vencido dentro das 25 h ainda serve de reserva quando a rede falha');
+  assert.equal(claudeFetchCount, 3);
+
+  // Avança mais 1 h + 1 min (total 25 h + 1 min desde fetched_at): passou de fetched_at + 1 h + 24 h!
+  // Com a rede falhando, dá página de erro (400 HTML sem Location) e não aceita nenhum retorno.
+  nowMs += 1 * HOUR + 1 * MINUTE;
+  const staleExpired = await callAuth(claudeId, 'https://claude.ai/api/mcp/auth_callback', '198.51.100.61');
+  assert.equal(staleExpired.status, 400, 'documento vencido há mais de 25 h com rede falhando deve dar página de erro');
+  assert.equal(staleExpired.headers.get('location'), null);
+  assert.match(staleExpired.headers.get('content-type') || '', /text\/html/);
+  assert.equal(claudeFetchCount, 4);
+
+  // 1 min depois (ainda dentro do cache negativo de 5 min): continua dando erro SEM ir à rede!
+  nowMs += 1 * MINUTE;
+  const staleExpiredNoNet = await callAuth(claudeId, 'https://claude.ai/api/mcp/auth_callback', '198.51.100.62');
+  assert.equal(staleExpiredNoNet.status, 400);
+  assert.equal(claudeFetchCount, 4, 'dentro dos 5 min de falha negativa não pode ir à rede de novo');
 });

@@ -464,7 +464,10 @@ test('A3 DCR (POST /api/oauth/register): registra public/confidential, guarda s�
 test('D3 limites (FROZEN 11.3, achado M3): 205 registros distintos de visitantes diferentes entram, e o legítimo seguinte também entra', async (t) => {
   assert.equal(OAUTH_LIMIT_DEFAULTS.registerPerVisitorMax, 10);
   assert.equal(OAUTH_LIMIT_DEFAULTS.authorizePerVisitorMax, 30);
-  assert.equal(OAUTH_LIMIT_DEFAULTS.cimdFetchGlobalMax, 60);
+  // FROZEN 12.4 (achado N1): primeira busca CIMD sobe para 300/10 min global e ganha 5/10 min por visitante + cache negativo de 5 min.
+  assert.equal(OAUTH_LIMIT_DEFAULTS.cimdFetchGlobalMax, 300);
+  assert.equal(OAUTH_LIMIT_DEFAULTS.cimdFirstFetchPerVisitorMax, 5);
+  assert.equal(OAUTH_LIMIT_DEFAULTS.cimdFailureCacheTtlMs, 5 * 60 * 1000);
   assert.equal(OAUTH_LIMIT_DEFAULTS.tokenFailurePerVisitorMax, 60);
   assert.equal(OAUTH_LIMIT_DEFAULTS.tokenSuccessPerAccountClientMax, 30);
   assert.equal(OAUTH_LIMIT_DEFAULTS.revokePerVisitorMax, 60);
