@@ -14,6 +14,12 @@ export const MCP_REDIRECTS = {
     label: 'com.example.app',
     display: 'com.example.app:/oauth2redirect',
   },
+  appLongQuery: {
+    kind: 'app',
+    label: 'com.example.app',
+    display:
+      'com.example.app:/oauth2redirect?x=1&y=2&tenant=abcdefghijklmnopqrstuvwxyz0123456789abcdefghij',
+  },
   loopback: { kind: 'loopback', label: 'localhost', display: 'localhost' },
 };
 
@@ -54,6 +60,16 @@ export const MCP = {
     },
     redirect: MCP_REDIRECTS.app,
   },
+  requestAppLongQuery: {
+    ...baseRequest,
+    client: {
+      name: 'App de exemplo',
+      kind: 'dcr',
+      verified: false,
+      client_id_host: null,
+    },
+    redirect: MCP_REDIRECTS.appLongQuery,
+  },
   requestLoopback: {
     ...baseRequest,
     client: {
@@ -85,6 +101,12 @@ export const MCP = {
   },
   decisionBlockedSchemeDeny: {
     redirect: 'microsoft-edge:https://evil.example/cb?error=access_denied&state=state_stub_1',
+  },
+  decisionBlockedXScheme: {
+    redirect: 'x-apple.systempreferences:com.apple.preference?code=x&state=y',
+  },
+  decisionBlockedVndScheme: {
+    redirect: 'vnd.youtube://watch?code=x&state=y',
   },
   connections: {
     endpoint: 'https://dopraxis.vercel.app/api/mcp',

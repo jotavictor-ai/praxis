@@ -1098,4 +1098,115 @@ for (const size of VIEWPORTS) {
       await context.close();
     }
   });
+
+  test(`G2 (${size.name}px): app com query longa quebra em linhas dentro do cartão sem rolagem lateral e recusa x- e vnd.`, async ({ browser }) => {
+    const { context, page } = await openSignedIn(browser, size);
+    const { consoleErrors, pageErrors } = trackErrors(page);
+
+    try {
+      const navigated = [];
+      page.on('framenavigated', (frame) => {
+        if (frame === page.mainFrame()) navigated.push(frame.url());
+      });
+
+      await stubMcp(page, {
+        getRequest: { status: 200, body: MCP.requestAppLongQuery },
+        decide: { status: 200, body: MCP.decisionBlockedXScheme },
+      });
+
+      const targetPath = '/conectar-ia/autorizar?pedido=req-dcr-app-long';
+      await page.goto(targetPath);
+
+      const heading = page.getByRole('heading', {
+        level: 1,
+        name: 'Uma IA não verificada quer acessar sua conta',
+      });
+      await expect(heading).toBeVisible({ timeout: 30_000 });
+
+      const longDisplay = MCP.requestAppLongQuery.redirect.display;
+      const expectedText = `Depois de permitir, você volta para o app ${longDisplay}.`;
+      const destination = page.getByTestId('consent-redirect-destination');
+      await expect(destination).toBeVisible();
+      await expect(destination).toHaveText(expectedText);
+
+      // Medição exata de rolagem lateral (body, documentElement e cartão) e confinamento do destino
+      const layout = await page.evaluate(() => {
+        const card = document.querySelector('main > div');
+        const dest = document.querySelector('[data-testid="consent-redirect-destination"]');
+        const cardRect = card ? card.getBoundingClientRect() : null;
+        const destRect = dest ? dest.getBoundingClientRect() : null;
+        const destStyle = dest ? getComputedStyle(dest) : null;
+        return {
+          bodyScrollWidth: document.body.scrollWidth,
+          bodyClientWidth: document.body.clientWidth,
+          docScrollWidth: document.documentElement.scrollWidth,
+          docClientWidth: document.documentElement.clientWidth,
+          cardScrollWidth: card ? card.scrollWidth : -1,
+          cardClientWidth: card ? card.clientWidth : -2,
+          destScrollWidth: dest ? dest.scrollWidth : -1,
+          destClientWidth: dest ? dest.clientWidth : -2,
+          destInsideCard: Boolean(
+            cardRect && destRect
+            && destRect.left >= cardRect.left - 0.5
+            && destRect.right <= cardRect.right + 0.5,
+          ),
+          destHeight: destRect ? destRect.height : 0,
+          overflowWrap: destStyle ? destStyle.overflowWrap : '',
+        };
+      });
+
+      expect(layout.bodyScrollWidth, `body sem rolagem lateral (${size.name}px)`).toBe(layout.bodyClientWidth);
+      expect(layout.docScrollWidth, `documentElement sem rolagem lateral (${size.name}px)`).toBe(layout.docClientWidth);
+      expect(layout.cardScrollWidth, `cartão sem rolagem lateral (${size.name}px)`).toBe(layout.cardClientWidth);
+      expect(layout.destScrollWidth, `destino sem estourar largura (${size.name}px)`).toBeLessThanOrEqual(layout.destClientWidth);
+      expect(layout.destInsideCard, `destino dentro dos limites do cartão (${size.name}px)`).toBe(true);
+      expect(layout.overflowWrap, `overflow-wrap: anywhere aplicado (${size.name}px)`).toBe('anywhere');
+      if (size.name === '390') {
+        // Query longa em 390px quebra em múltiplas linhas (mais alto que uma linha simples)
+        expect(layout.destHeight, 'destino quebrou em múltiplas linhas em 390px').toBeGreaterThan(56);
+      }
+
+      await assertNoHorizontalOverflow(page, `autorizar app query longa ${size.name}px`);
+      await assertTouchTargets(page.getByRole('main'), `autorizar app query longa ${size.name}px`);
+      await assertZeroTravessao(page.locator('body'), `autorizar app query longa ${size.name}px`);
+      await verificarContrasteAA(destination, 4.5);
+
+      if (process.env.PRAXIS_MCP_CAPTURAS !== '0') {
+        await mkdir(SHOTS_DIR, { recursive: true });
+        await page.screenshot({
+          path: `${SHOTS_DIR}/autorizar-app-query-longa-${size.name}.png`,
+          fullPage: true,
+          animations: 'disabled',
+        });
+      }
+
+      // Esquemas x- e vnd. recusados na tela: não navegam e mostram erro do COPY
+      navigated.length = 0;
+      await page.getByRole('button', { name: 'Permitir acesso', exact: true }).click();
+      const alert = page.getByRole('alert');
+      await expect(alert).toBeVisible();
+      await expect(alert).toContainText('Não deu para concluir agora. Tente de novo em instantes.');
+      expect(navigated, `sem navegação para x- (${size.name}px)`).toEqual([]);
+      expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(targetPath);
+
+      await page.unroute(/\/api\/oauth\/requests\/[^/]+\/decision$/);
+      await page.route(/\/api\/oauth\/requests\/[^/]+\/decision$/, (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(MCP.decisionBlockedVndScheme),
+        }),
+      );
+      await page.getByRole('button', { name: 'Permitir acesso', exact: true }).click();
+      await expect(alert).toBeVisible();
+      await expect(alert).toContainText('Não deu para concluir agora. Tente de novo em instantes.');
+      expect(navigated, `sem navegação para vnd. (${size.name}px)`).toEqual([]);
+      expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(targetPath);
+
+      expect(consoleErrors, `sem erros de console em G2 (${size.name}px)`).toEqual([]);
+      expect(pageErrors, `sem pageerrors em G2 (${size.name}px)`).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
 }

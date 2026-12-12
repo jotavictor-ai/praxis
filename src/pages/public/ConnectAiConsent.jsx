@@ -47,7 +47,7 @@ function ConsentIdentity({
   subtitle,
 }) {
   return (
-    <div className="space-y-3 text-center">
+    <div className="min-w-0 space-y-3 text-center">
       <ConsentBrandMark />
       <div className="flex flex-col items-center gap-2 pt-1">
         {verified ? (
@@ -93,8 +93,8 @@ function ConsentIdentity({
           data-testid="consent-redirect-destination"
           className={
             verified
-              ? 'rounded-xl border border-ai/25 bg-ai/10 px-3.5 py-2 text-center text-xs font-medium leading-relaxed text-ai-foreground break-words [overflow-wrap:anywhere] [text-wrap:pretty] sm:text-sm'
-              : 'rounded-xl border border-warning/35 bg-warning/12 px-3.5 py-2 text-center text-xs font-medium leading-relaxed text-warning-foreground break-words [overflow-wrap:anywhere] [text-wrap:pretty] sm:text-sm'
+              ? 'max-w-full min-w-0 rounded-xl border border-ai/25 bg-ai/10 px-3.5 py-2 text-center text-xs font-medium leading-relaxed text-ai-foreground [overflow-wrap:anywhere] sm:text-sm'
+              : 'max-w-full min-w-0 rounded-xl border border-warning/35 bg-warning/12 px-3.5 py-2 text-center text-xs font-medium leading-relaxed text-warning-foreground [overflow-wrap:anywhere] sm:text-sm'
           }
         >
           {destination}
