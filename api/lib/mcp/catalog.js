@@ -108,7 +108,7 @@ export const TOOL_DEFINITIONS = Object.freeze([
   },
   {
     name: 'praxis.habits.log',
-    description: 'Marca um hábito como feito ou "não rolou" num dia, com quantidade e motivo opcionais.',
+    description: 'Marca um hábito como feito ou "não rolou" num dia, com quantidade e motivo opcionais. Rotina com passos (kind compound) se marca passo a passo, pelo id de cada item em children. Hábito do tipo since conta dias e não aceita marcação diária.',
     scope: 'routine:write',
     kind: 'write',
     ownerOnly: false,
