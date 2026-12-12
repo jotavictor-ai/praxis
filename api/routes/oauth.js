@@ -272,6 +272,7 @@ export function createOAuthRouter({
   limiters,
   limits,
   maxUnusedDcrClients,
+  hardMaxDcrClients,
   maxStoredRequests,
 } = {}) {
   const router = Router();
@@ -572,6 +573,7 @@ export function createOAuthRouter({
       const { response, reused } = registerDcrClient(controlDb, req.body, {
         now,
         ...(maxUnusedDcrClients !== undefined ? { maxUnusedDcrClients } : {}),
+        ...(hardMaxDcrClients !== undefined ? { hardMaxDcrClients } : {}),
         onBeforeCreate: () => {
           if (!limitCheck.allowed) {
             throw new OAuthStoreError(

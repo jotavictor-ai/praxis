@@ -40,8 +40,10 @@ export const REQUEST_TTL_MS = 10 * 60 * 1000;
 export const AUTH_CODE_TTL_MS = 5 * 60 * 1000;
 export const REFRESH_REUSE_GRACE_MS = 60 * 1000;
 export const DEFAULT_MAX_UNUSED_DCR_CLIENTS = 1000;
+export const DEFAULT_HARD_MAX_DCR_CLIENTS = 5000;
 export const DEFAULT_MAX_STORED_REQUESTS = 5000;
-const UNUSED_DCR_RECENT_REQUEST_MS = 15 * 60 * 1000;
+const UNUSED_DCR_AGE_MS = 6 * 60 * 60 * 1000;
+const DCR_HARD_CAP_RETRY_AFTER_SECONDS = 3600;
 const MAX_TOKEN_LENGTH = 512;
 const SUPPORTED_SCOPE_SET = new Set(SCOPES_SUPPORTED);
 
@@ -330,7 +332,12 @@ function buildDcrResponseFromExisting(existing) {
 export function registerDcrClient(
   db,
   payload,
-  { now, maxUnusedDcrClients = DEFAULT_MAX_UNUSED_DCR_CLIENTS, onBeforeCreate } = {},
+  {
+    now,
+    maxUnusedDcrClients = DEFAULT_MAX_UNUSED_DCR_CLIENTS,
+    hardMaxDcrClients = DEFAULT_HARD_MAX_DCR_CLIENTS,
+    onBeforeCreate,
+  } = {},
 ) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     throw new OAuthStoreError(400, 'invalid_client_metadata', 'Corpo JSON inválido.');
@@ -445,6 +452,26 @@ export function registerDcrClient(
       onBeforeCreate();
     }
 
+    // FROZEN 12.3 (N3): teto duro de 5000 clientes DCR sem concessão criados nas últimas 6 h.
+    const sixHoursCutoff = new Date(nowMs - UNUSED_DCR_AGE_MS).toISOString();
+    if (Number.isInteger(hardMaxDcrClients) && hardMaxDcrClients >= 0) {
+      const recentUngrantedCount = db.prepare(`
+        SELECT COUNT(*)
+        FROM praxis_oauth_clients c
+        WHERE c.kind = 'dcr'
+          AND c.created_at >= ?
+          AND NOT EXISTS (SELECT 1 FROM praxis_oauth_grants g WHERE g.client_id = c.client_id)
+      `).pluck().get(sixHoursCutoff);
+      if (recentUngrantedCount >= hardMaxDcrClients) {
+        throw new OAuthStoreError(
+          429,
+          'too_many_requests',
+          'Limite de registros atingido. Tente novamente mais tarde.',
+          { retryAfterSeconds: DCR_HARD_CAP_RETRY_AFTER_SECONDS },
+        );
+      }
+    }
+
     const clientId = `pxc_${randomBytes(18).toString('base64url')}`;
     const needsSecret = rawAuthMethod === 'client_secret_post' || rawAuthMethod === 'client_secret_basic';
     const clientSecret = needsSecret ? `pxs_${randomBytes(32).toString('base64url')}` : null;
@@ -478,23 +505,38 @@ export function registerDcrClient(
       nowIso,
     );
 
+    // FROZEN 12.3 (N3): evicção só apaga clientes DCR criados há mais de 6 h,
+    // sem concessão e sem pedido nas últimas 6 h. Se nenhum cumpre, o total passa do teto mole.
     if (Number.isInteger(maxUnusedDcrClients) && maxUnusedDcrClients >= 0) {
-      const recentCutoff = new Date(nowMs - UNUSED_DCR_RECENT_REQUEST_MS).toISOString();
-      db.prepare(`
-        DELETE FROM praxis_oauth_clients
-        WHERE client_id IN (
-          SELECT c.client_id
-          FROM praxis_oauth_clients c
-          WHERE c.kind = 'dcr'
-            AND NOT EXISTS (SELECT 1 FROM praxis_oauth_grants g WHERE g.client_id = c.client_id)
-            AND NOT EXISTS (
-              SELECT 1 FROM praxis_oauth_requests r
-              WHERE r.client_id = c.client_id AND r.created_at >= ?
-            )
-          ORDER BY c.created_at DESC, c.rowid DESC
-          LIMIT -1 OFFSET ?
-        )
-      `).run(recentCutoff, maxUnusedDcrClients);
+      const ungrantedIdleCount = db.prepare(`
+        SELECT COUNT(*)
+        FROM praxis_oauth_clients c
+        WHERE c.kind = 'dcr'
+          AND NOT EXISTS (SELECT 1 FROM praxis_oauth_grants g WHERE g.client_id = c.client_id)
+          AND NOT EXISTS (
+            SELECT 1 FROM praxis_oauth_requests r
+            WHERE r.client_id = c.client_id AND r.created_at >= ?
+          )
+      `).pluck().get(sixHoursCutoff);
+      const excess = ungrantedIdleCount - maxUnusedDcrClients;
+      if (excess > 0) {
+        db.prepare(`
+          DELETE FROM praxis_oauth_clients
+          WHERE client_id IN (
+            SELECT c.client_id
+            FROM praxis_oauth_clients c
+            WHERE c.kind = 'dcr'
+              AND c.created_at < ?
+              AND NOT EXISTS (SELECT 1 FROM praxis_oauth_grants g WHERE g.client_id = c.client_id)
+              AND NOT EXISTS (
+                SELECT 1 FROM praxis_oauth_requests r
+                WHERE r.client_id = c.client_id AND r.created_at >= ?
+              )
+            ORDER BY c.created_at ASC, c.rowid ASC
+            LIMIT ?
+          )
+        `).run(sixHoursCutoff, sixHoursCutoff, excess);
+      }
     }
 
     const response = {

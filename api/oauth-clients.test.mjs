@@ -13,6 +13,7 @@ import {
   validateCimdDocument,
 } from './lib/oauth/cimd.js';
 import {
+  createAuthorizationRequest,
   DEFAULT_MAX_UNUSED_DCR_CLIENTS,
   formatClientForScreen,
   KNOWN_AI,
@@ -20,6 +21,7 @@ import {
   resolveClient,
   sanitizeClientDisplayName,
 } from './lib/oauth/store.js';
+import * as oauthStore from './lib/oauth/store.js';
 import { createOAuthLimiters, OAUTH_LIMIT_DEFAULTS } from './lib/oauth/limits.js';
 import { createOAuthRouter } from './routes/oauth.js';
 
@@ -45,7 +47,7 @@ function setupDb(t) {
   return db;
 }
 
-async function startOAuthApp(t, { controlDb, now, fetchCimd, limiters, limits, maxUnusedDcrClients, maxStoredRequests } = {}) {
+async function startOAuthApp(t, { controlDb, now, fetchCimd, limiters, limits, maxUnusedDcrClients, hardMaxDcrClients, maxStoredRequests } = {}) {
   const app = express();
   app.use(express.json());
   app.use('/api/oauth', createOAuthRouter({
@@ -55,6 +57,7 @@ async function startOAuthApp(t, { controlDb, now, fetchCimd, limiters, limits, m
     limiters,
     limits,
     maxUnusedDcrClients,
+    hardMaxDcrClients,
     maxStoredRequests,
   }));
   const server = http.createServer(app);
@@ -560,7 +563,8 @@ test('D3 DCR (FROZEN 11.3, M3/B1): dedupe público sem gastar balde, teto de 100
     'INSERT INTO praxis_oauth_grants (user_id, client_id, scope, redirect_uri, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
   ).run('owner-1', firstBody.client_id, 'routine:read', 'https://chatgpt.com/cb', nowIso, nowIso);
 
-  // 3. Registrar mais 8 clientes DCR distintos sem uso com teto injetado de 5 -> nunca passa de 5 sem uso
+  // 3. FROZEN 12.3 (achado N3): evicção só pega clientes DCR criados há mais de 6 h sem concessão nem pedido nas últimas 6 h.
+  // Semeia 8 clientes descartáveis e avança > 6 h antes do registro que dispara a evicção para validar FIFO sem apagar recentes.
   const createdIds = [];
   for (let i = 0; i < 8; i += 1) {
     nowMs += 1000;
@@ -570,33 +574,153 @@ test('D3 DCR (FROZEN 11.3, M3/B1): dedupe público sem gastar balde, teto de 100
       token_endpoint_auth_method: 'none',
     }, { now: () => nowMs, maxUnusedDcrClients: 5 });
     createdIds.push(client.client_id);
-
-    const unusedCount = db.prepare(`
-      SELECT COUNT(*) FROM praxis_oauth_clients c
-      WHERE c.kind = 'dcr'
-        AND NOT EXISTS (SELECT 1 FROM praxis_oauth_grants g WHERE g.client_id = c.client_id)
-    `).pluck().get();
-    assert.ok(unusedCount <= 5, `clientes DCR sem uso (${unusedCount}) passou do teto 5`);
   }
+  // Antes de passar 6 h, nenhum dos 8 recentes pode ter sido apagado
+  for (const id of createdIds) {
+    assert.ok(
+      db.prepare('SELECT client_id FROM praxis_oauth_clients WHERE client_id = ?').get(id),
+      'cliente DCR recente (< 6 h) não pode ser apagado pela evicção',
+    );
+  }
+  // Passadas > 6 h, um novo registro evicta os excedentes mais antigos (> 6 h sem uso) até voltar ao teto 5
+  nowMs += 6 * 60 * 60 * 1000 + 60_000;
+  const { client: triggerClient } = registerDcrClient(db, {
+    client_name: 'Disparador apos 6h',
+    redirect_uris: ['https://evict-trigger.example/cb'],
+    token_endpoint_auth_method: 'none',
+  }, { now: () => nowMs, maxUnusedDcrClients: 5 });
+  const unusedCount = db.prepare(`
+    SELECT COUNT(*) FROM praxis_oauth_clients c
+    WHERE c.kind = 'dcr'
+      AND NOT EXISTS (SELECT 1 FROM praxis_oauth_grants g WHERE g.client_id = c.client_id)
+  `).pluck().get();
+  assert.equal(unusedCount, 5, 'clientes DCR sem uso (> 6 h) devem ser reduzidos ao teto 5');
 
-  // O cliente com concessão sobreviveu intacto; os 5 mais novos sem uso ficaram
+  // O cliente com concessão sobreviveu intacto; os 4 mais antigos + o reordered (> 6 h) saíram e os 4 mais novos + disparador ficaram
   assert.ok(
     db.prepare('SELECT client_id FROM praxis_oauth_clients WHERE client_id = ?').get(firstBody.client_id),
     'cliente DCR com concessão nunca pode ser apagado pela evicção',
   );
-  for (const oldest of createdIds.slice(0, 3)) {
+  for (const oldest of createdIds.slice(0, 4)) {
     assert.equal(
       db.prepare('SELECT client_id FROM praxis_oauth_clients WHERE client_id = ?').get(oldest),
       undefined,
-      'cliente DCR sem uso mais antigo deveria ter sido removido',
+      'cliente DCR sem uso (> 6 h) mais antigo deveria ter sido removido',
     );
   }
-  for (const newest of createdIds.slice(-5)) {
+  for (const newest of [...createdIds.slice(-4), triggerClient.client_id]) {
     assert.ok(
       db.prepare('SELECT client_id FROM praxis_oauth_clients WHERE client_id = ?').get(newest),
-      'os 5 clientes DCR sem uso mais recentes devem permanecer',
+      'os 5 clientes DCR mais recentes devem permanecer',
     );
   }
+});
+
+test('F3 DCR (FROZEN 12.3, achado N3): registros em massa não apagam cliente de 1 min; cliente de 7 h sem uso sai; teto duro dá 429 com Retry-After 3600 e idêntico dá 201', async (t) => {
+  withEnv(t, { PRAXIS_MCP: '1' });
+  const db = setupDb(t);
+  let nowMs = Date.parse('2026-12-12T10:00:00.000Z');
+  const HOUR = 60 * 60 * 1000;
+  const base = await startOAuthApp(t, {
+    controlDb: db,
+    now: () => nowMs,
+    maxUnusedDcrClients: 3,
+    hardMaxDcrClients: 6,
+  });
+
+  const postReg = (body, ip) => fetch(`${base}/api/oauth/register`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': ip },
+    body: JSON.stringify(body),
+  });
+
+  // 1. Semeia em T0 dois clientes que terão 7 h quando o ataque chegar:
+  //    - oldUnused: sem concessão e sem pedido -> deve sair
+  //    - oldWithRecentReq: terá pedido 4 h antes (dentro das últimas 6 h) -> deve ficar
+  const oldUnused = await (await postReg({
+    client_name: 'Velho Sem Uso',
+    redirect_uris: ['https://old-unused.example/cb'],
+    token_endpoint_auth_method: 'none',
+  }, '198.51.100.1')).json();
+  const oldWithRecentReq = await (await postReg({
+    client_name: 'Velho Com Pedido',
+    redirect_uris: ['https://old-req.example/cb'],
+    token_endpoint_auth_method: 'none',
+  }, '198.51.100.2')).json();
+
+  // Em T0 + 3 h (4 h antes de T0 + 7 h), oldWithRecentReq recebe um pedido
+  nowMs += 3 * HOUR;
+  createAuthorizationRequest(db, {
+    clientId: oldWithRecentReq.client_id,
+    redirectUri: 'https://old-req.example/cb',
+    scope: 'routine:read',
+    state: 'st-keep',
+    codeChallenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+    resource: 'https://dopraxis.vercel.app/api/mcp',
+    now: () => nowMs,
+  });
+
+  // Em T0 + 7 h - 1 min: registra cliente recente da vítima (terá 1 minuto quando o ataque acontecer)
+  nowMs += 4 * HOUR - 60_000;
+  const victimPayload = {
+    client_name: 'Vitima Recente',
+    redirect_uris: ['https://vitima-recente.example/cb'],
+    token_endpoint_auth_method: 'none',
+  };
+  const victimRes = await postReg(victimPayload, '198.51.100.3');
+  assert.equal(victimRes.status, 201);
+  const victimBody = await victimRes.json();
+
+  // Em T0 + 7 h: ataque cria 5 registros novos distintos (passando do teto mole 3 e chegando ao teto duro 6 = 1 vítima + 5 novos)
+  nowMs += 60_000;
+  for (let i = 1; i <= 5; i += 1) {
+    const r = await postReg({
+      client_name: `Massa ${i}`,
+      redirect_uris: [`https://massa-${i}.example/cb`],
+      token_endpoint_auth_method: 'none',
+    }, `203.0.113.${i}`);
+    assert.equal(r.status, 201, `registro de massa ${i} dentro do teto duro 6 deveria entrar`);
+  }
+
+  // Verificações pós-evicção:
+  // - cliente de 1 min sobreviveu!
+  // - cliente de 7 h sem uso saiu!
+  // - cliente de 7 h com pedido nas últimas 6 h sobreviveu!
+  assert.ok(
+    db.prepare('SELECT client_id FROM praxis_oauth_clients WHERE client_id = ?').get(victimBody.client_id),
+    'registros em massa não podem apagar cliente criado há 1 minuto',
+  );
+  assert.equal(
+    db.prepare('SELECT client_id FROM praxis_oauth_clients WHERE client_id = ?').get(oldUnused.client_id),
+    undefined,
+    'cliente criado há 7 h sem concessão e sem pedido nas últimas 6 h deve sair',
+  );
+  assert.ok(
+    db.prepare('SELECT client_id FROM praxis_oauth_clients WHERE client_id = ?').get(oldWithRecentReq.client_id),
+    'cliente com pedido nas últimas 6 h não pode sair pela evicção',
+  );
+
+  // 2. Agora há 6 clientes DCR sem concessão criados nas últimas 6 h (= teto duro 6).
+  //    Registro novo e não idêntico (de IP novo!) -> 429 com Retry-After: 3600
+  const hardBlocked = await postReg({
+    client_name: 'Acima Do Teto Duro',
+    redirect_uris: ['https://bloqueado.example/cb'],
+    token_endpoint_auth_method: 'none',
+  }, '198.51.100.99');
+  assert.equal(hardBlocked.status, 429, 'acima do teto duro o registro novo deve receber 429');
+  assert.equal(hardBlocked.headers.get('retry-after'), '3600');
+  assert.equal(hardBlocked.headers.get('cache-control'), 'no-store');
+  assert.equal((await hardBlocked.json()).error, 'too_many_requests');
+
+  // 3. Mesmo acima do teto duro, registro público idêntico devolve 201 com o mesmo client_id
+  const identicalRes = await postReg(victimPayload, '198.51.100.100');
+  assert.equal(identicalRes.status, 201, 'registro idêntico deve continuar devolvendo 201 mesmo no teto duro');
+  const identicalBody = await identicalRes.json();
+  assert.equal(identicalBody.client_id, victimBody.client_id);
+
+  // 4. Padrões exportados: 1000 (mole) e 5000 (duro)
+  assert.equal(DEFAULT_MAX_UNUSED_DCR_CLIENTS, 1000);
+  assert.equal(oauthStore.DEFAULT_HARD_MAX_DCR_CLIENTS, 5000);
 });
 
 test('D1 DCR (FROZEN 11.2, achado M1): registro com esquema recusado devolve 400 invalid_redirect_uri', async (t) => {
