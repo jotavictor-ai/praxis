@@ -471,37 +471,40 @@ export function createOAuthRouter({
   router.post('/token', FORM_URLENCODED, (req, res) => {
     res.set('Cache-Control', 'no-store');
 
-    const failureCheck = activeLimiters.checkTokenFailure(req);
-    if (!failureCheck.allowed) {
-      res.set('Retry-After', String(failureCheck.retryAfterSeconds));
-      return sendOAuthProtocolError(
-        res,
-        429,
-        'too_many_requests',
-        'Limite de requisições de token atingido. Tente novamente em instantes.',
-      );
-    }
+    // FROZEN 12.1 (N4): o balde de falhas do visitante só é conferido quando a tentativa falha,
+    // para que falhas de terceiros com o mesmo IP nunca barrem troca de código nem refresh válidos.
+    const sendTokenFailure = (status, error, description, options) => {
+      const failureCheck = activeLimiters.checkTokenFailure(req);
+      if (!failureCheck.allowed) {
+        res.set('Retry-After', String(failureCheck.retryAfterSeconds));
+        return sendOAuthProtocolError(
+          res,
+          429,
+          'too_many_requests',
+          'Limite de requisições de token atingido. Tente novamente em instantes.',
+        );
+      }
+      activeLimiters.recordTokenFailure(failureCheck);
+      return sendOAuthProtocolError(res, status, error, description, options);
+    };
 
     const authInfo = extractClientAuth(req);
     if (!authInfo.ok) {
-      activeLimiters.recordTokenFailure(failureCheck);
-      return sendOAuthProtocolError(res, authInfo.status, authInfo.error, authInfo.description, {
+      return sendTokenFailure(authInfo.status, authInfo.error, authInfo.description, {
         basicHeader: authInfo.basicHeader,
       });
     }
 
     const authResult = authenticateClient(controlDb, authInfo);
     if (!authResult.ok) {
-      activeLimiters.recordTokenFailure(failureCheck);
-      return sendOAuthProtocolError(res, authResult.status, authResult.error, authResult.description, {
+      return sendTokenFailure(authResult.status, authResult.error, authResult.description, {
         basicHeader: authResult.basicHeader,
       });
     }
 
     const grantType = formString(req.body, 'grant_type');
     if (grantType === null || !grantType) {
-      activeLimiters.recordTokenFailure(failureCheck);
-      return sendOAuthProtocolError(res, 400, 'invalid_request', 'grant_type é obrigatório.');
+      return sendTokenFailure(400, 'invalid_request', 'grant_type é obrigatório.');
     }
 
     const consumeAccountClientLimit = (userId, clientId) =>
@@ -514,8 +517,7 @@ export function createOAuthRouter({
         const redirectUri = formString(req.body, 'redirect_uri');
         const resource = formString(req.body, 'resource');
         if (code === null || codeVerifier === null || redirectUri === null || resource === null) {
-          activeLimiters.recordTokenFailure(failureCheck);
-          return sendOAuthProtocolError(res, 400, 'invalid_request', 'Parâmetros inválidos.');
+          return sendTokenFailure(400, 'invalid_request', 'Parâmetros inválidos.');
         }
         const tokenPayload = exchangeAuthorizationCode(controlDb, {
           client: authResult.client,
@@ -534,8 +536,7 @@ export function createOAuthRouter({
         const scope = formString(req.body, 'scope');
         const resource = formString(req.body, 'resource');
         if (refreshToken === null || scope === null || resource === null) {
-          activeLimiters.recordTokenFailure(failureCheck);
-          return sendOAuthProtocolError(res, 400, 'invalid_request', 'Parâmetros inválidos.');
+          return sendTokenFailure(400, 'invalid_request', 'Parâmetros inválidos.');
         }
         const tokenPayload = exchangeRefreshToken(controlDb, {
           client: authResult.client,
@@ -548,8 +549,7 @@ export function createOAuthRouter({
         return res.status(200).json(tokenPayload);
       }
 
-      activeLimiters.recordTokenFailure(failureCheck);
-      return sendOAuthProtocolError(res, 400, 'unsupported_grant_type', 'grant_type não suportado.');
+      return sendTokenFailure(400, 'unsupported_grant_type', 'grant_type não suportado.');
     } catch (error) {
       if (error instanceof OAuthStoreError) {
         if (error.status === 429) {
@@ -558,8 +558,7 @@ export function createOAuthRouter({
           }
           return sendOAuthProtocolError(res, 429, error.code, error.description);
         }
-        activeLimiters.recordTokenFailure(failureCheck);
-        return sendOAuthProtocolError(res, error.status, error.code, error.description);
+        return sendTokenFailure(error.status, error.code, error.description);
       }
       return sendOAuthProtocolError(res, 500, 'server_error', 'Erro interno ao emitir token.');
     }

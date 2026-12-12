@@ -634,3 +634,103 @@ test('D3 limites de /token e /revoke (FROZEN 11.3, achado M2): falhas de terceir
   assert.equal(revoke61.status, 429);
   assert.ok(Number(revoke61.headers.get('retry-after')) >= 1);
 });
+
+test('F1 /token (FROZEN 12.1, achado N4): 60 falhas do visitante não barram troca de código nem refresh válidos do mesmo visitante; a falha seguinte dá 429 com Retry-After', async (t) => {
+  withEnv(t, { PRAXIS_MCP: '1', PRAXIS_PUBLIC_ORIGIN: ORIGIN, PRAXIS_MCP_ACCOUNTS: 'all' });
+  const db = setupDb(t);
+  const nowMs = Date.parse('2026-12-12T10:00:00.000Z');
+  const base = await startTokenApp(t, { controlDb: db, now: () => nowMs });
+  const sharedIp = { 'x-vercel-forwarded-for': '160.79.104.10' };
+
+  const { client } = registerDcrClient(db, {
+    client_name: 'IA N4',
+    redirect_uris: ['https://ia.exemplo/cb'],
+    token_endpoint_auth_method: 'none',
+  }, { now: () => nowMs });
+
+  // Prepara um refresh válido antes do ataque e um código válido para trocar depois do ataque.
+  const initCode = issueCode(db, {
+    clientId: client.client_id,
+    userId: 'owner-1',
+    scopes: ['routine:read', 'offline_access'],
+    now: () => nowMs,
+  });
+  const initRes = await postForm(base, '/api/oauth/token', {
+    grant_type: 'authorization_code',
+    code: initCode,
+    code_verifier: VERIFIER,
+    redirect_uri: 'https://ia.exemplo/cb',
+    client_id: client.client_id,
+  }, sharedIp);
+  assert.equal(initRes.status, 200);
+  const { refresh_token: validRefresh } = await initRes.json();
+
+  const validCode = issueCode(db, {
+    clientId: client.client_id,
+    userId: 'member-1',
+    scopes: ['routine:read', 'offline_access'],
+    now: () => nowMs,
+  });
+
+  // Ataque N4: 60 falhas do mesmo X-Vercel-Forwarded-For enchem o balde de falhas do visitante.
+  for (let i = 0; i < 60; i += 1) {
+    const failRes = await postForm(base, '/api/oauth/token', {
+      grant_type: 'refresh_token',
+      refresh_token: `pxr_ataque_${i}`,
+      client_id: i % 2 === 0 ? client.client_id : 'pxc_desconhecido',
+    }, sharedIp);
+    assert.equal(failRes.status, i % 2 === 0 ? 400 : 401, `falha ${i + 1} deveria devolver o erro normal antes de encher`);
+  }
+
+  // 1. Troca de código válida do MESMO visitante -> 200
+  const codeOkRes = await postForm(base, '/api/oauth/token', {
+    grant_type: 'authorization_code',
+    code: validCode,
+    code_verifier: VERIFIER,
+    redirect_uri: 'https://ia.exemplo/cb',
+    client_id: client.client_id,
+  }, sharedIp);
+  assert.equal(codeOkRes.status, 200, 'troca de código válida não pode cair no balde de falhas do visitante');
+  const codeOkBody = await codeOkRes.json();
+  assert.match(codeOkBody.access_token, /^pxa_/);
+  assert.match(codeOkBody.refresh_token, /^pxr_/);
+
+  // 2. Refresh válido do MESMO visitante -> 200
+  const refreshOkRes = await postForm(base, '/api/oauth/token', {
+    grant_type: 'refresh_token',
+    refresh_token: validRefresh,
+    client_id: client.client_id,
+  }, sharedIp);
+  assert.equal(refreshOkRes.status, 200, 'refresh válido não pode cair no balde de falhas do visitante');
+  const refreshOkBody = await refreshOkRes.json();
+  assert.match(refreshOkBody.access_token, /^pxa_/);
+  assert.match(refreshOkBody.refresh_token, /^pxr_/);
+
+  // 3. A falha seguinte do mesmo visitante -> 429 too_many_requests com Retry-After
+  const nextFail = await postForm(base, '/api/oauth/token', {
+    grant_type: 'refresh_token',
+    refresh_token: 'pxr_lixo_61',
+    client_id: client.client_id,
+  }, sharedIp);
+  assert.equal(nextFail.status, 429);
+  assert.equal(nextFail.headers.get('cache-control'), 'no-store');
+  assert.ok(Number(nextFail.headers.get('retry-after')) >= 1);
+  assert.equal((await nextFail.json()).error, 'too_many_requests');
+
+  // Falha de cliente desconhecido também devolve 429 com o balde cheio
+  const nextAuthFail = await postForm(base, '/api/oauth/token', {
+    grant_type: 'refresh_token',
+    refresh_token: 'pxr_lixo_62',
+    client_id: 'pxc_desconhecido',
+  }, sharedIp);
+  assert.equal(nextAuthFail.status, 429);
+  assert.ok(Number(nextAuthFail.headers.get('retry-after')) >= 1);
+
+  // E mesmo depois dos 429 de falha, o refresh novo válido do mesmo visitante segue dando 200
+  const stillValidRefresh = await postForm(base, '/api/oauth/token', {
+    grant_type: 'refresh_token',
+    refresh_token: refreshOkBody.refresh_token,
+    client_id: client.client_id,
+  }, sharedIp);
+  assert.equal(stillValidRefresh.status, 200);
+});
