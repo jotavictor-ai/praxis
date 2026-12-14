@@ -53,7 +53,7 @@ export function insightsSetup({ seed, getLocalDateString = () => TODAY, openaiAp
       const insights = createInsightsService({ storage });
       const router = Router();
       router.use('/api/insights', createInsightsRouter({ insights, getLocalDateString }));
-      registerPraxiaRoutes(router, { insights, getLocalDateString, openaiApiKey, isDemoScope: () => false });
+      registerPraxiaRoutes(router, { insights, getLocalDateString, geminiApiKey: openaiApiKey, isDemoScope: () => false });
       return router;
     },
   };

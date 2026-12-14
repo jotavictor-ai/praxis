@@ -13,7 +13,6 @@ export function registerParseVoiceRoutes(app, {
   getLocalDateString,
   addDaysLocal,
   geminiApiKey,
-  openaiApiKey,
   appTimeZone = 'America/Fortaleza',
   requestModel = fetch,
   isDemoScope,
@@ -21,7 +20,7 @@ export function registerParseVoiceRoutes(app, {
   demoAiLive = demoAiLiveFromEnv,
 }) {
   requireDemoScope(isDemoScope, 'registerParseVoiceRoutes');
-  const apiKey = geminiApiKey || openaiApiKey;
+  const apiKey = geminiApiKey;
   const VALID_VOICE_CATEGORIES = new Set(['farmacia', 'gofluxo', 'treino', 'estudo', 'jotav_fit', 'ideias', 'pessoal', 'rotina']);
   const VALID_PRIORITIES = new Set(['high', 'medium', 'low']);
   const VALID_FREQUENCIES = new Set(['daily', 'weekdays', 'weekly']);

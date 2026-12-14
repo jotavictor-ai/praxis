@@ -139,7 +139,7 @@ for (const kind of parityEngines()) {
 
 test('modelo só escolhe redações dos fatos após a leitura e a regra cobre texto inventado ou falha', async t => {
   let reply, calls = 0;
-  const { focus, ask } = await fixture(t, 'sqlite', { openaiApiKey: 'teste', requestModel: async (_url, init) => {
+  const { focus, ask } = await fixture(t, 'sqlite', { geminiApiKey: 'teste', requestModel: async (_url, init) => {
     calls++;
     // A escrita usa a mesma conexão e só pode terminar se a transação de leitura já fechou.
     await focus('durante-' + calls, '2026-11-20', 600);
