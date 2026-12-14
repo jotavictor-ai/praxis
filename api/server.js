@@ -33,6 +33,7 @@ import { registerPortaPublicRoutes } from './routes/portaPublic.js';
 import { registerAccountRoutes, registerFirebaseLoginRoute } from './routes/account.js';
 import { createFirebaseTokenVerifier, resolveFirebaseConfig } from './lib/firebaseToken.js';
 import { createAccountActivity, processPendingPurges, resolveDeletionDirs } from './lib/accountDeletion.js';
+import { createOriginLock } from './lib/originLock.js';
 import { createAccessRouter } from './routes/access.js';
 import { createTasksRouter, registerIdeaToTaskRoute } from './routes/tasks.js';
 import { createHabitsRouter, registerHabitLogRoutes } from './routes/habits.js';
@@ -211,6 +212,9 @@ app.use(cors((req, done) => done(null, {
   exposedHeaders: ['X-Praxis-Account', 'X-Request-Id', 'X-Praxis-Api-Version'],
 })));
 app.use(createRequestLog({ version: resolveApiVersion(__dirname) }));
+// B4: trava de origem, desligada sem PRAXIS_ORIGIN_SECRET (o pedido local direto dos agentes segue isento).
+const originLock = createOriginLock();
+if (originLock) app.use(originLock);
 // Envios em lote dos agentes (Midas e Argos) passam do limite padrão de 100 KB: corpo maior só nessas duas rotas.
 app.use(['/api/business/money/ingest', '/api/infra/ingest'], express.json({ limit: '2mb' }));
 app.use('/api/crm/import', crmImportParser, crmBodyError);
