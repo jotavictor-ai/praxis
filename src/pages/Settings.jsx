@@ -29,9 +29,11 @@ import PushCard from '@/components/settings/PushCard';
 import ModulesCard from '@/components/settings/ModulesCard';
 import AgentsGovernanceCard from '@/components/settings/AgentsGovernanceCard';
 import AiConnectionsCard from '@/components/settings/AiConnectionsCard';
+import AccountSection from '@/components/settings/AccountSection';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/AuthContext';
+import { isDemoUser } from '@/lib/demoUser';
 import { openWhatsNew } from '@/lib/whatsNew';
 
 const AVATAR_MAX_DIMENSION = 256;
@@ -46,6 +48,7 @@ const SETTINGS_SECTIONS = [
   { id: 'agentes', label: 'Agentes' },
   { id: 'notificacoes', label: 'Notificações' },
   { id: 'privacidade', label: 'Privacidade e Dados' },
+  { id: 'conta', label: 'Conta', nonDemoOnly: true },
   { id: 'convites', label: 'Convites', ownerOnly: true },
 ];
 
@@ -94,6 +97,7 @@ export default function Settings() {
   const queryClient = useQueryClient();
   const { logout, user: authUser } = useAuth();
   const isOwner = Boolean(authUser?.legacy_owner);
+  const isDemo = isDemoUser(authUser);
 
   const userQuery = useQuery({ queryKey: ['me'], queryFn: () => praxisApi.user.getSettings() });
   const { data: user } = userQuery;
@@ -210,7 +214,7 @@ export default function Settings() {
       {/* Atalhos para as seções da página: links comuns, sem papel de aba. */}
       <nav aria-label="Seções de Configurações" className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none]">
         <ul className="flex w-max gap-2">
-          {SETTINGS_SECTIONS.filter((section) => !section.ownerOnly || isOwner).map((section) => (
+          {SETTINGS_SECTIONS.filter((section) => (!section.ownerOnly || isOwner) && (!section.nonDemoOnly || !isDemo)).map((section) => (
             <li key={section.id}>
               <a
                 href={`#settings-${section.id}`}
@@ -450,10 +454,14 @@ export default function Settings() {
       {/* 5. Privacidade, Segurança, Backup e Exportação */}
       <section id="settings-privacidade" className="scroll-mt-20 space-y-4">
         <SectionHeading title="Privacidade, Backup e Dados" icon={Shield} />
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {isDemo ? (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <BackupCard />
+            <DataExportCard />
+          </div>
+        ) : (
           <BackupCard />
-          <DataExportCard />
-        </div>
+        )}
         <Card className="praxis-panel">
           <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
@@ -468,7 +476,10 @@ export default function Settings() {
         </Card>
       </section>
 
-      {/* 5b. Conexões de IA (OAuth/MCP) */}
+      {/* 5b. Conta (formas de entrar, exportar e exclusão; escondida na demo) */}
+      {!isDemo ? <AccountSection /> : null}
+
+      {/* 5c. Conexões de IA (OAuth/MCP) */}
       <AiConnectionsCard />
 
       {/* 6. Convites e pedidos de acesso (só o titular) */}
