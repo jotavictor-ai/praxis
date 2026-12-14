@@ -1,5 +1,5 @@
 // Respostas do contrato FROZEN da Fase 1 do Launch Foundation (login Google e e-mail, termos, Conta, exclusão).
-// Fonte: plans/praxis-launch-foundation/fase1/FROZEN.md, seção 5. As frentes de tela testam estados com isto
+// Fonte: docs/launch-foundation/FASE1-FROZEN.md (v2), seções 5 e 12. As frentes de tela testam estados com isto
 // enquanto a API nasce em paralelo. Depois da junção, a A.N.A. roda o spec sem stubs com o Auth Emulator.
 // Arquivo da fundação: só leitura para as frentes. Precisa de outro estado? Use overrides.
 
@@ -63,13 +63,13 @@ export const CONTA = {
   identitiesNone: { identities: [], password_login: true },
   identitiesGoogle: {
     identities: [
-      { provider: 'firebase', sign_in_provider: 'google.com', email: 'maria@exemplo.com', created_at: daysAgo(3), last_login_at: daysAgo(0) },
+      { provider: 'firebase', sign_in_provider: 'google.com', email_hint: 'm***@exemplo.com', created_at: daysAgo(3), last_login_at: daysAgo(0) },
     ],
     password_login: true,
   },
   identitiesGoogleOnly: {
     identities: [
-      { provider: 'firebase', sign_in_provider: 'google.com', email: 'pedro@exemplo.com', created_at: daysAgo(3), last_login_at: daysAgo(0) },
+      { provider: 'firebase', sign_in_provider: 'google.com', email_hint: 'p***@exemplo.com', created_at: daysAgo(3), last_login_at: daysAgo(0) },
     ],
     password_login: false,
   },

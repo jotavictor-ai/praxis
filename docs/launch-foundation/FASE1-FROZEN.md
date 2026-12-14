@@ -1,6 +1,6 @@
 # Praxis · Launch Foundation · Fase 1 · FROZEN
 
-Versão: v1 (14/12/2026). Dona: A.N.A. Base: main 917586b. Branch de integração: ana/lf1-integracao.
+Versão: v2 (14/12/2026, revisão do Argos aplicada na seção 12; onde a 12 e o resto divergirem, vale a 12). Dona: A.N.A. Base: main 917586b. Branch de integração: ana/lf1-integracao.
 Revisão do Argos: obrigatória antes do código (seção 12). Mudança neste arquivo depois do congelamento só pela A.N.A., com versão nova.
 
 Escopo: itens 1.1 a 1.8 do relatório da Fase 0. Nada em produção: sem deploy, sem restart do praxis-api, sem banco real, env, cron, Vercel, DNS. Firebase só pelo Auth Emulator (projeto demo-praxis-auth). O João cria o projeto real depois (seção 11).
@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS praxis_identities (
   provider TEXT NOT NULL CHECK (provider IN ('firebase')),
   subject TEXT NOT NULL,            -- uid do Firebase (claim sub), 1 a 128 chars
   user_id TEXT NOT NULL REFERENCES praxis_users(id),
-  email TEXT,                       -- só exibição; nunca usado para achar conta
+  email_hint TEXT,                  -- só exibição, mascarado (m***@gmail.com); nunca o e-mail inteiro, nunca usado para achar conta
   email_verified INTEGER NOT NULL DEFAULT 0,
   sign_in_provider TEXT,            -- claim firebase.sign_in_provider: 'google.com' | 'password'
   created_at TEXT NOT NULL,
@@ -120,7 +120,7 @@ Limite: por sub (10/15 min), por cliente (clientKeyFromRequest de portaLimits.js
 
 ### 5.3 GET /api/auth/identities (sessão web; chave dos agentes 403 needs_session; demo 403 demo_account)
 
-`{ "identities": [ { "provider": "firebase", "sign_in_provider": "google.com", "email": "joao@example.com", "created_at": "...", "last_login_at": "..." } ], "password_login": true }`
+`{ "identities": [ { "provider": "firebase", "sign_in_provider": "google.com", "email_hint": "j***@example.com", "created_at": "...", "last_login_at": "..." } ], "password_login": true }`
 
 ### 5.4 POST /api/auth/identities/firebase (sessão web; mesmas recusas de 5.3)
 
@@ -207,6 +207,28 @@ Ninguém edita arquivo de outra frente. Precisou: para e relata.
 
 1.9 promoção, projeto Firebase real, domínio, VPS nova, planos, Asaas, MCP para convidados (B5 a B7), onboarding de 5 etapas.
 
-## 12. Revisão do Argos
+## 12. Revisão do Argos (aceita inteira; parecer em plans/praxis-launch-foundation/fase1/argos-revisao-frozen.md)
 
-(preencher com o parecer e as mudanças aceitas antes de lançar as frentes)
+12.1 (F1) Modo emulador só com PRAXIS_ENV_ONLY=1 ou NODE_TEST_CONTEXT. Host igual, por igualdade exata de string, a 127.0.0.1:<porta> ou localhost:<porta>, e projeto começando com demo-. Faltou qualquer condição: Firebase desligado (config.firebase null, 503 firebase_disabled) e log de erro. /api/health expõe firebase_mode: off | emulator | google. Teste: server.js real sem PRAXIS_ENV_ONLY e com emulador válido dá config.firebase null e token alg none dá 503; hosts 127.0.0.1.x:9099 e localhost.x:9099 desligam; projeto sem demo- desliga.
+
+12.2 (F2) Auth aberta (PRAXIS_DEV_OPEN_AUTH) só com PRAXIS_WEB_AUTH=0, PRAXIS_DEV_OPEN_AUTH=1 e PRAXIS_ENV_ONLY=1, e pedido sem X-Forwarded-For, X-Forwarded-Host e X-Vercel-Forwarded-For. Faltou qualquer um: 503 auth_unavailable. (Socket de loopback não prova nada: o Traefik entrega tudo em 127.0.0.1.) Teste: cada condição ausente dá 503 em /api/tasks; tudo presente mas com X-Forwarded-For também dá 503.
+
+12.3 (F3) Vincular (5.4) e desvincular (5.5) exigem também `password` no mesmo pedido (só contas com password_login 1 vinculam; o titular só vincula com senha). Senha errada: 403 reauth_failed, com o limite de 5 por 15 min da 5.9 (429 depois). Depois de vincular ou desvincular, todas as outras sessões da conta são revogadas. Teste: sessão de A + token novo de X sem senha = 403; 6 senhas erradas = 429; senha certa = 201 e só a sessão atual sobrevive; Origin de fora = 403 (guarda de Origin que já existe).
+
+12.4 (F4) Exclusão, passo 0: a conta entra num conjunto 'apagando' em memória; o middleware recusa pedidos novos dela com 401 e espera até 30 s os que já estão em voo. Passos 3 e 4 rodam com flock -x -w 20 no BACKUP_DIR (resolvido pela mesma regra do praxis-backup.sh: BACKUP_DIR, senão api/backups; PRAXIS_DATA_DIR, senão api/data), via processo filho flock. Sem a trava em 20 s: resposta 200 com files_pending true, o id fica numa fila persistente de purga pendente (tabela praxis_pending_purges, só o id e quando entrou) e o runPortaCleanup conclui depois; a linha some quando a purga termina. captureDirFor recusa conta que não existe (upload em voo não recria a pasta). Teste: processo de teste segura o flock, A é apagada, login de A dá 401 na hora e os arquivos continuam; a trava é solta, a purga conclui; o backup seguinte sai sem A; upload lento de A em voo não deixa arquivo.
+
+12.5 (F5) M1: o balde global conta só falhas e não vale para a conta legacy_owner. Aparelho conhecido: login certo grava o cookie praxis_dev (HttpOnly, aleatório, 180 dias; só o hash no banco, tabela praxis_devices(id, user_id, token_hash UNIQUE, created_at, expires_at), em CONTROL_ONLY_TABLES e apagada na exclusão). Com praxis_dev válido da própria conta, o pedido pula os baldes conta e global e mantém o conta+cliente (10). Promoção com gente de fora exige B4 ligada (vai para o roteiro da 1.9). Teste: depois de 600 erros vindos de 600 clientes falsos, o João entra com a senha certa; com 100 erros na conta dele e XFF rotativo, sem praxis_dev = 429 e com praxis_dev = 200.
+
+12.6 (F6) Exclusão também: zera praxis_invites.name_hint do convite usado por A e apaga o praxis_access_requests ligado (request_id); praxis_identities guarda só email_hint (seção 2.1). Purga com o regex do backup_files.py (^praxis-user-<id>-\d{8}_\d{6}\.db\.gz$) em users/, users/weekly/ e users/monthly/, e remove user_counts[<id>] do last-backup.json. A tela e a política dizem que dados de cadastro podem ficar até 12 meses nas cópias do banco principal (praxis.db), fora do alcance da purga. Teste: ids A e A' com A prefixo de A': só os arquivos de A somem, inclusive weekly e monthly semeados; nome e contato de A não sobram em nenhuma tabela de controle; user_counts sem A.
+
+12.7 (F7) Token: jose com algorithms ['RS256'] fixo; sign_in_provider aceito só google.com ou password (outros: 403 provider_not_allowed); kid desconhecido dispara no máximo 1 nova busca de chaves a cada 30 s. Teste: HS256 assinado com a chave pública como segredo = 401; anonymous com email_verified true = 403; 50 kids aleatórios em 1 s geram no máximo 1 busca no JWKS falso.
+
+12.8 (F8) B4: isento só o pedido local direto (socket loopback E sem X-Forwarded-For, que o Traefik sempre põe). Comparação por sha256 dos dois lados + timingSafeEqual (tamanho diferente = 403, nunca 500). O segredo da borda virá do env da Vercel (middleware), nunca do vercel.json; isso é roteiro da 1.9. Teste: loopback sem XFF passa; loopback com XFF e sem cabeçalho = 403 origin_locked; cabeçalho de tamanho diferente = 403; com a trava ligada a FORJA_API_KEY continua funcionando pelo caminho local.
+
+12.9 (F9) B1: a migração reduz expires_at das linhas convertidas para no máximo agora + 7 dias. Teste: migração 2 vezes = mesmo resultado; expires_at <= 7 d; cookie antigo vale.
+
+12.10 (F10) Termos no servidor: conta normal com terms.needs_acceptance true recebe 403 terms_required em /api/* e no MCP, exceto /api/auth/*, /api/export e DELETE /api/auth/account. Teste: conta com versão velha = 403 em /api/tasks e 200 em export e delete. Front: ao receber 403 terms_required abre o reaceite.
+
+12.11 (F11) 5.2: identidade já ligada + invite_token = login normal, convite intacto. Mesmo sub com 2 convites em paralelo: o segundo recebe 409 identity_in_use sem gastar o convite (UNIQUE dentro de transação IMMEDIATE). Username gerado não vem do e-mail: conta-<hex>. Teste: Promise.all dos dois pedidos cria 1 conta e gasta 1 convite.
+
+12.12 (M2, notas) Cota diária em memória, zera no restart (documentar em docs/ACESSO.md). Pool de transcrição = 1 vaga do titular + FORJA_MAX_ACTIVE_TRANSCRIPTIONS para as outras contas, no máximo 1 ativa por conta. Titular e chave dos agentes seguem dividindo o balde legacy de 20/min (fora do escopo, registrado).
