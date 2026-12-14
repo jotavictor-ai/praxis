@@ -12,6 +12,8 @@ A raiz mostra a apresentação para quem chega e o Hoje para quem já entrou. As
 | --- | --- | --- |
 | `/pedir-acesso` | `RequestAccess` | Aplicativo |
 | `/convite/:token` | `AcceptInvite` | Aplicativo |
+| `/termos` | `TermsPage` | Aplicativo |
+| `/privacidade` | `PrivacyPage` | Aplicativo |
 | `*` | `PageNotFound` | Aplicativo |
 | `/` | `Landing` | Entrada pública |
 | `/entrar` | `Login` | Entrada pública |
