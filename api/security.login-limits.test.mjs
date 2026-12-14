@@ -1,7 +1,8 @@
 /**
  * M1 (FROZEN 6) e 12.5: login por senha com quatro baldes de falhas em 15 min, conta+cliente 10, conta 100,
  * cliente entre contas 30 e global 600 (só falhas, nunca para a conta legacy_owner). Aparelho conhecido
- * (cookie praxis_dev, só o hash no banco) pula os baldes conta e global; conta+cliente e cliente seguem.
+ * (cookie praxis_dev, só o hash no banco) só responde ao balde conta+cliente (decisão da A.N.A. sobre a 12.5,
+ * QA r1 Q3): cliente entre contas, conta e global não trancam quem já entrou neste aparelho.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -35,7 +36,7 @@ test('limitador: conta+cliente 10, conta 100, cliente entre contas 30, global 60
 
   for (let i = 0; i < 30; i += 1) fail(`conta:c${i}`, 'z');
   assert.equal(allowed('conta:outra', 'z'), false, 'cliente entre contas');
-  assert.equal(allowed('conta:outra', 'z', { knownDevice: true }), false, 'aparelho conhecido não pula o balde do cliente');
+  assert.equal(allowed('conta:outra', 'z', { knownDevice: true }), true, 'aparelho conhecido pula o balde do cliente (QA r1 Q3)');
 
   c.advance(WINDOW + 1);
   for (const [account, client] of [['conta:b', 'x'], ['conta:b', 'novo'], ['conta:outra', 'z']]) {
@@ -134,6 +135,24 @@ test('12.5: com 100 erros na conta do titular e XFF rotativo, sem praxis_dev 429
   assert.equal((await login(app, { password: PASSWORDS.owner }, '10.3.0.4', 'praxis_dev=inventado')).status, 429);
   app.controlDb.prepare("UPDATE praxis_devices SET expires_at = '2000-01-01T00:00:00.000Z' WHERE user_id = 'u-owner'").run();
   assert.equal((await login(app, { password: PASSWORDS.owner }, '10.3.0.5', deviceCookie)).status, 429);
+});
+
+test('QA r1 Q3: 30 erros em contas alheias pelo mesmo cliente não trancam o titular com praxis_dev', async (t) => {
+  const app = await buildAccountApp(t);
+  const client = '203.0.113.50'; // mesmo NAT, ou XFF forjado com o IP do João enquanto a B4 está desligada
+  const first = await login(app, { password: PASSWORDS.owner }, client);
+  assert.equal(first.status, 200);
+  const device = first.headers.getSetCookie().find((value) => value.startsWith('praxis_dev=')).split(';')[0];
+  for (let i = 0; i < 30; i += 1) {
+    const res = await login(app, { username: `ficticio.${i}`, password: 'qualquer' }, client);
+    assert.equal(res.status, 401);
+  }
+  assert.equal((await login(app, { password: PASSWORDS.owner }, client)).status, 429, 'sem praxis_dev o balde cliente vale');
+  const withDevice = await login(app, { password: PASSWORDS.owner }, client, device);
+  assert.equal(withDevice.status, 200, JSON.stringify(withDevice.json));
+  // Conta+cliente (10) continua valendo mesmo com o aparelho.
+  for (let i = 0; i < 10; i += 1) assert.equal((await login(app, { password: 'errada' }, client, device)).status, 401);
+  assert.equal((await login(app, { password: PASSWORDS.owner }, client, device)).status, 429);
 });
 
 test('12.5: login errado não grava aparelho; exclusão da conta apaga os aparelhos dela', async (t) => {
