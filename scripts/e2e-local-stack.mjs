@@ -224,6 +224,30 @@ async function waitForFirebase() {
   throw new Error('O Firebase Auth Emulator não respondeu em 60 s.');
 }
 
+/**
+ * Conta criada pelo script não aceitou termos; com o aceite no servidor (Fase 1, FROZEN 12.10) ela levaria
+ * 403 terms_required em tudo. A pilha aceita a versão vigente por ela. API sem termos (base antiga): nada a fazer.
+ */
+async function acceptTermsFor(username, secret) {
+  const apiBase = `http://127.0.0.1:${apiPort}`;
+  const config = await (await fetch(`${apiBase}/api/auth/config`)).json();
+  if (!config.termsVersion) return;
+  const login = await fetch(`${apiBase}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username, password: secret }),
+  });
+  if (!login.ok) throw new Error(`login ${login.status}`);
+  const sid = (login.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).find((c) => c.startsWith('praxis_sid='));
+  const accepted = await fetch(`${apiBase}/api/auth/terms`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie: sid || '' },
+    body: JSON.stringify({ version: config.termsVersion }),
+  });
+  if (!accepted.ok) throw new Error(`termos ${accepted.status}`);
+  await fetch(`${apiBase}/api/auth/logout`, { method: 'POST', headers: { cookie: sid || '' } });
+}
+
 async function waitForApi() {
   for (let attempt = 0; attempt < 60; attempt += 1) {
     try {
@@ -253,6 +277,13 @@ web.listen(webPort, '127.0.0.1', async () => {
   });
   if (made.status !== 0) {
     console.error(`Não criou a segunda conta de teste: ${made.stderr || made.stdout}`);
+    stopStack(1);
+    return;
+  }
+  try {
+    await acceptTermsFor(secondUser, secondPassword);
+  } catch (err) {
+    console.error(`A segunda conta não aceitou os termos: ${err.message}`);
     stopStack(1);
     return;
   }
