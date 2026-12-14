@@ -17,7 +17,7 @@ import {
   enqueueTextCapture,
 } from '../captureQueue.js';
 import { requireDemoScope } from './insights.js';
-import { consumeDailyQuota, createTranscriptionSlots } from '../lib/modelRequestBudget.js';
+import { consumeDailyQuota, createTranscriptionSlots, sendQuotaExceeded, tryDailyQuota } from '../lib/modelRequestBudget.js';
 
 function safeSecretEqual(candidate, expected) {
   if (!candidate || !expected) return false;
@@ -127,6 +127,25 @@ export function registerCaptureRoutes(app, {
       return null;
     }
     return release;
+  }
+  /**
+   * Transcritor medido (QA r1 Q6): a primeira chamada já foi paga por reserveTranscription; cada tentativa
+   * seguinte paga a sua. Sem cota, a tentativa não chama o transcritor e a rota responde 429.
+   */
+  function meteredTranscription(req) {
+    const state = { calls: 0, quotaStop: null };
+    const run = async (audioPath) => {
+      state.calls += 1;
+      if (state.calls > 1) {
+        const quota = tryDailyQuota(app, req, 'transcribe');
+        if (!quota.allowed) {
+          state.quotaStop = quota;
+          throw new Error('Cota diária de transcrição esgotada.');
+        }
+      }
+      return runLocalTranscription(audioPath);
+    };
+    return { run, state };
   }
   const TRANSCRIBE_TIMEOUT_MS = Number(process.env.FORJA_TRANSCRIBE_TIMEOUT_MS || 120000);
   const TRANSCRIBE_PYTHON = process.env.FORJA_TRANSCRIBE_PYTHON || '/root/.hermes/venvs/forja-stt/bin/python3';
@@ -295,11 +314,13 @@ export function registerCaptureRoutes(app, {
       );
       unregisteredPath = null;
 
+      const metered = meteredTranscription(req);
       const result = await runCaptureTranscription(db, captureId, {
-        runLocalTranscription,
+        runLocalTranscription: metered.run,
         startedAt,
       });
 
+      if (!result.ok && metered.state.quotaStop) return sendQuotaExceeded(res, metered.state.quotaStop.retryAfterSeconds);
       if (!result.ok) {
         const status = result.exhausted ? 503 : 422;
         return res.status(status).json(result);
@@ -363,10 +384,12 @@ export function registerCaptureRoutes(app, {
         `UPDATE capture_queue SET attempt_count = 0, error_message = NULL, updated_date = datetime('now') WHERE id = ?`,
       ).run(req.params.id);
 
+      const metered = meteredTranscription(req);
       const result = await runCaptureTranscription(db, req.params.id, {
-        runLocalTranscription,
+        runLocalTranscription: metered.run,
         startedAt,
       });
+      if (!result.ok && metered.state.quotaStop) return sendQuotaExceeded(res, metered.state.quotaStop.retryAfterSeconds);
       if (!result.ok) {
         return res.status(result.exhausted ? 503 : 422).json(result);
       }
