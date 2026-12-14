@@ -1,7 +1,7 @@
 /**
  * Praxis session auth — browser cookie + Bearer FORJA_API_KEY for automation.
  */
-import { randomBytes, timingSafeEqual } from 'crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import bcrypt from 'bcryptjs';
 import rateLimit from 'express-rate-limit';
 import { isAccountAllowed, mcpEnabled } from './lib/oauth/config.js';
@@ -23,6 +23,13 @@ export function normalizeUsername(value) {
   return USERNAME_PATTERN.test(name) ? name : '';
 }
 export const SESSION_DAYS = 30;
+/** Teto de validade das sessões antigas convertidas para hash (FROZEN 12.9). */
+const MIGRATED_SESSION_MAX_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** O banco guarda só isto do cookie de sessão (B1): SHA-256 hex do token. */
+export function hashSessionToken(token) {
+  return createHash('sha256').update(String(token)).digest('hex');
+}
 const FIRST_STEPS_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 const ONBOARDING_ACTIONS = new Set(['complete', 'skip', 'dismiss_first_steps']);
 const VALID_ONBOARDING_STATUSES = new Set(['legacy', 'pending', 'done', 'demo']);
@@ -117,6 +124,17 @@ export function initAuthSchema(db) {
   if (!columns.includes('demo_expires_at')) {
     db.exec('ALTER TABLE praxis_users ADD COLUMN demo_expires_at TEXT');
   }
+  // Fase 1: aceite dos termos no servidor e contas sem senha conhecida (criadas pelo Firebase).
+  if (!columns.includes('terms_version')) {
+    db.exec('ALTER TABLE praxis_users ADD COLUMN terms_version TEXT');
+  }
+  if (!columns.includes('terms_accepted_at')) {
+    db.exec('ALTER TABLE praxis_users ADD COLUMN terms_accepted_at TEXT');
+  }
+  if (!columns.includes('password_login')) {
+    db.exec('ALTER TABLE praxis_users ADD COLUMN password_login INTEGER NOT NULL DEFAULT 1');
+  }
+  migrateSessionTokensToHash(db);
   // Quem já usava a Praxis antes das contas segue dono do banco de sempre.
   db.prepare(`
     UPDATE praxis_users SET legacy_owner = 1
@@ -153,7 +171,60 @@ export function initAuthSchema(db) {
       ON praxis_access_requests(contact_key, status, created_at);
     CREATE INDEX IF NOT EXISTS idx_praxis_access_requests_status_created
       ON praxis_access_requests(status, created_at);
+
+    -- Identidade Firebase ligada a uma conta. Nunca acha conta por e-mail: só por (provider, subject).
+    CREATE TABLE IF NOT EXISTS praxis_identities (
+      id TEXT PRIMARY KEY,
+      provider TEXT NOT NULL CHECK (provider IN ('firebase')),
+      subject TEXT NOT NULL,
+      user_id TEXT NOT NULL REFERENCES praxis_users(id),
+      email_hint TEXT,
+      email_verified INTEGER NOT NULL DEFAULT 0,
+      sign_in_provider TEXT,
+      created_at TEXT NOT NULL,
+      last_login_at TEXT,
+      UNIQUE (provider, subject),
+      UNIQUE (user_id, provider)
+    );
+    CREATE INDEX IF NOT EXISTS idx_praxis_identities_user ON praxis_identities(user_id);
+
+    -- Recibo de exclusão de conta, sem dado pessoal: só o sha256 do id.
+    CREATE TABLE IF NOT EXISTS praxis_account_deletions (
+      id TEXT PRIMARY KEY,
+      account_hash TEXT NOT NULL,
+      deleted_at TEXT NOT NULL,
+      files_removed INTEGER NOT NULL,
+      backups_removed INTEGER NOT NULL,
+      backup_policy TEXT NOT NULL
+    );
   `);
+}
+
+/**
+ * B1: troca o valor do cookie guardado em `token` pelo hash em `token_hash`. Idempotente: só toca
+ * linhas ainda sem hash. A coluna `token` passa a guardar 'h:' || id (continua NOT NULL UNIQUE) e a
+ * validade das linhas convertidas cai para no máximo 7 dias. O cookie antigo segue valendo.
+ */
+function migrateSessionTokensToHash(db) {
+  const sessionColumns = db.prepare('PRAGMA table_info(praxis_sessions)').all().map((column) => column.name);
+  if (!sessionColumns.includes('token_hash')) {
+    db.exec('ALTER TABLE praxis_sessions ADD COLUMN token_hash TEXT');
+  }
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_praxis_sessions_token_hash ON praxis_sessions(token_hash)');
+  const pending = db.prepare(
+    "SELECT id, token FROM praxis_sessions WHERE token_hash IS NULL AND substr(token, 1, 2) <> 'h:'",
+  ).all();
+  if (!pending.length) return;
+  const cap = new Date(Date.now() + MIGRATED_SESSION_MAX_MS).toISOString();
+  const convert = db.prepare(`
+    UPDATE praxis_sessions
+    SET token_hash = ?, token = 'h:' || id,
+        expires_at = CASE WHEN datetime(expires_at) > datetime(?) THEN ? ELSE expires_at END
+    WHERE id = ? AND token_hash IS NULL
+  `);
+  db.transaction(() => {
+    for (const row of pending) convert.run(hashSessionToken(row.token), cap, cap, row.id);
+  })();
 }
 
 /** Cria uma conta do beta. Os dados dela nascem vazios, em banco próprio, no primeiro acesso. */
@@ -227,11 +298,12 @@ export function getSessionFromRequest(db, req) {
   const row = db.prepare(`
     SELECT s.id AS session_id, s.user_id, s.expires_at,
            u.username, u.display_name, u.legacy_owner, u.is_demo,
-           u.onboarding_status, u.onboarding_completed_at, u.first_steps_dismissed_at, u.demo_expires_at
+           u.onboarding_status, u.onboarding_completed_at, u.first_steps_dismissed_at, u.demo_expires_at,
+           u.terms_version, u.terms_accepted_at, u.password_login
     FROM praxis_sessions s
     JOIN praxis_users u ON u.id = s.user_id
-    WHERE s.token = ? AND datetime(s.expires_at) > datetime('now')
-  `).get(token);
+    WHERE s.token_hash = ? AND datetime(s.expires_at) > datetime('now')
+  `).get(hashSessionToken(token));
   if (!row) return null;
   // Conta demo e titular legado ao mesmo tempo abriria o banco e a agenda do titular: recusada.
   if (row.legacy_owner && row.is_demo) return null;
@@ -251,8 +323,8 @@ export function describeSessionFailure(db, req) {
   if (!token) return 'sem_cookie';
   const row = db.prepare(`
     SELECT s.expires_at, u.legacy_owner, u.is_demo FROM praxis_sessions s
-    LEFT JOIN praxis_users u ON u.id = s.user_id WHERE s.token = ?
-  `).get(token);
+    LEFT JOIN praxis_users u ON u.id = s.user_id WHERE s.token_hash = ?
+  `).get(hashSessionToken(token));
   if (!row) return 'sessao_desconhecida';
   if (row.legacy_owner && row.is_demo) return 'conta_inconsistente';
   return 'sessao_expirada';
@@ -291,13 +363,18 @@ export function createSession(db, userId, res, { secureCookie, expiresAt } = {})
     if (Number.isFinite(parsed)) expiresMs = parsed;
   }
   const expires = new Date(expiresMs).toISOString();
-  db.prepare(
-    'INSERT INTO praxis_sessions (id, user_id, token, expires_at) VALUES (?, ?, ?, ?)',
-  ).run(sessionId, userId, token, expires);
+  insertSessionRow(db, { sessionId, userId, token, expiresAt: expires });
 
   const maxAgeSeconds = Math.max(0, Math.floor((expiresMs - nowMs) / 1000));
   setSessionCookie(res, token, { secureCookie, maxAgeSeconds });
   return token;
+}
+
+/** Grava a sessão pelo hash; a coluna `token` recebe 'h:' || id (nunca o valor do cookie). */
+export function insertSessionRow(db, { sessionId, userId, token, expiresAt }) {
+  db.prepare(
+    'INSERT INTO praxis_sessions (id, user_id, token, token_hash, expires_at) VALUES (?, ?, ?, ?, ?)',
+  ).run(sessionId, userId, `h:${sessionId}`, hashSessionToken(token), expiresAt);
 }
 
 export function clearSessionCookie(res, { secureCookie }) {
@@ -315,7 +392,7 @@ export function clearSessionCookie(res, { secureCookie }) {
 export function revokeSession(db, req) {
   const token = sessionToken(req);
   if (token) {
-    db.prepare('DELETE FROM praxis_sessions WHERE token = ?').run(token);
+    db.prepare('DELETE FROM praxis_sessions WHERE token_hash = ?').run(hashSessionToken(token));
   }
 }
 
@@ -341,6 +418,24 @@ function isPublicApiRoute(route) {
   return /^\/api\/auth\/invite\/[^/]+(?:\/accept)?$/.test(route);
 }
 
+const AUTH_UNAVAILABLE = { error: 'A autenticação está indisponível.', code: 'auth_unavailable' };
+const LOOPBACK_ADDRESSES = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+
+/**
+ * B2 (FROZEN 3 e 12.2): o único jeito de usar a API sem autenticação. Exige PRAXIS_WEB_AUTH=0,
+ * PRAXIS_DEV_OPEN_AUTH=1, PRAXIS_ENV_ONLY=1, socket local e nenhum cabeçalho de repasse (o Traefik
+ * entrega tudo em 127.0.0.1, então o socket sozinho não prova que o pedido é local).
+ */
+export function devOpenAuthAllowed(req, env = process.env) {
+  if (isWebAuthEnabled()) return false;
+  if (env.PRAXIS_DEV_OPEN_AUTH !== '1' || env.PRAXIS_ENV_ONLY !== '1') return false;
+  const headers = req?.headers || {};
+  for (const name of ['x-forwarded-for', 'x-forwarded-host', 'x-vercel-forwarded-for']) {
+    if (headers[name] !== undefined) return false;
+  }
+  return LOOPBACK_ADDRESSES.has(req?.socket?.remoteAddress);
+}
+
 /**
  * @param {object} options
  * @param {import('better-sqlite3').Database} options.db banco de controle (usuários e sessões)
@@ -362,12 +457,11 @@ export function createApiAuthMiddleware({ db, apiKey, runAs = null }) {
     const webAuth = isWebAuthEnabled();
     const keyRequired = !webAuth && ['1', 'true', 'yes'].includes(String(process.env.FORJA_AUTH_REQUIRED || '').toLowerCase());
     if (!webAuth && !keyRequired) {
-      if (process.env.NODE_ENV === 'production') {
-        return res.status(503).json({ error: 'A autenticação está indisponível.' });
-      }
+      // Falhar fechado: auth desligada só abre nas condições de devOpenAuthAllowed.
+      if (!devOpenAuthAllowed(req)) return res.status(503).json(AUTH_UNAVAILABLE);
       return scoped(req, LEGACY_OWNER, next);
     }
-    if (keyRequired && !apiKey) return res.status(503).json({ error: 'A autenticação está indisponível.' });
+    if (keyRequired && !apiKey) return res.status(503).json(AUTH_UNAVAILABLE);
 
     const header = req.headers.authorization || '';
     const bearer = header.startsWith('Bearer ') ? header.slice(7) : req.headers['x-forja-key'];
@@ -440,6 +534,7 @@ export function registerAuthRoutes(app, db, { secureCookie = true, onVisitorDemo
   app.get('/api/auth/me', (req, res) => {
     res.set('Cache-Control', 'no-store');
     if (!isWebAuthEnabled()) {
+      if (!devOpenAuthAllowed(req)) return res.status(503).json(AUTH_UNAVAILABLE);
       return res.json({
         user: {
           username: 'local',
@@ -571,8 +666,8 @@ export function registerAuthRoutes(app, db, { secureCookie = true, onVisitorDemo
           SELECT u.id, u.legacy_owner, u.is_demo, u.demo_expires_at
           FROM praxis_sessions s
           JOIN praxis_users u ON u.id = s.user_id
-          WHERE s.token = ?
-        `).get(token);
+          WHERE s.token_hash = ?
+        `).get(hashSessionToken(token));
         if (isVisitorDemoUser(sessionUser)) {
           try {
             onVisitorDemoLogout(sessionUser.id);

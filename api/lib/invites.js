@@ -6,7 +6,7 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { SESSION_DAYS } from '../praxisAuth.js';
+import { insertSessionRow, SESSION_DAYS } from '../praxisAuth.js';
 
 const INVITE_USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{2,31}$/;
 const INVITE_INVALID_MESSAGE = 'Este convite não é válido ou já expirou.';
@@ -242,10 +242,7 @@ export async function acceptInviteToken(controlDb, token, payload, {
       throw new InviteFlowError(404, 'invite_invalid', INVITE_INVALID_MESSAGE);
     }
 
-    controlDb.prepare(`
-      INSERT INTO praxis_sessions (id, user_id, token, expires_at)
-      VALUES (?, ?, ?, ?)
-    `).run(sessionId, userId, sessionToken, sessionExpiresAt);
+    insertSessionRow(controlDb, { sessionId, userId, token: sessionToken, expiresAt: sessionExpiresAt });
 
     if (typeof provisionUserDb === 'function') {
       try {

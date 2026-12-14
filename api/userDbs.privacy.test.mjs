@@ -32,3 +32,20 @@ test('abrir banco existente de outra conta fecha permissões antigas do arquivo 
   assert.equal(fs.statSync(usersDir).mode & 0o077, 0, 'a pasta não deve permitir travessia por terceiros');
   assert.equal(fs.statSync(file).mode & 0o077, 0, 'o SQLite existente deve ficar privado');
 });
+
+test('tabelas de controle da Fase 1 nunca viram tabela vazia dentro do banco de uma conta', t => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'praxis-conta-controle-'));
+  t.after(() => fs.rmSync(dataDir, { recursive: true, force: true }));
+  const controlDb = new Database(':memory:');
+  t.after(() => controlDb.close());
+  initAuthSchema(controlDb);
+  controlDb.prepare('INSERT INTO praxis_users (id, username, password_hash) VALUES (?, ?, ?)').run('conta_nova', 'conta.nova', 'hash');
+  const users = createUserDbs({ controlDb, dataDir, prepare: () => {} });
+  const db = users.open('conta_nova');
+  t.after(() => db.close());
+  const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").pluck().all();
+  for (const control of ['praxis_users', 'praxis_sessions', 'praxis_identities', 'praxis_account_deletions']) {
+    assert.ok(controlDb.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(control), control);
+    assert.equal(tables.includes(control), false, control);
+  }
+});

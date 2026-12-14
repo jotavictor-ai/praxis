@@ -4652,6 +4652,212 @@
       "firestoreIndexDesign": "derive from complete query matrix; SQL index metadata is not deployable Firestore index config"
     },
     {
+      "table": "praxis_account_deletions",
+      "group": "identity",
+      "presentAtCapture": false,
+      "optionalLazy": false,
+      "target": "accountDeletions/{receiptId}",
+      "columns": [
+        {
+          "name": "id",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 1,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "account_hash",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "deleted_at",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "files_removed",
+          "sqlType": "INTEGER",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "backups_removed",
+          "sqlType": "INTEGER",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "backup_policy",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_praxis_account_deletions_1",
+          "unique": true,
+          "partial": false,
+          "columns": [
+            "id"
+          ],
+          "sql": null
+        }
+      ],
+      "foreignKeys": [],
+      "cutoverPolicy": "preserve IDs, values, dates, links and receipts; reconcile before enabling writes",
+      "firestoreIndexDesign": "derive from complete query matrix; SQL index metadata is not deployable Firestore index config"
+    },
+    {
+      "table": "praxis_identities",
+      "group": "identity",
+      "presentAtCapture": false,
+      "optionalLazy": false,
+      "target": "authIdentities/{identityId}",
+      "columns": [
+        {
+          "name": "id",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 1,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "provider",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "subject",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "user_id",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "email_hint",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "email_verified",
+          "sqlType": "INTEGER",
+          "nullable": false,
+          "defaultSql": "0",
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "sign_in_provider",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "created_at",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "last_login_at",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_praxis_identities_user",
+          "unique": false,
+          "partial": false,
+          "columns": [
+            "user_id"
+          ],
+          "sql": "CREATE INDEX idx_praxis_identities_user ON praxis_identities(user_id)"
+        },
+        {
+          "name": "sqlite_autoindex_praxis_identities_3",
+          "unique": true,
+          "partial": false,
+          "columns": [
+            "user_id",
+            "provider"
+          ],
+          "sql": null
+        },
+        {
+          "name": "sqlite_autoindex_praxis_identities_2",
+          "unique": true,
+          "partial": false,
+          "columns": [
+            "provider",
+            "subject"
+          ],
+          "sql": null
+        },
+        {
+          "name": "sqlite_autoindex_praxis_identities_1",
+          "unique": true,
+          "partial": false,
+          "columns": [
+            "id"
+          ],
+          "sql": null
+        }
+      ],
+      "foreignKeys": [
+        [
+          0,
+          0,
+          "praxis_users",
+          "user_id",
+          "id",
+          "NO ACTION",
+          "NO ACTION",
+          "NONE"
+        ]
+      ],
+      "cutoverPolicy": "preserve IDs, values, dates, links and receipts; reconcile before enabling writes",
+      "firestoreIndexDesign": "derive from complete query matrix; SQL index metadata is not deployable Firestore index config"
+    },
+    {
       "table": "praxis_invites",
       "group": "identity",
       "presentAtCapture": false,
@@ -5521,9 +5727,26 @@
           "defaultSql": "datetime('now')",
           "pkPosition": 0,
           "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "token_hash",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "token_hash_only_restricted_control_collection_never_plaintext"
         }
       ],
       "indexes": [
+        {
+          "name": "idx_praxis_sessions_token_hash",
+          "unique": true,
+          "partial": false,
+          "columns": [
+            "token_hash"
+          ],
+          "sql": "CREATE UNIQUE INDEX idx_praxis_sessions_token_hash ON praxis_sessions(token_hash)"
+        },
         {
           "name": "idx_praxis_sessions_expires",
           "unique": false,
@@ -5668,6 +5891,30 @@
           "sqlType": "TEXT",
           "nullable": true,
           "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "terms_version",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "terms_accepted_at",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "password_login",
+          "sqlType": "INTEGER",
+          "nullable": false,
+          "defaultSql": "1",
           "pkPosition": 0,
           "targetEncoding": "preserve_value_and_null_semantics"
         }

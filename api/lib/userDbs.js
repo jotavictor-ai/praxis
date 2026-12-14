@@ -17,6 +17,9 @@ const CONTROL_ONLY_TABLES = new Set([
   'praxis_sessions',
   'praxis_invites',
   'praxis_access_requests',
+  // Fase 1 do Launch Foundation: identidades Firebase e recibos de exclusão moram só no controle.
+  'praxis_identities',
+  'praxis_account_deletions',
 ]);
 const quote = (name) => `"${String(name).replace(/"/g, '""')}"`;
 

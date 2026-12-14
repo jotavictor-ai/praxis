@@ -30,6 +30,8 @@ const controlTables = new Set([
   'praxis_oauth_tokens',
   'praxis_oauth_grants',
   'praxis_mcp_audit',
+  'praxis_identities',
+  'praxis_account_deletions',
 ]);
 
 export function exportableName(table, column) {
