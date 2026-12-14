@@ -7,8 +7,7 @@ import { Button } from '@/components/ui/button';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { PraxisEmptyState, SectionHeading, StatTile } from '@/components/layout/PraxisPage';
 import { StatusBadge } from '@/components/shared/StatusBadge';
-import { apiError, campaignStates, itemStates, stamp, waitLabel } from '@/lib/crmCampaignView';
-import { isDemoUser } from '@/lib/demoUser';
+import { apiError, campaignStates, crmChannelPolicy, itemStates, stamp, waitLabel } from '@/lib/crmCampaignView';
 import { Read, SmallButton } from './CrmBits';
 import CampaignWizard from './CampaignWizard';
 
@@ -126,41 +125,38 @@ function CampaignDetail({id,back,edit,openAccount}) {
 
 export default function CrmCampaigns({id,select,openAccount}) {
   const { user } = useAuth();
-  const isDemo = isDemoUser(user);
   const [wizard,setWizard] = useState(null);
   const list = useQuery({queryKey:['crm','campaigns'],queryFn:crm.campaigns,
     refetchInterval:q => !id && !wizard && q.state.data?.campaigns.some(active) ? 2000 : false});
   const data = list.data;
-  const isRealChannel = data?.server_mode === 'real' && !isDemo;
+  const channel = crmChannelPolicy(user, data?.server_mode);
   const create = () => setWizard({initial:null});
   return <div className="min-w-0 space-y-4">
-    {isRealChannel ? (
+    {channel.allowReal ? (
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/[0.06] px-3.5 py-2.5 text-sm">
         <div className="flex min-w-0 items-center gap-2.5">
           <Radio aria-hidden className="size-4 shrink-0 text-destructive" />
           <p className="min-w-0 text-foreground">
-            <strong className="font-semibold">Canal real ativo:</strong> campanhas marcadas como reais saem pelo WhatsApp na janela configurada.
+            <strong className="font-semibold">{channel.title}</strong> {channel.description}
           </p>
         </div>
-        <StatusBadge tone="danger" dot>Real</StatusBadge>
+        <StatusBadge tone={channel.badgeTone} dot>{channel.badgeLabel}</StatusBadge>
       </div>
     ) : (
       <div className="sticky top-14 z-10 flex flex-wrap items-start justify-between gap-2.5 rounded-xl border border-info/30 bg-card px-3.5 py-3 text-sm shadow-elev-1 lg:top-0">
         <div className="flex min-w-0 flex-1 items-start gap-2.5">
           <LockKeyhole aria-hidden className="mt-0.5 size-4 shrink-0 text-info-foreground" />
           <p className="min-w-0">
-            <strong className="font-semibold">Envio real travado:</strong>{' '}
-            {isDemo
-              ? 'conta em modo demonstração. Nenhuma mensagem externa é enviada pelo servidor.'
-              : 'nada sai pelo WhatsApp. Tudo aqui é simulação até o João ativar.'}
+            <strong className="font-semibold">{channel.title}</strong>{' '}
+            {channel.description}
           </p>
         </div>
-        <StatusBadge tone={isDemo ? 'ai' : 'info'} dot>
-          {isDemo ? 'Modo demonstração' : 'Simulação segura'}
+        <StatusBadge tone={channel.badgeTone} dot>
+          {channel.badgeLabel}
         </StatusBadge>
       </div>
     )}
-    {wizard ? <CampaignWizard initial={wizard.initial} serverMode={isDemo ? 'simulado' : data?.server_mode} onClose={() => setWizard(null)} onQueued={value => { setWizard(null); select(value); }}/>
+    {wizard ? <CampaignWizard initial={wizard.initial} serverMode={channel.effectiveServerMode} onClose={() => setWizard(null)} onQueued={value => { setWizard(null); select(value); }}/>
       : id ? <CampaignDetail key={id} id={id} edit={c => setWizard({initial:c})} back={() => select(null)} openAccount={openAccount}/>
       : <Read query={list} what="as campanhas">{data && <section className="space-y-4">
         <SectionHeading title="Campanhas" count={data.campaigns.length} trailing={data.campaigns.length > 0 &&

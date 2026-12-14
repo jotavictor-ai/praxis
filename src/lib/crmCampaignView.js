@@ -1,4 +1,5 @@
 import { fortalezaDateKey } from './dates.js';
+import { isDemoUser } from './demoUser.js';
 
 export const campaignStates = {rascunho:'Rascunho',na_fila:'Na fila',rodando:'Rodando',pausada:'Pausada',incerta:'Resultado incerto',concluida:'Concluída',cancelada:'Cancelada'};
 export const itemStates = {pendente:'Pendente',enviando:'Em andamento',enviado:'Enviado',simulado:'Simulado',incerto:'Resultado incerto',falhou:'Falhou',pulado:'Pulado'};
@@ -35,3 +36,64 @@ export function waitLabel(c) {
   return null;
 }
 export const apiError = e => e?.body?.message || 'Não foi possível salvar. Tente novamente.';
+
+/**
+ * FROZEN seção 7: modo real e qualquer texto sobre ativação do envio real só aparecem
+ * para o titular (legacy_owner true). Convidado e demo veem só o modo simulado, sem citar o João.
+ */
+export function crmChannelPolicy(user, serverMode) {
+  const isDemo = isDemoUser(user);
+  const isOwner = Boolean(user?.legacy_owner) && !isDemo;
+  const allowReal = isOwner && serverMode === 'real';
+
+  if (allowReal) {
+    return {
+      isOwner,
+      isDemo,
+      allowReal: true,
+      effectiveServerMode: 'real',
+      kind: 'real',
+      title: 'Canal real ativo:',
+      description: 'campanhas marcadas como reais saem pelo WhatsApp na janela configurada.',
+      badgeLabel: 'Real',
+      badgeTone: 'danger',
+    };
+  }
+  if (isOwner) {
+    return {
+      isOwner: true,
+      isDemo: false,
+      allowReal: false,
+      effectiveServerMode: 'simulado',
+      kind: 'owner_locked',
+      title: 'Envio real travado:',
+      description: 'nada sai pelo WhatsApp. Tudo aqui é simulação até o João ativar.',
+      badgeLabel: 'Simulação segura',
+      badgeTone: 'info',
+    };
+  }
+  if (isDemo) {
+    return {
+      isOwner: false,
+      isDemo: true,
+      allowReal: false,
+      effectiveServerMode: 'simulado',
+      kind: 'demo',
+      title: 'Modo demonstração:',
+      description: 'nenhuma mensagem externa é enviada pelo servidor.',
+      badgeLabel: 'Modo demonstração',
+      badgeTone: 'ai',
+    };
+  }
+  return {
+    isOwner: false,
+    isDemo: false,
+    allowReal: false,
+    effectiveServerMode: 'simulado',
+    kind: 'guest_simulated',
+    title: 'Modo simulado:',
+    description: 'as campanhas simulam a fila e a prévia das mensagens, sem envio externo.',
+    badgeLabel: 'Simulação segura',
+    badgeTone: 'info',
+  };
+}
