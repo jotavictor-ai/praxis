@@ -438,7 +438,7 @@ export default function AcceptInvite() {
 
         {formError ? (
           <Alert variant="destructive" className="text-left">
-            <AlertDescription role="alert">{formError}</AlertDescription>
+            <AlertDescription>{formError}</AlertDescription>
           </Alert>
         ) : null}
 
@@ -562,7 +562,7 @@ export default function AcceptInvite() {
 
           {googleError ? (
             <Alert variant="destructive" className="text-left">
-              <AlertDescription role="alert">{googleError}</AlertDescription>
+              <AlertDescription>{googleError}</AlertDescription>
             </Alert>
           ) : null}
 
@@ -692,7 +692,7 @@ export default function AcceptInvite() {
 
               {formError ? (
                 <Alert variant="destructive" className="text-left">
-                  <AlertDescription role="alert">{formError}</AlertDescription>
+                  <AlertDescription>{formError}</AlertDescription>
                 </Alert>
               ) : null}
 
@@ -793,7 +793,7 @@ export default function AcceptInvite() {
 
               {formError ? (
                 <Alert variant="destructive" className="text-left">
-                  <AlertDescription role="alert">{formError}</AlertDescription>
+                  <AlertDescription>{formError}</AlertDescription>
                 </Alert>
               ) : null}
 

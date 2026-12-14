@@ -114,7 +114,7 @@ function LinkGoogleDialog({ open, onOpenChange, firebaseConfig, onLinked }) {
 
           {error ? (
             <Alert variant="destructive" className="text-left">
-              <AlertDescription role="alert">{error}</AlertDescription>
+              <AlertDescription>{error}</AlertDescription>
             </Alert>
           ) : null}
 
@@ -218,7 +218,7 @@ function UnlinkIdentityDialog({ open, onOpenChange, identity, onUnlinked }) {
 
           {error ? (
             <Alert variant="destructive" className="text-left">
-              <AlertDescription role="alert">{error}</AlertDescription>
+              <AlertDescription>{error}</AlertDescription>
             </Alert>
           ) : null}
 
@@ -645,7 +645,7 @@ function DeleteAccountDialog({
 
             {reauthError ? (
               <Alert variant="destructive" className="text-left">
-                <AlertDescription role="alert">{reauthError}</AlertDescription>
+                <AlertDescription>{reauthError}</AlertDescription>
               </Alert>
             ) : null}
 
@@ -701,7 +701,7 @@ function DeleteAccountDialog({
 
             {deleteError ? (
               <Alert variant="destructive" className="space-y-2.5 text-left">
-                <AlertDescription role="alert">{deleteError}</AlertDescription>
+                <AlertDescription>{deleteError}</AlertDescription>
                 {deleteErrorCode === 'reauth_failed' || deleteErrorCode === 'reauth_required' ? (
                   <Button
                     type="button"

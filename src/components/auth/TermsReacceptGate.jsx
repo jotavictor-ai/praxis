@@ -102,7 +102,7 @@ export default function TermsReacceptGate() {
 
             {error ? (
               <Alert variant="destructive" className="text-left">
-                <AlertDescription role="alert">{error}</AlertDescription>
+                <AlertDescription>{error}</AlertDescription>
               </Alert>
             ) : null}
 

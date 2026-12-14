@@ -143,15 +143,15 @@ export default function CrmCampaigns({id,select,openAccount}) {
         <StatusBadge tone={channel.badgeTone} dot>{channel.badgeLabel}</StatusBadge>
       </div>
     ) : (
-      <div className="sticky top-14 z-10 flex flex-wrap items-start justify-between gap-2.5 rounded-xl border border-info/30 bg-card px-3.5 py-3 text-sm shadow-elev-1 lg:top-0">
-        <div className="flex min-w-0 flex-1 items-start gap-2.5">
+      <div className="sticky top-14 z-10 flex flex-col gap-2.5 rounded-xl border border-info/30 bg-card px-3.5 py-3 text-sm shadow-elev-1 sm:flex-row sm:items-center sm:justify-between lg:top-0">
+        <div className="flex min-w-0 items-start gap-2.5">
           <LockKeyhole aria-hidden className="mt-0.5 size-4 shrink-0 text-info-foreground" />
           <p className="min-w-0">
             <strong className="font-semibold">{channel.title}</strong>{' '}
             {channel.description}
           </p>
         </div>
-        <StatusBadge tone={channel.badgeTone} dot>
+        <StatusBadge tone={channel.badgeTone} dot className="w-fit shrink-0">
           {channel.badgeLabel}
         </StatusBadge>
       </div>

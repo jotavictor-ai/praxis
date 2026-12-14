@@ -205,7 +205,7 @@ export default function Login({ onSuccess, sessionLost = false }) {
 
           {error && errorSource === 'google' ? (
             <Alert variant="destructive" className="space-y-2.5 text-left">
-              <AlertDescription role="alert">{error}</AlertDescription>
+              <AlertDescription>{error}</AlertDescription>
               {canResendVerification ? (
                 <Button
                   type="button"
@@ -291,7 +291,7 @@ export default function Login({ onSuccess, sessionLost = false }) {
 
           {error ? (
             <Alert variant="destructive" className="space-y-2.5 text-left">
-              <AlertDescription role="alert">{error}</AlertDescription>
+              <AlertDescription>{error}</AlertDescription>
               {canResendVerification ? (
                 <Button
                   type="button"
@@ -413,7 +413,7 @@ export default function Login({ onSuccess, sessionLost = false }) {
 
             {error && errorSource !== 'google' ? (
               <Alert variant="destructive" className="space-y-2.5 text-left">
-                <AlertDescription role="alert">{error}</AlertDescription>
+                <AlertDescription>{error}</AlertDescription>
                 {canResendVerification ? (
                   <Button
                     type="button"
