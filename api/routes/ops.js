@@ -53,12 +53,14 @@ export function readBackupMeta(backupDir, { owner, now = Date.now() } = {}) {
   };
 }
 
-export function registerOpsRoutes(app, { apiDir, storage }) {
+export function registerOpsRoutes(app, { apiDir, storage, firebaseMode = 'off' }) {
   app.get('/api/health', (req, res) => {
     res.json({
       status: 'ok',
       timestamp: new Date().toISOString(),
       webAuth: isWebAuthEnabled(),
+      // off | emulator | google (FROZEN 12.1): o modo emulador nunca pode passar despercebido.
+      firebase_mode: firebaseMode,
     });
   });
 

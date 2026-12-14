@@ -6,6 +6,7 @@ import express from 'express';
 import { createApiAuthMiddleware, createSession, ensureDefaultUser, getSessionFromRequest, initAuthSchema, LEGACY_OWNER, registerAuthRoutes } from './praxisAuth.js';
 import { resolveActor } from './services/business/actor.js';
 import { startTestServer } from './test-support/helpers.mjs';
+import { acceptTermsInDb } from './test-support/terms.mjs';
 
 function configureFlag(t, name, value) {
   const previous = process.env[name];
@@ -141,6 +142,7 @@ test('sair revoga apenas a sessão apresentada e apaga o cookie no navegador', a
   t.after(() => db.close());
   initAuthSchema(db);
   db.prepare('INSERT INTO praxis_users (id, username, password_hash) VALUES (?, ?, ?)').run('pessoa', 'pessoa', '');
+  acceptTermsInDb(db, 'pessoa'); // conta inserida por SQL nasce sem o aceite (FROZEN 12.10)
   const cookie = () => {
     let header;
     createSession(db, 'pessoa', { setHeader(_, value) { header = value; } }, { secureCookie: true });

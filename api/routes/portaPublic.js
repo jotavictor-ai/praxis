@@ -13,6 +13,7 @@ import { createVisitorDemo, isAccessRequestsEnabled, isPublicDemoEnabled, remove
 import { acceptInviteToken, findOpenInviteByToken, InviteFlowError } from '../lib/invites.js';
 import { AccessRequestError, submitAccessRequest } from '../lib/accessRequests.js';
 import { createDualRateLimiter } from '../lib/portaLimits.js';
+import { termsStatus } from '../lib/legal.js';
 
 export function registerPortaPublicRoutes(app, {
   controlDb,
@@ -142,6 +143,7 @@ export function registerPortaPublicRoutes(app, {
       return res.status(201).json({
         user: serializeAuthUser(result.user, now()),
         auth: 'session',
+        terms: termsStatus(result.user),
       });
     } catch (error) {
       if (error instanceof InviteFlowError) {

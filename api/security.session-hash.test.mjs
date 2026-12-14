@@ -20,6 +20,7 @@ import {
 import { acceptInviteToken, createInvite } from './lib/invites.js';
 import { TERMS_VERSION } from './lib/legal.js';
 import { startTestServer } from './test-support/helpers.mjs';
+import { acceptTermsInDb } from './test-support/terms.mjs';
 
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 const DAY = 24 * 60 * 60 * 1000;
@@ -29,6 +30,7 @@ function freshDb(t) {
   t.after(() => db.close());
   initAuthSchema(db);
   db.prepare('INSERT INTO praxis_users (id, username, password_hash) VALUES (?, ?, ?)').run('pessoa', 'pessoa', '');
+  acceptTermsInDb(db, 'pessoa'); // conta inserida por SQL nasce sem o aceite (FROZEN 12.10)
   return db;
 }
 

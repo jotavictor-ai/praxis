@@ -17,6 +17,7 @@ import { initBusinessSchema } from './lib/businessSchema.js';
 import { initInfraSchema } from './lib/infraSchema.js';
 import { createBusinessService } from './services/business/index.js';
 import { createInfraService } from './services/infra/index.js';
+import { acceptTermsOver } from './test-support/terms.mjs';
 
 const PASS_A = `a-${Math.random().toString(36).slice(2)}-senha`;
 const PASS_B = `b-${Math.random().toString(36).slice(2)}-senha`;
@@ -70,6 +71,8 @@ test('infra pela API: envio do Argos, autor, tudo ou nada, limites, concorrênci
   assert.equal(made.status, 0, made.stderr);
   const A = (await login(PASS_A)).cookie;
   const B = (await login(PASS_B, 'bia.teste')).cookie;
+  // Conta criada pelo CLI nasce sem o aceite dos termos (FROZEN 12.10): aceita pela rota real.
+  await acceptTermsOver(base, B);
   assert.ok(A && B);
 
   // Cliente e negócio para os vínculos.

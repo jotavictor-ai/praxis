@@ -27,9 +27,11 @@ import { createPushClock, createReminderRunner } from './services/routine/pushCl
 import { createRequestLog, resolveApiVersion } from './lib/requestLog.js';
 import { createTenantDb } from './lib/tenantDb.js';
 import { createUserDbs } from './lib/userDbs.js';
-import { cleanupExpiredDemos, deleteVisitorDemoAccount } from './lib/demoAccounts.js';
+import { cleanupExpiredDemos, deleteVisitorDemoAccount, removeUserDbFiles } from './lib/demoAccounts.js';
 import { cleanupExpiredAccessRequests } from './lib/accessRequests.js';
 import { registerPortaPublicRoutes } from './routes/portaPublic.js';
+import { registerAccountRoutes, registerFirebaseLoginRoute } from './routes/account.js';
+import { createFirebaseTokenVerifier, resolveFirebaseConfig } from './lib/firebaseToken.js';
 import { createAccessRouter } from './routes/access.js';
 import { createTasksRouter, registerIdeaToTaskRoute } from './routes/tasks.js';
 import { createHabitsRouter, registerHabitLogRoutes } from './routes/habits.js';
@@ -328,8 +330,13 @@ const provisionUserDb = (userId, displayName) => {
   userDb.prepare("UPDATE user_settings SET full_name = ? WHERE id = 'default'").run(displayName);
 };
 
+// Firebase (FROZEN 3, 4 e 12.1): env ausente ou fora das guardas = desligado (503 firebase_disabled).
+const firebaseConfig = resolveFirebaseConfig(process.env);
+const firebase = { config: firebaseConfig, verifier: createFirebaseTokenVerifier({ config: firebaseConfig }) };
+
 registerAuthRoutes(app, controlDb, {
   secureCookie: COOKIE_SECURE,
+  firebaseConfig,
   onVisitorDemoLogout: (userId) => deleteVisitorDemoAccount(controlDb, userId, { dataDir, closeConnections: closeAccountConnections }),
 });
 registerPortaPublicRoutes(app, {
@@ -339,9 +346,20 @@ registerPortaPublicRoutes(app, {
   closeConnections: closeAccountConnections,
   provisionUserDb,
 });
+registerFirebaseLoginRoute(app, {
+  controlDb,
+  firebase,
+  secureCookie: COOKIE_SECURE,
+  provisionUserDb,
+  cleanupFailedProvision: (userId) => {
+    try { closeAccountConnections(userId); } catch { /* melhor esforço */ }
+    removeUserDbFiles(dataDir, userId);
+  },
+});
 app.use('/.well-known', createWellKnownRouter({ controlDb, now: () => Date.now() }));
 app.use(['/api/oauth', '/api/mcp'], requireMcpEnabled);
 app.use(createApiAuthMiddleware({ db: controlDb, runAs: tenant.runAs, apiKey: FORJA_API_KEY }));
+registerAccountRoutes(app, { controlDb, firebase });
 app.use('/api/access', createAccessRouter({ controlDb }));
 app.use('/api/oauth', createOAuthRouter({ controlDb, now: () => Date.now() }));
 
@@ -389,7 +407,7 @@ const tasks = createTasksService({
 // --- Domain routes ---
 app.use('/api/search', createSearchRouter(storageRuntime.storage));
 app.use('/api/categories', createCategoriesRouter(CATEGORIES));
-registerOpsRoutes(app, { apiDir: __dirname, storage: storageRuntime.storage });
+registerOpsRoutes(app, { apiDir: __dirname, storage: storageRuntime.storage, firebaseMode: firebaseConfig.mode });
 app.use('/api/purchases', createPurchasesRouter({ purchases }));
 const projects = createProjectsService({ storage: storageRuntime.storage });
 app.use('/api/projects', createProjectsRouter({ projects, guidance: createGuidanceService({ storage: storageRuntime.storage }), getLocalDateString }));

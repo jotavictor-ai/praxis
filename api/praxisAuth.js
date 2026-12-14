@@ -5,6 +5,8 @@ import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import bcrypt from 'bcryptjs';
 import rateLimit from 'express-rate-limit';
 import { isAccountAllowed, mcpEnabled } from './lib/oauth/config.js';
+import { signupMode, TERMS_VERSION, termsStatus } from './lib/legal.js';
+import { publicFirebaseConfig } from './lib/firebaseToken.js';
 
 export const SESSION_COOKIE = 'praxis_sid';
 /** Dono dos dados que já existiam antes das contas: o banco de sempre é dele. */
@@ -402,6 +404,7 @@ export const PUBLIC_API_PATHS = new Set([
   '/api/auth/config',
   '/api/auth/demo',
   '/api/auth/access-request',
+  '/api/auth/firebase',
   '/api/webhooks/capture-text',
   '/api/mcp',
   '/api/oauth/authorize',
@@ -417,6 +420,13 @@ function isPublicApiRoute(route) {
   if (PUBLIC_API_PATHS.has(route)) return true;
   return /^\/api\/auth\/invite\/[^/]+(?:\/accept)?$/.test(route);
 }
+
+export const TERMS_REQUIRED = Object.freeze({
+  error: 'Aceite a versão atual dos termos de uso para continuar.',
+  code: 'terms_required',
+});
+/** O que uma conta sem o aceite vigente ainda alcança: a própria conta (/api/auth/*) e a exportação. */
+const TERMS_OPEN_ROUTE = /^\/api\/(?:auth\/|export(?:\/|$))/;
 
 const AUTH_UNAVAILABLE = { error: 'A autenticação está indisponível.', code: 'auth_unavailable' };
 const LOOPBACK_ADDRESSES = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
@@ -478,6 +488,7 @@ export function createApiAuthMiddleware({ db, apiKey, runAs = null }) {
     if (session) {
       req.praxisAuth = {
         type: 'session',
+        session_id: session.session_id,
         user: {
           id: session.user_id,
           username: session.username,
@@ -488,6 +499,10 @@ export function createApiAuthMiddleware({ db, apiKey, runAs = null }) {
       };
       // A tela confere se a resposta é da conta que ela acha que está aberta (troca em outra aba).
       res.setHeader('X-Praxis-Account', session.user_id);
+      // Termos no servidor (FROZEN 12.10): sem o aceite vigente, só /api/auth/* e /api/export.
+      if (termsStatus(session).needs_acceptance && !TERMS_OPEN_ROUTE.test(route)) {
+        return res.status(403).json(TERMS_REQUIRED);
+      }
       return scoped(req, ownerKeyOf(session), next);
     }
 
@@ -519,7 +534,7 @@ export const loginRateLimiter = rateLimit({
   message: { error: 'Too many login attempts. Try again later.' },
 });
 
-export function registerAuthRoutes(app, db, { secureCookie = true, onVisitorDemoLogout = null } = {}) {
+export function registerAuthRoutes(app, db, { secureCookie = true, onVisitorDemoLogout = null, firebaseConfig = null } = {}) {
   app.get('/api/auth/config', (_req, res) => {
     res.set('Cache-Control', 'no-store');
     const webAuthEnabled = isWebAuthEnabled();
@@ -528,6 +543,9 @@ export function registerAuthRoutes(app, db, { secureCookie = true, onVisitorDemo
       loginAvailable: Boolean(db.prepare('SELECT id FROM praxis_users LIMIT 1').get()),
       publicDemo: webAuthEnabled && String(process.env.PRAXIS_PUBLIC_DEMO ?? '1').trim() !== '0',
       accessRequests: String(process.env.PRAXIS_ACCESS_REQUESTS ?? '1').trim() !== '0',
+      signupMode: signupMode(),
+      termsVersion: TERMS_VERSION,
+      firebase: publicFirebaseConfig(firebaseConfig),
     });
   });
 
@@ -551,6 +569,7 @@ export function registerAuthRoutes(app, db, { secureCookie = true, onVisitorDemo
     res.json({
       user: serializeAuthUser(session),
       auth: 'session',
+      terms: termsStatus(session),
     });
   });
 
@@ -639,9 +658,10 @@ export function registerAuthRoutes(app, db, { secureCookie = true, onVisitorDemo
     if (!user && !typedLoginName(req)) {
       return res.status(503).json({ error: 'Login not configured. Set PRAXIS_APP_PASSWORD on the server.' });
     }
-    // Mesma resposta e mesmo custo para usuário que não existe, senha errada ou demonstração descartável.
+    // Mesma resposta e mesmo custo para usuário que não existe, senha errada, demonstração descartável
+    // ou conta criada pelo Firebase (password_login 0, sem senha conhecida).
     const matches = bcrypt.compareSync(normalized, user ? user.password_hash : UNKNOWN_USER_HASH);
-    if (!user || !matches || isVisitorDemoUser(user)) {
+    if (!user || !matches || isVisitorDemoUser(user) || Number(user.password_login) === 0) {
       res.locals.authFailure = 'senha_incorreta';
       return res.status(401).json({ error: 'Invalid password' });
     }
@@ -654,6 +674,7 @@ export function registerAuthRoutes(app, db, { secureCookie = true, onVisitorDemo
     res.json({
       user: serializeAuthUser(user),
       auth: 'session',
+      terms: termsStatus(user),
     });
   });
 

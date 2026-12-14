@@ -20,6 +20,7 @@ import { computeS256Challenge } from './lib/oauth/pkce.js';
 import { createWellKnownRouter } from './routes/wellKnown.js';
 import { createOAuthRouter } from './routes/oauth.js';
 import { copySandboxApi, SANDBOX_TIME_ZONE } from './test-support/sandboxApi.mjs';
+import { acceptTermsInDb } from './test-support/terms.mjs';
 
 const VERIFIER = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
 const CHALLENGE = computeS256Challenge(VERIFIER);
@@ -202,6 +203,7 @@ test('A7 fluxo completo pelo DCR no servidor real (PRAXIS_MCP=1), duas contas is
   db.prepare(
     'INSERT INTO praxis_users (id, username, password_hash, display_name, legacy_owner, is_demo) VALUES (?, ?, ?, ?, 0, 0)',
   ).run('conta-y', 'maria', bcrypt.hashSync(passY, 10), 'Maria');
+  acceptTermsInDb(db, 'conta-y'); // conta inserida por SQL nasce sem o aceite (FROZEN 12.10)
   const cookieY = await loginWithPassword(srv.base, { username: 'maria', password: passY });
 
   // 4. Sessão X abre o pedido -> 200; sessão Y tenta abrir o mesmo pedido -> 404 request_not_found
@@ -336,6 +338,7 @@ test('A7 fluxo completo pelo CIMD (busca injetada), duas contas e varredura fina
   db.prepare(
     'INSERT INTO praxis_users (id, username, password_hash, display_name, legacy_owner, is_demo) VALUES (?, ?, ?, ?, 0, 0)',
   ).run('conta-y', 'maria', 'h2', 'Maria');
+  acceptTermsInDb(db, 'conta-y'); // conta inserida por SQL nasce sem o aceite (FROZEN 12.10)
 
   const cimdClientId = 'https://claude.ai/.well-known/oauth-client.json';
   const cimdRedirect = 'https://claude.ai/api/mcp/auth_callback';

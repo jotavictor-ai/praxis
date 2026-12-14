@@ -23,6 +23,7 @@ import {
   DEFAULT_MCP_MAX_TRACKED_KEYS,
   DEFAULT_MCP_MAX_TRACKED_KEYS_PER_ACCOUNT,
 } from './lib/mcp/auth.js';
+import { acceptTermsInDb } from './test-support/terms.mjs';
 
 test('D5 idempotência (FROZEN 11.8, I4): conta com 600 entradas fica em no máximo 500 e nunca expulsa outra conta', async () => {
   assert.equal(DEFAULT_MAX_IDEMPOTENCY_ENTRIES, 5000);
@@ -210,6 +211,7 @@ test('F6 memória cheia no limitador MCP (FROZEN 12.9, achado N9): conta nova se
   controlDb.prepare(
     'INSERT INTO praxis_users (id, username, password_hash, display_name, legacy_owner, is_demo) VALUES (?, ?, ?, ?, ?, ?)',
   ).run('conta-nova', 'bruno', 'h2', 'Bruno', 0, 0);
+  acceptTermsInDb(controlDb, 'conta-nova'); // conta inserida por SQL nasce sem o aceite (FROZEN 12.10)
 
   let handledNova = 0;
   const app = express();
@@ -349,6 +351,7 @@ test('F6 memória cheia na janela de repetição (FROZEN 12.9, achado N9): conta
   controlDb.prepare(
     'INSERT INTO praxis_users (id, username, password_hash, display_name, legacy_owner, is_demo) VALUES (?, ?, ?, ?, ?, ?)',
   ).run('conta-nova', 'bruno', 'h2', 'Bruno', 0, 0);
+  acceptTermsInDb(controlDb, 'conta-nova'); // conta inserida por SQL nasce sem o aceite (FROZEN 12.10)
 
   const idempHttp = createMcpIdempotencyStore({ maxEntries: 1, maxEntriesPerAccount: 1, now: () => nowMs });
   let toolExecNova = 0;

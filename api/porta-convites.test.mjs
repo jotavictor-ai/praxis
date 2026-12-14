@@ -22,6 +22,11 @@ import { registerPortaPublicRoutes } from './routes/portaPublic.js';
 import { createAccessRouter } from './routes/access.js';
 import { startTestServer } from './test-support/helpers.mjs';
 import { startSandboxApi } from './test-support/sandboxApi.mjs';
+import { acceptTermsInDb } from './test-support/terms.mjs';
+import { TERMS_VERSION } from './lib/legal.js';
+
+// O aceite por senha exige accept_terms vigente (FROZEN 5.8); a recusa sem ele é provada em auth.terms.test.mjs.
+const ACCEPT_TERMS = { version: TERMS_VERSION };
 
 async function httpJson(base, method, url, { cookie, key, body, headers = {} } = {}) {
   const res = await fetch(base + url, {
@@ -57,6 +62,7 @@ async function buildInviteApp(t, { now = () => Date.now(), provisionUserDb } = {
   controlDb.prepare(
     'INSERT INTO praxis_users (id, username, password_hash, display_name, legacy_owner, is_demo) VALUES (?, ?, ?, ?, 0, 0)',
   ).run('u-beta', 'bia', hash, 'Bia');
+  acceptTermsInDb(controlDb, 'u-beta'); // conta inserida por SQL nasce sem o aceite (FROZEN 12.10)
   controlDb.prepare(
     "INSERT INTO praxis_users (id, username, password_hash, display_name, legacy_owner, is_demo, onboarding_status, demo_expires_at) VALUES (?, ?, ?, ?, 0, 1, 'demo', '2099-01-01T00:00:00.000Z')",
   ).run('u-demo', 'visita-1234abcd', hash, 'Alex Mendes');
@@ -272,7 +278,7 @@ test('A3: aceite valida tudo antes de consumir, cria conta pending com full_name
   // Token inválido com username já ocupado NÃO vaza username_taken -> 404 invite_invalid
   const badTok = await httpJson(base, 'POST', '/api/auth/invite/token-invalido/accept', {
     headers: { 'x-forwarded-for': '198.51.100.1' },
-    body: { display_name: 'Alguém', username: 'bia', password: 'senha-valida-123' },
+    body: { display_name: 'Alguém', username: 'bia', password: 'senha-valida-123', accept_terms: ACCEPT_TERMS },
   });
   assert.equal(badTok.status, 404);
   assert.equal(badTok.json.code, 'invite_invalid');
@@ -280,28 +286,28 @@ test('A3: aceite valida tudo antes de consumir, cria conta pending com full_name
   // Validações com token válido (nenhuma consome o convite!)
   const badDisplay = await httpJson(base, 'POST', `/api/auth/invite/${token}/accept`, {
     headers: { 'x-forwarded-for': '198.51.100.2' },
-    body: { display_name: '   ', username: 'maria', password: 'senha-valida-123' },
+    body: { display_name: '   ', username: 'maria', password: 'senha-valida-123', accept_terms: ACCEPT_TERMS },
   });
   assert.equal(badDisplay.status, 400);
   assert.equal(badDisplay.json.code, 'invalid_display_name');
 
   const badUser = await httpJson(base, 'POST', `/api/auth/invite/${token}/accept`, {
     headers: { 'x-forwarded-for': '198.51.100.3' },
-    body: { display_name: 'Maria Souza', username: 'ab', password: 'senha-valida-123' },
+    body: { display_name: 'Maria Souza', username: 'ab', password: 'senha-valida-123', accept_terms: ACCEPT_TERMS },
   });
   assert.equal(badUser.status, 400);
   assert.equal(badUser.json.code, 'invalid_username');
 
   const badPass = await httpJson(base, 'POST', `/api/auth/invite/${token}/accept`, {
     headers: { 'x-forwarded-for': '198.51.100.4' },
-    body: { display_name: 'Maria Souza', username: 'maria', password: 'curta' },
+    body: { display_name: 'Maria Souza', username: 'maria', password: 'curta', accept_terms: ACCEPT_TERMS },
   });
   assert.equal(badPass.status, 400);
   assert.equal(badPass.json.code, 'weak_password');
 
   const taken = await httpJson(base, 'POST', `/api/auth/invite/${token}/accept`, {
     headers: { 'x-forwarded-for': '198.51.100.5' },
-    body: { display_name: 'Maria Souza', username: 'bia', password: 'senha-valida-123' },
+    body: { display_name: 'Maria Souza', username: 'bia', password: 'senha-valida-123', accept_terms: ACCEPT_TERMS },
   });
   assert.equal(taken.status, 409);
   assert.equal(taken.json.code, 'username_taken');
@@ -311,7 +317,7 @@ test('A3: aceite valida tudo antes de consumir, cria conta pending com full_name
   t.mock.method(console, 'error', () => {});
   const failedMid = await httpJson(base, 'POST', `/api/auth/invite/${token}/accept`, {
     headers: { 'x-forwarded-for': '198.51.100.6' },
-    body: { display_name: 'Maria Souza', username: 'maria', password: 'senha-valida-123' },
+    body: { display_name: 'Maria Souza', username: 'maria', password: 'senha-valida-123', accept_terms: ACCEPT_TERMS },
   });
   assert.equal(failedMid.status, 500);
   assert.equal(failedMid.headers.get('set-cookie'), null);
@@ -323,11 +329,11 @@ test('A3: aceite valida tudo antes de consumir, cria conta pending com full_name
   const [r1, r2] = await Promise.all([
     httpJson(base, 'POST', `/api/auth/invite/${token}/accept`, {
       headers: { 'x-forwarded-for': '198.51.100.7' },
-      body: { display_name: 'Maria Souza', username: 'maria', password: 'senha-valida-123' },
+      body: { display_name: 'Maria Souza', username: 'maria', password: 'senha-valida-123', accept_terms: ACCEPT_TERMS },
     }),
     httpJson(base, 'POST', `/api/auth/invite/${token}/accept`, {
       headers: { 'x-forwarded-for': '198.51.100.8' },
-      body: { display_name: 'Maria Duplicada', username: 'maria2', password: 'senha-valida-123' },
+      body: { display_name: 'Maria Duplicada', username: 'maria2', password: 'senha-valida-123', accept_terms: ACCEPT_TERMS },
     }),
   ]);
 
@@ -412,7 +418,7 @@ test('A3 (servidor real): fluxo completo convite -> conta pending com saudação
 
   // Convidada aceita convite
   const accepted = await httpJson(api.base, 'POST', `/api/auth/invite/${token}/accept`, {
-    body: { display_name: 'Maria Souza', username: 'maria.souza', password: 'senha-da-maria-123' },
+    body: { display_name: 'Maria Souza', username: 'maria.souza', password: 'senha-da-maria-123', accept_terms: ACCEPT_TERMS },
   });
   assert.equal(accepted.status, 201);
   assert.equal(accepted.json.user.onboarding.status, 'pending');

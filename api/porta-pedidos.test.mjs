@@ -20,6 +20,7 @@ import {
 import { registerPortaPublicRoutes } from './routes/portaPublic.js';
 import { createAccessRouter } from './routes/access.js';
 import { startTestServer } from './test-support/helpers.mjs';
+import { acceptTermsInDb } from './test-support/terms.mjs';
 
 function configureEnv(t, entries) {
   const prev = {};
@@ -63,6 +64,7 @@ async function buildRequestsApp(t, { now = () => Date.now() } = {}) {
   controlDb.prepare(
     'INSERT INTO praxis_users (id, username, password_hash, display_name, legacy_owner, is_demo) VALUES (?, ?, ?, ?, 0, 0)',
   ).run('u-beta', 'bia', hash, 'Bia');
+  acceptTermsInDb(controlDb, 'u-beta'); // conta inserida por SQL nasce sem o aceite (FROZEN 12.10)
 
   const apiKey = 'chave-agente-teste';
   const logs = [];

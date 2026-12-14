@@ -17,6 +17,7 @@ import { issueTokenPair } from './lib/oauth/tokens.js';
 import { createRequestLog, routeShape } from './lib/requestLog.js';
 import { createMcpRouter } from './routes/mcp.js';
 import { startTestServer } from './test-support/helpers.mjs';
+import { acceptTermsInDb } from './test-support/terms.mjs';
 
 const ORIGIN = 'https://dopraxis.vercel.app';
 const RESOURCE = `${ORIGIN}/api/mcp`;
@@ -57,6 +58,7 @@ async function setupMcpGate(t, { env = {} } = {}) {
   controlDb.prepare(
     'INSERT INTO praxis_users (id, username, password_hash, display_name, legacy_owner, is_demo) VALUES (?, ?, ?, ?, ?, ?)',
   ).run('user-2', 'maria', 'hash-2', 'Maria', 0, 0);
+  acceptTermsInDb(controlDb, 'user-2'); // conta inserida por SQL nasce sem o aceite (FROZEN 12.10)
   controlDb.prepare(
     'INSERT INTO praxis_users (id, username, password_hash, display_name, legacy_owner, is_demo) VALUES (?, ?, ?, ?, ?, ?)',
   ).run('demo-1', 'visita-abcd1234', 'hash-3', 'Visitante', 0, 1);

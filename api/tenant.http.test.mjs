@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
+import { acceptTermsOver } from './test-support/terms.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PASS_A = `a-${Math.random().toString(36).slice(2)}-senha`;
@@ -99,6 +100,8 @@ test('duas contas: cada uma só vê e só mexe no que é seu', async (t) => {
   assert.equal(inA.status, 200, inA.text);
   assert.equal(inB.status, 200, inB.text);
   const A = inA.cookie; const B = inB.cookie;
+  // Conta criada pelo CLI nasce sem o aceite dos termos (FROZEN 12.10): aceita pela rota real.
+  await acceptTermsOver(base, B);
   assert.notEqual(inA.json.user.id, inB.json.user.id);
 
   await t.test('login: senha de um não abre a conta do outro, e usuário inexistente responde igual', async () => {

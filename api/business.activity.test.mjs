@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { startSandboxApi } from './test-support/sandboxApi.mjs';
+import { acceptTermsOver } from './test-support/terms.mjs';
 
 const PASS_A = `a-${Math.random().toString(36).slice(2)}-senha`;
 const PASS_B = `b-${Math.random().toString(36).slice(2)}-senha`;
@@ -52,6 +53,8 @@ test.before(async () => {
   assert.equal(made.status, 0, made.stderr);
   A = (await call('POST', '/api/auth/login', { body: { password: PASS_A } })).cookie;
   B = (await call('POST', '/api/auth/login', { body: { username: 'bia.teste', password: PASS_B } })).cookie;
+  // Conta criada pelo CLI nasce sem o aceite dos termos (FROZEN 12.10): aceita pela rota real.
+  await acceptTermsOver(base, B);
   assert.ok(A && B);
 });
 test.after(() => api?.stop());

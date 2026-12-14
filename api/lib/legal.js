@@ -24,3 +24,8 @@ export function termsStatus(user) {
 export function acceptsCurrentTerms(acceptTerms) {
   return Boolean(acceptTerms && typeof acceptTerms === 'object' && acceptTerms.version === TERMS_VERSION);
 }
+
+/** PRAXIS_SIGNUP_MODE (FROZEN 3): closed = nenhuma conta nova; qualquer outro valor = invite. */
+export function signupMode(env = process.env) {
+  return String(env.PRAXIS_SIGNUP_MODE ?? '').trim().toLowerCase() === 'closed' ? 'closed' : 'invite';
+}
