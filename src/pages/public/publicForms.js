@@ -19,12 +19,16 @@ export const ACCEPT_INVITE_MESSAGES = {
   username_taken: 'Esse usuário já existe. Tente outro.',
   invalid_username: 'Use de 3 a 32 letras minúsculas, números, ponto, hífen ou sublinhado.',
   weak_password: 'A senha precisa de pelo menos 10 caracteres.',
+  weak_email_password: 'A senha precisa de pelo menos 8 caracteres.',
+  invalid_email: 'Confira o formato do e-mail.',
   invalid_display_name: 'Escreva como quer ser chamado.',
+  terms_required: 'Aceite os Termos de uso e a Política de privacidade para continuar.',
   invite_busy: 'Muitas tentativas. Espere alguns minutos.',
   network: 'Não deu para criar agora. Tente de novo.',
 };
 
 const USERNAME_RE = /^[a-z0-9._-]{3,32}$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function validateAccessRequest({ name, contact }) {
   const errors = {};
@@ -92,6 +96,24 @@ export function validateAcceptInvite({ displayName, username, password }) {
   return errors;
 }
 
+export function validateAcceptInviteEmail({ displayName, email, password }) {
+  const errors = {};
+  const trimmedName = String(displayName || '').trim();
+  const trimmedEmail = String(email || '').trim();
+  const pwd = String(password || '');
+
+  if (trimmedName.length > 60) {
+    errors.display_name = ACCEPT_INVITE_MESSAGES.invalid_display_name;
+  }
+  if (!EMAIL_RE.test(trimmedEmail)) {
+    errors.email = ACCEPT_INVITE_MESSAGES.invalid_email;
+  }
+  if (pwd.length < 8) {
+    errors.email_password = ACCEPT_INVITE_MESSAGES.weak_email_password;
+  }
+  return errors;
+}
+
 export function mapAcceptInviteError(err) {
   const status = err?.status;
   const code = err?.body?.code;
@@ -110,6 +132,9 @@ export function mapAcceptInviteError(err) {
   }
   if (code === 'invalid_display_name') {
     return { action: 'error', field: 'display_name', message: ACCEPT_INVITE_MESSAGES.invalid_display_name };
+  }
+  if (code === 'terms_required') {
+    return { action: 'error', field: 'form', message: ACCEPT_INVITE_MESSAGES.terms_required };
   }
   if (status === 429 || code === 'invite_busy') {
     return { action: 'error', field: 'form', message: ACCEPT_INVITE_MESSAGES.invite_busy };
