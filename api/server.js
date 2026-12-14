@@ -354,6 +354,7 @@ const firebase = { config: firebaseConfig, verifier: createFirebaseTokenVerifier
 registerAuthRoutes(app, controlDb, {
   secureCookie: COOKIE_SECURE,
   firebaseConfig,
+  accountActivity,
   onVisitorDemoLogout: (userId) => deleteVisitorDemoAccount(controlDb, userId, { dataDir, closeConnections: closeAccountConnections }),
 });
 registerPortaPublicRoutes(app, {
@@ -366,6 +367,7 @@ registerPortaPublicRoutes(app, {
 registerFirebaseLoginRoute(app, {
   controlDb,
   firebase,
+  accountActivity,
   secureCookie: COOKIE_SECURE,
   provisionUserDb,
   cleanupFailedProvision: (userId) => {

@@ -354,6 +354,14 @@ export function describeSessionFailure(db, req) {
   return 'sessao_expirada';
 }
 
+/** 12.4 (QA r1 Q5): conta sendo apagada não abre nem usa sessão nas rotas antes do middleware. */
+const DELETING_ACCOUNT = { error: 'Unauthorized', code: 'auth_required', reason: 'conta_apagando' };
+function rejectDeleting(res) {
+  res.locals.authFailure = 'conta_apagando';
+  res.set('Cache-Control', 'no-store');
+  return res.status(401).json(DELETING_ACCOUNT);
+}
+
 function rejectSession(db, req, res) {
   const reason = describeSessionFailure(db, req);
   res.locals.authFailure = reason;
@@ -578,7 +586,9 @@ export function registerAuthRoutes(app, db, {
   onVisitorDemoLogout = null,
   firebaseConfig = null,
   loginLimiter = createLoginLimiter(),
+  accountActivity = null,
 } = {}) {
+  const isDeleting = (userId) => Boolean(userId && accountActivity?.isDeleting(userId));
   app.get('/api/auth/config', (_req, res) => {
     res.set('Cache-Control', 'no-store');
     const webAuthEnabled = isWebAuthEnabled();
@@ -610,6 +620,7 @@ export function registerAuthRoutes(app, db, {
     }
     const session = getSessionFromRequest(db, req);
     if (!session) return rejectSession(db, req, res);
+    if (isDeleting(session.user_id)) return rejectDeleting(res);
     res.json({
       user: serializeAuthUser(session),
       auth: 'session',
@@ -627,6 +638,7 @@ export function registerAuthRoutes(app, db, {
     }
     const session = getSessionFromRequest(db, req);
     if (!session) return rejectSession(db, req, res);
+    if (isDeleting(session.user_id)) return rejectDeleting(res);
 
     const action = typeof req.body?.action === 'string' ? req.body.action.trim() : '';
     if (!ONBOARDING_ACTIONS.has(action)) {
@@ -724,6 +736,8 @@ export function registerAuthRoutes(app, db, {
       res.locals.authFailure = 'senha_incorreta';
       return res.status(401).json({ error: 'Invalid password' });
     }
+    // Depois da senha certa: quem não sabe a senha não descobre que a conta está sendo apagada.
+    if (isDeleting(user.id)) return rejectDeleting(res);
     if (user.legacy_owner && user.is_demo) {
       res.locals.authFailure = 'conta_inconsistente';
       return res.status(403).json({ error: 'Conta com configuração inválida.', code: 'account_flags_conflict' });

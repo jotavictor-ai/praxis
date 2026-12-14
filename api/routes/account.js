@@ -6,6 +6,7 @@
  * Nada de e-mail inteiro, uid ou token em log.
  */
 import bcrypt from 'bcryptjs';
+import { asyncRoute } from '../lib/asyncRoute.js';
 import { clearSessionCookie, createSession, serializeAuthUser, setSessionCookie } from '../praxisAuth.js';
 import {
   deleteAccountRecords,
@@ -71,8 +72,9 @@ export function registerFirebaseLoginRoute(app, {
   now = () => Date.now(),
   clientLimiter = createDualRateLimiter({ windowMs: WINDOW_MS, maxPerClient: 30, maxGlobal: 600, now }),
   subjectLimiter = createKeyedRateLimiter({ windowMs: WINDOW_MS, max: 10, now }),
+  accountActivity = null,
 }) {
-  app.post('/api/auth/firebase', async (req, res) => {
+  app.post('/api/auth/firebase', asyncRoute(async (req, res) => {
     res.set('Cache-Control', 'no-store');
     if (!firebaseEnabled(firebase)) return res.status(503).json(FIREBASE_DISABLED);
 
@@ -92,6 +94,11 @@ export function registerFirebaseLoginRoute(app, {
       if (!user || user.is_demo) {
         res.locals.authFailure = 'conta_indisponivel';
         return res.status(403).json({ error: 'Esta conta não pode entrar por aqui.', code: 'account_unavailable' });
+      }
+      if (accountActivity?.isDeleting(user.id)) {
+        // 12.4 (QA r1 Q5): conta sendo apagada não abre sessão nova.
+        res.locals.authFailure = 'conta_apagando';
+        return res.status(401).json({ error: 'Unauthorized', code: 'auth_required', reason: 'conta_apagando' });
       }
       const nowIso = new Date(now()).toISOString();
       controlDb.prepare('UPDATE praxis_identities SET last_login_at = ? WHERE id = ?').run(nowIso, identity.id);
@@ -120,7 +127,7 @@ export function registerFirebaseLoginRoute(app, {
       console.error('[firebase] falha ao criar conta por convite:', error?.code || error?.name || 'Error');
       return res.status(500).json({ error: 'Não foi possível concluir o cadastro agora. Tente novamente.', code: 'invite_accept_failed' });
     }
-  });
+  }));
 }
 
 /**
@@ -135,6 +142,9 @@ export function registerAccountRoutes(app, {
   reauthLimiter = createReauthLimiter({ now }),
   deletion = null,
 }) {
+  const accountActivity = deletion?.accountActivity || null;
+  /** Contas com DELETE /api/auth/account em andamento neste processo (o segundo pedido responde na hora). */
+  const deletionsInProgress = new Set();
   /** Só sessão web de conta não demo. Devolve a linha da conta ou null (resposta já enviada). */
   function sessionAccount(req, res) {
     res.set('Cache-Control', 'no-store');
@@ -155,21 +165,34 @@ export function registerAccountRoutes(app, {
     return user;
   }
 
-  /** Senha da conta no mesmo pedido (12.3). Erro conta no limite; com o limite estourado, nem a certa passa. */
+  /**
+   * Senha da conta no mesmo pedido (12.3). A tentativa é reservada ANTES do bcrypt e só volta na senha
+   * certa: uma rajada paralela não passa de 5 erros por conta (QA r1 Q2). Com o limite cheio, nem a certa passa.
+   */
   async function reauthenticate(user, password, res) {
-    const blocked = reauthLimiter.check(user.id);
-    if (!blocked.allowed) {
-      rateLimited(res, blocked.retryAfterSeconds);
+    const reserved = reauthLimiter.consume(user.id);
+    if (!reserved.allowed) {
+      rateLimited(res, reserved.retryAfterSeconds);
       return false;
     }
     const typed = typeof password === 'string' ? password.trim() : '';
     const matches = await bcrypt.compare(typed, user.password_hash);
     if (!typed || !matches || Number(user.password_login) === 0) {
-      reauthLimiter.hit(user.id);
       res.status(403).json({ error: 'Não foi possível confirmar que é você. Confira a senha.', code: 'reauth_failed' });
       return false;
     }
+    reauthLimiter.release(user.id);
     return true;
+  }
+
+  /** Dentro da transação: a conta ainda existe e não está sendo apagada (QA r1 Q1; nunca FK nem 500). */
+  function assertAccountStillHere(userId) {
+    if (!controlDb.prepare('SELECT 1 FROM praxis_users WHERE id = ?').get(userId)) {
+      throw new InviteFlowError(401, 'auth_required', 'Unauthorized');
+    }
+    if (accountActivity?.isDeleting(userId) || deletionsInProgress.has(userId)) {
+      throw new InviteFlowError(409, 'deletion_in_progress', 'Esta conta está sendo excluída.');
+    }
   }
 
   function revokeOtherSessions(userId, sessionId) {
@@ -183,7 +206,7 @@ export function registerAccountRoutes(app, {
     return res.json({ identities: rows.map(serializeIdentity), password_login: Number(user.password_login) !== 0 });
   });
 
-  app.post('/api/auth/identities/firebase', async (req, res) => {
+  app.post('/api/auth/identities/firebase', asyncRoute(async (req, res) => {
     const user = sessionAccount(req, res);
     if (!user) return undefined;
     if (!firebaseEnabled(firebase)) return res.status(503).json(FIREBASE_DISABLED);
@@ -198,6 +221,7 @@ export function registerAccountRoutes(app, {
     const nowIso = new Date(now()).toISOString();
     try {
       const identity = controlDb.transaction(() => {
+        assertAccountStillHere(user.id);
         const bySubject = findIdentityBySubject(controlDb, claims.sub);
         if (bySubject && bySubject.user_id !== user.id) {
           throw new InviteFlowError(409, 'identity_in_use', 'Essa conta Google já está ligada a outra conta Praxis.');
@@ -214,9 +238,9 @@ export function registerAccountRoutes(app, {
       if (error instanceof InviteFlowError) return res.status(error.status).json({ error: error.message, code: error.code });
       throw error;
     }
-  });
+  }));
 
-  app.delete('/api/auth/identities/firebase', async (req, res) => {
+  app.delete('/api/auth/identities/firebase', asyncRoute(async (req, res) => {
     const user = sessionAccount(req, res);
     if (!user) return undefined;
     const identity = findIdentityOfUser(controlDb, user.id);
@@ -225,12 +249,18 @@ export function registerAccountRoutes(app, {
       return res.status(409).json({ error: 'O Google é o único jeito de entrar nesta conta.', code: 'last_login_method' });
     }
     if (!(await reauthenticate(user, req.body?.password, res))) return undefined;
-    controlDb.transaction(() => {
-      controlDb.prepare('DELETE FROM praxis_identities WHERE id = ?').run(identity.id);
-      revokeOtherSessions(user.id, req.praxisAuth.session_id);
-    }).immediate();
+    try {
+      controlDb.transaction(() => {
+        assertAccountStillHere(user.id);
+        controlDb.prepare('DELETE FROM praxis_identities WHERE id = ?').run(identity.id);
+        revokeOtherSessions(user.id, req.praxisAuth.session_id);
+      }).immediate();
+    } catch (error) {
+      if (error instanceof InviteFlowError) return res.status(error.status).json({ error: error.message, code: error.code });
+      throw error;
+    }
     return res.json({ unlinked: true });
-  });
+  }));
 
   app.post('/api/auth/terms', (req, res) => {
     const user = sessionAccount(req, res);
@@ -252,27 +282,44 @@ export function registerAccountRoutes(app, {
     return run;
   };
 
-  /** Reautenticação da exclusão: senha (password_login 1) ou id_token do mesmo uid ligado, recente. */
+  /**
+   * Reautenticação da exclusão: senha (password_login 1) ou id_token do mesmo uid ligado, recente.
+   * Reserva antes do await (QA r1 Q2). Google fora do ar = 503 firebase_unavailable sem gastar tentativa
+   * (FROZEN 4, QA r1 Q4); token recusado ou de outro uid = 403 reauth_failed e conta.
+   */
   async function reauthenticateForDeletion(user, body, res) {
     const idToken = typeof body?.id_token === 'string' ? body.id_token : '';
     if (!idToken) return reauthenticate(user, body?.password, res);
-    const blocked = reauthLimiter.check(user.id);
-    if (!blocked.allowed) {
-      rateLimited(res, blocked.retryAfterSeconds);
+    const reserved = reauthLimiter.consume(user.id);
+    if (!reserved.allowed) {
+      rateLimited(res, reserved.retryAfterSeconds);
       return false;
     }
     if (!firebaseEnabled(firebase)) {
+      reauthLimiter.release(user.id);
       res.status(503).json(FIREBASE_DISABLED);
       return false;
     }
     let claims = null;
-    try { claims = await firebase.verifier.verify(idToken); } catch { claims = null; }
+    try {
+      claims = await firebase.verifier.verify(idToken);
+    } catch (error) {
+      if (!(error instanceof FirebaseTokenError) || error.status >= 500) {
+        reauthLimiter.release(user.id);
+        if (!(error instanceof FirebaseTokenError)) {
+          console.error('[firebase] falha inesperada ao verificar token:', error?.code || error?.name || 'Error');
+        }
+        res.status(503).json({ error: 'O login com Google está indisponível agora.', code: 'firebase_unavailable' });
+        return false;
+      }
+      claims = null;
+    }
     const identity = findIdentityOfUser(controlDb, user.id);
     if (!claims || !identity || identity.subject !== claims.sub) {
-      reauthLimiter.hit(user.id);
       res.status(403).json({ error: 'Não foi possível confirmar que é você. Entre com o Google de novo.', code: 'reauth_failed' });
       return false;
     }
+    reauthLimiter.release(user.id);
     if (Math.floor(now() / 1000) - claims.authTime > DELETE_MAX_AUTH_AGE_SECONDS) {
       res.status(403).json({ error: 'Entre com o Google de novo para confirmar.', code: 'reauth_required' });
       return false;
@@ -282,7 +329,7 @@ export function registerAccountRoutes(app, {
 
   const deletionDeps = deletion ? { backupPolicy: deletedBackupPolicy(), ...deletion } : null;
 
-  app.delete('/api/auth/account', async (req, res) => {
+  app.delete('/api/auth/account', asyncRoute(async (req, res) => {
     const user = sessionAccount(req, res);
     if (!user) return undefined;
     if (user.legacy_owner) {
@@ -295,14 +342,19 @@ export function registerAccountRoutes(app, {
       return res.status(503).json({ error: 'A exclusão de conta está indisponível agora.', code: 'deletion_unavailable' });
     }
     if (!(await reauthenticateForDeletion(user, req.body, res))) return undefined;
+    // Segundo DELETE da mesma conta responde na hora; esperar o primeiro travaria os dois até o prazo (QA r1 Q1).
+    if (deletionsInProgress.has(user.id)) {
+      return res.status(409).json({ error: 'A exclusão desta conta já está em andamento.', code: 'deletion_in_progress' });
+    }
+    deletionsInProgress.add(user.id);
 
-    const { accountActivity, closeConnections, inflightWaitMs = 30_000 } = deletionDeps;
+    const { closeConnections, inflightWaitMs = 30_000 } = deletionDeps;
     try {
       const result = await exclusive(async () => {
-        // 12.4 passo 0: pedidos novos da conta recebem 401; os em voo têm até 30 s (este pedido conta como 1).
+        // 12.4 passo 0: pedidos novos da conta recebem 401; os em voo (todos menos este res) têm até 30 s.
         accountActivity?.markDeleting(user.id);
         try {
-          await accountActivity?.waitIdle(user.id, { except: 1, timeoutMs: inflightWaitMs });
+          await accountActivity?.waitIdle(user.id, { self: res, timeoutMs: inflightWaitMs });
           const records = deleteAccountRecords(controlDb, user.id, { now: now(), backupPolicy: deletionDeps.backupPolicy });
           if (!records) return null;
           try { closeConnections?.(user.id); } catch { /* melhor esforço: a purga roda de novo pela fila */ }
@@ -328,8 +380,10 @@ export function registerAccountRoutes(app, {
     } catch (error) {
       console.error('[conta] falha ao excluir:', error?.code || error?.name || 'Error');
       return res.status(500).json({ error: 'Não foi possível excluir a conta agora. Tente de novo.', code: 'deletion_failed' });
+    } finally {
+      deletionsInProgress.delete(user.id);
     }
-  });
+  }));
 
   return { reauthLimiter, deletionDeps };
 }

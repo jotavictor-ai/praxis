@@ -172,3 +172,59 @@ test('A passa da cota e recebe 429 model_rate_limited em ask, confront, voz e na
   assert.equal((await app.call('POST', '/api/praxia/confront', { cookie: owner, body: {} })).status, 200);
   for (let i = 0; i < 3; i += 1) assert.equal((await sendAudio(app, owner)).status, 200);
 });
+
+test('QA r1 Q6: cota 0 vale 0 (fecha); vazio ou inválido volta ao padrão', (t) => {
+  withEnv(t, { PRAXIS_MODEL_DAILY_QUOTA: '0', PRAXIS_TRANSCRIBE_DAILY_QUOTA: '0' });
+  const closed = createDailyQuota();
+  assert.equal(closed.consume('c', 'model').allowed, false, 'modelo fechado');
+  assert.equal(closed.consume('c', 'transcribe').allowed, false, 'transcrição fechada');
+  assert.equal(closed.consume('legacy', 'model').allowed, true, 'titular segue sem cota');
+  withEnv(t, { PRAXIS_MODEL_DAILY_QUOTA: '', PRAXIS_TRANSCRIBE_DAILY_QUOTA: '-3' });
+  const fallback = createDailyQuota();
+  for (let i = 0; i < 60; i += 1) assert.equal(fallback.consume('c', 'model').allowed, true);
+  for (let i = 0; i < 20; i += 1) assert.equal(fallback.consume('c', 'transcribe').allowed, true);
+  assert.equal(fallback.consume('c', 'transcribe').allowed, false);
+});
+
+/** Transcritor falso que conta as chamadas; áudio com "falha" erra a primeira tentativa e acerta a segunda. */
+function countingPython(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'praxis-stt-conta-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'python-falso');
+  fs.writeFileSync(file, `#!/bin/sh
+echo x >> "${dir}/chamadas"
+if grep -q falha "$2" && [ ! -f "${dir}/errou" ]; then touch "${dir}/errou"; exit 1; fi
+echo '{"text":"ola mundo","language":"pt"}'
+`, { mode: 0o700 });
+  const calls = () => (fs.existsSync(path.join(dir, 'chamadas')) ? fs.readFileSync(path.join(dir, 'chamadas'), 'utf8').trim().split('\n').length : 0);
+  return { file, calls };
+}
+
+test('QA r1 Q6: captura com 2 tentativas debita 2 da cota de transcrição', async (t) => {
+  const stt = countingPython(t);
+  withEnv(t, { FORJA_TRANSCRIBE_PYTHON: stt.file, PRAXIS_TRANSCRIBE_DAILY_QUOTA: '2' });
+  const app = await buildAccountApp(t, { captures: true });
+  const A = await app.newPasswordAccount('ana.duas');
+  initCaptureQueueSchema(app.tenant.dbFor(A.id));
+  const captured = await sendAudio(app, A.cookie, '/api/captures', 'audio-falha-uma-vez');
+  assert.equal(captured.status, 200, JSON.stringify(captured.json));
+  assert.equal(stt.calls(), 2, 'duas chamadas reais ao transcritor');
+  const next = await sendAudio(app, A.cookie);
+  assert.deepEqual([next.status, next.json?.code], [429, 'model_rate_limited'], 'as duas chamadas gastaram a cota de 2');
+  assert.equal(stt.calls(), 2);
+});
+
+test('QA r1 Q6: sem cota para a segunda tentativa, a captura para sem chamar o transcritor e responde 429', async (t) => {
+  const stt = countingPython(t);
+  withEnv(t, { FORJA_TRANSCRIBE_PYTHON: stt.file, PRAXIS_TRANSCRIBE_DAILY_QUOTA: '1' });
+  const app = await buildAccountApp(t, { captures: true });
+  const A = await app.newPasswordAccount('ana.uma');
+  initCaptureQueueSchema(app.tenant.dbFor(A.id));
+  const captured = await sendAudio(app, A.cookie, '/api/captures', 'audio-falha-uma-vez');
+  assert.deepEqual([captured.status, captured.json?.code], [429, 'model_rate_limited'], JSON.stringify(captured.json));
+  assert.equal(stt.calls(), 1, 'a segunda tentativa não chamou o transcritor');
+  // O titular segue sem cota (escopo legacy no banco de controle).
+  initCaptureQueueSchema(app.controlDb);
+  const owner = await sendAudio(app, app.cookieFor('u-owner'), '/api/captures', 'audio-do-titular');
+  assert.equal(owner.status, 200, JSON.stringify(owner.json));
+});

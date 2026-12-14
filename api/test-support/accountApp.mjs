@@ -105,10 +105,10 @@ export async function buildAccountApp(t, {
 
   const app = express();
   app.use(express.json());
-  registerAuthRoutes(app, controlDb, { secureCookie: false, firebaseConfig: firebase });
+  registerAuthRoutes(app, controlDb, { secureCookie: false, firebaseConfig: firebase, accountActivity });
   registerPortaPublicRoutes(app, { controlDb, dataDir, secureCookie: false, closeConnections, provisionUserDb, now });
   registerFirebaseLoginRoute(app, {
-    controlDb, firebase: firebaseContext, secureCookie: false, provisionUserDb, cleanupFailedProvision, now,
+    controlDb, firebase: firebaseContext, secureCookie: false, provisionUserDb, cleanupFailedProvision, now, accountActivity,
     ...routeOptions.firebaseLogin,
   });
   app.use(createApiAuthMiddleware({ db: controlDb, apiKey: API_KEY, runAs: tenant.runAs, accountActivity, ...routeOptions.middleware }));

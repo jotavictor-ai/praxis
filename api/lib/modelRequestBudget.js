@@ -9,11 +9,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const QUOTA_DAY_OFFSET_MS = -3 * 60 * 60 * 1000;
 export const DEFAULT_DAILY_QUOTAS = Object.freeze({ model: 60, transcribe: 20 });
 
-function positiveInt(raw, fallback) {
-  const value = Number(raw);
-  return Number.isInteger(value) && value > 0 ? value : fallback;
-}
-
 /** FORJA_MAX_ACTIVE_TRANSCRIPTIONS aceita 0 (desliga a transcrição das outras contas), como antes. */
 function nonNegativeInt(raw, fallback) {
   if (raw === undefined || raw === null || String(raw).trim() === '') return fallback;
@@ -23,11 +18,14 @@ function nonNegativeInt(raw, fallback) {
 /** Sem dono verificado no pedido, nada de isenção: cai na cota e no pool como uma conta comum. */
 const UNKNOWN_OWNER = 'sem-dono';
 
-/** PRAXIS_MODEL_DAILY_QUOTA (ask, confront, parse-voice) e PRAXIS_TRANSCRIBE_DAILY_QUOTA (as três de áudio). */
+/**
+ * PRAXIS_MODEL_DAILY_QUOTA (ask, confront, parse-voice) e PRAXIS_TRANSCRIBE_DAILY_QUOTA (cada chamada real ao
+ * transcritor). 0 fecha (QA r1 Q6); vazio, negativo ou inválido volta ao padrão.
+ */
 export function dailyQuotaLimits(env = process.env) {
   return {
-    model: positiveInt(env.PRAXIS_MODEL_DAILY_QUOTA, DEFAULT_DAILY_QUOTAS.model),
-    transcribe: positiveInt(env.PRAXIS_TRANSCRIBE_DAILY_QUOTA, DEFAULT_DAILY_QUOTAS.transcribe),
+    model: nonNegativeInt(env.PRAXIS_MODEL_DAILY_QUOTA, DEFAULT_DAILY_QUOTAS.model),
+    transcribe: nonNegativeInt(env.PRAXIS_TRANSCRIBE_DAILY_QUOTA, DEFAULT_DAILY_QUOTAS.transcribe),
   };
 }
 
@@ -69,13 +67,18 @@ function ownerOf(req) {
   return req.praxisOwner ?? req.praxisAuth?.user?.id ?? null;
 }
 
-function sendQuotaExceeded(res, retryAfterSeconds) {
+export function sendQuotaExceeded(res, retryAfterSeconds) {
   res.set('Retry-After', String(retryAfterSeconds));
   res.status(429).json({
     error: 'A cota de hoje da IA acabou. Ela volta amanhã.',
     code: 'model_rate_limited',
     retry_after: retryAfterSeconds,
   });
+}
+
+/** Gasta uma unidade da cota diária sem responder; devolve { allowed, retryAfterSeconds }. */
+export function tryDailyQuota(app, req, kind) {
+  return dailyQuotaFor(app).consume(ownerOf(req), kind);
 }
 
 /** Gasta uma unidade da cota diária; sem cota, responde 429 model_rate_limited e devolve false. */

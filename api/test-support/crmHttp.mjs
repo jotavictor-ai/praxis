@@ -4,6 +4,7 @@ import express from 'express';
 import { createApiAuthMiddleware, initAuthSchema, createSession } from '../praxisAuth.js';
 import { createTestDb } from './helpers.mjs';
 import { crmFixture } from './crmFixture.mjs';
+import { acceptTermsInDb } from './terms.mjs';
 import { createCrmRouter, crmImportParser, crmBodyError } from '../routes/crm.js';
 
 import { once } from 'node:events';
@@ -17,6 +18,7 @@ export async function crmHttp(kind,t, options = {}) {
   initAuthSchema(auth);
   const cookie = (name,legacy) => {
     auth.prepare('INSERT INTO praxis_users(id,username,password_hash,legacy_owner) VALUES(?,?,?,?)').run(name,name,'teste',legacy);
+    acceptTermsInDb(auth,name); // conta inserida por SQL nasce sem o aceite (FROZEN 12.10); o teste é do CRM
     let value; createSession(auth,name,{setHeader:(_k,v) => { value = v.split(';')[0]; }},{secureCookie:false});
     return {cookie:value};
   };

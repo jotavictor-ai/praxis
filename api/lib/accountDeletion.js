@@ -52,32 +52,42 @@ export function createAccountActivity() {
     isDeleting: (userId) => deleting.has(userId),
     markDeleting: (userId) => { deleting.add(userId); },
     unmark: (userId) => { deleting.delete(userId); },
-    inflight: (userId) => inflight.get(userId) || 0,
-    /** Conta o pedido até a resposta terminar ou a conexão cair (uma vez só). */
+    inflight: (userId) => inflight.get(userId)?.size || 0,
+    /** Guarda o próprio res do pedido até a resposta terminar ou a conexão cair (uma vez só). */
     track(userId, res) {
-      inflight.set(userId, (inflight.get(userId) || 0) + 1);
-      let done = false;
+      let set = inflight.get(userId);
+      if (!set) {
+        set = new Set();
+        inflight.set(userId, set);
+      }
+      set.add(res);
       const leave = () => {
-        if (done) return;
-        done = true;
-        const left = (inflight.get(userId) || 1) - 1;
-        if (left > 0) inflight.set(userId, left); else inflight.delete(userId);
+        if (!set.delete(res)) return;
+        if (set.size === 0 && inflight.get(userId) === set) inflight.delete(userId);
         notify();
       };
       res.once('finish', leave);
       res.once('close', leave);
     },
-    /** Espera até sobrar no máximo `except` pedidos da conta (o próprio pedido de exclusão), ou o prazo. */
-    waitIdle(userId, { except = 0, timeoutMs = 30_000 } = {}) {
+    /**
+     * Espera os pedidos da conta que não são `self` (o res do próprio pedido de exclusão), ou o prazo.
+     * Pelo objeto e não pela contagem: o close do próprio DELETE (socket caído) não libera a espera (QA r1 Q1).
+     */
+    waitIdle(userId, { self = null, timeoutMs = 30_000 } = {}) {
+      const others = () => {
+        const set = inflight.get(userId);
+        if (!set) return 0;
+        return set.size - (self && set.has(self) ? 1 : 0);
+      };
       return new Promise((resolve) => {
         let timer = null;
         const check = () => {
-          if ((inflight.get(userId) || 0) > except) return;
+          if (others() > 0) return;
           waiters.delete(check);
           clearTimeout(timer);
           resolve(true);
         };
-        timer = setTimeout(() => { waiters.delete(check); resolve((inflight.get(userId) || 0) <= except); }, timeoutMs);
+        timer = setTimeout(() => { waiters.delete(check); resolve(others() === 0); }, timeoutMs);
         waiters.add(check);
         check();
       });
