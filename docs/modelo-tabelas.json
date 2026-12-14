@@ -1110,5 +1110,49 @@
       "completed_at"
     ],
     "fonte": "src/components/jota-fit/JotaFitRedirect.jsx"
+  },
+  "praxis_identities": {
+    "finalidade": "Identidade Firebase (Google ou e-mail) ligada a uma conta, achada só por provedor e uid; o e-mail aparece só mascarado, para exibição.",
+    "gravacao": "Login e vínculo Firebase, desvínculo e exclusão de conta.",
+    "principais": [
+      "id",
+      "provider",
+      "subject",
+      "user_id",
+      "email_hint",
+      "sign_in_provider"
+    ],
+    "fonte": "api/praxisAuth.js"
+  },
+  "praxis_account_deletions": {
+    "finalidade": "Recibo de exclusão de conta sem dado pessoal: só o sha256 do id, a data e quantos arquivos e backups saíram.",
+    "gravacao": "Exclusão de conta.",
+    "principais": [
+      "id",
+      "account_hash",
+      "deleted_at",
+      "backup_policy"
+    ],
+    "fonte": "api/praxisAuth.js"
+  },
+  "praxis_pending_purges": {
+    "finalidade": "Fila de purga de arquivos de conta já apagada que não pegou a trava do backup a tempo; só o id e quando entrou, a linha some quando a purga termina.",
+    "gravacao": "Exclusão de conta e limpeza periódica (runPortaCleanup).",
+    "principais": [
+      "id",
+      "queued_at"
+    ],
+    "fonte": "api/praxisAuth.js"
+  },
+  "praxis_devices": {
+    "finalidade": "Aparelho onde a conta já entrou com a senha certa (cookie praxis_dev, 180 dias); guarda só o hash do cookie e libera o login desse aparelho dos baldes conta e global.",
+    "gravacao": "Login por senha certo; apagada na exclusão da conta.",
+    "principais": [
+      "id",
+      "user_id",
+      "token_hash",
+      "expires_at"
+    ],
+    "fonte": "api/praxisAuth.js"
   }
 }
