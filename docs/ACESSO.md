@@ -88,8 +88,8 @@ Chave por cliente: primeiro endereço em `X-Vercel-Forwarded-For` quando present
 | `POST /api/auth/demo` | 5 / 10 min | 30 / 10 min | `demo_busy` | `PRAXIS_DEMO_MAX_ACTIVE` ativas (padrão 40) |
 | `GET /api/auth/invite/:token` e `POST .../accept` | 10 / 10 min | 60 / 10 min | `invite_busy` | Uso único por convite |
 | `POST /api/auth/access-request` | 5 / hora | 30 / hora | `requests_busy` | 500 pedidos abertos (`503 requests_full`) |
-| `POST /api/auth/login` (falhas) | 10 / 15 min por conta e cliente; 30 / 15 min por cliente | 100 / 15 min por conta; 600 / 15 min no total | `rate_limited` | Cookie `praxis_dev` (aparelho que já entrou na conta) pula os baldes conta e global; o titular não conta no global |
-| `POST /api/auth/firebase` | 30 / 15 min; 10 / 15 min por `sub` | 600 / 15 min | `rate_limited` | Convite de uso único |
+| `POST /api/auth/login` (falhas) | 10 / 15 min por conta e cliente; 30 / 15 min por cliente | 100 / 15 min por conta; 600 / 15 min no total só para nome inexistente | `rate_limited` | Conta existente (comum ou titular) nunca é trancada pelo teto global. Cookie `praxis_dev` (aparelho que já entrou na conta) deixa valer só o balde conta+cliente |
+| `POST /api/auth/firebase` | 30 / 15 min por cliente, só token inválido; 10 / 15 min por `sub` de token válido | 600 / 15 min, só token inválido | `rate_limited` | O token é verificado antes dos baldes: token válido nunca é recusado pelos tetos de cliente e global, e Google fora do ar (`503 firebase_unavailable`) não conta em balde nenhum. Convite de uso único |
 | Reautenticação (ligar/desligar Google, excluir conta) | 5 falhas / 15 min por conta | | `rate_limited` | |
 | Modelo e transcrição (conta não titular) | 20 / min (balde existente) | cota diária `PRAXIS_MODEL_DAILY_QUOTA` / `PRAXIS_TRANSCRIBE_DAILY_QUOTA` | `model_rate_limited` | Transcrição: 1 vaga reservada ao titular + `FORJA_MAX_ACTIVE_TRANSCRIPTIONS` para as outras contas, no máximo 1 ativa por conta |
 

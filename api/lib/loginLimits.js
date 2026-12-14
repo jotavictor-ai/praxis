@@ -1,8 +1,8 @@
 /**
  * M1 (FROZEN 6) e 12.5: limites do login por senha, por falha, numa janela de 15 min.
  *   conta+cliente 10 · conta 100 · cliente entre contas 30 · global 600.
- * O global conta só falhas de conta não titular e não vale para a conta legacy_owner (um ataque espalhado
- * não tranca o João). Aparelho conhecido (praxis_dev válido da própria conta) só responde ao balde
+ * O global conta e recusa só nome inexistente (chave nome:*, N1 do Argos): conta existente, comum ou
+ * titular, nunca é trancada por ele (um ataque espalhado em nomes aleatórios não tranca ninguém). Aparelho conhecido (praxis_dev válido da própria conta) só responde ao balde
  * conta+cliente (12.5 na decisão da A.N.A., QA r1 Q3): erros alheios pelo mesmo cliente (NAT, XFF forjado)
  * não trancam quem já entrou neste aparelho. Pedido recusado por limite não conta como falha nova.
  * Em memória, por processo (zera no restart, como os outros limites da porta).
@@ -32,7 +32,7 @@ export function createLoginLimiter({
     const list = [[buckets.accountClient, `${account}|${client}`]];
     if (knownDevice) return list;
     list.push([buckets.client, client], [buckets.account, account]);
-    if (!owner) list.push([buckets.global, 'global']);
+    if (!owner && String(account).startsWith('nome:')) list.push([buckets.global, 'global']);
     return list;
   }
 

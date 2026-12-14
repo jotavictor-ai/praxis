@@ -13,7 +13,7 @@ import {
   resolveFirebaseConfig,
 } from './lib/firebaseToken.js';
 import { TERMS_VERSION } from './lib/legal.js';
-import { buildAccountApp, emulatorToken, OFF_CONFIG, PASSWORDS } from './test-support/accountApp.mjs';
+import { buildAccountApp, EMULATOR_CONFIG, emulatorToken, OFF_CONFIG, PASSWORDS } from './test-support/accountApp.mjs';
 import { startSandboxApi } from './test-support/sandboxApi.mjs';
 
 const PROJECT = 'praxis-teste-real';
@@ -347,26 +347,84 @@ test('identidade ligada a conta demo ou inconsistente dá 403 account_unavailabl
   assert.deepEqual([flags.status, flags.json.code], [403, 'account_unavailable']);
 });
 
-test('limites 5.2: 10 por uid, 30 por cliente e 600 no total a cada 15 min, com 429 rate_limited e Retry-After', async (t) => {
+test('limites 5.2 (N1): 10 por uid para token válido; cliente 30 e global 600 contam e recusam só token inválido', async (t) => {
   const app = await buildAccountApp(t);
-  const send = (sub, ip) => app.call('POST', '/api/auth/firebase', { body: { id_token: emulatorToken({ sub }) }, headers: { 'x-forwarded-for': ip } });
-  for (let i = 0; i < 10; i += 1) assert.equal((await send('uid-limite', `10.0.0.${i}`)).status, 404);
-  const perSub = await send('uid-limite', '10.0.1.1');
+  const send = (idToken, ip) => app.call('POST', '/api/auth/firebase', { body: { id_token: idToken }, headers: { 'x-forwarded-for': ip } });
+  for (let i = 0; i < 10; i += 1) assert.equal((await send(emulatorToken({ sub: 'uid-limite' }), `10.0.0.${i}`)).status, 404);
+  const perSub = await send(emulatorToken({ sub: 'uid-limite' }), '10.0.1.1');
   assert.deepEqual([perSub.status, perSub.json.code], [429, 'rate_limited']);
   assert.ok(Number(perSub.headers.get('retry-after')) > 0);
 
-  for (let i = 0; i < 30; i += 1) assert.equal((await send(`uid-cliente-${i}`, '10.9.9.9')).status, 404);
-  const perClient = await send('uid-cliente-extra', '10.9.9.9');
+  for (let i = 0; i < 30; i += 1) assert.equal((await send('lixo-' + i, '10.9.9.9')).status, 401);
+  const perClient = await send('lixo-extra', '10.9.9.9');
   assert.deepEqual([perClient.status, perClient.json.code], [429, 'rate_limited']);
+  assert.ok(Number(perClient.headers.get('retry-after')) > 0);
+  assert.equal((await send(emulatorToken({ sub: 'uid-cliente-cheio' }), '10.9.9.9')).status, 404, 'token válido não é recusado pelo balde do cliente');
 
   let i = 0;
   while (i < 600) {
-    const res = await send(`uid-global-${i}`, `172.16.${Math.floor(i / 250)}.${i % 250}`);
+    const res = await send('lixo-global-' + i, `172.16.${Math.floor(i / 250)}.${i % 250}`);
     if (res.status === 429) break;
     i += 1;
   }
-  const global = await send('uid-global-final', '192.168.50.50');
+  const global = await send('lixo-final', '192.168.50.50');
   assert.deepEqual([global.status, global.json.code], [429, 'rate_limited']);
+  assert.equal((await send(emulatorToken({ sub: 'uid-global-cheio' }), '192.168.50.51')).status, 404, 'token válido não é recusado pelo global');
+});
+
+/** Conta comum (bia) com identidade Google ligada pela rota real. */
+async function linkBia(app, sub = 'uid-bia-ligada') {
+  const linked = await app.call('POST', '/api/auth/identities/firebase', {
+    cookie: app.cookieFor('u-beta'), body: { password: PASSWORDS.beta, id_token: emulatorToken({ sub }) },
+  });
+  assert.equal(linked.status, 201, JSON.stringify(linked.json));
+  return sub;
+}
+
+test('N1 repro 1: 620 tokens lixo com X-Vercel-Forwarded-For rotativo não trancam o login Google válido de cliente novo', async (t) => {
+  const app = await buildAccountApp(t);
+  const sub = await linkBia(app);
+  const send = (idToken, ip) => app.call('POST', '/api/auth/firebase', { body: { id_token: idToken }, headers: { 'x-vercel-forwarded-for': ip } });
+  const statuses = [];
+  for (let i = 0; i < 620; i += 1) statuses.push((await send('lixo', `198.18.${i >> 8}.${i & 255}`)).status);
+  assert.deepEqual([...new Set(statuses.slice(0, 600))], [401]);
+  assert.deepEqual([...new Set(statuses.slice(600))], [429], 'global cheio de lixo');
+  const valid = await send(emulatorToken({ sub }), '203.0.113.77');
+  assert.equal(valid.status, 200, JSON.stringify(valid.json));
+  assert.equal(valid.json.user.id, 'u-beta');
+  assert.equal((await send('lixo', '203.0.113.78')).status, 429, 'lixo seguinte segue recusado');
+});
+
+test('N1 repro 1b: 20 clientes × 30 lixos; o token válido ligado entra', async (t) => {
+  const app = await buildAccountApp(t);
+  const sub = await linkBia(app);
+  const send = (idToken, ip) => app.call('POST', '/api/auth/firebase', { body: { id_token: idToken }, headers: { 'x-forwarded-for': ip } });
+  for (let c = 0; c < 20; c += 1) {
+    for (let i = 0; i < 30; i += 1) assert.equal((await send('lixo', `10.20.0.${c}`)).status, 401);
+  }
+  assert.equal((await send('lixo', '10.20.0.0')).status, 429, 'cliente cheio recusa lixo');
+  assert.equal((await send(emulatorToken({ sub }), '10.20.0.0')).status, 200, 'mesmo cliente cheio, token válido entra');
+  assert.equal((await send(emulatorToken({ sub }), '10.20.9.9')).status, 200, 'cliente novo com global cheio entra');
+});
+
+test('N1: JWKS fora do ar (503) não conta em balde nenhum', async (t) => {
+  let down = true;
+  const real = createFirebaseTokenVerifier({ config: EMULATOR_CONFIG, fetchKeys: async () => { throw new Error('sem rede nos testes'); } });
+  const verifier = {
+    verify: async (token) => {
+      if (down) throw new FirebaseTokenError(503, 'firebase_unavailable', 'O login com Google está indisponível agora.');
+      return real.verify(token);
+    },
+  };
+  const app = await buildAccountApp(t, { routeOptions: { firebaseLogin: { firebase: { config: EMULATOR_CONFIG, verifier } } } });
+  const send = (idToken) => app.call('POST', '/api/auth/firebase', { body: { id_token: idToken }, headers: { 'x-forwarded-for': '10.30.0.1' } });
+  for (let i = 0; i < 40; i += 1) {
+    const res = await send(emulatorToken({ sub: 'uid-sem-jwks' }));
+    assert.deepEqual([res.status, res.json.code], [503, 'firebase_unavailable']);
+  }
+  down = false;
+  assert.equal((await send('lixo')).status, 401, 'balde do cliente intacto');
+  assert.equal((await send(emulatorToken({ sub: 'uid-sem-jwks' }))).status, 404, 'balde do uid intacto');
 });
 
 test('servidor real com emulador válido: config, health firebase_mode e convite pelo Firebase até ler /api/tasks', async (t) => {

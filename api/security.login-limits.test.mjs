@@ -1,6 +1,7 @@
 /**
  * M1 (FROZEN 6) e 12.5: login por senha com quatro baldes de falhas em 15 min, conta+cliente 10, conta 100,
- * cliente entre contas 30 e global 600 (só falhas, nunca para a conta legacy_owner). Aparelho conhecido
+ * cliente entre contas 30 e global 600. O global vale só para nome inexistente (chave nome:*, N1 do Argos):
+ * conta existente, comum ou titular, nunca é trancada por ele. Aparelho conhecido
  * (cookie praxis_dev, só o hash no banco) só responde ao balde conta+cliente (decisão da A.N.A. sobre a 12.5,
  * QA r1 Q3): cliente entre contas, conta e global não trancam quem já entrou neste aparelho.
  */
@@ -44,15 +45,16 @@ test('limitador: conta+cliente 10, conta 100, cliente entre contas 30, global 60
   }
 });
 
-test('limitador: global 600 conta só falhas de conta não titular e não vale para o titular nem para aparelho conhecido', () => {
+test('limitador (N1): global 600 conta e recusa só nome inexistente; conta existente, titular e aparelho conhecido ficam fora', () => {
   const limiter = createLoginLimiter({ now: clock().now });
   for (let i = 0; i < 300; i += 1) limiter.fail({ account: 'conta:titular', client: `t-${i}`, owner: true });
-  for (let i = 0; i < 599; i += 1) limiter.fail({ account: `conta:${i % 50}`, client: `g-${i}` });
-  assert.equal(limiter.check({ account: 'conta:nova', client: 'livre' }).allowed, true, 'falhas do titular não entram no global');
-  limiter.fail({ account: 'conta:49', client: 'g-final' });
-  assert.equal(limiter.check({ account: 'conta:nova', client: 'livre' }).allowed, false, 'global cheio');
+  for (let i = 0; i < 300; i += 1) limiter.fail({ account: `conta:${i % 50}`, client: `c-${i}` });
+  for (let i = 0; i < 599; i += 1) limiter.fail({ account: `nome:fantasma.${i}`, client: `g-${i}` });
+  assert.equal(limiter.check({ account: 'nome:fantasma.novo', client: 'livre' }).allowed, true, 'falhas de contas existentes não entram no global');
+  limiter.fail({ account: 'nome:fantasma.final', client: 'g-final' });
+  assert.equal(limiter.check({ account: 'nome:fantasma.novo', client: 'livre' }).allowed, false, 'global cheio para nome inexistente');
+  assert.equal(limiter.check({ account: 'conta:nova', client: 'livre' }).allowed, true, 'conta existente não usa o global');
   assert.equal(limiter.check({ account: 'conta:titular2', client: 'livre', owner: true }).allowed, true, 'titular não usa o global');
-  assert.equal(limiter.check({ account: 'conta:nova', client: 'livre', knownDevice: true }).allowed, true, 'aparelho conhecido pula o global');
 });
 
 async function seedAccounts(app, count) {
@@ -84,17 +86,29 @@ test('M1 pela rota: 31 erros em contas diferentes pelo mesmo cliente dão 429', 
   assert.equal((await login(app, { username: 'lote.30', password: 'senha-certa-das-contas' }, '10.9.9.10')).status, 200, 'outro cliente entra');
 });
 
-test('12.5: depois de 600 erros de 600 clientes, o titular entra com a senha certa e a conta comum espera', async (t) => {
+test('N1 repro 2: 600 falhas em nomes aleatórios; a conta comum B com a senha certa, cliente novo e sem praxis_dev entra', async (t) => {
   const app = await buildAccountApp(t);
-  await seedAccounts(app, 20);
   for (let i = 0; i < 600; i += 1) {
-    const res = await login(app, { username: `lote.${i % 20}`, password: 'errada-' + i }, `172.16.${Math.floor(i / 250)}.${i % 250}`);
+    const res = await login(app, { username: `fantasma.${i}.${Math.random().toString(36).slice(2, 8)}`, password: 'errada-' + i }, `172.16.${Math.floor(i / 250)}.${i % 250}`);
     assert.equal(res.status, 401, 'falha ' + i);
   }
   const common = await login(app, { username: 'bia', password: PASSWORDS.beta }, '192.168.1.1');
-  assert.deepEqual([common.status, common.json.code], [429, 'rate_limited']);
+  assert.equal(common.status, 200, JSON.stringify(common.json));
   const owner = await login(app, { password: PASSWORDS.owner }, '192.168.1.2');
   assert.equal(owner.status, 200, 'o titular não entra no balde global');
+  const ghost = await login(app, { username: 'fantasma.seguinte', password: 'errada' }, '192.168.1.3');
+  assert.deepEqual([ghost.status, ghost.json.code], [429, 'rate_limited'], 'nome inexistente segue no global');
+});
+
+test('N1: falhas em contas existentes por clientes rotativos não enchem o global', async (t) => {
+  const app = await buildAccountApp(t);
+  await seedAccounts(app, 20);
+  for (let i = 0; i < 600; i += 1) {
+    const res = await login(app, { username: `lote.${i % 20}`, password: 'errada-' + i }, `172.17.${Math.floor(i / 250)}.${i % 250}`);
+    assert.equal(res.status, 401, 'falha ' + i);
+  }
+  assert.equal((await login(app, { username: 'fantasma.livre', password: 'errada' }, '192.168.2.1')).status, 401, 'global vazio');
+  assert.equal((await login(app, { username: 'bia', password: PASSWORDS.beta }, '192.168.2.2')).status, 200);
 });
 
 test('12.5: com 100 erros na conta do titular e XFF rotativo, sem praxis_dev 429 e com praxis_dev 200', async (t) => {
