@@ -182,3 +182,29 @@ test('Q4: JWKS fora do ar na exclusão e no vínculo dá 503 firebase_unavailabl
   assert.equal(app.account.reauthLimiter.check(A.id).allowed, true, 'limitador intacto');
   assert.equal(userExists(app, A.id), true);
 });
+
+test('Q5: conta apagando recebe 401 também em me, onboarding, login e login Firebase', async (t) => {
+  const app = await buildAccountApp(t);
+  const A = await app.newPasswordAccount('ana.apagando', 'senha-da-ana-apagando');
+  const linked = await app.call('POST', '/api/auth/identities/firebase', { cookie: A.cookie, body: { password: A.password, id_token: emulatorToken({ sub: 'uid-apagando' }) } });
+  assert.equal(linked.status, 201);
+  const cookie = linked.cookie || A.cookie;
+  const sessions = () => app.controlDb.prepare('SELECT count(*) FROM praxis_sessions WHERE user_id = ?').pluck().get(A.id);
+  app.accountActivity.markDeleting(A.id);
+  const before = sessions();
+  const results = {
+    me: await app.call('GET', '/api/auth/me', { cookie }),
+    onboarding: await app.call('POST', '/api/auth/onboarding', { cookie, body: { action: 'dismiss_first_steps' } }),
+    login: await app.call('POST', '/api/auth/login', { body: { username: A.username, password: A.password } }),
+    firebase: await app.call('POST', '/api/auth/firebase', { body: { id_token: emulatorToken({ sub: 'uid-apagando' }) } }),
+  };
+  const after = sessions();
+  app.accountActivity.unmark(A.id);
+  const meLater = await app.call('GET', '/api/auth/me', { cookie });
+  for (const [route, res] of Object.entries(results)) {
+    assert.equal(res.status, 401, `${route}: ${JSON.stringify(res.json)}`);
+    assert.equal(res.json.reason, 'conta_apagando', route);
+  }
+  assert.equal(after, before, 'nenhuma sessão nova para a conta apagando');
+  assert.equal(meLater.status, 200, 'fora da exclusão a sessão segue');
+});

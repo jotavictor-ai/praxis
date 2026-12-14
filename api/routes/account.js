@@ -72,6 +72,7 @@ export function registerFirebaseLoginRoute(app, {
   now = () => Date.now(),
   clientLimiter = createDualRateLimiter({ windowMs: WINDOW_MS, maxPerClient: 30, maxGlobal: 600, now }),
   subjectLimiter = createKeyedRateLimiter({ windowMs: WINDOW_MS, max: 10, now }),
+  accountActivity = null,
 }) {
   app.post('/api/auth/firebase', asyncRoute(async (req, res) => {
     res.set('Cache-Control', 'no-store');
@@ -93,6 +94,11 @@ export function registerFirebaseLoginRoute(app, {
       if (!user || user.is_demo) {
         res.locals.authFailure = 'conta_indisponivel';
         return res.status(403).json({ error: 'Esta conta não pode entrar por aqui.', code: 'account_unavailable' });
+      }
+      if (accountActivity?.isDeleting(user.id)) {
+        // 12.4 (QA r1 Q5): conta sendo apagada não abre sessão nova.
+        res.locals.authFailure = 'conta_apagando';
+        return res.status(401).json({ error: 'Unauthorized', code: 'auth_required', reason: 'conta_apagando' });
       }
       const nowIso = new Date(now()).toISOString();
       controlDb.prepare('UPDATE praxis_identities SET last_login_at = ? WHERE id = ?').run(nowIso, identity.id);
