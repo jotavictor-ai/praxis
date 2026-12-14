@@ -17,6 +17,9 @@ const Landing = lazy(routeLoaders.landing);
 const Login = lazy(routeLoaders.login);
 const RequestAccess = lazy(routeLoaders.requestAccess);
 const AcceptInvite = lazy(routeLoaders.acceptInvite);
+const TermsPage = lazy(routeLoaders.terms);
+const PrivacyPage = lazy(routeLoaders.privacy);
+const TermsReacceptGate = lazy(() => import('@/components/auth/TermsReacceptGate'));
 const ConnectAiConsent = lazy(() => import('@/pages/public/ConnectAiConsent'));
 const AppLayout = lazy(routeLoaders.layout);
 const Dashboard = lazy(routeLoaders['/']);
@@ -52,6 +55,7 @@ const AuthenticatedApp = () => {
     isLoadingPublicSettings,
     authError,
     isAuthenticated,
+    terms,
     onLoginSuccess,
     webAuthEnabled,
   } = useAuth();
@@ -65,12 +69,19 @@ const AuthenticatedApp = () => {
   const isWaiting = isLoadingPublicSettings || isLoadingAuth;
 
   // Páginas públicas da porta de entrada: não esperam a checagem da sessão e valem com ou sem conta.
-  if (location.pathname === '/pedir-acesso' || location.pathname.startsWith('/convite/')) {
+  if (
+    location.pathname === '/pedir-acesso'
+    || location.pathname.startsWith('/convite/')
+    || location.pathname === '/termos'
+    || location.pathname === '/privacidade'
+  ) {
     return (
       <PublicPage>
         <Routes>
           <Route path="/pedir-acesso" element={<RequestAccess />} />
           <Route path="/convite/:token" element={<AcceptInvite />} />
+          <Route path="/termos" element={<TermsPage />} />
+          <Route path="/privacidade" element={<PrivacyPage />} />
           <Route path="*" element={<PageNotFound />} />
         </Routes>
       </PublicPage>
@@ -139,6 +150,15 @@ const AuthenticatedApp = () => {
     return (
       <PublicPage>
         <Login onSuccess={onLoginSuccess} />
+      </PublicPage>
+    );
+  }
+
+  // Reaceite bloqueante antes de qualquer tela do app quando os termos exigem confirmação (FROZEN 5.6 / 12.10).
+  if (isAuthenticated && terms?.needs_acceptance) {
+    return (
+      <PublicPage>
+        <TermsReacceptGate />
       </PublicPage>
     );
   }

@@ -11,6 +11,7 @@ import {
   MoveRight,
   ShieldCheck,
   Sparkles,
+  X,
   Zap,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -120,6 +121,19 @@ function SectionLabel({ children, tone = 'gold' }) {
 
 export default function Landing() {
   const { demoEnabled, demoLoading, demoError, demoOrigin, triggerDemo } = usePublicDemo();
+  const [accountDeletedNotice, setAccountDeletedNotice] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('conta') === 'excluida';
+  });
+
+  useEffect(() => {
+    if (!accountDeletedNotice || typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('conta')) {
+      url.searchParams.delete('conta');
+      window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+    }
+  }, [accountDeletedNotice]);
 
   return (
     <div className="landing-page min-h-screen bg-background text-foreground selection:bg-primary/30 selection:text-white">
@@ -188,6 +202,26 @@ export default function Landing() {
             <p role="status" aria-live="polite" className="text-xs text-destructive">
               {demoError}
             </p>
+          </div>
+        ) : null}
+        {accountDeletedNotice ? (
+          <div
+            role="status"
+            aria-live="polite"
+            data-testid="account-deleted-notice"
+            className="border-t border-success/30 bg-background/95 px-4 py-2"
+          >
+            <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 text-xs text-success-foreground sm:text-sm">
+              <span className="min-w-0 font-medium">Sua conta foi excluída.</span>
+              <button
+                type="button"
+                aria-label="Fechar aviso"
+                onClick={() => setAccountDeletedNotice(false)}
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
           </div>
         ) : null}
       </header>
@@ -616,6 +650,18 @@ export default function Landing() {
               className="inline-flex min-h-11 items-center px-2 transition-colors hover:text-foreground"
             >
               Pedir convite
+            </Link>
+            <Link
+              to="/termos"
+              className="inline-flex min-h-11 items-center px-2 transition-colors hover:text-foreground"
+            >
+              Termos de uso
+            </Link>
+            <Link
+              to="/privacidade"
+              className="inline-flex min-h-11 items-center px-2 transition-colors hover:text-foreground"
+            >
+              Privacidade
             </Link>
             <span className="tabular-nums">Praxis {new Date().getFullYear()}</span>
           </div>

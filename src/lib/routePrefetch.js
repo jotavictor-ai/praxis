@@ -5,6 +5,8 @@ export const routeLoaders = {
   login: () => import('@/pages/Login'),
   requestAccess: () => import('@/pages/public/RequestAccess'),
   acceptInvite: () => import('@/pages/public/AcceptInvite'),
+  terms: () => import('@/pages/public/LegalPage').then((m) => ({ default: m.TermsPage })),
+  privacy: () => import('@/pages/public/LegalPage').then((m) => ({ default: m.PrivacyPage })),
   layout: () => import('@/components/layout/AppLayout'),
   '/': () => import('@/pages/Dashboard'),
   '/habitos-tarefas': () => import('@/pages/HabitsTasks'),
