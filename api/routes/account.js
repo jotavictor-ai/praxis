@@ -78,11 +78,23 @@ export function registerFirebaseLoginRoute(app, {
     res.set('Cache-Control', 'no-store');
     if (!firebaseEnabled(firebase)) return res.status(503).json(FIREBASE_DISABLED);
 
-    const clientLimit = clientLimiter.consume(req);
-    if (!clientLimit.allowed) return rateLimited(res, clientLimit.retryAfterSeconds);
-
-    const claims = await verifyIdToken(firebase, req.body?.id_token, res);
-    if (!claims) return undefined;
+    // N1 (Argos): o token é verificado primeiro. Os baldes cliente (30) e global (600) contam e recusam só
+    // token inválido; token válido nunca é recusado por eles (fica o limite por uid). Google fora do ar
+    // (503) não conta em balde nenhum.
+    let claims = null;
+    try {
+      claims = await firebase.verifier.verify(req.body?.id_token);
+    } catch (error) {
+      if (!(error instanceof FirebaseTokenError) || error.status >= 500) {
+        if (!(error instanceof FirebaseTokenError)) {
+          console.error('[firebase] falha inesperada ao verificar token:', error?.code || error?.name || 'Error');
+        }
+        return res.status(503).json({ error: 'O login com Google está indisponível agora.', code: 'firebase_unavailable' });
+      }
+      const clientLimit = clientLimiter.consume(req);
+      if (!clientLimit.allowed) return rateLimited(res, clientLimit.retryAfterSeconds);
+      return res.status(error.status).json({ error: error.message, code: error.code });
+    }
 
     const subjectLimit = subjectLimiter.consume(claims.sub);
     if (!subjectLimit.allowed) return rateLimited(res, subjectLimit.retryAfterSeconds);
