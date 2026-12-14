@@ -1,6 +1,7 @@
 /**
  * Limite em memória por chave arbitrária (uid do Firebase, conta), janela deslizante.
- * check() só olha; hit() registra; consume() faz os dois quando cabe.
+ * check() só olha; hit() registra; consume() faz os dois quando cabe; release() devolve a reserva mais nova
+ * (reautenticação reserva a tentativa antes do bcrypt e devolve na senha certa, QA r1 Q2).
  * Usado pelo login Firebase (10 por uid, FROZEN 5.2) e pela reautenticação (5 erros por conta, 5.9 e 12.3).
  */
 export function createKeyedRateLimiter({ windowMs, max, maxTrackedKeys = 5000, now = () => Date.now() }) {
@@ -52,5 +53,13 @@ export function createKeyedRateLimiter({ windowMs, max, maxTrackedKeys = 5000, n
     return result;
   }
 
-  return { check, hit, consume, reset: () => hits.clear() };
+  function release(key) {
+    const name = String(key);
+    const list = hits.get(name);
+    if (!list) return;
+    list.pop();
+    if (list.length === 0) hits.delete(name);
+  }
+
+  return { check, hit, consume, release, reset: () => hits.clear() };
 }

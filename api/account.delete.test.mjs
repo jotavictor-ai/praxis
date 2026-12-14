@@ -303,11 +303,18 @@ test('createAccountActivity: espera os pedidos em voo até o prazo e recusa a co
   assert.equal(activity.isDeleting('conta'), true);
   setTimeout(() => res2.emit('finish'), 50);
   const started = Date.now();
-  assert.equal(await activity.waitIdle('conta', { except: 1, timeoutMs: 2000 }), true);
+  // res1 é o próprio DELETE: a espera é pelos outros pedidos, pelo objeto (QA r1 Q1).
+  assert.equal(await activity.waitIdle('conta', { self: res1, timeoutMs: 2000 }), true);
   assert.ok(Date.now() - started >= 40, 'esperou o pedido em voo');
-  assert.equal(await activity.waitIdle('conta', { except: 0, timeoutMs: 60 }), false, 'prazo vence com 1 em voo');
+  assert.equal(await activity.waitIdle('conta', { timeoutMs: 60 }), false, 'prazo vence com 1 em voo');
+  // O close do próprio DELETE não conta como fim dos outros.
+  const res3 = new EventEmitter();
+  activity.track('conta', res3);
   res1.emit('close');
-  assert.equal(await activity.waitIdle('conta', { except: 0, timeoutMs: 60 }), true);
+  assert.equal(await activity.waitIdle('conta', { self: res1, timeoutMs: 60 }), false, 'res3 ainda em voo');
+  res3.emit('finish');
+  assert.equal(await activity.waitIdle('conta', { self: res1, timeoutMs: 60 }), true);
+  assert.equal(activity.inflight('conta'), 0);
 });
 
 test('guarda no SQL: titular e demo nunca saem, mesmo chamando a exclusão direto', async (t) => {
