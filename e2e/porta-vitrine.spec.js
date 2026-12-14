@@ -377,8 +377,10 @@ test.describe('Frente B · Vitrine · Páginas públicas e /entrar (B2)', () => 
     await page.getByRole('button', { name: 'Esconder senha' }).click();
     await expect(passInput).toHaveAttribute('type', 'password');
 
-    // Mensagem de weak_password vinda do servidor
+    // Mensagem de weak_password vinda do servidor (aceite de termos obrigatório libera o botão)
     await passInput.fill('1234567890');
+    await expect(page.getByRole('button', { name: 'Criar meu acesso' })).toBeDisabled();
+    await page.getByRole('checkbox').click();
     await page.getByRole('button', { name: 'Criar meu acesso' }).click();
     expect(calls.filter((c) => c.key === 'acceptInvite')).toHaveLength(1);
     await expect(page.getByText('A senha precisa de pelo menos 10 caracteres.')).toBeVisible();
