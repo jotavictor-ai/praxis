@@ -47,13 +47,14 @@ export default function CampaignWizard({initial,serverMode,onClose,onQueued}) {
   const [name,setName] = useState(initial?.name ?? '');
   const [filters,setFilters] = useState(initial?.audience.filter(f => !f.startsWith('etiqueta:')) ?? ['carteira']);
   const [tag,setTag] = useState(initial?.audience.filter(f => f.startsWith('etiqueta:')).map(f => f.slice('etiqueta:'.length)).join(', ') ?? '');
-  const [template,setTemplate] = useState(initial?.template ?? ''), [mode,setMode] = useState(initial?.mode ?? 'simulado');
+  const allowReal = serverMode === 'real';
+  const [template,setTemplate] = useState(initial?.template ?? ''), [mode,setMode] = useState(allowReal && initial?.mode === 'real' ? 'real' : 'simulado');
   const [step,setStep] = useState(0), [preview,setPreview] = useState(null);
   const editor = useRef(null), qc = useQueryClient();
   const audience = [...filters,...tag.split(',').map(s => s.trim()).filter(Boolean).map(s => 'etiqueta:'+s)];
   const live = useQuery({queryKey:['crm','audience',audience],queryFn:() => crm.previewCampaign({audience}),enabled:audience.length > 0 && step === 0,retry:false});
   const prepare = useMutation({mutationFn:async () => {
-    const input = {name:name.trim(),audience,template,mode};
+    const input = {name:name.trim(),audience,template,mode: allowReal ? mode : 'simulado'};
     const draft = saved ? await crm.editCampaign(saved.id,{...input,revision:saved.revision}) : await crm.createCampaign(input);
     setSaved(draft);
     qc.invalidateQueries({queryKey:['crm','campaigns']});
@@ -97,7 +98,7 @@ export default function CampaignWizard({initial,serverMode,onClose,onQueued}) {
                 onClick={() => setFilters(filters.includes(key) ? filters.filter(f => f !== key) : [...filters,key])}>{label}</Button>)}</div>
           </fieldset>
           <label className="block space-y-1 text-sm"><span>Etiqueta (opcional)</span><Input className="h-11" value={tag} onChange={e => setTag(e.target.value)} placeholder="Separe etiquetas por vírgula"/></label>
-          {serverMode === 'real' && <label className="block text-sm">Modo da campanha<select className="mt-1 block h-11 rounded-xl border bg-card px-3" value={mode} onChange={e => setMode(e.target.value)}><option value="simulado">Simulação</option><option value="real">Envio real</option></select></label>}
+          {allowReal && <label className="block text-sm">Modo da campanha<select className="mt-1 block h-11 rounded-xl border bg-card px-3" value={mode} onChange={e => setMode(e.target.value)}><option value="simulado">Simulação</option><option value="real">Envio real</option></select></label>}
         </>}
         {step === 1 && <>
           <label htmlFor="crm-mensagem" className="block font-medium">Texto da mensagem</label>

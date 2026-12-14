@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { activeAccount } from '@/lib/accountScope';
 import { formatBytes } from '@/lib/voiceCaptureLimits';
 
-async function baixarDados() {
+export async function baixarDados() {
   const conta = activeAccount();
   const dados = await praxisApi.ops.exportData();
   if (activeAccount() !== conta) throw new Error('A conta aberta mudou.');

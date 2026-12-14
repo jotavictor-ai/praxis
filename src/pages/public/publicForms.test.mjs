@@ -7,6 +7,7 @@ import {
   mapAcceptInviteError,
   suggestUsername,
   validateAcceptInvite,
+  validateAcceptInviteEmail,
   validateAccessRequest,
 } from './publicForms.js';
 
@@ -107,11 +108,30 @@ test('validateAcceptInvite e mapAcceptInviteError cobrem todos os codigos', () =
     field: 'form',
     message: 'Muitas tentativas. Espere alguns minutos.',
   });
+  assert.deepEqual(mapAcceptInviteError({ status: 400, body: { code: 'terms_required' } }), {
+    action: 'error',
+    field: 'form',
+    message: 'Aceite os Termos de uso e a Política de privacidade para continuar.',
+  });
   assert.deepEqual(mapAcceptInviteError(new Error('network')), {
     action: 'error',
     field: 'form',
     message: 'Não deu para criar agora. Tente de novo.',
   });
+});
+
+test('validateAcceptInviteEmail valida formato de e-mail e senha de pelo menos 8 caracteres', () => {
+  assert.deepEqual(
+    validateAcceptInviteEmail({ displayName: 'Maria', email: 'invalido', password: '123' }),
+    {
+      email: 'Confira o formato do e-mail.',
+      email_password: 'A senha precisa de pelo menos 8 caracteres.',
+    },
+  );
+  assert.deepEqual(
+    validateAcceptInviteEmail({ displayName: 'Maria', email: 'maria@exemplo.com', password: 'senha-segura' }),
+    {},
+  );
 });
 
 test('formatInviteExpiry formata dd/mm em America/Fortaleza (UTC-3)', () => {

@@ -10,6 +10,7 @@ import { businessMoneyApiModule } from './businessMoneyApi';
 import { kindFromStatus } from '@/lib/apiFailure';
 import { queryClientInstance } from '@/lib/query-client';
 import { isSessionLost, markSessionLost } from '@/lib/sessionGate';
+import { markTermsRequired } from '@/lib/termsGate';
 import { activeAccount, isForeignResponse, readOfflineEntry, reportAccountChanged, writeOfflineEntry } from '@/lib/accountScope';
 
 // Em produção, usa API relativa para passar pelo proxy /api do Vercel.
@@ -134,6 +135,7 @@ function traceHeaders(requestId = newRequestId()) {
 function failedResponse(res, body, path, requestId, fallbackMessage) {
   const sessionFree = SESSION_FREE.some((prefix) => path.startsWith(prefix));
   if (res.status === 401 && !sessionFree) markSessionLost(body?.reason || null);
+  if (res.status === 403 && body?.code === 'terms_required' && !sessionFree) markTermsRequired(body);
   return apiError(body?.error || body?.detail || fallbackMessage || `API error: ${res.status}`, {
     status: res.status,
     kind: kindFromStatus(res.status),
@@ -259,6 +261,21 @@ export const praxisApi = {
     checkInvite: (token) => request(`/api/auth/invite/${encodeURIComponent(token)}`, { fresh: true }),
     acceptInvite: (token, payload) => request(`/api/auth/invite/${encodeURIComponent(token)}/accept`, { method: 'POST', body: JSON.stringify(payload || {}) }),
     onboarding: (action) => request('/api/auth/onboarding', { method: 'POST', body: JSON.stringify({ action }) }),
+    // Launch Foundation Fase 1 (FROZEN seções 5 e 12): login externo, identidades, termos e exclusão.
+    firebase: (body) => request('/api/auth/firebase', { method: 'POST', body: JSON.stringify(body || {}) }),
+    identities: () => request('/api/auth/identities', { fresh: true }),
+    linkFirebase: (idTokenOrPayload, password) => {
+      const payload = typeof idTokenOrPayload === 'string'
+        ? { id_token: idTokenOrPayload, ...(password !== undefined ? { password } : {}) }
+        : { ...(idTokenOrPayload || {}) };
+      return request('/api/auth/identities/firebase', { method: 'POST', body: JSON.stringify(payload) });
+    },
+    unlinkFirebase: (password) => {
+      const payload = typeof password === 'string' ? { password } : (password || {});
+      return request('/api/auth/identities/firebase', { method: 'DELETE', body: JSON.stringify(payload) });
+    },
+    acceptTerms: (version) => request('/api/auth/terms', { method: 'POST', body: JSON.stringify({ version }) }),
+    deleteAccount: (body) => request('/api/auth/account', { method: 'DELETE', body: JSON.stringify(body || {}) }),
   },
 
   // Convites e pedidos de acesso: só a sessão web do titular (chave de agente recebe 403 needs_session).

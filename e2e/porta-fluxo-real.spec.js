@@ -124,6 +124,7 @@ test('convite real: titular gera o link, convidado cria acesso, passa o onboardi
     await expect(guest.getByLabel('Como quer ser chamado?')).toHaveValue('Maria Teste');
     await guest.getByLabel('Usuário').fill(username);
     await guest.getByLabel('Senha', { exact: true }).fill('senha-forte-do-teste');
+    await guest.getByRole('checkbox').click();
     await guest.getByRole('button', { name: 'Criar meu acesso' }).click();
 
     // 3. Onboarding de 3 passos, criando dado de verdade.

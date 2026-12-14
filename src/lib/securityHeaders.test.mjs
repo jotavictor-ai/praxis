@@ -15,8 +15,15 @@ test('todas as páginas recebem proteção de enquadramento, tipos de arquivo e 
   assert.equal(headers['content-security-policy-report-only'], undefined);
   const csp = headers['content-security-policy'].split(/;\s*/);
   for (const value of [
-    "default-src 'self'", "script-src 'self'", "frame-ancestors 'none'", "object-src 'none'",
-    "base-uri 'self'", "form-action 'self'", "worker-src 'self'", "connect-src 'self'",
+    "default-src 'self'",
+    "script-src 'self' https://apis.google.com",
+    "frame-src https://*.firebaseapp.com https://accounts.google.com",
+    "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com",
+    "frame-ancestors 'none'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "worker-src 'self'",
     "font-src 'self' https://fonts.gstatic.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   ]) assert.ok(csp.includes(value), `diretiva não efetiva: ${value}`);
