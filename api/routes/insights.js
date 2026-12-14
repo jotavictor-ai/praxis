@@ -97,8 +97,9 @@ export function registerPraxiaRoutes(app, {
     const { facts, phrasings } = await insights.ask(question, getLocalDateString());
     const answer = { answer_lines: phrasings.map(([first]) => first), facts, generated_by: 'regra' };
     if (!apiKey || demoBlocked(req) || !phrasings.some(group => group.length > 1)) return res.json(answer);
-    // O caminho do titular segue sem cota em ask; a demo em modo live sempre passa por ela.
-    const release = isDemoScope(req) ? reserveModelCall(app, req, res) : () => {};
+    // O titular segue sem cota em ask; conta real e demo em modo live passam pela reserva e pela cota diária (M2).
+    const ownerScope = req.praxisOwner === 'legacy' && !isDemoScope(req);
+    const release = ownerScope ? () => {} : reserveModelCall(app, req, res);
     if (!release) return;
     try {
       const response = await requestModel(GEMINI_CHAT_URL, {

@@ -17,6 +17,7 @@ import {
   enqueueTextCapture,
 } from '../captureQueue.js';
 import { requireDemoScope } from './insights.js';
+import { consumeDailyQuota, createTranscriptionSlots } from '../lib/modelRequestBudget.js';
 
 function safeSecretEqual(candidate, expected) {
   if (!candidate || !expected) return false;
@@ -110,8 +111,23 @@ export function registerCaptureRoutes(app, {
     if (error instanceof multer.MulterError || !error.code) return res.status(400).json({ error: 'Confira o arquivo de áudio enviado.' });
     return res.status(500).json({ error: 'Não foi possível receber o áudio.' });
   }));
-  let activeTranscriptions = 0;
-  const MAX_ACTIVE_TRANSCRIPTIONS = Number(process.env.FORJA_MAX_ACTIVE_TRANSCRIPTIONS || 1);
+  // M2: uma vaga só do titular + pool comum (FORJA_MAX_ACTIVE_TRANSCRIPTIONS), uma ativa por conta;
+  // conta não titular gasta a cota diária de transcrição (PRAXIS_TRANSCRIBE_DAILY_QUOTA).
+  const transcriptionSlots = createTranscriptionSlots();
+  const BUSY = { error: 'Transcription busy. Tente de novo em instantes.' };
+  /** Cota do dia e vaga, nessa ordem. Devolve release ou null (resposta já enviada). */
+  function reserveTranscription(req, res) {
+    const release = transcriptionSlots.acquire(req.praxisOwner);
+    if (!release) {
+      res.status(429).json(BUSY);
+      return null;
+    }
+    if (!consumeDailyQuota(app, req, res, 'transcribe')) {
+      release();
+      return null;
+    }
+    return release;
+  }
   const TRANSCRIBE_TIMEOUT_MS = Number(process.env.FORJA_TRANSCRIBE_TIMEOUT_MS || 120000);
   const TRANSCRIBE_PYTHON = process.env.FORJA_TRANSCRIBE_PYTHON || '/root/.hermes/venvs/forja-stt/bin/python3';
   const CAPTURE_WEBHOOK_SECRET = String(process.env.PRAXIS_CAPTURE_WEBHOOK_SECRET || '').trim();
@@ -156,17 +172,13 @@ export function registerCaptureRoutes(app, {
   app.post('/api/transcribe', blockDemoAudio, receiveAudio, async (req, res) => {
     const startedAt = Date.now();
     const audioPath = req.file?.path;
-    let transcriptionSlotAcquired = false;
+    let releaseSlot = null;
     try {
       if (!req.file) {
         return res.status(400).json({ error: 'No audio file provided' });
       }
-      if (activeTranscriptions >= MAX_ACTIVE_TRANSCRIPTIONS) {
-        return res.status(429).json({ error: 'Transcription busy. Tente de novo em instantes.' });
-      }
-
-      activeTranscriptions += 1;
-      transcriptionSlotAcquired = true;
+      releaseSlot = reserveTranscription(req, res);
+      if (!releaseSlot) return undefined;
 
       let result;
       try {
@@ -201,7 +213,7 @@ export function registerCaptureRoutes(app, {
       console.error('Transcription error:', error);
       res.status(500).json({ error: 'Transcription failed' });
     } finally {
-      if (transcriptionSlotAcquired) activeTranscriptions = Math.max(0, activeTranscriptions - 1);
+      releaseSlot?.();
       safeUnlink(audioPath);
     }
   });
@@ -260,14 +272,11 @@ export function registerCaptureRoutes(app, {
     const startedAt = Date.now();
     let tempPath = req.file?.path;
     let unregisteredPath = null;
-    let slot = false;
+    let releaseSlot = null;
     try {
       if (!req.file) return res.status(400).json({ error: 'No audio file provided' });
-      if (activeTranscriptions >= MAX_ACTIVE_TRANSCRIPTIONS) {
-        return res.status(429).json({ error: 'Transcription busy. Tente de novo em instantes.' });
-      }
-      activeTranscriptions += 1;
-      slot = true;
+      releaseSlot = reserveTranscription(req, res);
+      if (!releaseSlot) return undefined;
 
       const captureId = randomUUID();
       unregisteredPath = persistCaptureAudio(tempPath, captureId, req.file.mimetype, req.praxisOwner);
@@ -300,7 +309,7 @@ export function registerCaptureRoutes(app, {
       console.error('Capture enqueue error:', error);
       return res.status(500).json({ error: 'Capture failed', detail: 'Não foi possível guardar a captura.' });
     } finally {
-      if (slot) activeTranscriptions = Math.max(0, activeTranscriptions - 1);
+      releaseSlot?.();
       safeUnlink(tempPath);
       safeUnlink(unregisteredPath);
     }
@@ -344,15 +353,12 @@ export function registerCaptureRoutes(app, {
 
   app.post('/api/captures/:id/retry', blockDemoAudio, async (req, res) => {
     const startedAt = Date.now();
-    let slot = false;
+    let releaseSlot = null;
     try {
       const cap = getCapture(db, req.params.id);
       if (!cap) return res.status(404).json({ error: 'Capture not found' });
-      if (activeTranscriptions >= MAX_ACTIVE_TRANSCRIPTIONS) {
-        return res.status(429).json({ error: 'Transcription busy. Tente de novo em instantes.' });
-      }
-      activeTranscriptions += 1;
-      slot = true;
+      releaseSlot = reserveTranscription(req, res);
+      if (!releaseSlot) return undefined;
       db.prepare(
         `UPDATE capture_queue SET attempt_count = 0, error_message = NULL, updated_date = datetime('now') WHERE id = ?`,
       ).run(req.params.id);
@@ -369,7 +375,7 @@ export function registerCaptureRoutes(app, {
       console.error('Capture retry error:', error);
       return res.status(500).json({ error: 'Retry failed', detail: transcriptionFailure });
     } finally {
-      if (slot) activeTranscriptions = Math.max(0, activeTranscriptions - 1);
+      releaseSlot?.();
     }
   });
 

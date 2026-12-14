@@ -29,6 +29,8 @@ import { createAccessRouter } from '../routes/access.js';
 import { removeUserDbFiles } from '../lib/demoAccounts.js';
 import { createAccountActivity } from '../lib/accountDeletion.js';
 import { registerCaptureRoutes } from '../routes/captures.js';
+import { registerPraxiaRoutes } from '../routes/insights.js';
+import { registerParseVoiceRoutes } from '../routes/parseVoice.js';
 import { startTestServer } from './helpers.mjs';
 
 export const EMULATOR_PROJECT = 'demo-praxis-auth';
@@ -62,7 +64,9 @@ export function emulatorToken(overrides = {}, { project = EMULATOR_PROJECT, nowM
   return `${part({ alg: 'none', typ: 'JWT' })}.${part(payload)}.`;
 }
 
-export async function buildAccountApp(t, { firebase = EMULATOR_CONFIG, now = () => Date.now(), routeOptions = {}, captures = false } = {}) {
+export async function buildAccountApp(t, {
+  firebase = EMULATOR_CONFIG, now = () => Date.now(), routeOptions = {}, captures = false, models = null,
+} = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'praxis-conta-'));
   const dataDir = path.join(dir, 'data');
   // Mesma regra do server.js e do praxis-backup.sh: BACKUP_DIR e uploads/captures dentro da pasta da API.
@@ -113,6 +117,15 @@ export async function buildAccountApp(t, { firebase = EMULATOR_CONFIG, now = () 
     deletion: { dataDir, uploadsDir, backupDir, closeConnections, accountActivity, inflightWaitMs: 300, lockTimeoutSeconds: 1 },
     ...routeOptions.account,
   });
+  if (models) {
+    // Rotas reais de modelo (ask, confront, parse-voice) com modelo falso injetado: nada sai para a rede.
+    const isDemoScope = (req) => Boolean(req?.praxisAuth?.user?.is_demo);
+    const today = () => '2026-12-14';
+    registerPraxiaRoutes(app, { insights: models.insights, getLocalDateString: today, geminiApiKey: 'chave-falsa', requestModel: models.requestModel, isDemoScope });
+    registerParseVoiceRoutes(app, {
+      getLocalDateString: today, addDaysLocal: () => '2026-12-15', geminiApiKey: 'chave-falsa', requestModel: models.requestModel, isDemoScope,
+    });
+  }
   if (captures) {
     // Rota real de áudio (apiDir = pasta temporária: uploads/captures fica em uploadsDir).
     registerCaptureRoutes(app, {
