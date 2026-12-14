@@ -40,11 +40,17 @@ Todas as rotas novas respondem com `Cache-Control: no-store`. Tokens de convite,
 
 | Método | Caminho | Acesso | Resposta principal |
 | --- | --- | --- | --- |
-| GET | `/api/auth/config` | Sem sessão | `200` com `webAuthEnabled`, `loginAvailable`, `publicDemo`, `accessRequests` |
+| GET | `/api/auth/config` | Sem sessão | `200` com `webAuthEnabled`, `loginAvailable`, `publicDemo`, `accessRequests`, `signupMode`, `termsVersion` e `firebase` (`null` quando desligado) |
+| POST | `/api/auth/firebase` | Sem sessão | `200` login de identidade ligada, `201` conta nova por convite (`invite_token` + `accept_terms`), `404 identity_not_linked`, `503 firebase_disabled` |
+| GET | `/api/auth/identities` | Sessão web | `200 { "identities": [...] }` (e-mail mascarado) |
+| POST | `/api/auth/identities/firebase` | Sessão web + senha | `201 { "identity" }`; `409 identity_in_use`/`already_linked`; derruba as outras sessões da conta |
+| DELETE | `/api/auth/identities/firebase` | Sessão web + senha | `200 { "unlinked": true }`; `409 last_login_method` se for o único jeito de entrar |
+| POST | `/api/auth/terms` | Sessão web | `200 { "terms" }`; `400 terms_version_mismatch` |
+| DELETE | `/api/auth/account` | Sessão web de conta convidada + senha ou `id_token` recente | `200 { "deleted": true, ... }`; titular `403 owner_cannot_delete`; exige `confirm: "EXCLUIR"` |
 | POST | `/api/auth/demo` | Sem sessão | `201` conta nova ou `200` mesma demo; cookie `praxis_sid` |
 | POST | `/api/auth/access-request` | Sem sessão | `201 { "ok": true }` |
 | GET | `/api/auth/invite/:token` | Sem sessão | `200 { "valid": true, "name_hint", "expires_at" }` ou `404 invite_invalid` |
-| POST | `/api/auth/invite/:token/accept` | Sem sessão | `201 { "user", "auth": "session" }` e cookie `praxis_sid` |
+| POST | `/api/auth/invite/:token/accept` | Sem sessão | `201 { "user", "auth": "session", "terms" }` e cookie `praxis_sid`; exige `accept_terms: { version }` |
 | POST | `/api/auth/onboarding` | Sessão web | `200 { "onboarding": { "status", "first_steps" } }` |
 | GET | `/api/access/requests` | Sessão web do titular | `200 { "requests": [...] }` (mais novo primeiro) |
 | DELETE | `/api/access/requests/:id` | Sessão web do titular | `200 { "ok": true }` ou `404 not_found` |
@@ -60,6 +66,18 @@ Todas as rotas novas respondem com `Cache-Control: no-store`. Tokens de convite,
 | `PRAXIS_DEMO_TTL_MINUTES` | `180` | Validade em minutos de cada demonstração por visitante e de sua sessão. |
 | `PRAXIS_DEMO_MAX_ACTIVE` | `40` | Máximo de demonstrações por visitante ativas ao mesmo tempo; acima disso responde `429 demo_busy`. |
 | `PRAXIS_ACCESS_REQUESTS` | ativo (`!= "0"`) | Quando `"0"`, `accessRequests` vira `false` e `POST /api/auth/access-request` responde `403 requests_disabled`. |
+| `PRAXIS_FIREBASE_PROJECT_ID` | ausente | Ausente = login Firebase desligado (`firebase: null` no config, rotas Firebase `503 firebase_disabled`). |
+| `PRAXIS_FIREBASE_API_KEY` | ausente | Chave web pública do Firebase, só repassada ao front em `/api/auth/config`. |
+| `PRAXIS_FIREBASE_AUTH_DOMAIN` | `<projeto>.firebaseapp.com` | Repassada ao front. |
+| `PRAXIS_FIREBASE_AUTH_EMULATOR` | ausente | `host:porta` do Auth Emulator. Só vale com host `127.0.0.1`/`localhost` E projeto começando com `demo-`; fora disso a API loga erro e trata o Firebase como desligado. Só nesse modo aceita token sem assinatura. |
+| `PRAXIS_SIGNUP_MODE` | `invite` | `invite` = conta nova só por convite; `closed` = nenhuma conta nova (`403 signup_closed`). Outro valor = `invite`. |
+| `PRAXIS_DELETED_BACKUP_POLICY` | `purge` | `purge` apaga os backups da conta na exclusão (`users/`, `users/weekly`, `users/monthly` e `user_counts` do `last-backup.json`); `retain` mantém (decisão pendente). |
+| `PRAXIS_MODEL_DAILY_QUOTA` | `60` | Chamadas de modelo por dia por conta não titular (`/api/praxia/ask`, `/api/praxia/confront`, `/api/parse-voice`). Acima: `429 model_rate_limited` com `retry_after`. |
+| `PRAXIS_TRANSCRIBE_DAILY_QUOTA` | `20` | Transcrições por dia por conta não titular (`/api/transcribe`, `/api/captures`, `/api/captures/:id/retry`). |
+| `PRAXIS_ORIGIN_SECRET` | ausente | Trava de origem. Ausente = desligada (comportamento de hoje). Presente = toda `/api/*` exceto `/api/health` exige cabeçalho `x-praxis-origin` igual (comparação em tempo constante), senão `403 origin_locked`. Isento só o pedido local direto (loopback sem `X-Forwarded-For`), que é o dos agentes na VPS. Nunca vai para o git nem para o `vercel.json`. |
+| `PRAXIS_DEV_OPEN_AUTH` | ausente | Único jeito de abrir a API sem autenticação: `PRAXIS_WEB_AUTH=0` + `PRAXIS_DEV_OPEN_AUTH=1` + pedido de loopback. Fora disso, auth desligada responde `503`. |
+
+Termos: a versão vigente é a constante `TERMS_VERSION` de `api/lib/legal.js` (exposta em `termsVersion`). Conta não titular e não demo sem o aceite da versão vigente recebe `403 terms_required` em `/api/*` (exceto `/api/auth/*` e `/api/export`) e no MCP até aceitar por `POST /api/auth/terms`. O titular e a `FORJA_API_KEY` não passam por esse portão.
 
 ## Limites de taxa e capacidade
 
@@ -70,6 +88,12 @@ Chave por cliente: primeiro endereço em `X-Vercel-Forwarded-For` quando present
 | `POST /api/auth/demo` | 5 / 10 min | 30 / 10 min | `demo_busy` | `PRAXIS_DEMO_MAX_ACTIVE` ativas (padrão 40) |
 | `GET /api/auth/invite/:token` e `POST .../accept` | 10 / 10 min | 60 / 10 min | `invite_busy` | Uso único por convite |
 | `POST /api/auth/access-request` | 5 / hora | 30 / hora | `requests_busy` | 500 pedidos abertos (`503 requests_full`) |
+| `POST /api/auth/login` (falhas) | 10 / 15 min por conta e cliente; 30 / 15 min por cliente | 100 / 15 min por conta; 600 / 15 min no total | `rate_limited` | Cookie `praxis_dev` (aparelho que já entrou na conta) pula os baldes conta e global; o titular não conta no global |
+| `POST /api/auth/firebase` | 30 / 15 min; 10 / 15 min por `sub` | 600 / 15 min | `rate_limited` | Convite de uso único |
+| Reautenticação (ligar/desligar Google, excluir conta) | 5 falhas / 15 min por conta | | `rate_limited` | |
+| Modelo e transcrição (conta não titular) | 20 / min (balde existente) | cota diária `PRAXIS_MODEL_DAILY_QUOTA` / `PRAXIS_TRANSCRIBE_DAILY_QUOTA` | `model_rate_limited` | Transcrição: 1 vaga reservada ao titular + `FORJA_MAX_ACTIVE_TRANSCRIPTIONS` para as outras contas, no máximo 1 ativa por conta |
+
+Todos esses limites, a cota diária e as vagas ficam **em memória por processo e zeram no restart** da API (a cota vira o dia à meia-noite de Fortaleza, UTC-3). Titular e chave dos agentes seguem no balde legacy de 20 / min, sem cota diária.
 
 ## Limpeza e retenção
 
@@ -78,6 +102,7 @@ Chave por cliente: primeiro endereço em `X-Vercel-Forwarded-For` quando present
 - **Demonstração por visitante vencida:** `cleanupExpiredDemos` apaga contas com `is_demo = 1`, `legacy_owner = 0` e `demo_expires_at` preenchido e vencido, fechando as conexões antes de remover os arquivos. Roda na subida do servidor, a cada 10 minutos em processo (`setInterval(...).unref()`) e antes de cada criação em `POST /api/auth/demo`.
 - **Pedidos abertos antigos:** na mesma varredura da subida e de 10 em 10 minutos, `cleanupExpiredAccessRequests` apaga linhas de `praxis_access_requests` com `status = 'new'` e mais de 90 dias.
 - **Exclusão manual pelo titular:** `DELETE /api/access/requests/:id` apaga definitivamente o pedido indicado.
+- **Exclusão de conta pela própria pessoa:** `DELETE /api/auth/account` recusa pedidos novos da conta, espera os que estão em voo (até 30 s), apaga numa transação as linhas de controle (sessões, tokens e concessões do MCP, aparelhos, identidades, pedido de acesso do convite) e anonimiza o que fica (`mcp_audit`, convite usado), grava um recibo sem dado pessoal em `praxis_account_deletions` e depois, sob a mesma trava `flock` do `praxis-backup.sh` em `BACKUP_DIR`, apaga o banco da conta, os uploads e os backups. Se o backup estiver rodando, a purga fica em `praxis_pending_purges` e é concluída pela varredura de 10 em 10 minutos. A cópia externa (`RCLONE_REMOTE`) não é purgada.
 
 ### O que nunca é apagado pela limpeza automática
 - A conta do titular legado (`legacy_owner = 1`) e o banco `praxis.db`.
