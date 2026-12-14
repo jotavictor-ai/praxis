@@ -11,6 +11,7 @@ import { createContentRouter } from '../routes/content.js';
 import { createTasksService } from '../services/routine/tasks.js';
 import { buildRouteCtx, createTestDb } from './helpers.mjs';
 import { contentFixture } from './contentFixture.mjs';
+import { acceptTermsInDb } from './terms.mjs';
 
 export async function contentHttp(t, motor = 'sqlite') {
   const fixture = contentFixture(t, motor);
@@ -19,6 +20,7 @@ export async function contentHttp(t, motor = 'sqlite') {
   initAuthSchema(db);
   function cookie(id, titular) {
     db.prepare('INSERT INTO praxis_users(id, username, password_hash, legacy_owner) VALUES (?, ?, ?, ?)').run(id, id, 'teste', titular);
+    acceptTermsInDb(db, id); // conta inserida por SQL nasce sem o aceite (FROZEN 12.10); o teste é do conteúdo
     let cookie;
     createSession(db, id, { setHeader: (_, value) => { cookie = value.split(';')[0]; } }, { secureCookie: false });
     return { cookie };
