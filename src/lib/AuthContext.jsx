@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useCallback, useEffect, use
 import { praxisApi } from '@/api/praxisClient';
 import { setSessionHint } from '@/lib/sessionHint';
 import { clearSessionLost, subscribeSessionLost } from '@/lib/sessionGate';
+import { clearTermsRequired, subscribeTermsRequired } from '@/lib/termsGate';
 import { clearPendingIntent, userKeyOf } from '@/lib/pendingIntent';
 import { queryClientInstance } from '@/lib/query-client';
 import { adoptAccount, purgeTabData, releaseAccount, subscribeAccountChanged, watchOtherTabs } from '@/lib/accountScope';
@@ -10,6 +11,8 @@ const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
+  const [terms, setTerms] = useState(null);
+  const [authConfig, setAuthConfig] = useState(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoadingAuth, setIsLoadingAuth] = useState(true);
   const [isLoadingPublicSettings] = useState(false);
@@ -22,6 +25,8 @@ export const AuthProvider = ({ children }) => {
   const checkSeq = useRef(0);
   const authedRef = useRef(false);
   authedRef.current = isAuthenticated;
+  const authConfigRef = useRef(null);
+  authConfigRef.current = authConfig;
 
   // A sessão caiu no meio do uso (401 em qualquer chamada protegida): um pedido de login só,
   // na mesma tela. O usuário anterior fica guardado para conferir quem entra de volta.
@@ -31,6 +36,21 @@ export const AuthProvider = ({ children }) => {
         if (!authedRef.current) return;
         setIsAuthenticated(false);
         setAuthError({ type: 'auth_required', sessionLost: true, reason });
+      }),
+    [],
+  );
+
+  // FROZEN 12.10 (F10): se qualquer chamada protegida devolver 403 terms_required, abre o reaceite.
+  useEffect(
+    () =>
+      subscribeTermsRequired(({ required_version: requiredVersion }) => {
+        if (!authedRef.current) return;
+        setTerms((current) => ({
+          required_version: requiredVersion || current?.required_version || authConfigRef.current?.termsVersion || '',
+          accepted_version: current?.accepted_version ?? null,
+          accepted_at: current?.accepted_at ?? null,
+          needs_acceptance: true,
+        }));
       }),
     [],
   );
@@ -66,10 +86,12 @@ export const AuthProvider = ({ children }) => {
     try {
       const config = await praxisApi.auth.config();
       if (stale()) return;
+      setAuthConfig(config || null);
       setWebAuthEnabled(Boolean(config.webAuthEnabled));
       if (!config.webAuthEnabled) {
         enterAccount({ username: 'local' });
         setUser({ username: 'local', display_name: 'Local dev' });
+        setTerms(null);
         setIsAuthenticated(true);
         setAuthChecked(true);
         return;
@@ -83,8 +105,10 @@ export const AuthProvider = ({ children }) => {
       const me = await praxisApi.auth.me();
       if (stale()) return;
       clearSessionLost();
+      if (!me?.terms?.needs_acceptance) clearTermsRequired();
       enterAccount(me.user);
       setUser(me.user);
+      setTerms(me?.terms ?? null);
       setIsAuthenticated(true);
       setAuthChecked(true);
       setSessionHint(true);
@@ -94,6 +118,7 @@ export const AuthProvider = ({ children }) => {
       if (status === 401 || err?.message?.includes('401')) {
         setIsAuthenticated(false);
         setUser(null);
+        setTerms(null);
         setAuthError({ type: 'auth_required' });
         setSessionHint(false);
       } else {
@@ -109,18 +134,24 @@ export const AuthProvider = ({ children }) => {
     checkUserAuth();
   }, [checkUserAuth]);
 
-  const logout = async () => {
-    try {
-      await praxisApi.auth.logout();
-    } catch {}
+  const clearLocalSession = useCallback(() => {
     setUser(null);
+    setTerms(null);
     setIsAuthenticated(false);
     setAuthError({ type: 'auth_required' });
     setSessionHint(false);
     clearPendingIntent();
-    // Saiu: nada desta conta fica no navegador nem na memória da aba.
+    clearTermsRequired();
+    // Saiu ou excluiu: nada desta conta fica no navegador nem na memória da aba.
     releaseAccount();
     queryClientInstance.clear();
+  }, []);
+
+  const logout = async () => {
+    try {
+      await praxisApi.auth.logout();
+    } catch {}
+    clearLocalSession();
   };
 
   const navigateToLogin = () => {
@@ -131,6 +162,7 @@ export const AuthProvider = ({ children }) => {
   const onLoginSuccess = (session) => {
     setAuthError(null);
     clearSessionLost();
+    if (!session?.terms?.needs_acceptance) clearTermsRequired();
     // Entrou outra pessoa: nada do que estava guardado, em memória ou pendente vale para ela.
     // Quem diz se é a mesma conta é o que o navegador guardava, não o que esta aba lembra.
     if (session?.user) {
@@ -142,12 +174,29 @@ export const AuthProvider = ({ children }) => {
       checkSeq.current += 1;
       setSessionHint(true);
       setUser(session.user);
+      setTerms(session?.terms ?? null);
       setIsAuthenticated(true);
       setAuthChecked(true);
       setIsLoadingAuth(false);
     } else {
       checkUserAuth();
     }
+  };
+
+  /** Aceite dos termos após atualização de versão (FROZEN 5.7). */
+  const acceptTerms = async (version) => {
+    const result = await praxisApi.auth.acceptTerms(version);
+    clearTermsRequired();
+    setTerms(
+      result?.terms ?? {
+        required_version: version,
+        accepted_version: version,
+        accepted_at: new Date().toISOString(),
+        needs_acceptance: false,
+      },
+    );
+    queryClientInstance.invalidateQueries();
+    return result;
   };
 
   /** Demonstração por visitante: o servidor cria a conta de exemplo e já devolve a sessão. */
@@ -176,6 +225,8 @@ export const AuthProvider = ({ children }) => {
   return (
     <AuthContext.Provider value={{
       user,
+      terms,
+      authConfig,
       isAuthenticated,
       isLoadingAuth,
       isLoadingPublicSettings,
@@ -184,10 +235,12 @@ export const AuthProvider = ({ children }) => {
       authChecked,
       webAuthEnabled,
       logout,
+      clearLocalSession,
       navigateToLogin,
       checkUserAuth,
       checkAppState,
       onLoginSuccess,
+      acceptTerms,
       startDemo,
       acceptInvite,
       updateOnboarding,
