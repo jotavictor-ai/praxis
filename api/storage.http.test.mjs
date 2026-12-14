@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
+import { acceptTermsOver } from './test-support/terms.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PASS_A = `a-${Math.random().toString(36).slice(2)}-senha`;
@@ -98,6 +99,8 @@ test('revisões semanais pela camada nova: duas contas, agente, disco e desligam
   assert.equal(made.status, 0, made.stderr);
   const A = (await call(proc, 'POST', '/api/auth/login', { body: { password: PASS_A } })).cookie;
   const B = (await call(proc, 'POST', '/api/auth/login', { body: { username: 'bia.teste', password: PASS_B } })).cookie;
+  // Conta criada pelo CLI nasce sem o aceite dos termos (FROZEN 12.10): aceita pela rota real.
+  await acceptTermsOver(proc.base, B);
   assert.ok(A && B);
 
   const ra = await call(proc, 'POST', '/api/weekly-reviews', { cookie: A, body: { week_start: '2026-11-11', highlights: 'Do Jota', overall_score: 4 } });
@@ -276,6 +279,7 @@ test('revisões semanais pela camada nova: duas contas, agente, disco e desligam
     const made = spawnSync(process.execPath, ['scripts/create-user.mjs', 'Caio.Teste', 'Caio'], { cwd: apiDir, env: { ...process.env, PRAXIS_NEW_USER_PASSWORD: PASS_B }, encoding: 'utf8' });
     assert.equal(made.status, 0, made.stderr);
     const C = (await call(proc, 'POST', '/api/auth/login', { body: { username: 'caio.teste', password: PASS_B } })).cookie;
+    await acceptTermsOver(proc.base, C);
     assert.ok(C);
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Fortaleza' });
     const t1 = await call(proc, 'POST', '/api/tasks', { cookie: C, body: { title: 'P1 - Série do Caio', date: today, recurrence: 'daily', sort_order: 5 } });

@@ -27,9 +27,13 @@ import { createPushClock, createReminderRunner } from './services/routine/pushCl
 import { createRequestLog, resolveApiVersion } from './lib/requestLog.js';
 import { createTenantDb } from './lib/tenantDb.js';
 import { createUserDbs } from './lib/userDbs.js';
-import { cleanupExpiredDemos, deleteVisitorDemoAccount } from './lib/demoAccounts.js';
+import { cleanupExpiredDemos, deleteVisitorDemoAccount, removeUserDbFiles } from './lib/demoAccounts.js';
 import { cleanupExpiredAccessRequests } from './lib/accessRequests.js';
 import { registerPortaPublicRoutes } from './routes/portaPublic.js';
+import { registerAccountRoutes, registerFirebaseLoginRoute } from './routes/account.js';
+import { createFirebaseTokenVerifier, resolveFirebaseConfig } from './lib/firebaseToken.js';
+import { createAccountActivity, processPendingPurges, resolveDeletionDirs } from './lib/accountDeletion.js';
+import { createOriginLock } from './lib/originLock.js';
 import { createAccessRouter } from './routes/access.js';
 import { createTasksRouter, registerIdeaToTaskRoute } from './routes/tasks.js';
 import { createHabitsRouter, registerHabitLogRoutes } from './routes/habits.js';
@@ -208,6 +212,9 @@ app.use(cors((req, done) => done(null, {
   exposedHeaders: ['X-Praxis-Account', 'X-Request-Id', 'X-Praxis-Api-Version'],
 })));
 app.use(createRequestLog({ version: resolveApiVersion(__dirname) }));
+// B4: trava de origem, desligada sem PRAXIS_ORIGIN_SECRET (o pedido local direto dos agentes segue isento).
+const originLock = createOriginLock();
+if (originLock) app.use(originLock);
 // Envios em lote dos agentes (Midas e Argos) passam do limite padrão de 100 KB: corpo maior só nessas duas rotas.
 app.use(['/api/business/money/ingest', '/api/infra/ingest'], express.json({ limit: '2mb' }));
 app.use('/api/crm/import', crmImportParser, crmBodyError);
@@ -313,6 +320,14 @@ const closeAccountConnections = (userId) => {
   storageRuntime.closeOwner(userId);
   tenant.closeUser(userId);
 };
+// Exclusão de conta (FROZEN 5.9 e 12.4): pedidos em voo por conta e as pastas pela regra do praxis-backup.sh.
+const accountActivity = createAccountActivity();
+const deletionDeps = {
+  ...resolveDeletionDirs(__dirname),
+  dataDir,
+  closeConnections: closeAccountConnections,
+  accountActivity,
+};
 const runPortaCleanup = () => {
   try {
     cleanupExpiredDemos(controlDb, { dataDir, closeConnections: closeAccountConnections });
@@ -320,6 +335,10 @@ const runPortaCleanup = () => {
   } catch (error) {
     console.error('[porta] limpeza periódica falhou:', error?.code || error?.name || 'Error');
   }
+  // Purga de conta apagada que não pegou a trava do backup (12.4): tenta de novo sem esperar.
+  processPendingPurges(controlDb, deletionDeps).catch((error) => {
+    console.error('[conta] purga pendente falhou:', error?.code || error?.name || 'Error');
+  });
 };
 runPortaCleanup();
 
@@ -328,8 +347,13 @@ const provisionUserDb = (userId, displayName) => {
   userDb.prepare("UPDATE user_settings SET full_name = ? WHERE id = 'default'").run(displayName);
 };
 
+// Firebase (FROZEN 3, 4 e 12.1): env ausente ou fora das guardas = desligado (503 firebase_disabled).
+const firebaseConfig = resolveFirebaseConfig(process.env);
+const firebase = { config: firebaseConfig, verifier: createFirebaseTokenVerifier({ config: firebaseConfig }) };
+
 registerAuthRoutes(app, controlDb, {
   secureCookie: COOKIE_SECURE,
+  firebaseConfig,
   onVisitorDemoLogout: (userId) => deleteVisitorDemoAccount(controlDb, userId, { dataDir, closeConnections: closeAccountConnections }),
 });
 registerPortaPublicRoutes(app, {
@@ -339,9 +363,20 @@ registerPortaPublicRoutes(app, {
   closeConnections: closeAccountConnections,
   provisionUserDb,
 });
+registerFirebaseLoginRoute(app, {
+  controlDb,
+  firebase,
+  secureCookie: COOKIE_SECURE,
+  provisionUserDb,
+  cleanupFailedProvision: (userId) => {
+    try { closeAccountConnections(userId); } catch { /* melhor esforço */ }
+    removeUserDbFiles(dataDir, userId);
+  },
+});
 app.use('/.well-known', createWellKnownRouter({ controlDb, now: () => Date.now() }));
 app.use(['/api/oauth', '/api/mcp'], requireMcpEnabled);
-app.use(createApiAuthMiddleware({ db: controlDb, runAs: tenant.runAs, apiKey: FORJA_API_KEY }));
+app.use(createApiAuthMiddleware({ db: controlDb, runAs: tenant.runAs, apiKey: FORJA_API_KEY, accountActivity }));
+registerAccountRoutes(app, { controlDb, firebase, secureCookie: COOKIE_SECURE, deletion: deletionDeps });
 app.use('/api/access', createAccessRouter({ controlDb }));
 app.use('/api/oauth', createOAuthRouter({ controlDb, now: () => Date.now() }));
 
@@ -389,7 +424,7 @@ const tasks = createTasksService({
 // --- Domain routes ---
 app.use('/api/search', createSearchRouter(storageRuntime.storage));
 app.use('/api/categories', createCategoriesRouter(CATEGORIES));
-registerOpsRoutes(app, { apiDir: __dirname, storage: storageRuntime.storage });
+registerOpsRoutes(app, { apiDir: __dirname, storage: storageRuntime.storage, firebaseMode: firebaseConfig.mode });
 app.use('/api/purchases', createPurchasesRouter({ purchases }));
 const projects = createProjectsService({ storage: storageRuntime.storage });
 app.use('/api/projects', createProjectsRouter({ projects, guidance: createGuidanceService({ storage: storageRuntime.storage }), getLocalDateString }));
@@ -408,7 +443,10 @@ app.use('/api/crm', createCrmRouter({...crmRuntime,onQueueChange:dispatchClock.w
 app.use('/api/infra', createInfraRouter({ infra: createInfraService({ storage: storageRuntime.storage }) }));
 app.post('/api/finance/sync', legacyOnly('bank_not_linked', 'Banco não ligado a esta conta'));
 app.use('/api/finance', createFinanceRouter({ db, getLocalDateString, storage: storageRuntime.storage }));
-registerCaptureRoutes(app, { db, apiDir: __dirname, isDemoScope });
+registerCaptureRoutes(app, {
+  db, apiDir: __dirname, isDemoScope,
+  accountExists: (owner) => Boolean(controlDb.prepare('SELECT 1 FROM praxis_users WHERE id = ?').get(owner)),
+});
 app.use('/api/tasks', createTasksRouter({ tasks }));
 registerIdeaToTaskRoute(app, { tasks });
 app.use('/api/habits', createHabitsRouter({ habits }));
@@ -466,7 +504,7 @@ const services = {
   getLocalDateString,
   isDemoScope,
 };
-app.use('/api/mcp', createMcpRouter({ controlDb, tenant, services, now: () => Date.now() }));
+app.use('/api/mcp', createMcpRouter({ controlDb, tenant, services, now: () => Date.now(), accountActivity }));
 // Fim da cadeia: erro sem tratamento responde JSON curto, nunca a página HTML com a pilha.
 app.use(finalErrorHandler);
 

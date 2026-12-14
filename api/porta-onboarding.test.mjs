@@ -9,6 +9,7 @@ import {
   registerAuthRoutes,
 } from './praxisAuth.js';
 import { startTestServer } from './test-support/helpers.mjs';
+import { TERMS_VERSION } from './lib/legal.js';
 
 function makeCookie(db, userId) {
   let raw = '';
@@ -124,6 +125,8 @@ test('A1: /api/auth/me e login retornam onboarding e demo_expires_at conforme FR
       onboarding: { status: 'legacy', first_steps: 'hidden' },
     },
     auth: 'session',
+    // terms no topo (FROZEN 5.6); o titular nunca precisa aceitar.
+    terms: { required_version: TERMS_VERSION, accepted_version: null, accepted_at: null, needs_acceptance: false },
   });
 
   const ownerMe = await call('GET', '/api/auth/me', { cookie: makeCookie(db, 'u-owner') });
@@ -147,6 +150,7 @@ test('A1: /api/auth/me e login retornam onboarding e demo_expires_at conforme FR
       onboarding: { status: 'legacy', first_steps: 'hidden' },
     },
     auth: 'session',
+    terms: { required_version: TERMS_VERSION, accepted_version: null, accepted_at: null, needs_acceptance: false },
   });
 
   const fixedDemoMe = await call('GET', '/api/auth/me', { cookie: makeCookie(db, 'u-demo-fixa') });
@@ -168,6 +172,7 @@ test('A1: /api/auth/me e login retornam onboarding e demo_expires_at conforme FR
       onboarding: { status: 'demo', first_steps: 'hidden' },
     },
     auth: 'session',
+    terms: { required_version: TERMS_VERSION, accepted_version: null, accepted_at: null, needs_acceptance: false },
   });
 });
 

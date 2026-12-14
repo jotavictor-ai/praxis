@@ -162,7 +162,8 @@ export function verifyAccessToken(db, token, { resource, now } = {}) {
 
   const userRow = db.prepare(`
     SELECT id, username, display_name, legacy_owner, is_demo,
-           onboarding_status, onboarding_completed_at, first_steps_dismissed_at, demo_expires_at
+           onboarding_status, onboarding_completed_at, first_steps_dismissed_at, demo_expires_at,
+           terms_version, terms_accepted_at
     FROM praxis_users
     WHERE id = ?
   `).get(row.user_id);

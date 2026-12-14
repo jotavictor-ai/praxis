@@ -35,33 +35,38 @@ export function copySandboxApi(sandbox) {
   return apiDir;
 }
 
-export async function startSandboxApi({ apiKey, password, prefix = 'praxis-sandbox-' }) {
+/**
+ * `env` acrescenta ou troca chaves do ambiente da cópia; valor `undefined` remove a chave
+ * (ex.: { PRAXIS_WEB_AUTH: '0' } ou { NODE_TEST_CONTEXT: undefined }).
+ */
+export async function startSandboxApi({ apiKey, password, prefix = 'praxis-sandbox-', env: extraEnv = {} }) {
   const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   const apiDir = copySandboxApi(sandbox);
   const port = 19000 + Math.floor(Math.random() * 900);
   const base = `http://127.0.0.1:${port}`;
   let log = '';
-  const server = spawn(process.execPath, ['server.js'], {
-    cwd: apiDir,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    env: {
-      ...process.env,
-      PORT: String(port),
-      HOST: '127.0.0.1',
-      PRAXIS_WEB_AUTH: '1',
-      PRAXIS_APP_PASSWORD: password,
-      FORJA_APP_PASSWORD: password,
-      PRAXIS_COOKIE_SECURE: '0',
-      FORJA_CALENDAR_SYNC_ENABLED: '0',
-      FORJA_API_KEY: apiKey,
-      FORJA_TIME_ZONE: SANDBOX_TIME_ZONE,
-      OPENAI_API_KEY: 'teste-sem-chave',
-      PRAXIS_CAPTURE_WEBHOOK_SECRET: `gancho-${Math.random().toString(36).slice(2)}`,
-      PRAXIS_API_VERSION: 'teste-sandbox',
-      FORJA_TRANSCRIBE_PYTHON: '/bin/false',
-      PRAXIS_DATA_DIR: path.join(apiDir, 'data'),
-    },
-  });
+  const env = {
+    ...process.env,
+    PORT: String(port),
+    HOST: '127.0.0.1',
+    PRAXIS_WEB_AUTH: '1',
+    PRAXIS_APP_PASSWORD: password,
+    FORJA_APP_PASSWORD: password,
+    PRAXIS_COOKIE_SECURE: '0',
+    FORJA_CALENDAR_SYNC_ENABLED: '0',
+    FORJA_API_KEY: apiKey,
+    FORJA_TIME_ZONE: SANDBOX_TIME_ZONE,
+    OPENAI_API_KEY: 'teste-sem-chave',
+    PRAXIS_CAPTURE_WEBHOOK_SECRET: `gancho-${Math.random().toString(36).slice(2)}`,
+    PRAXIS_API_VERSION: 'teste-sandbox',
+    FORJA_TRANSCRIBE_PYTHON: '/bin/false',
+    PRAXIS_DATA_DIR: path.join(apiDir, 'data'),
+    // Trava explícita: a cópia nunca lê arquivos de segredo da VPS.
+    PRAXIS_ENV_ONLY: '1',
+    ...extraEnv,
+  };
+  for (const [key, value] of Object.entries(env)) if (value === undefined) delete env[key];
+  const server = spawn(process.execPath, ['server.js'], { cwd: apiDir, stdio: ['ignore', 'pipe', 'pipe'], env });
   server.stdout.on('data', (chunk) => { log += chunk; });
   server.stderr.on('data', (chunk) => { log += chunk; });
   const stop = () => {

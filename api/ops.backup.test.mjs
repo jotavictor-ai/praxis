@@ -19,26 +19,28 @@ function arquivos(t) {
 
 test('o metadado legado fica sem verificação e o atraso começa só depois das 36 horas', t => {
   const f = arquivos(t);
-  assert.equal(readBackupMeta(f.dir, { now: agora }).last, null);
+  // B3 (FROZEN 5.10): o registro do banco principal é só do titular.
+  const owner = 'legacy';
+  assert.equal(readBackupMeta(f.dir, { owner, now: agora }).last, null);
   f.gravar({ at: limite, daily: f.nome, bytes: 4 });
-  const resposta = readBackupMeta(f.dir, { now: agora });
+  const resposta = readBackupMeta(f.dir, { owner, now: agora });
   assert.equal(resposta.last.verified, undefined);
   assert.equal(resposta.last.stale, false);
   assert.equal(resposta.daily_snapshots, 1);
-  assert.equal(readBackupMeta(f.dir, { now: agora + 1 }).last.stale, true);
+  assert.equal(readBackupMeta(f.dir, { owner, now: agora + 1 }).last.stale, true);
 });
 
 test('falha recente conserva aviso da última cópia antiga e conta alheia não recebe contagens do legado', t => {
   const f = arquivos(t);
   f.gravar({ at: new Date(agora).toISOString(), last_success_at: limite, verified: false, reason: 'Falha no gzip.',
     counts: { tasks: 4 }, user_databases: 2, user_counts: { outra: { tasks: 9 } } });
-  const publico = readBackupMeta(f.dir, { now: agora + 1 });
-  assert.equal(publico.last.stale, true);
-  assert.equal(publico.last.reason, 'Falha no gzip.');
-  assert.equal(Object.hasOwn(publico.last, 'counts'), false);
-  assert.equal(Object.hasOwn(publico.last, 'user_databases'), false);
-  assert.equal(Object.hasOwn(publico.last, 'user_counts'), false);
-  const legado = readBackupMeta(f.dir, { owner: 'legacy' }).last;
+  // B3 (FROZEN 5.10): conta alheia sem backup próprio recebe last null, nada do registro do titular.
+  const publico = readBackupMeta(f.dir, { owner: 'c'.repeat(32), now: agora + 1 });
+  assert.deepEqual([publico.last, publico.daily_snapshots], [null, 0]);
+  assert.doesNotMatch(JSON.stringify(publico), /counts|user_databases|Falha no gzip/);
+  const legado = readBackupMeta(f.dir, { owner: 'legacy', now: agora + 1 }).last;
+  assert.equal(legado.stale, true);
+  assert.equal(legado.reason, 'Falha no gzip.');
   assert.deepEqual(legado.counts, { tasks: 4 });
   assert.equal(Object.hasOwn(legado, 'user_counts'), false);
 });
@@ -46,11 +48,12 @@ test('falha recente conserva aviso da última cópia antiga e conta alheia não 
 test('arquivo removido ou com tamanho alterado não pode aparecer como verificado', t => {
   const f = arquivos(t);
   f.gravar({ at: limite, daily: f.nome, verified: true, bytes: 8 });
-  assert.equal(readBackupMeta(f.dir).last.verified, false);
-  assert.match(readBackupMeta(f.dir).last.reason, /tamanho/i);
+  const owner = { owner: 'legacy' };
+  assert.equal(readBackupMeta(f.dir, owner).last.verified, false);
+  assert.match(readBackupMeta(f.dir, owner).last.reason, /tamanho/i);
   fs.unlinkSync(path.join(f.dir, 'daily', f.nome));
-  assert.equal(readBackupMeta(f.dir).last.verified, false);
-  assert.match(readBackupMeta(f.dir).last.reason, /encontrad/i);
+  assert.equal(readBackupMeta(f.dir, owner).last.verified, false);
+  assert.match(readBackupMeta(f.dir, owner).last.reason, /encontrad/i);
 });
 
 test('falha ao ler a exportação entrega erro JSON sem expor o conteúdo que causou a falha', async () => {

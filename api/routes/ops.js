@@ -8,14 +8,37 @@ import { buildGovernanceSnapshot } from '../services/governance.js';
 
 const DEFAULT_KANBAN_DB = '/root/.hermes/kanban.db';
 
-const publicBackupReasons = new Set([
-  'Falha no gzip.',
-  'O arquivo gzip está corrompido.',
-  'O arquivo registrado não foi encontrado.',
-  'O tamanho do arquivo mudou desde o backup.',
-]);
+const CRON_HINT = '15 3 * * * scripts/praxis-backup.sh';
+const STALE_MS = 36 * 60 * 60 * 1000;
+const ACCOUNT_ID = /^[0-9a-f]{32}$/;
+
+/**
+ * B3 (FROZEN 5.10): conta não titular vê só os próprios arquivos (praxis-user-<id>-<data>.db.gz em users/,
+ * os diários; o script só publica arquivo já verificado), nunca o registro do banco principal.
+ */
+function readAccountBackupMeta(backupDir, owner, now) {
+  const empty = { ok: true, daily_snapshots: 0, last: null, cron_hint: CRON_HINT };
+  if (typeof owner !== 'string' || !ACCOUNT_ID.test(owner)) return empty;
+  const pattern = new RegExp(`^praxis-user-${owner}-(\\d{8}_\\d{6})\\.db\\.gz$`);
+  let names = [];
+  try {
+    names = fs.readdirSync(path.join(backupDir, 'users'), { withFileTypes: true })
+      .filter((item) => item.isFile() && pattern.test(item.name)).map((item) => item.name);
+  } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  if (names.length === 0) return empty;
+  const newest = names.sort().at(-1);
+  const stat = fs.statSync(path.join(backupDir, 'users', newest));
+  const at = stat.mtime.toISOString();
+  return {
+    ok: true,
+    daily_snapshots: names.length,
+    last: { at, daily: newest, bytes: stat.size, verified: true, last_success_at: at, stale: now - stat.mtimeMs > STALE_MS },
+    cron_hint: CRON_HINT,
+  };
+}
 
 export function readBackupMeta(backupDir, { owner, now = Date.now() } = {}) {
+  if (owner !== LEGACY_OWNER) return readAccountBackupMeta(backupDir, owner, now);
   const dailyDir = path.join(backupDir, 'daily');
   let arquivos = [];
   let last = null;
@@ -30,7 +53,7 @@ export function readBackupMeta(backupDir, { owner, now = Date.now() } = {}) {
     // O inventário individual fica no metadado privado do servidor.
     delete last.user_counts;
     const ultimaCopia = last.last_success_at || last.at;
-    last.stale = now - Date.parse(ultimaCopia) > 36 * 60 * 60 * 1000;
+    last.stale = now - Date.parse(ultimaCopia) > STALE_MS;
     if (last.verified !== false) {
       if (!arquivos.includes(last.daily)) {
         last.verified = false;
@@ -40,25 +63,18 @@ export function readBackupMeta(backupDir, { owner, now = Date.now() } = {}) {
         last.reason = 'O tamanho do arquivo mudou desde o backup.';
       }
     }
-    if (owner !== LEGACY_OWNER) {
-      // O motivo gravado pelo script pode conter a saída do sistema e o caminho de outra conta.
-      const { at, daily, bytes, verified, last_success_at, stale, reason } = last;
-      last = { at, daily, bytes, verified, last_success_at, stale,
-        reason: reason && !publicBackupReasons.has(reason) ? 'Não foi possível verificar o arquivo.' : reason };
-    }
   }
-  return {
-    ok: true, ...(owner === LEGACY_OWNER && { backup_dir: backupDir }),
-    daily_snapshots: arquivos.length, last, cron_hint: '15 3 * * * scripts/praxis-backup.sh',
-  };
+  return { ok: true, backup_dir: backupDir, daily_snapshots: arquivos.length, last, cron_hint: CRON_HINT };
 }
 
-export function registerOpsRoutes(app, { apiDir, storage }) {
+export function registerOpsRoutes(app, { apiDir, storage, firebaseMode = 'off' }) {
   app.get('/api/health', (req, res) => {
     res.json({
       status: 'ok',
       timestamp: new Date().toISOString(),
       webAuth: isWebAuthEnabled(),
+      // off | emulator | google (FROZEN 12.1): o modo emulador nunca pode passar despercebido.
+      firebase_mode: firebaseMode,
     });
   });
 

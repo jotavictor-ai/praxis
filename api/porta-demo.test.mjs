@@ -23,6 +23,7 @@ import {
 import { registerPortaPublicRoutes } from './routes/portaPublic.js';
 import { startTestServer } from './test-support/helpers.mjs';
 import { startSandboxApi } from './test-support/sandboxApi.mjs';
+import { TERMS_VERSION } from './lib/legal.js';
 
 function configureEnv(t, entries) {
   const prev = {};
@@ -102,6 +103,10 @@ test('A2: GET /api/auth/config retorna publicDemo e accessRequests conforme vari
     loginAvailable: true,
     publicDemo: true,
     accessRequests: true,
+    // Campos da Fase 1 (FROZEN 5.1): sem Firebase configurado, firebase é null.
+    signupMode: 'invite',
+    termsVersion: TERMS_VERSION,
+    firebase: null,
   });
 
   process.env.PRAXIS_PUBLIC_DEMO = '0';
@@ -112,6 +117,10 @@ test('A2: GET /api/auth/config retorna publicDemo e accessRequests conforme vari
     loginAvailable: true,
     publicDemo: false,
     accessRequests: false,
+    // Campos da Fase 1 (FROZEN 5.1): sem Firebase configurado, firebase é null.
+    signupMode: 'invite',
+    termsVersion: TERMS_VERSION,
+    firebase: null,
   });
 
   process.env.PRAXIS_PUBLIC_DEMO = '1';

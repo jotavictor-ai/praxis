@@ -56,10 +56,9 @@ test('o estado público do backup conserva a falha sem repassar o diagnóstico d
   const file = path.join(dir, 'last-backup.json');
   fs.writeFileSync(file, JSON.stringify(meta));
 
-  const { last } = readBackupMeta(dir, { owner: 'outra-pessoa', now: Date.parse(at) });
-  assert.equal(last.verified, false);
-  assert.equal(last.last_success_at, at);
-  assert.ok(last.reason);
-  assert.doesNotMatch(JSON.stringify(last), /conta-ficticia|diagnostic_file|user_counts/);
+  // B3 (FROZEN 5.10): outra conta não recebe nem a falha do registro principal; só os próprios backups.
+  const meta2 = readBackupMeta(dir, { owner: 'outra-pessoa', now: Date.parse(at) });
+  assert.equal(meta2.last, null);
+  assert.doesNotMatch(JSON.stringify(meta2), /conta-ficticia|diagnostic_file|user_counts|Falha/);
   assert.deepEqual(JSON.parse(fs.readFileSync(file)), meta);
 });

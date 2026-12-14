@@ -6,17 +6,20 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import express from 'express';
 import Database from 'better-sqlite3';
-import { SESSION_COOKIE, createApiAuthMiddleware, initAuthSchema, registerAuthRoutes } from './praxisAuth.js';
+import { SESSION_COOKIE, createApiAuthMiddleware, initAuthSchema, insertSessionRow, registerAuthRoutes } from './praxisAuth.js';
 import { classifyStatus, createRequestLog, routeShape } from './lib/requestLog.js';
 import { startTestServer } from './test-support/helpers.mjs';
+import { acceptTermsInDb } from './test-support/terms.mjs';
 
 async function setup(t) {
   const db = new Database(':memory:');
   initAuthSchema(db);
   db.prepare("INSERT INTO praxis_users (id, username, password_hash, display_name) VALUES ('u1', 'jota', 'x', 'Jota')").run();
-  const insertSession = db.prepare('INSERT INTO praxis_sessions (id, user_id, token, expires_at) VALUES (?, ?, ?, ?)');
-  insertSession.run('s-ok', 'u1', 'token-valido', new Date(Date.now() + 3600e3).toISOString());
-  insertSession.run('s-old', 'u1', 'token-vencido', new Date(Date.now() - 3600e3).toISOString());
+  acceptTermsInDb(db, 'u1'); // conta inserida por SQL nasce sem o aceite (FROZEN 12.10)
+  // B1: a sessão é gravada só pelo hash do cookie (antes o teste gravava o token em claro direto no SQL).
+  const insertSession = (sessionId, token, expiresAt) => insertSessionRow(db, { sessionId, userId: 'u1', token, expiresAt });
+  insertSession('s-ok', 'token-valido', new Date(Date.now() + 3600e3).toISOString());
+  insertSession('s-old', 'token-vencido', new Date(Date.now() - 3600e3).toISOString());
 
   const lines = [];
   const app = express();

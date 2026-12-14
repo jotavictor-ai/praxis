@@ -6,10 +6,14 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { SESSION_DAYS } from '../praxisAuth.js';
+import { insertSessionRow, SESSION_DAYS } from '../praxisAuth.js';
+import { acceptsCurrentTerms, signupMode, TERMS_VERSION } from './legal.js';
+import { findIdentityBySubject, insertFirebaseIdentity } from './identities.js';
 
 const INVITE_USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{2,31}$/;
 const INVITE_INVALID_MESSAGE = 'Este convite não é válido ou já expirou.';
+const SIGNUP_CLOSED_MESSAGE = 'O cadastro de contas novas está fechado no momento.';
+const TERMS_REQUIRED_MESSAGE = 'Para criar a conta, aceite os termos de uso e a política de privacidade.';
 
 export class InviteFlowError extends Error {
   constructor(status, code, message) {
@@ -17,6 +21,15 @@ export class InviteFlowError extends Error {
     this.status = status;
     this.code = code;
   }
+}
+
+/** Mesmas recusas, na mesma ordem, para o aceite por senha e pelo Firebase (5.2 e 5.8). */
+export function assertInviteAcceptable(controlDb, token, acceptTerms, { now = Date.now() } = {}) {
+  if (signupMode() === 'closed') throw new InviteFlowError(403, 'signup_closed', SIGNUP_CLOSED_MESSAGE);
+  const invite = findOpenInviteByToken(controlDb, token, { now });
+  if (!invite) throw new InviteFlowError(404, 'invite_invalid', INVITE_INVALID_MESSAGE);
+  if (!acceptsCurrentTerms(acceptTerms)) throw new InviteFlowError(400, 'terms_required', TERMS_REQUIRED_MESSAGE);
+  return invite;
 }
 
 export function hashInviteToken(token) {
@@ -189,10 +202,7 @@ export async function acceptInviteToken(controlDb, token, payload, {
   provisionUserDb = null,
   cleanupFailedProvision = null,
 } = {}) {
-  const openInvite = findOpenInviteByToken(controlDb, token, { now: now() });
-  if (!openInvite) {
-    throw new InviteFlowError(404, 'invite_invalid', INVITE_INVALID_MESSAGE);
-  }
+  assertInviteAcceptable(controlDb, token, payload?.accept_terms, { now: now() });
 
   const { displayName, username, password } = validateAcceptPayload(payload);
 
@@ -211,57 +221,17 @@ export async function acceptInviteToken(controlDb, token, payload, {
   const sessionExpiresAt = new Date(currentNow + SESSION_DAYS * 24 * 60 * 60 * 1000).toISOString();
 
   const commitAccept = controlDb.transaction(() => {
-    const invite = controlDb.prepare(`
-      SELECT id FROM praxis_invites
-      WHERE token_hash = ?
-        AND used_at IS NULL
-        AND revoked_at IS NULL
-        AND datetime(expires_at) > datetime(?)
-    `).get(tokenHash, nowIso);
-    if (!invite) {
-      throw new InviteFlowError(404, 'invite_invalid', INVITE_INVALID_MESSAGE);
-    }
+    const invite = lockOpenInvite(controlDb, tokenHash, nowIso);
 
     if (controlDb.prepare('SELECT 1 FROM praxis_users WHERE lower(username) = ?').get(username)) {
       throw new InviteFlowError(409, 'username_taken', 'Este nome de usuário já está em uso.');
     }
 
-    controlDb.prepare(`
-      INSERT INTO praxis_users (
-        id, username, password_hash, display_name, legacy_owner, is_demo,
-        onboarding_status, onboarding_completed_at, first_steps_dismissed_at, demo_expires_at
-      ) VALUES (?, ?, ?, ?, 0, 0, 'pending', NULL, NULL, NULL)
-    `).run(userId, username, passwordHash, displayName);
-
-    const updated = controlDb.prepare(`
-      UPDATE praxis_invites
-      SET used_at = ?, used_by = ?
-      WHERE id = ? AND used_at IS NULL AND revoked_at IS NULL
-    `).run(nowIso, userId, invite.id);
-    if (updated.changes !== 1) {
-      throw new InviteFlowError(404, 'invite_invalid', INVITE_INVALID_MESSAGE);
-    }
-
-    controlDb.prepare(`
-      INSERT INTO praxis_sessions (id, user_id, token, expires_at)
-      VALUES (?, ?, ?, ?)
-    `).run(sessionId, userId, sessionToken, sessionExpiresAt);
-
-    if (typeof provisionUserDb === 'function') {
-      try {
-        provisionUserDb(userId, displayName);
-      } catch (error) {
-        try { cleanupFailedProvision?.(userId); } catch { /* melhor esforço */ }
-        throw error;
-      }
-    }
-
-    return controlDb.prepare(`
-      SELECT id, username, display_name, legacy_owner, is_demo,
-             onboarding_status, onboarding_completed_at, first_steps_dismissed_at, demo_expires_at
-      FROM praxis_users
-      WHERE id = ?
-    `).get(userId);
+    insertInvitedUser(controlDb, { userId, username, passwordHash, displayName, passwordLogin: 1, nowIso });
+    return finishInviteAccept(controlDb, {
+      inviteId: invite.id, userId, displayName, nowIso, sessionId, sessionToken, sessionExpiresAt,
+      provisionUserDb, cleanupFailedProvision,
+    });
   });
 
   const user = commitAccept.immediate();
@@ -270,4 +240,116 @@ export async function acceptInviteToken(controlDb, token, payload, {
     sessionToken,
     maxAgeSeconds: SESSION_DAYS * 24 * 60 * 60,
   };
+}
+
+function lockOpenInvite(controlDb, tokenHash, nowIso) {
+  const invite = controlDb.prepare(`
+    SELECT id FROM praxis_invites
+    WHERE token_hash = ?
+      AND used_at IS NULL
+      AND revoked_at IS NULL
+      AND datetime(expires_at) > datetime(?)
+  `).get(tokenHash, nowIso);
+  if (!invite) throw new InviteFlowError(404, 'invite_invalid', INVITE_INVALID_MESSAGE);
+  return invite;
+}
+
+function insertInvitedUser(controlDb, { userId, username, passwordHash, displayName, passwordLogin, nowIso }) {
+  // O aceite dos termos já foi conferido (assertInviteAcceptable) e é gravado na mesma transação da conta.
+  controlDb.prepare(`
+    INSERT INTO praxis_users (
+      id, username, password_hash, display_name, legacy_owner, is_demo,
+      onboarding_status, onboarding_completed_at, first_steps_dismissed_at, demo_expires_at,
+      terms_version, terms_accepted_at, password_login
+    ) VALUES (?, ?, ?, ?, 0, 0, 'pending', NULL, NULL, NULL, ?, ?, ?)
+  `).run(userId, username, passwordHash, displayName, TERMS_VERSION, nowIso, passwordLogin);
+}
+
+/** Gasta o convite, abre a sessão e provisiona o banco da conta, dentro da transação do chamador. */
+function finishInviteAccept(controlDb, {
+  inviteId, userId, displayName, nowIso, sessionId, sessionToken, sessionExpiresAt, provisionUserDb, cleanupFailedProvision,
+}) {
+  const updated = controlDb.prepare(`
+    UPDATE praxis_invites
+    SET used_at = ?, used_by = ?
+    WHERE id = ? AND used_at IS NULL AND revoked_at IS NULL
+  `).run(nowIso, userId, inviteId);
+  if (updated.changes !== 1) {
+    throw new InviteFlowError(404, 'invite_invalid', INVITE_INVALID_MESSAGE);
+  }
+
+  insertSessionRow(controlDb, { sessionId, userId, token: sessionToken, expiresAt: sessionExpiresAt });
+
+  if (typeof provisionUserDb === 'function') {
+    try {
+      provisionUserDb(userId, displayName);
+    } catch (error) {
+      try { cleanupFailedProvision?.(userId); } catch { /* melhor esforço */ }
+      throw error;
+    }
+  }
+
+  return controlDb.prepare(`
+    SELECT id, username, display_name, legacy_owner, is_demo,
+           onboarding_status, onboarding_completed_at, first_steps_dismissed_at, demo_expires_at,
+           terms_version, terms_accepted_at, password_login
+    FROM praxis_users
+    WHERE id = ?
+  `).get(userId);
+}
+
+/** Username de conta criada pelo Firebase: conta-<hex>, nunca derivado do e-mail (FROZEN 12.11). */
+function generatedUsername(controlDb) {
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const candidate = `conta-${randomBytes(6).toString('hex')}`;
+    if (!controlDb.prepare('SELECT 1 FROM praxis_users WHERE lower(username) = ?').get(candidate)) return candidate;
+  }
+  throw new Error('não foi possível gerar um nome de usuário livre');
+}
+
+function firebaseDisplayName(payload, invite, claims) {
+  for (const raw of [payload?.display_name, invite?.name_hint, claims?.name]) {
+    const value = typeof raw === 'string' ? raw.trim() : '';
+    if (value) return value.slice(0, 60);
+  }
+  return 'Nova conta';
+}
+
+/**
+ * Conta nova por convite com identidade Firebase já verificada (5.2). Mesmas recusas do aceite por senha;
+ * dentro da transação IMMEDIATE, o mesmo uid já ligado dá 409 identity_in_use sem gastar o convite (12.11).
+ * A conta nasce sem senha conhecida (password_login 0, bcrypt de 32 bytes aleatórios descartados).
+ */
+export async function acceptInviteWithFirebase(controlDb, token, claims, payload, {
+  now = () => Date.now(),
+  provisionUserDb = null,
+  cleanupFailedProvision = null,
+} = {}) {
+  const invite = assertInviteAcceptable(controlDb, token, payload?.accept_terms, { now: now() });
+  const displayName = firebaseDisplayName(payload, invite, claims);
+  const passwordHash = await bcrypt.hash(randomBytes(32).toString('hex'), 12);
+  const tokenHash = hashInviteToken(token.trim());
+  const userId = randomBytes(16).toString('hex');
+  const sessionId = randomBytes(16).toString('hex');
+  const sessionToken = randomBytes(32).toString('hex');
+  const currentNow = now();
+  const nowIso = new Date(currentNow).toISOString();
+  const sessionExpiresAt = new Date(currentNow + SESSION_DAYS * 24 * 60 * 60 * 1000).toISOString();
+
+  const commit = controlDb.transaction(() => {
+    if (findIdentityBySubject(controlDb, claims.sub)) {
+      throw new InviteFlowError(409, 'identity_in_use', 'Essa conta Google ou e-mail já está ligada a outra conta Praxis.');
+    }
+    const locked = lockOpenInvite(controlDb, tokenHash, nowIso);
+    const username = generatedUsername(controlDb);
+    insertInvitedUser(controlDb, { userId, username, passwordHash, displayName, passwordLogin: 0, nowIso });
+    insertFirebaseIdentity(controlDb, { userId, claims, nowIso, lastLoginAt: nowIso });
+    return finishInviteAccept(controlDb, {
+      inviteId: locked.id, userId, displayName, nowIso, sessionId, sessionToken, sessionExpiresAt,
+      provisionUserDb, cleanupFailedProvision,
+    });
+  });
+
+  const user = commit.immediate();
+  return { user, sessionToken, maxAgeSeconds: SESSION_DAYS * 24 * 60 * 60 };
 }

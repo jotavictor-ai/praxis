@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { startSandboxApi } from './test-support/sandboxApi.mjs';
+import { acceptTermsOver } from './test-support/terms.mjs';
 
 const PASS_A = `a-${Math.random().toString(36).slice(2)}-senha`;
 const PASS_B = `b-${Math.random().toString(36).slice(2)}-senha`;
@@ -62,6 +63,8 @@ test('dinheiro do negócio pela API: envio do Midas, autor, leituras e duas cont
   assert.equal(made.status, 0, made.stderr);
   const A = (await login(PASS_A)).cookie;
   const B = (await login(PASS_B, 'bia.teste')).cookie;
+  // Conta criada pelo CLI nasce sem o aceite dos termos (FROZEN 12.10): aceita pela rota real.
+  await acceptTermsOver(base, B);
   assert.ok(A && B);
   const midas = { key: API_KEY, actor: 'midas' };
   const raw = new Database(path.join(apiDir, 'praxis.db'), { readonly: true });

@@ -4,6 +4,7 @@ import test from 'node:test';
 import Database from 'better-sqlite3';
 import { createUser } from './praxisAuth.js';
 import { startSandboxApi } from './test-support/sandboxApi.mjs';
+import { acceptTermsOver } from './test-support/terms.mjs';
 
 test('orçamento, CRM e capturas mantêm a conta da sessão em cada rota', async t => {
   const passwordA = 'senha-local-titular-w8';
@@ -28,6 +29,8 @@ test('orçamento, CRM e capturas mantêm a conta da sessão em cada rota', async
   assert.equal(loginB.status, 200);
   const A = loginA.cookie;
   const B = loginB.cookie;
+  // Conta criada por createUser nasce sem o aceite dos termos (FROZEN 12.10): aceita pela rota real.
+  await acceptTermsOver(api.base, B);
 
   await t.test('dinheiro: a mesma categoria de orçamento guarda valores separados', async () => {
     assert.equal((await call('PUT', '/api/finance/budgets', A, { category: 'Lazer', monthly_limit: 111 })).status, 200);

@@ -13,12 +13,14 @@ import { createApiAuthMiddleware, createSession, createUser, initAuthSchema } fr
 import { readVapidConfig } from './lib/webPush.js';
 import { createPushRouter } from './routes/push.js';
 import { createPushService } from './services/push.js';
+import { acceptTermsInDb } from './test-support/terms.mjs';
 
 async function api(t, fixture, push) {
   const control = createTestDb();
   initAuthSchema(control);
   function login(username) {
     const user = createUser(control, { username, password: 'senha-para-o-teste' });
+    acceptTermsInDb(control, user.id); // conta de createUser nasce sem o aceite (FROZEN 12.10)
     let cookie;
     createSession(control, user.id, { setHeader: (_, value) => { cookie = value.split(';')[0]; } }, { secureCookie: false });
     return cookie;

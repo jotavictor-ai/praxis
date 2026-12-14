@@ -1,12 +1,18 @@
 /**
  * Praxis session auth — browser cookie + Bearer FORJA_API_KEY for automation.
  */
-import { randomBytes, timingSafeEqual } from 'crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import bcrypt from 'bcryptjs';
-import rateLimit from 'express-rate-limit';
 import { isAccountAllowed, mcpEnabled } from './lib/oauth/config.js';
+import { signupMode, TERMS_VERSION, termsStatus } from './lib/legal.js';
+import { publicFirebaseConfig } from './lib/firebaseToken.js';
+import { createLoginLimiter } from './lib/loginLimits.js';
+import { clientKeyFromRequest } from './lib/portaLimits.js';
 
 export const SESSION_COOKIE = 'praxis_sid';
+/** Aparelho conhecido (FROZEN 12.5): cookie aleatório, só o hash no banco, 180 dias. */
+export const DEVICE_COOKIE = 'praxis_dev';
+const DEVICE_DAYS = 180;
 /** Dono dos dados que já existiam antes das contas: o banco de sempre é dele. */
 export const LEGACY_OWNER = 'legacy';
 const DEFAULT_USERNAME = 'jota';
@@ -23,6 +29,13 @@ export function normalizeUsername(value) {
   return USERNAME_PATTERN.test(name) ? name : '';
 }
 export const SESSION_DAYS = 30;
+/** Teto de validade das sessões antigas convertidas para hash (FROZEN 12.9). */
+const MIGRATED_SESSION_MAX_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** O banco guarda só isto do cookie de sessão (B1): SHA-256 hex do token. */
+export function hashSessionToken(token) {
+  return createHash('sha256').update(String(token)).digest('hex');
+}
 const FIRST_STEPS_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 const ONBOARDING_ACTIONS = new Set(['complete', 'skip', 'dismiss_first_steps']);
 const VALID_ONBOARDING_STATUSES = new Set(['legacy', 'pending', 'done', 'demo']);
@@ -117,6 +130,17 @@ export function initAuthSchema(db) {
   if (!columns.includes('demo_expires_at')) {
     db.exec('ALTER TABLE praxis_users ADD COLUMN demo_expires_at TEXT');
   }
+  // Fase 1: aceite dos termos no servidor e contas sem senha conhecida (criadas pelo Firebase).
+  if (!columns.includes('terms_version')) {
+    db.exec('ALTER TABLE praxis_users ADD COLUMN terms_version TEXT');
+  }
+  if (!columns.includes('terms_accepted_at')) {
+    db.exec('ALTER TABLE praxis_users ADD COLUMN terms_accepted_at TEXT');
+  }
+  if (!columns.includes('password_login')) {
+    db.exec('ALTER TABLE praxis_users ADD COLUMN password_login INTEGER NOT NULL DEFAULT 1');
+  }
+  migrateSessionTokensToHash(db);
   // Quem já usava a Praxis antes das contas segue dono do banco de sempre.
   db.prepare(`
     UPDATE praxis_users SET legacy_owner = 1
@@ -153,7 +177,74 @@ export function initAuthSchema(db) {
       ON praxis_access_requests(contact_key, status, created_at);
     CREATE INDEX IF NOT EXISTS idx_praxis_access_requests_status_created
       ON praxis_access_requests(status, created_at);
+
+    -- Identidade Firebase ligada a uma conta. Nunca acha conta por e-mail: só por (provider, subject).
+    CREATE TABLE IF NOT EXISTS praxis_identities (
+      id TEXT PRIMARY KEY,
+      provider TEXT NOT NULL CHECK (provider IN ('firebase')),
+      subject TEXT NOT NULL,
+      user_id TEXT NOT NULL REFERENCES praxis_users(id),
+      email_hint TEXT,
+      email_verified INTEGER NOT NULL DEFAULT 0,
+      sign_in_provider TEXT,
+      created_at TEXT NOT NULL,
+      last_login_at TEXT,
+      UNIQUE (provider, subject),
+      UNIQUE (user_id, provider)
+    );
+    CREATE INDEX IF NOT EXISTS idx_praxis_identities_user ON praxis_identities(user_id);
+
+    -- Recibo de exclusão de conta, sem dado pessoal: só o sha256 do id.
+    CREATE TABLE IF NOT EXISTS praxis_account_deletions (
+      id TEXT PRIMARY KEY,
+      account_hash TEXT NOT NULL,
+      deleted_at TEXT NOT NULL,
+      files_removed INTEGER NOT NULL,
+      backups_removed INTEGER NOT NULL,
+      backup_policy TEXT NOT NULL
+    );
+    -- FROZEN 12.5: aparelho onde a conta já entrou com a senha certa. Só o hash do cookie praxis_dev.
+    CREATE TABLE IF NOT EXISTS praxis_devices (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES praxis_users(id),
+      token_hash TEXT NOT NULL UNIQUE,
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_praxis_devices_user ON praxis_devices(user_id);
+    -- FROZEN 12.4: purga de arquivos que ainda não pegou a trava do backup. Só o id e quando entrou.
+    CREATE TABLE IF NOT EXISTS praxis_pending_purges (
+      id TEXT PRIMARY KEY,
+      queued_at TEXT NOT NULL
+    );
   `);
+}
+
+/**
+ * B1: troca o valor do cookie guardado em `token` pelo hash em `token_hash`. Idempotente: só toca
+ * linhas ainda sem hash. A coluna `token` passa a guardar 'h:' || id (continua NOT NULL UNIQUE) e a
+ * validade das linhas convertidas cai para no máximo 7 dias. O cookie antigo segue valendo.
+ */
+function migrateSessionTokensToHash(db) {
+  const sessionColumns = db.prepare('PRAGMA table_info(praxis_sessions)').all().map((column) => column.name);
+  if (!sessionColumns.includes('token_hash')) {
+    db.exec('ALTER TABLE praxis_sessions ADD COLUMN token_hash TEXT');
+  }
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_praxis_sessions_token_hash ON praxis_sessions(token_hash)');
+  const pending = db.prepare(
+    "SELECT id, token FROM praxis_sessions WHERE token_hash IS NULL AND substr(token, 1, 2) <> 'h:'",
+  ).all();
+  if (!pending.length) return;
+  const cap = new Date(Date.now() + MIGRATED_SESSION_MAX_MS).toISOString();
+  const convert = db.prepare(`
+    UPDATE praxis_sessions
+    SET token_hash = ?, token = 'h:' || id,
+        expires_at = CASE WHEN datetime(expires_at) > datetime(?) THEN ? ELSE expires_at END
+    WHERE id = ? AND token_hash IS NULL
+  `);
+  db.transaction(() => {
+    for (const row of pending) convert.run(hashSessionToken(row.token), cap, cap, row.id);
+  })();
 }
 
 /** Cria uma conta do beta. Os dados dela nascem vazios, em banco próprio, no primeiro acesso. */
@@ -199,11 +290,15 @@ export function ensureDefaultUser(db) {
 }
 
 function sessionToken(req) {
+  return cookieValue(req, SESSION_COOKIE);
+}
+
+function cookieValue(req, name) {
   const header = req.headers.cookie || '';
   let token;
   for (const part of header.split(';')) {
     const idx = part.indexOf('=');
-    if (idx === -1 || part.slice(0, idx).trim() !== SESSION_COOKIE) continue;
+    if (idx === -1 || part.slice(0, idx).trim() !== name) continue;
     try {
       token = decodeURIComponent(part.slice(idx + 1).trim());
     } catch {
@@ -227,11 +322,12 @@ export function getSessionFromRequest(db, req) {
   const row = db.prepare(`
     SELECT s.id AS session_id, s.user_id, s.expires_at,
            u.username, u.display_name, u.legacy_owner, u.is_demo,
-           u.onboarding_status, u.onboarding_completed_at, u.first_steps_dismissed_at, u.demo_expires_at
+           u.onboarding_status, u.onboarding_completed_at, u.first_steps_dismissed_at, u.demo_expires_at,
+           u.terms_version, u.terms_accepted_at, u.password_login
     FROM praxis_sessions s
     JOIN praxis_users u ON u.id = s.user_id
-    WHERE s.token = ? AND datetime(s.expires_at) > datetime('now')
-  `).get(token);
+    WHERE s.token_hash = ? AND datetime(s.expires_at) > datetime('now')
+  `).get(hashSessionToken(token));
   if (!row) return null;
   // Conta demo e titular legado ao mesmo tempo abriria o banco e a agenda do titular: recusada.
   if (row.legacy_owner && row.is_demo) return null;
@@ -251,8 +347,8 @@ export function describeSessionFailure(db, req) {
   if (!token) return 'sem_cookie';
   const row = db.prepare(`
     SELECT s.expires_at, u.legacy_owner, u.is_demo FROM praxis_sessions s
-    LEFT JOIN praxis_users u ON u.id = s.user_id WHERE s.token = ?
-  `).get(token);
+    LEFT JOIN praxis_users u ON u.id = s.user_id WHERE s.token_hash = ?
+  `).get(hashSessionToken(token));
   if (!row) return 'sessao_desconhecida';
   if (row.legacy_owner && row.is_demo) return 'conta_inconsistente';
   return 'sessao_expirada';
@@ -291,13 +387,18 @@ export function createSession(db, userId, res, { secureCookie, expiresAt } = {})
     if (Number.isFinite(parsed)) expiresMs = parsed;
   }
   const expires = new Date(expiresMs).toISOString();
-  db.prepare(
-    'INSERT INTO praxis_sessions (id, user_id, token, expires_at) VALUES (?, ?, ?, ?)',
-  ).run(sessionId, userId, token, expires);
+  insertSessionRow(db, { sessionId, userId, token, expiresAt: expires });
 
   const maxAgeSeconds = Math.max(0, Math.floor((expiresMs - nowMs) / 1000));
   setSessionCookie(res, token, { secureCookie, maxAgeSeconds });
   return token;
+}
+
+/** Grava a sessão pelo hash; a coluna `token` recebe 'h:' || id (nunca o valor do cookie). */
+export function insertSessionRow(db, { sessionId, userId, token, expiresAt }) {
+  db.prepare(
+    'INSERT INTO praxis_sessions (id, user_id, token, token_hash, expires_at) VALUES (?, ?, ?, ?, ?)',
+  ).run(sessionId, userId, `h:${sessionId}`, hashSessionToken(token), expiresAt);
 }
 
 export function clearSessionCookie(res, { secureCookie }) {
@@ -315,7 +416,7 @@ export function clearSessionCookie(res, { secureCookie }) {
 export function revokeSession(db, req) {
   const token = sessionToken(req);
   if (token) {
-    db.prepare('DELETE FROM praxis_sessions WHERE token = ?').run(token);
+    db.prepare('DELETE FROM praxis_sessions WHERE token_hash = ?').run(hashSessionToken(token));
   }
 }
 
@@ -325,6 +426,7 @@ export const PUBLIC_API_PATHS = new Set([
   '/api/auth/config',
   '/api/auth/demo',
   '/api/auth/access-request',
+  '/api/auth/firebase',
   '/api/webhooks/capture-text',
   '/api/mcp',
   '/api/oauth/authorize',
@@ -341,13 +443,38 @@ function isPublicApiRoute(route) {
   return /^\/api\/auth\/invite\/[^/]+(?:\/accept)?$/.test(route);
 }
 
+export const TERMS_REQUIRED = Object.freeze({
+  error: 'Aceite a versão atual dos termos de uso para continuar.',
+  code: 'terms_required',
+});
+/** O que uma conta sem o aceite vigente ainda alcança: a própria conta (/api/auth/*) e a exportação. */
+const TERMS_OPEN_ROUTE = /^\/api\/(?:auth\/|export(?:\/|$))/;
+
+const AUTH_UNAVAILABLE = { error: 'A autenticação está indisponível.', code: 'auth_unavailable' };
+const LOOPBACK_ADDRESSES = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+
+/**
+ * B2 (FROZEN 3 e 12.2): o único jeito de usar a API sem autenticação. Exige PRAXIS_WEB_AUTH=0,
+ * PRAXIS_DEV_OPEN_AUTH=1, PRAXIS_ENV_ONLY=1, socket local e nenhum cabeçalho de repasse (o Traefik
+ * entrega tudo em 127.0.0.1, então o socket sozinho não prova que o pedido é local).
+ */
+export function devOpenAuthAllowed(req, env = process.env) {
+  if (isWebAuthEnabled()) return false;
+  if (env.PRAXIS_DEV_OPEN_AUTH !== '1' || env.PRAXIS_ENV_ONLY !== '1') return false;
+  const headers = req?.headers || {};
+  for (const name of ['x-forwarded-for', 'x-forwarded-host', 'x-vercel-forwarded-for']) {
+    if (headers[name] !== undefined) return false;
+  }
+  return LOOPBACK_ADDRESSES.has(req?.socket?.remoteAddress);
+}
+
 /**
  * @param {object} options
  * @param {import('better-sqlite3').Database} options.db banco de controle (usuários e sessões)
  * @param {string} [options.apiKey] chave dos agentes; vale pela conta do dono legado
  * @param {(owner: string, fn: Function) => any} [options.runAs] abre o escopo de dados da pessoa
  */
-export function createApiAuthMiddleware({ db, apiKey, runAs = null }) {
+export function createApiAuthMiddleware({ db, apiKey, runAs = null, accountActivity = null }) {
   const scoped = (req, owner, next) => {
     req.praxisOwner = owner;
     return runAs ? runAs(owner, next) : next();
@@ -362,12 +489,11 @@ export function createApiAuthMiddleware({ db, apiKey, runAs = null }) {
     const webAuth = isWebAuthEnabled();
     const keyRequired = !webAuth && ['1', 'true', 'yes'].includes(String(process.env.FORJA_AUTH_REQUIRED || '').toLowerCase());
     if (!webAuth && !keyRequired) {
-      if (process.env.NODE_ENV === 'production') {
-        return res.status(503).json({ error: 'A autenticação está indisponível.' });
-      }
+      // Falhar fechado: auth desligada só abre nas condições de devOpenAuthAllowed.
+      if (!devOpenAuthAllowed(req)) return res.status(503).json(AUTH_UNAVAILABLE);
       return scoped(req, LEGACY_OWNER, next);
     }
-    if (keyRequired && !apiKey) return res.status(503).json({ error: 'A autenticação está indisponível.' });
+    if (keyRequired && !apiKey) return res.status(503).json(AUTH_UNAVAILABLE);
 
     const header = req.headers.authorization || '';
     const bearer = header.startsWith('Bearer ') ? header.slice(7) : req.headers['x-forja-key'];
@@ -381,9 +507,16 @@ export function createApiAuthMiddleware({ db, apiKey, runAs = null }) {
     }
 
     const session = getSessionFromRequest(db, req);
+    if (session && accountActivity?.isDeleting(session.user_id)) {
+      // 12.4: conta sendo apagada não abre pedido novo.
+      res.locals.authFailure = 'conta_apagando';
+      return res.status(401).json({ error: 'Unauthorized', code: 'auth_required', reason: 'conta_apagando' });
+    }
     if (session) {
+      if (accountActivity && !session.legacy_owner) accountActivity.track(session.user_id, res);
       req.praxisAuth = {
         type: 'session',
+        session_id: session.session_id,
         user: {
           id: session.user_id,
           username: session.username,
@@ -394,6 +527,10 @@ export function createApiAuthMiddleware({ db, apiKey, runAs = null }) {
       };
       // A tela confere se a resposta é da conta que ela acha que está aberta (troca em outra aba).
       res.setHeader('X-Praxis-Account', session.user_id);
+      // Termos no servidor (FROZEN 12.10): sem o aceite vigente, só /api/auth/* e /api/export.
+      if (termsStatus(session).needs_acceptance && !TERMS_OPEN_ROUTE.test(route)) {
+        return res.status(403).json(TERMS_REQUIRED);
+      }
       return scoped(req, ownerKeyOf(session), next);
     }
 
@@ -407,25 +544,41 @@ function typedLoginName(req) {
   return typeof req.body?.username === 'string' ? req.body.username.trim() : '';
 }
 
-/**
- * Limite de tentativas erradas por conta, não por endereço: a API fica atrás de mais de um
- * intermediário, o endereço que chega aqui é o deles, e cabeçalho de origem pode ser forjado.
- * Assim, forçar a senha de uma conta não trava a entrada das outras, e entrar certo não gasta tentativa.
- */
-export const loginRateLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 30,
-  standardHeaders: true,
-  legacyHeaders: false,
-  skipSuccessfulRequests: true,
-  keyGenerator: (req) => {
-    return req.praxisLoginAccountId ? `conta:${req.praxisLoginAccountId}` : `nome:${normalizeUsername(req.body?.username)}`;
-  },
-  validate: { xForwardedForHeader: false },
-  message: { error: 'Too many login attempts. Try again later.' },
-});
+/** praxis_dev válido desta conta (12.5): existe, é dela e não venceu. */
+function isKnownDevice(db, req, userId) {
+  const token = cookieValue(req, DEVICE_COOKIE);
+  if (!token || token.length > 128) return false;
+  const row = db.prepare(`
+    SELECT user_id FROM praxis_devices WHERE token_hash = ? AND datetime(expires_at) > datetime('now')
+  `).get(hashSessionToken(token));
+  return Boolean(row && row.user_id === userId);
+}
 
-export function registerAuthRoutes(app, db, { secureCookie = true, onVisitorDemoLogout = null } = {}) {
+function issueDeviceCookie(db, res, userId, { secureCookie }) {
+  db.prepare("DELETE FROM praxis_devices WHERE datetime(expires_at) <= datetime('now')").run();
+  const token = randomBytes(32).toString('hex');
+  const nowMs = Date.now();
+  db.prepare('INSERT INTO praxis_devices (id, user_id, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?)').run(
+    randomBytes(16).toString('hex'), userId, hashSessionToken(token),
+    new Date(nowMs).toISOString(), new Date(nowMs + DEVICE_DAYS * 24 * 60 * 60 * 1000).toISOString(),
+  );
+  const parts = [
+    `${DEVICE_COOKIE}=${encodeURIComponent(token)}`,
+    'Path=/api/auth',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${DEVICE_DAYS * 24 * 60 * 60}`,
+  ];
+  if (secureCookie) parts.push('Secure');
+  res.append('Set-Cookie', parts.join('; '));
+}
+
+export function registerAuthRoutes(app, db, {
+  secureCookie = true,
+  onVisitorDemoLogout = null,
+  firebaseConfig = null,
+  loginLimiter = createLoginLimiter(),
+} = {}) {
   app.get('/api/auth/config', (_req, res) => {
     res.set('Cache-Control', 'no-store');
     const webAuthEnabled = isWebAuthEnabled();
@@ -434,12 +587,16 @@ export function registerAuthRoutes(app, db, { secureCookie = true, onVisitorDemo
       loginAvailable: Boolean(db.prepare('SELECT id FROM praxis_users LIMIT 1').get()),
       publicDemo: webAuthEnabled && String(process.env.PRAXIS_PUBLIC_DEMO ?? '1').trim() !== '0',
       accessRequests: String(process.env.PRAXIS_ACCESS_REQUESTS ?? '1').trim() !== '0',
+      signupMode: signupMode(),
+      termsVersion: TERMS_VERSION,
+      firebase: publicFirebaseConfig(firebaseConfig),
     });
   });
 
   app.get('/api/auth/me', (req, res) => {
     res.set('Cache-Control', 'no-store');
     if (!isWebAuthEnabled()) {
+      if (!devOpenAuthAllowed(req)) return res.status(503).json(AUTH_UNAVAILABLE);
       return res.json({
         user: {
           username: 'local',
@@ -456,6 +613,7 @@ export function registerAuthRoutes(app, db, { secureCookie = true, onVisitorDemo
     res.json({
       user: serializeAuthUser(session),
       auth: 'session',
+      terms: termsStatus(session),
     });
   });
 
@@ -516,20 +674,12 @@ export function registerAuthRoutes(app, db, { secureCookie = true, onVisitorDemo
     return res.json({ onboarding: buildOnboardingPayload(updated) });
   });
 
-  function limitLoginForAccount(req, res, next) {
-    if (isWebAuthEnabled()) {
-      const typed = typedLoginName(req);
-      if (typed) {
-        const name = normalizeUsername(typed);
-        if (name) req.praxisLoginAccountId = db.prepare('SELECT id FROM praxis_users WHERE lower(username) = ?').pluck().get(name);
-      } else {
-        req.praxisLoginAccountId = db.prepare('SELECT id FROM praxis_users WHERE legacy_owner = 1').pluck().get();
-      }
-    }
-    return loginRateLimiter(req, res, next);
-  }
-
-  app.post('/api/auth/login', limitLoginForAccount, (req, res) => {
+  /**
+   * M1 e 12.5: quatro baldes de falhas (lib/loginLimits.js), contados pela conta que o servidor achou e pelo
+   * cliente (clientKeyFromRequest). Sem usuário no pedido, vale o dono legado: quem já usava segue entrando
+   * só com a senha. Entrar certo não gasta tentativa.
+   */
+  app.post('/api/auth/login', (req, res) => {
     if (!isWebAuthEnabled()) {
       return res.status(400).json({ error: 'Web auth is disabled on this server' });
     }
@@ -538,15 +688,39 @@ export function registerAuthRoutes(app, db, { secureCookie = true, onVisitorDemo
     if (!normalized) {
       return res.status(400).json({ error: 'Password is required' });
     }
-    // Sem usuário no pedido, vale o dono legado: quem já usava segue entrando só com a senha.
-    const user = req.praxisLoginAccountId
-      ? db.prepare('SELECT * FROM praxis_users WHERE id = ?').get(req.praxisLoginAccountId) : null;
-    if (!user && !typedLoginName(req)) {
+    const typed = typedLoginName(req);
+    const name = normalizeUsername(typed);
+    let accountId = null;
+    if (typed) {
+      if (name) accountId = db.prepare('SELECT id FROM praxis_users WHERE lower(username) = ?').pluck().get(name);
+    } else {
+      accountId = db.prepare('SELECT id FROM praxis_users WHERE legacy_owner = 1').pluck().get();
+    }
+    const user = accountId ? db.prepare('SELECT * FROM praxis_users WHERE id = ?').get(accountId) : null;
+    if (!user && !typed) {
       return res.status(503).json({ error: 'Login not configured. Set PRAXIS_APP_PASSWORD on the server.' });
     }
-    // Mesma resposta e mesmo custo para usuário que não existe, senha errada ou demonstração descartável.
+    const attempt = {
+      account: user ? `conta:${user.id}` : `nome:${name || typed.toLowerCase().slice(0, 64)}`,
+      client: clientKeyFromRequest(req),
+      owner: Boolean(user?.legacy_owner),
+      knownDevice: Boolean(user && isKnownDevice(db, req, user.id)),
+    };
+    const limit = loginLimiter.check(attempt);
+    if (!limit.allowed) {
+      res.locals.authFailure = 'limite_de_login';
+      res.set('Retry-After', String(limit.retryAfterSeconds));
+      return res.status(429).json({
+        error: 'Muitas tentativas de entrar. Tente de novo em alguns minutos.',
+        code: 'rate_limited',
+        retry_after_seconds: limit.retryAfterSeconds,
+      });
+    }
+    // Mesma resposta e mesmo custo para usuário que não existe, senha errada, demonstração descartável
+    // ou conta criada pelo Firebase (password_login 0, sem senha conhecida).
     const matches = bcrypt.compareSync(normalized, user ? user.password_hash : UNKNOWN_USER_HASH);
-    if (!user || !matches || isVisitorDemoUser(user)) {
+    if (!user || !matches || isVisitorDemoUser(user) || Number(user.password_login) === 0) {
+      loginLimiter.fail(attempt);
       res.locals.authFailure = 'senha_incorreta';
       return res.status(401).json({ error: 'Invalid password' });
     }
@@ -555,10 +729,12 @@ export function registerAuthRoutes(app, db, { secureCookie = true, onVisitorDemo
       return res.status(403).json({ error: 'Conta com configuração inválida.', code: 'account_flags_conflict' });
     }
     createSession(db, user.id, res, { secureCookie });
+    if (!attempt.knownDevice) issueDeviceCookie(db, res, user.id, { secureCookie });
     res.set('Cache-Control', 'no-store');
     res.json({
       user: serializeAuthUser(user),
       auth: 'session',
+      terms: termsStatus(user),
     });
   });
 
@@ -571,8 +747,8 @@ export function registerAuthRoutes(app, db, { secureCookie = true, onVisitorDemo
           SELECT u.id, u.legacy_owner, u.is_demo, u.demo_expires_at
           FROM praxis_sessions s
           JOIN praxis_users u ON u.id = s.user_id
-          WHERE s.token = ?
-        `).get(token);
+          WHERE s.token_hash = ?
+        `).get(hashSessionToken(token));
         if (isVisitorDemoUser(sessionUser)) {
           try {
             onVisitorDemoLogout(sessionUser.id);

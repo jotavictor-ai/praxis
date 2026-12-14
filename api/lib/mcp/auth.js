@@ -2,7 +2,8 @@
  * Portão Bearer e limite de taxa do servidor MCP (FROZEN §3, §5, §7).
  * Nunca grava token em log nem trata chamada MCP como sessão.
  */
-import { ownerKeyOf } from '../../praxisAuth.js';
+import { ownerKeyOf, TERMS_REQUIRED } from '../../praxisAuth.js';
+import { termsStatus } from '../legal.js';
 import { mcpResource, publicOrigin } from '../oauth/config.js';
 import { verifyAccessToken } from '../oauth/tokens.js';
 
@@ -46,7 +47,7 @@ export function extractBearerToken(req) {
   return { present: true, token };
 }
 
-export function createMcpBearerAuth({ controlDb, now = () => Date.now() } = {}) {
+export function createMcpBearerAuth({ controlDb, now = () => Date.now(), accountActivity = null } = {}) {
   return (req, res, next) => {
     const { present, token } = extractBearerToken(req);
     if (!present || !token) {
@@ -73,6 +74,22 @@ export function createMcpBearerAuth({ controlDb, now = () => Date.now() } = {}) 
       res.set('Cache-Control', 'no-store');
       res.set('WWW-Authenticate', buildUnauthorizedHeader({ hasToken: true }));
       return res.status(401).json({ error: 'invalid_token', message: 'Conta inválida para acesso MCP.' });
+    }
+
+    // Conta sendo apagada (12.4): recusa o pedido novo; os aceitos contam como em voo até a resposta.
+    if (accountActivity?.isDeleting(verified.user.id)) {
+      res.locals.authFailure = 'conta_apagando';
+      res.set('Cache-Control', 'no-store');
+      res.set('WWW-Authenticate', buildUnauthorizedHeader({ hasToken: true }));
+      return res.status(401).json({ error: 'invalid_token', message: 'Token inválido, expirado ou revogado.' });
+    }
+    if (accountActivity && !verified.user.legacy_owner) accountActivity.track(verified.user.id, res);
+
+    // Termos no servidor também no MCP (FROZEN 12.10): 403, não 401, para a IA não pedir login de novo.
+    if (termsStatus(verified.user).needs_acceptance) {
+      res.locals.authFailure = 'termos_pendentes';
+      res.set('Cache-Control', 'no-store');
+      return res.status(403).json(TERMS_REQUIRED);
     }
 
     req.praxisAuth = {
