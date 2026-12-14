@@ -199,6 +199,11 @@ export function initAuthSchema(db) {
       backups_removed INTEGER NOT NULL,
       backup_policy TEXT NOT NULL
     );
+    -- FROZEN 12.4: purga de arquivos que ainda não pegou a trava do backup. Só o id e quando entrou.
+    CREATE TABLE IF NOT EXISTS praxis_pending_purges (
+      id TEXT PRIMARY KEY,
+      queued_at TEXT NOT NULL
+    );
   `);
 }
 
@@ -452,7 +457,7 @@ export function devOpenAuthAllowed(req, env = process.env) {
  * @param {string} [options.apiKey] chave dos agentes; vale pela conta do dono legado
  * @param {(owner: string, fn: Function) => any} [options.runAs] abre o escopo de dados da pessoa
  */
-export function createApiAuthMiddleware({ db, apiKey, runAs = null }) {
+export function createApiAuthMiddleware({ db, apiKey, runAs = null, accountActivity = null }) {
   const scoped = (req, owner, next) => {
     req.praxisOwner = owner;
     return runAs ? runAs(owner, next) : next();
@@ -485,7 +490,13 @@ export function createApiAuthMiddleware({ db, apiKey, runAs = null }) {
     }
 
     const session = getSessionFromRequest(db, req);
+    if (session && accountActivity?.isDeleting(session.user_id)) {
+      // 12.4: conta sendo apagada não abre pedido novo.
+      res.locals.authFailure = 'conta_apagando';
+      return res.status(401).json({ error: 'Unauthorized', code: 'auth_required', reason: 'conta_apagando' });
+    }
     if (session) {
+      if (accountActivity && !session.legacy_owner) accountActivity.track(session.user_id, res);
       req.praxisAuth = {
         type: 'session',
         session_id: session.session_id,

@@ -69,6 +69,7 @@ test('nomes novos de credenciais são negados em tabelas e colunas antes de qual
   assert.equal(exportableName('praxis_mcp_audit'), false);
   assert.equal(exportableName('praxis_identities'), false);
   assert.equal(exportableName('praxis_account_deletions'), false);
+  assert.equal(exportableName('praxis_pending_purges'), false);
   assert.equal(exportableName('push_deliveries', 'devices_json'), false);
   assert.equal(exportableName('finance_subscriptions'), true);
 });

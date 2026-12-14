@@ -36,11 +36,12 @@ export function createMcpRouter({
   rateLimits = {},
   idempotency = null,
   auditor = null,
+  accountActivity = null,
 } = {}) {
   const router = Router();
   router.use(requireMcpEnabled);
 
-  const bearerAuth = createMcpBearerAuth({ controlDb, now });
+  const bearerAuth = createMcpBearerAuth({ controlDb, now, accountActivity });
   const limiter = createMcpRateLimiter({ ...rateLimits, now });
   const resolvedTools = tools ?? buildTools();
   const resolvedIdempotency = idempotency ?? createMcpIdempotencyStore({ now });

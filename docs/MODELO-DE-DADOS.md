@@ -18,7 +18,7 @@ Ao mudar o esquema, atualize o manifesto e a ficha da tabela. Rode `node scripts
 
 <!-- docs-gen:inicio tabelas -->
 
-O manifesto contém 93 tabelas e 979 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
+O manifesto contém 94 tabelas e 981 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
 
 ### Rotina
 
@@ -281,6 +281,7 @@ O manifesto contém 93 tabelas e 979 colunas. O registro de storage também ofer
 | `praxis_oauth_grants` | Concessões ativas por conta e cliente MCP, usadas para listar e desconectar IAs em Configurações. | [Aprovação de consentimento e desconexão de IA na conta.](../api/lib/oauth/schema.js) | `user_id`, `client_id`, `scope`, `created_at`, `updated_at` | Controle SQLite |
 | `praxis_oauth_requests` | Pedidos temporários de autorização OAuth pendentes de consentimento, vinculados à sessão e ao CSRF. | [Rotas de autorização e consentimento OAuth.](../api/lib/oauth/schema.js) | `id`, `client_id`, `user_id`, `redirect_uri`, `scope`, `resource`, `status`, `expires_at` | Controle SQLite |
 | `praxis_oauth_tokens` | Tokens opacos de acesso e refresh agrupados por família, armazenados apenas pelo hash SHA-256. | [Emissão, verificação, rotação e revogação de tokens OAuth.](../api/lib/oauth/schema.js) | `token_hash`, `kind`, `family_id`, `client_id`, `user_id`, `scope`, `resource`, `expires_at`, `revoked_at` | Controle SQLite |
+| `praxis_pending_purges` | Fila de purga de arquivos de conta já apagada que não pegou a trava do backup a tempo; só o id e quando entrou, a linha some quando a purga termina. | [Exclusão de conta e limpeza periódica (runPortaCleanup).](../api/praxisAuth.js) | `id`, `queued_at` | Controle SQLite |
 | `praxis_sessions` | Associação das sessões do navegador a uma conta e a uma validade. | [Autenticação ao abrir ou revogar a sessão.](../api/praxisAuth.js) | `id`, `user_id`, `expires_at`, `created_date` | Controle SQLite |
 | `praxis_users` | Identidade, nome de entrada, vínculo com o titular legado, marca de demonstração, validade de visitante e estado de onboarding. | [Inicialização do titular, criação de contas por convite, demonstração por visitante, onboarding e semente da demo.](../api/praxisAuth.js) | `id`, `username`, `display_name`, `legacy_owner`, `is_demo`, `onboarding_status`, `demo_expires_at` | Controle SQLite |
 
@@ -299,6 +300,7 @@ O manifesto contém 93 tabelas e 979 colunas. O registro de storage também ofer
 | `praxis_oauth_grants` | `user_id TEXT`, `client_id TEXT`, `scope TEXT`, `redirect_uri TEXT`, `created_at TEXT`, `updated_at TEXT` |
 | `praxis_oauth_requests` | `id TEXT`, `client_id TEXT`, `user_id TEXT`, `redirect_uri TEXT`, `scope TEXT`, `state TEXT`, `code_challenge TEXT`, `resource TEXT`, `csrf TEXT`, `status TEXT`, `created_at TEXT`, `expires_at TEXT` |
 | `praxis_oauth_tokens` | `token_hash TEXT`, `kind TEXT`, `family_id TEXT`, `client_id TEXT`, `user_id TEXT`, `scope TEXT`, `resource TEXT`, `created_at TEXT`, `expires_at TEXT`, `last_used_at TEXT`, `rotated_at TEXT`, `revoked_at TEXT` |
+| `praxis_pending_purges` | `id TEXT`, `queued_at TEXT` |
 | `praxis_sessions` | `id TEXT`, `user_id TEXT`, `token TEXT`, `expires_at TEXT`, `created_date TEXT`, `token_hash TEXT` |
 | `praxis_users` | `id TEXT`, `username TEXT`, `password_hash TEXT`, `display_name TEXT`, `created_date TEXT`, `legacy_owner INTEGER`, `is_demo INTEGER`, `onboarding_status TEXT`, `onboarding_completed_at TEXT`, `first_steps_dismissed_at TEXT`, `demo_expires_at TEXT`, `terms_version TEXT`, `terms_accepted_at TEXT`, `password_login INTEGER` |
 

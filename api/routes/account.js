@@ -1,11 +1,18 @@
 /**
  * Conta da Fase 1: login pelo Firebase (FROZEN 5.2, pública, antes do middleware de auth),
- * identidades ligadas (5.3 a 5.5 e 12.3) e aceite dos termos (5.7), depois do middleware.
+ * identidades ligadas (5.3 a 5.5 e 12.3), aceite dos termos (5.7) e exclusão da conta (5.9, 12.4 e 12.6),
+ * depois do middleware.
  * Erros sempre { error, code }; reautenticação errada é 403 reauth_failed, nunca 401 (princípio 7).
  * Nada de e-mail inteiro, uid ou token em log.
  */
 import bcrypt from 'bcryptjs';
-import { createSession, serializeAuthUser, setSessionCookie } from '../praxisAuth.js';
+import { clearSessionCookie, createSession, serializeAuthUser, setSessionCookie } from '../praxisAuth.js';
+import {
+  deleteAccountRecords,
+  deletedBackupPolicy,
+  isAccountId,
+  purgeAccountFiles,
+} from '../lib/accountDeletion.js';
 import { FirebaseTokenError } from '../lib/firebaseToken.js';
 import { acceptInviteWithFirebase, InviteFlowError } from '../lib/invites.js';
 import {
@@ -21,6 +28,9 @@ import { createKeyedRateLimiter } from '../lib/keyedLimiter.js';
 const WINDOW_MS = 15 * 60 * 1000;
 /** Vincular exige login Firebase recente (5.4). */
 const LINK_MAX_AUTH_AGE_SECONDS = 10 * 60;
+/** Excluir pelo Google exige login de no máximo 5 min (5.9). */
+const DELETE_MAX_AUTH_AGE_SECONDS = 5 * 60;
+const DELETE_CONFIRM = 'EXCLUIR';
 
 const FIREBASE_DISABLED = { error: 'O login com Google não está ligado neste servidor.', code: 'firebase_disabled' };
 
@@ -113,11 +123,17 @@ export function registerFirebaseLoginRoute(app, {
   });
 }
 
+/**
+ * @param {object} [options.deletion] dependências da exclusão: dataDir, uploadsDir, backupDir, closeConnections,
+ *   accountActivity, inflightWaitMs (30 s), lockTimeoutSeconds (20 s), backupPolicy, flockBin
+ */
 export function registerAccountRoutes(app, {
   controlDb,
   firebase,
+  secureCookie = true,
   now = () => Date.now(),
   reauthLimiter = createReauthLimiter({ now }),
+  deletion = null,
 }) {
   /** Só sessão web de conta não demo. Devolve a linha da conta ou null (resposta já enviada). */
   function sessionAccount(req, res) {
@@ -228,5 +244,92 @@ export function registerAccountRoutes(app, {
     return res.json({ terms: termsStatus(updated) });
   });
 
-  return { reauthLimiter };
+  // Uma exclusão por vez no processo (5.9).
+  let deletionChain = Promise.resolve();
+  const exclusive = (task) => {
+    const run = deletionChain.then(task, task);
+    deletionChain = run.catch(() => {});
+    return run;
+  };
+
+  /** Reautenticação da exclusão: senha (password_login 1) ou id_token do mesmo uid ligado, recente. */
+  async function reauthenticateForDeletion(user, body, res) {
+    const idToken = typeof body?.id_token === 'string' ? body.id_token : '';
+    if (!idToken) return reauthenticate(user, body?.password, res);
+    const blocked = reauthLimiter.check(user.id);
+    if (!blocked.allowed) {
+      rateLimited(res, blocked.retryAfterSeconds);
+      return false;
+    }
+    if (!firebaseEnabled(firebase)) {
+      res.status(503).json(FIREBASE_DISABLED);
+      return false;
+    }
+    let claims = null;
+    try { claims = await firebase.verifier.verify(idToken); } catch { claims = null; }
+    const identity = findIdentityOfUser(controlDb, user.id);
+    if (!claims || !identity || identity.subject !== claims.sub) {
+      reauthLimiter.hit(user.id);
+      res.status(403).json({ error: 'Não foi possível confirmar que é você. Entre com o Google de novo.', code: 'reauth_failed' });
+      return false;
+    }
+    if (Math.floor(now() / 1000) - claims.authTime > DELETE_MAX_AUTH_AGE_SECONDS) {
+      res.status(403).json({ error: 'Entre com o Google de novo para confirmar.', code: 'reauth_required' });
+      return false;
+    }
+    return true;
+  }
+
+  const deletionDeps = deletion ? { backupPolicy: deletedBackupPolicy(), ...deletion } : null;
+
+  app.delete('/api/auth/account', async (req, res) => {
+    const user = sessionAccount(req, res);
+    if (!user) return undefined;
+    if (user.legacy_owner) {
+      return res.status(403).json({ error: 'A conta principal não pode ser excluída por aqui.', code: 'owner_cannot_delete' });
+    }
+    if (req.body?.confirm !== DELETE_CONFIRM) {
+      return res.status(400).json({ error: 'Digite EXCLUIR para confirmar.', code: 'confirm_required' });
+    }
+    if (!deletionDeps || !isAccountId(user.id)) {
+      return res.status(503).json({ error: 'A exclusão de conta está indisponível agora.', code: 'deletion_unavailable' });
+    }
+    if (!(await reauthenticateForDeletion(user, req.body, res))) return undefined;
+
+    const { accountActivity, closeConnections, inflightWaitMs = 30_000 } = deletionDeps;
+    try {
+      const result = await exclusive(async () => {
+        // 12.4 passo 0: pedidos novos da conta recebem 401; os em voo têm até 30 s (este pedido conta como 1).
+        accountActivity?.markDeleting(user.id);
+        try {
+          await accountActivity?.waitIdle(user.id, { except: 1, timeoutMs: inflightWaitMs });
+          const records = deleteAccountRecords(controlDb, user.id, { now: now(), backupPolicy: deletionDeps.backupPolicy });
+          if (!records) return null;
+          try { closeConnections?.(user.id); } catch { /* melhor esforço: a purga roda de novo pela fila */ }
+          // A conta já não existe: falha nos arquivos vira purga pendente (a fila conclui), nunca 500.
+          let purge = { locked: false };
+          try {
+            purge = await purgeAccountFiles(controlDb, user.id, deletionDeps);
+          } catch (error) {
+            console.error('[conta] purga adiada:', error?.code || error?.name || 'Error');
+          }
+          return { ...records, filesPending: !purge.locked };
+        } finally {
+          accountActivity?.unmark(user.id);
+        }
+      });
+      if (!result) return res.status(409).json({ error: 'Esta conta não pode ser excluída.', code: 'account_unavailable' });
+      clearSessionCookie(res, { secureCookie });
+      return res.json({
+        deleted: true,
+        firebase_delete: result.hadFirebase,
+        ...(result.filesPending && { files_pending: true }),
+      });
+    } catch (error) {
+      console.error('[conta] falha ao excluir:', error?.code || error?.name || 'Error');
+      return res.status(500).json({ error: 'Não foi possível excluir a conta agora. Tente de novo.', code: 'deletion_failed' });
+    }
+  });
+
+  return { reauthLimiter, deletionDeps };
 }

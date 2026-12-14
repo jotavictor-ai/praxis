@@ -62,6 +62,7 @@ export function registerCaptureRoutes(app, {
   db, apiDir, uploadDir = path.join(os.tmpdir(), 'praxis-audio-' + (process.getuid?.() ?? 'local')),
   maxAudioBytes = 10 * 1024 * 1024,
   isDemoScope,
+  accountExists = null,
 }) {
   requireDemoScope(isDemoScope, 'registerCaptureRoutes');
   // Áudio sai para o Gemini (transcribe_audio.py) e ocupa a vaga única de transcrição: bloqueado na demo,
@@ -217,6 +218,10 @@ export function registerCaptureRoutes(app, {
   function captureDirFor(owner) {
     privateAudioDirectory(CAPTURE_DIR);
     if (!owner || owner === LEGACY_OWNER) return CAPTURE_DIR;
+    // FROZEN 12.4: upload em voo de conta já apagada não recria a pasta dela.
+    if (typeof accountExists === 'function' && !accountExists(owner)) {
+      throw Object.assign(new Error('Conta inexistente.'), { code: 'ACCOUNT_GONE' });
+    }
     const dir = path.join(CAPTURE_DIR, 'users', assertUserId(owner));
     return privateAudioDirectory(dir);
   }

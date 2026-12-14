@@ -47,7 +47,7 @@ export function extractBearerToken(req) {
   return { present: true, token };
 }
 
-export function createMcpBearerAuth({ controlDb, now = () => Date.now() } = {}) {
+export function createMcpBearerAuth({ controlDb, now = () => Date.now(), accountActivity = null } = {}) {
   return (req, res, next) => {
     const { present, token } = extractBearerToken(req);
     if (!present || !token) {
@@ -75,6 +75,15 @@ export function createMcpBearerAuth({ controlDb, now = () => Date.now() } = {}) 
       res.set('WWW-Authenticate', buildUnauthorizedHeader({ hasToken: true }));
       return res.status(401).json({ error: 'invalid_token', message: 'Conta inválida para acesso MCP.' });
     }
+
+    // Conta sendo apagada (12.4): recusa o pedido novo; os aceitos contam como em voo até a resposta.
+    if (accountActivity?.isDeleting(verified.user.id)) {
+      res.locals.authFailure = 'conta_apagando';
+      res.set('Cache-Control', 'no-store');
+      res.set('WWW-Authenticate', buildUnauthorizedHeader({ hasToken: true }));
+      return res.status(401).json({ error: 'invalid_token', message: 'Token inválido, expirado ou revogado.' });
+    }
+    if (accountActivity && !verified.user.legacy_owner) accountActivity.track(verified.user.id, res);
 
     // Termos no servidor também no MCP (FROZEN 12.10): 403, não 401, para a IA não pedir login de novo.
     if (termsStatus(verified.user).needs_acceptance) {

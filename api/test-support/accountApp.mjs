@@ -27,6 +27,8 @@ import { registerPortaPublicRoutes } from '../routes/portaPublic.js';
 import { registerAccountRoutes, registerFirebaseLoginRoute } from '../routes/account.js';
 import { createAccessRouter } from '../routes/access.js';
 import { removeUserDbFiles } from '../lib/demoAccounts.js';
+import { createAccountActivity } from '../lib/accountDeletion.js';
+import { registerCaptureRoutes } from '../routes/captures.js';
 import { startTestServer } from './helpers.mjs';
 
 export const EMULATOR_PROJECT = 'demo-praxis-auth';
@@ -60,9 +62,12 @@ export function emulatorToken(overrides = {}, { project = EMULATOR_PROJECT, nowM
   return `${part({ alg: 'none', typ: 'JWT' })}.${part(payload)}.`;
 }
 
-export async function buildAccountApp(t, { firebase = EMULATOR_CONFIG, now = () => Date.now(), routeOptions = {} } = {}) {
+export async function buildAccountApp(t, { firebase = EMULATOR_CONFIG, now = () => Date.now(), routeOptions = {}, captures = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'praxis-conta-'));
   const dataDir = path.join(dir, 'data');
+  // Mesma regra do server.js e do praxis-backup.sh: BACKUP_DIR e uploads/captures dentro da pasta da API.
+  const backupDir = path.join(dir, 'backups');
+  const uploadsDir = path.join(dir, 'uploads', 'captures');
   const controlDb = new Database(path.join(dir, 'praxis.db'));
   initializeDatabase(controlDb);
   initAuthSchema(controlDb);
@@ -90,6 +95,7 @@ export async function buildAccountApp(t, { firebase = EMULATOR_CONFIG, now = () 
     try { closeConnections(userId); } catch { /* melhor esforço */ }
     removeUserDbFiles(dataDir, userId);
   };
+  const accountActivity = createAccountActivity();
   const verifier = createFirebaseTokenVerifier({ config: firebase, now, fetchKeys: async () => { throw new Error('sem rede nos testes'); } });
   const firebaseContext = { config: firebase, verifier };
 
@@ -101,8 +107,19 @@ export async function buildAccountApp(t, { firebase = EMULATOR_CONFIG, now = () 
     controlDb, firebase: firebaseContext, secureCookie: false, provisionUserDb, cleanupFailedProvision, now,
     ...routeOptions.firebaseLogin,
   });
-  app.use(createApiAuthMiddleware({ db: controlDb, apiKey: API_KEY, runAs: tenant.runAs, ...routeOptions.middleware }));
-  registerAccountRoutes(app, { controlDb, firebase: firebaseContext, secureCookie: false, now, ...routeOptions.account });
+  app.use(createApiAuthMiddleware({ db: controlDb, apiKey: API_KEY, runAs: tenant.runAs, accountActivity, ...routeOptions.middleware }));
+  const account = registerAccountRoutes(app, {
+    controlDb, firebase: firebaseContext, secureCookie: false, now,
+    deletion: { dataDir, uploadsDir, backupDir, closeConnections, accountActivity, inflightWaitMs: 300, lockTimeoutSeconds: 1 },
+    ...routeOptions.account,
+  });
+  if (captures) {
+    // Rota real de áudio (apiDir = pasta temporária: uploads/captures fica em uploadsDir).
+    registerCaptureRoutes(app, {
+      db: tenant.db, apiDir: dir, uploadDir: path.join(dir, 'tmp-audio'), isDemoScope: (req) => Boolean(req?.praxisAuth?.user?.is_demo),
+      accountExists: (owner) => Boolean(controlDb.prepare('SELECT 1 FROM praxis_users WHERE id = ?').get(owner)),
+    });
+  }
   app.use('/api/access', createAccessRouter({ controlDb, now }));
   app.get('/api/tasks', (req, res) => res.json({ owner: req.praxisOwner }));
   app.get('/api/export', (req, res) => res.json({ owner: req.praxisOwner }));
@@ -143,5 +160,18 @@ export async function buildAccountApp(t, { firebase = EMULATOR_CONFIG, now = () 
     return created.json.token;
   }
 
-  return { base: server.base, controlDb, dataDir, userDbs, tenant, call, cookieFor, newInvite, firebase: firebaseContext };
+  /** Conta nova por convite e senha (id hex como em produção), com os termos aceitos. */
+  async function newPasswordAccount(username, password = 'senha-da-conta-teste', displayName = username) {
+    const invite = await newInvite(displayName);
+    const res = await call('POST', `/api/auth/invite/${invite}/accept`, {
+      body: { display_name: displayName, username, password, accept_terms: { version: TERMS_VERSION } },
+    });
+    if (res.status !== 201) throw new Error('conta não criada: ' + JSON.stringify(res.json));
+    return { id: res.json.user.id, cookie: res.cookie, password, username };
+  }
+
+  return {
+    base: server.base, dir, controlDb, dataDir, backupDir, uploadsDir, userDbs, tenant, call, cookieFor, newInvite,
+    newPasswordAccount, firebase: firebaseContext, account, accountActivity,
+  };
 }
