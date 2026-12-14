@@ -18,7 +18,7 @@ Ao mudar o esquema, atualize o manifesto e a ficha da tabela. Rode `node scripts
 
 <!-- docs-gen:inicio tabelas -->
 
-O manifesto contém 94 tabelas e 981 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
+O manifesto contém 95 tabelas e 986 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
 
 ### Rotina
 
@@ -273,6 +273,7 @@ O manifesto contém 94 tabelas e 981 colunas. O registro de storage também ofer
 | --- | --- | --- | --- | --- |
 | `praxis_access_requests` | Fila pública de pedidos de acesso com deduplicação por contato normalizado e vínculo ao convite gerado. | [Recepção pública de pedidos de acesso, gestão do titular e limpeza periódica.](../api/lib/accessRequests.js) | `id`, `name`, `contact`, `contact_key`, `interests`, `created_at`, `status`, `invite_id` | Controle SQLite |
 | `praxis_account_deletions` | Recibo de exclusão de conta sem dado pessoal: só o sha256 do id, a data e quantos arquivos e backups saíram. | [Exclusão de conta.](../api/praxisAuth.js) | `id`, `account_hash`, `deleted_at`, `backup_policy` | Controle SQLite |
+| `praxis_devices` | Aparelho onde a conta já entrou com a senha certa (cookie praxis_dev, 180 dias); guarda só o hash do cookie e libera o login desse aparelho dos baldes conta e global. | [Login por senha certo; apagada na exclusão da conta.](../api/praxisAuth.js) | `id`, `user_id`, `token_hash`, `expires_at` | Controle SQLite |
 | `praxis_identities` | Identidade Firebase (Google ou e-mail) ligada a uma conta, achada só por provedor e uid; o e-mail aparece só mascarado, para exibição. | [Login e vínculo Firebase, desvínculo e exclusão de conta.](../api/praxisAuth.js) | `id`, `provider`, `subject`, `user_id`, `email_hint`, `sign_in_provider` | Controle SQLite |
 | `praxis_invites` | Convites de uso único emitidos pelo titular, armazenados apenas pelo hash SHA-256 do token. | [Gestão de convites do titular e aceite atômico de convite.](../api/lib/invites.js) | `id`, `token_hash`, `name_hint`, `expires_at`, `used_at`, `used_by`, `revoked_at`, `request_id` | Controle SQLite |
 | `praxis_mcp_audit` | Registro enxuto de chamadas de ferramentas MCP por 90 dias, sem corpo, token ou dado pessoal. | [Camada MCP ao executar chamadas autenticadas.](../api/lib/oauth/schema.js) | `id`, `ts`, `user_id`, `client_id`, `tool`, `status`, `ms`, `rid` | Controle SQLite |
@@ -292,6 +293,7 @@ O manifesto contém 94 tabelas e 981 colunas. O registro de storage também ofer
 | --- | --- |
 | `praxis_access_requests` | `id TEXT`, `name TEXT`, `contact TEXT`, `contact_key TEXT`, `interests TEXT`, `created_at TEXT`, `status TEXT`, `invite_id TEXT` |
 | `praxis_account_deletions` | `id TEXT`, `account_hash TEXT`, `deleted_at TEXT`, `files_removed INTEGER`, `backups_removed INTEGER`, `backup_policy TEXT` |
+| `praxis_devices` | `id TEXT`, `user_id TEXT`, `token_hash TEXT`, `created_at TEXT`, `expires_at TEXT` |
 | `praxis_identities` | `id TEXT`, `provider TEXT`, `subject TEXT`, `user_id TEXT`, `email_hint TEXT`, `email_verified INTEGER`, `sign_in_provider TEXT`, `created_at TEXT`, `last_login_at TEXT` |
 | `praxis_invites` | `id TEXT`, `token_hash TEXT`, `name_hint TEXT`, `created_by TEXT`, `created_at TEXT`, `expires_at TEXT`, `used_at TEXT`, `used_by TEXT`, `revoked_at TEXT`, `request_id TEXT` |
 | `praxis_mcp_audit` | `id TEXT`, `ts TEXT`, `user_id TEXT`, `client_id TEXT`, `tool TEXT`, `status TEXT`, `ms INTEGER`, `rid TEXT` |

@@ -4723,6 +4723,98 @@
       "firestoreIndexDesign": "derive from complete query matrix; SQL index metadata is not deployable Firestore index config"
     },
     {
+      "table": "praxis_devices",
+      "group": "identity",
+      "presentAtCapture": false,
+      "optionalLazy": false,
+      "target": "authDevices/{hashedDeviceId}",
+      "columns": [
+        {
+          "name": "id",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 1,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "user_id",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "token_hash",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "token_hash_only_restricted_control_collection_never_plaintext"
+        },
+        {
+          "name": "created_at",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "expires_at",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_praxis_devices_user",
+          "unique": false,
+          "partial": false,
+          "columns": [
+            "user_id"
+          ],
+          "sql": "CREATE INDEX idx_praxis_devices_user ON praxis_devices(user_id)"
+        },
+        {
+          "name": "sqlite_autoindex_praxis_devices_2",
+          "unique": true,
+          "partial": false,
+          "columns": [
+            "token_hash"
+          ],
+          "sql": null
+        },
+        {
+          "name": "sqlite_autoindex_praxis_devices_1",
+          "unique": true,
+          "partial": false,
+          "columns": [
+            "id"
+          ],
+          "sql": null
+        }
+      ],
+      "foreignKeys": [
+        [
+          0,
+          0,
+          "praxis_users",
+          "user_id",
+          "id",
+          "NO ACTION",
+          "NO ACTION",
+          "NONE"
+        ]
+      ],
+      "cutoverPolicy": "preserve IDs, values, dates, links and receipts; reconcile before enabling writes",
+      "firestoreIndexDesign": "derive from complete query matrix; SQL index metadata is not deployable Firestore index config"
+    },
+    {
       "table": "praxis_identities",
       "group": "identity",
       "presentAtCapture": false,

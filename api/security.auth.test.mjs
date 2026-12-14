@@ -121,9 +121,7 @@ test('o formulário antigo e o atual contabilizam a mesma conta, inclusive após
     const response = await fetch(server.base + '/api/auth/login', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
     });
-    const remaining = response.headers.get('ratelimit-remaining');
-    assert.ok(remaining);
-    return { status: response.status, remaining: Number(remaining), data: await response.json() };
+    return { status: response.status, data: await response.json() };
   }
   const incomplete = await submit({ username: 'titular' });
   assert.equal(incomplete.status, 400);
@@ -131,9 +129,13 @@ test('o formulário antigo e o atual contabilizam a mesma conta, inclusive após
   const namedForm = await submit({ username: 'Titular', password });
   const other = await submit({ username: 'legacy', password });
   assert.deepEqual([oldForm.data.user.id, namedForm.data.user.id, other.data.user.id], ['a', 'a', 'b']);
-  assert.equal(oldForm.remaining, namedForm.remaining);
-  assert.equal(other.remaining, incomplete.remaining);
-  assert.equal(namedForm.remaining, incomplete.remaining - 1);
+  // M1 (FROZEN 6): o balde conta+cliente (10 falhas) é o mesmo para o formulário antigo (só senha) e o atual
+  // (usuário com outra caixa). Antes o teste lia RateLimit-Remaining do express-rate-limit, que saiu.
+  for (let i = 0; i < 5; i += 1) assert.equal((await submit({ password: 'errada-antiga-' + i })).status, 401);
+  for (let i = 0; i < 5; i += 1) assert.equal((await submit({ username: 'TITULAR', password: 'errada-nova-' + i })).status, 401);
+  assert.equal((await submit({ password })).status, 429, 'as 10 falhas dos dois formulários somam na mesma conta');
+  assert.equal((await submit({ username: 'titular', password })).status, 429);
+  assert.equal((await submit({ username: 'legacy', password })).status, 200, 'a conta chamada legacy é outra');
 });
 
 test('sair revoga apenas a sessão apresentada e apaga o cookie no navegador', async t => {

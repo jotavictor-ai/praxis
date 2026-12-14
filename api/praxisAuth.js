@@ -3,12 +3,16 @@
  */
 import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import bcrypt from 'bcryptjs';
-import rateLimit from 'express-rate-limit';
 import { isAccountAllowed, mcpEnabled } from './lib/oauth/config.js';
 import { signupMode, TERMS_VERSION, termsStatus } from './lib/legal.js';
 import { publicFirebaseConfig } from './lib/firebaseToken.js';
+import { createLoginLimiter } from './lib/loginLimits.js';
+import { clientKeyFromRequest } from './lib/portaLimits.js';
 
 export const SESSION_COOKIE = 'praxis_sid';
+/** Aparelho conhecido (FROZEN 12.5): cookie aleatório, só o hash no banco, 180 dias. */
+export const DEVICE_COOKIE = 'praxis_dev';
+const DEVICE_DAYS = 180;
 /** Dono dos dados que já existiam antes das contas: o banco de sempre é dele. */
 export const LEGACY_OWNER = 'legacy';
 const DEFAULT_USERNAME = 'jota';
@@ -199,6 +203,15 @@ export function initAuthSchema(db) {
       backups_removed INTEGER NOT NULL,
       backup_policy TEXT NOT NULL
     );
+    -- FROZEN 12.5: aparelho onde a conta já entrou com a senha certa. Só o hash do cookie praxis_dev.
+    CREATE TABLE IF NOT EXISTS praxis_devices (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES praxis_users(id),
+      token_hash TEXT NOT NULL UNIQUE,
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_praxis_devices_user ON praxis_devices(user_id);
     -- FROZEN 12.4: purga de arquivos que ainda não pegou a trava do backup. Só o id e quando entrou.
     CREATE TABLE IF NOT EXISTS praxis_pending_purges (
       id TEXT PRIMARY KEY,
@@ -277,11 +290,15 @@ export function ensureDefaultUser(db) {
 }
 
 function sessionToken(req) {
+  return cookieValue(req, SESSION_COOKIE);
+}
+
+function cookieValue(req, name) {
   const header = req.headers.cookie || '';
   let token;
   for (const part of header.split(';')) {
     const idx = part.indexOf('=');
-    if (idx === -1 || part.slice(0, idx).trim() !== SESSION_COOKIE) continue;
+    if (idx === -1 || part.slice(0, idx).trim() !== name) continue;
     try {
       token = decodeURIComponent(part.slice(idx + 1).trim());
     } catch {
@@ -527,25 +544,41 @@ function typedLoginName(req) {
   return typeof req.body?.username === 'string' ? req.body.username.trim() : '';
 }
 
-/**
- * Limite de tentativas erradas por conta, não por endereço: a API fica atrás de mais de um
- * intermediário, o endereço que chega aqui é o deles, e cabeçalho de origem pode ser forjado.
- * Assim, forçar a senha de uma conta não trava a entrada das outras, e entrar certo não gasta tentativa.
- */
-export const loginRateLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 30,
-  standardHeaders: true,
-  legacyHeaders: false,
-  skipSuccessfulRequests: true,
-  keyGenerator: (req) => {
-    return req.praxisLoginAccountId ? `conta:${req.praxisLoginAccountId}` : `nome:${normalizeUsername(req.body?.username)}`;
-  },
-  validate: { xForwardedForHeader: false },
-  message: { error: 'Too many login attempts. Try again later.' },
-});
+/** praxis_dev válido desta conta (12.5): existe, é dela e não venceu. */
+function isKnownDevice(db, req, userId) {
+  const token = cookieValue(req, DEVICE_COOKIE);
+  if (!token || token.length > 128) return false;
+  const row = db.prepare(`
+    SELECT user_id FROM praxis_devices WHERE token_hash = ? AND datetime(expires_at) > datetime('now')
+  `).get(hashSessionToken(token));
+  return Boolean(row && row.user_id === userId);
+}
 
-export function registerAuthRoutes(app, db, { secureCookie = true, onVisitorDemoLogout = null, firebaseConfig = null } = {}) {
+function issueDeviceCookie(db, res, userId, { secureCookie }) {
+  db.prepare("DELETE FROM praxis_devices WHERE datetime(expires_at) <= datetime('now')").run();
+  const token = randomBytes(32).toString('hex');
+  const nowMs = Date.now();
+  db.prepare('INSERT INTO praxis_devices (id, user_id, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?)').run(
+    randomBytes(16).toString('hex'), userId, hashSessionToken(token),
+    new Date(nowMs).toISOString(), new Date(nowMs + DEVICE_DAYS * 24 * 60 * 60 * 1000).toISOString(),
+  );
+  const parts = [
+    `${DEVICE_COOKIE}=${encodeURIComponent(token)}`,
+    'Path=/api/auth',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${DEVICE_DAYS * 24 * 60 * 60}`,
+  ];
+  if (secureCookie) parts.push('Secure');
+  res.append('Set-Cookie', parts.join('; '));
+}
+
+export function registerAuthRoutes(app, db, {
+  secureCookie = true,
+  onVisitorDemoLogout = null,
+  firebaseConfig = null,
+  loginLimiter = createLoginLimiter(),
+} = {}) {
   app.get('/api/auth/config', (_req, res) => {
     res.set('Cache-Control', 'no-store');
     const webAuthEnabled = isWebAuthEnabled();
@@ -641,20 +674,12 @@ export function registerAuthRoutes(app, db, { secureCookie = true, onVisitorDemo
     return res.json({ onboarding: buildOnboardingPayload(updated) });
   });
 
-  function limitLoginForAccount(req, res, next) {
-    if (isWebAuthEnabled()) {
-      const typed = typedLoginName(req);
-      if (typed) {
-        const name = normalizeUsername(typed);
-        if (name) req.praxisLoginAccountId = db.prepare('SELECT id FROM praxis_users WHERE lower(username) = ?').pluck().get(name);
-      } else {
-        req.praxisLoginAccountId = db.prepare('SELECT id FROM praxis_users WHERE legacy_owner = 1').pluck().get();
-      }
-    }
-    return loginRateLimiter(req, res, next);
-  }
-
-  app.post('/api/auth/login', limitLoginForAccount, (req, res) => {
+  /**
+   * M1 e 12.5: quatro baldes de falhas (lib/loginLimits.js), contados pela conta que o servidor achou e pelo
+   * cliente (clientKeyFromRequest). Sem usuário no pedido, vale o dono legado: quem já usava segue entrando
+   * só com a senha. Entrar certo não gasta tentativa.
+   */
+  app.post('/api/auth/login', (req, res) => {
     if (!isWebAuthEnabled()) {
       return res.status(400).json({ error: 'Web auth is disabled on this server' });
     }
@@ -663,16 +688,39 @@ export function registerAuthRoutes(app, db, { secureCookie = true, onVisitorDemo
     if (!normalized) {
       return res.status(400).json({ error: 'Password is required' });
     }
-    // Sem usuário no pedido, vale o dono legado: quem já usava segue entrando só com a senha.
-    const user = req.praxisLoginAccountId
-      ? db.prepare('SELECT * FROM praxis_users WHERE id = ?').get(req.praxisLoginAccountId) : null;
-    if (!user && !typedLoginName(req)) {
+    const typed = typedLoginName(req);
+    const name = normalizeUsername(typed);
+    let accountId = null;
+    if (typed) {
+      if (name) accountId = db.prepare('SELECT id FROM praxis_users WHERE lower(username) = ?').pluck().get(name);
+    } else {
+      accountId = db.prepare('SELECT id FROM praxis_users WHERE legacy_owner = 1').pluck().get();
+    }
+    const user = accountId ? db.prepare('SELECT * FROM praxis_users WHERE id = ?').get(accountId) : null;
+    if (!user && !typed) {
       return res.status(503).json({ error: 'Login not configured. Set PRAXIS_APP_PASSWORD on the server.' });
+    }
+    const attempt = {
+      account: user ? `conta:${user.id}` : `nome:${name || typed.toLowerCase().slice(0, 64)}`,
+      client: clientKeyFromRequest(req),
+      owner: Boolean(user?.legacy_owner),
+      knownDevice: Boolean(user && isKnownDevice(db, req, user.id)),
+    };
+    const limit = loginLimiter.check(attempt);
+    if (!limit.allowed) {
+      res.locals.authFailure = 'limite_de_login';
+      res.set('Retry-After', String(limit.retryAfterSeconds));
+      return res.status(429).json({
+        error: 'Muitas tentativas de entrar. Tente de novo em alguns minutos.',
+        code: 'rate_limited',
+        retry_after_seconds: limit.retryAfterSeconds,
+      });
     }
     // Mesma resposta e mesmo custo para usuário que não existe, senha errada, demonstração descartável
     // ou conta criada pelo Firebase (password_login 0, sem senha conhecida).
     const matches = bcrypt.compareSync(normalized, user ? user.password_hash : UNKNOWN_USER_HASH);
     if (!user || !matches || isVisitorDemoUser(user) || Number(user.password_login) === 0) {
+      loginLimiter.fail(attempt);
       res.locals.authFailure = 'senha_incorreta';
       return res.status(401).json({ error: 'Invalid password' });
     }
@@ -681,6 +729,7 @@ export function registerAuthRoutes(app, db, { secureCookie = true, onVisitorDemo
       return res.status(403).json({ error: 'Conta com configuração inválida.', code: 'account_flags_conflict' });
     }
     createSession(db, user.id, res, { secureCookie });
+    if (!attempt.knownDevice) issueDeviceCookie(db, res, user.id, { secureCookie });
     res.set('Cache-Control', 'no-store');
     res.json({
       user: serializeAuthUser(user),

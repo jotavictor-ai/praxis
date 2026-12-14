@@ -1,0 +1,150 @@
+/**
+ * M1 (FROZEN 6) e 12.5: login por senha com quatro baldes de falhas em 15 min, conta+cliente 10, conta 100,
+ * cliente entre contas 30 e global 600 (só falhas, nunca para a conta legacy_owner). Aparelho conhecido
+ * (cookie praxis_dev, só o hash no banco) pula os baldes conta e global; conta+cliente e cliente seguem.
+ */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import bcrypt from 'bcryptjs';
+import { createLoginLimiter } from './lib/loginLimits.js';
+import { hashSessionToken } from './praxisAuth.js';
+import { buildAccountApp, PASSWORDS } from './test-support/accountApp.mjs';
+
+const WINDOW = 15 * 60 * 1000;
+
+function clock(start = Date.parse('2026-12-14T12:00:00Z')) {
+  let current = start;
+  return { now: () => current, advance: (ms) => { current += ms; } };
+}
+
+test('limitador: conta+cliente 10, conta 100, cliente entre contas 30, global 600, só falhas, janela de 15 min', () => {
+  const c = clock();
+  const limiter = createLoginLimiter({ now: c.now });
+  const fail = (account, client, extra = {}) => limiter.fail({ account, client, ...extra });
+  const allowed = (account, client, extra = {}) => limiter.check({ account, client, ...extra }).allowed;
+
+  for (let i = 0; i < 10; i += 1) fail('conta:b', 'x');
+  assert.equal(allowed('conta:b', 'x'), false, 'conta+cliente');
+  assert.equal(allowed('conta:b', 'y'), true, 'outro cliente segue');
+  assert.ok(limiter.check({ account: 'conta:b', client: 'x' }).retryAfterSeconds > 0);
+
+  for (let i = 0; i < 90; i += 1) fail('conta:b', `rot-${i}`);
+  assert.equal(allowed('conta:b', 'novo'), false, 'conta: 100 falhas de clientes diferentes');
+  assert.equal(allowed('conta:b', 'novo', { knownDevice: true }), true, 'aparelho conhecido pula o balde conta');
+  assert.equal(allowed('conta:b', 'x', { knownDevice: true }), false, 'aparelho conhecido mantém conta+cliente');
+
+  for (let i = 0; i < 30; i += 1) fail(`conta:c${i}`, 'z');
+  assert.equal(allowed('conta:outra', 'z'), false, 'cliente entre contas');
+  assert.equal(allowed('conta:outra', 'z', { knownDevice: true }), false, 'aparelho conhecido não pula o balde do cliente');
+
+  c.advance(WINDOW + 1);
+  for (const [account, client] of [['conta:b', 'x'], ['conta:b', 'novo'], ['conta:outra', 'z']]) {
+    assert.equal(allowed(account, client), true, 'janela venceu');
+  }
+});
+
+test('limitador: global 600 conta só falhas de conta não titular e não vale para o titular nem para aparelho conhecido', () => {
+  const limiter = createLoginLimiter({ now: clock().now });
+  for (let i = 0; i < 300; i += 1) limiter.fail({ account: 'conta:titular', client: `t-${i}`, owner: true });
+  for (let i = 0; i < 599; i += 1) limiter.fail({ account: `conta:${i % 50}`, client: `g-${i}` });
+  assert.equal(limiter.check({ account: 'conta:nova', client: 'livre' }).allowed, true, 'falhas do titular não entram no global');
+  limiter.fail({ account: 'conta:49', client: 'g-final' });
+  assert.equal(limiter.check({ account: 'conta:nova', client: 'livre' }).allowed, false, 'global cheio');
+  assert.equal(limiter.check({ account: 'conta:titular2', client: 'livre', owner: true }).allowed, true, 'titular não usa o global');
+  assert.equal(limiter.check({ account: 'conta:nova', client: 'livre', knownDevice: true }).allowed, true, 'aparelho conhecido pula o global');
+});
+
+async function seedAccounts(app, count) {
+  const hash = bcrypt.hashSync('senha-certa-das-contas', 4);
+  const insert = app.controlDb.prepare("INSERT INTO praxis_users (id, username, password_hash, display_name, terms_version) VALUES (?, ?, ?, ?, 'x')");
+  for (let i = 0; i < count; i += 1) insert.run(`u-lote-${i}`, `lote.${i}`, hash, `Lote ${i}`);
+}
+
+const login = (app, body, client, cookie) => app.call('POST', '/api/auth/login', { body, headers: { 'x-forwarded-for': client, ...(cookie ? { cookie } : {}) } });
+
+test('M1 pela rota: 30 erros na conta B pelo cliente X; a senha certa de B pelo cliente Y entra; pelo X fica em 429', async (t) => {
+  const app = await buildAccountApp(t);
+  for (let i = 0; i < 30; i += 1) {
+    const res = await login(app, { username: 'bia', password: 'senha-errada-' + i }, '10.0.0.1');
+    assert.equal(res.status, i < 10 ? 401 : 429, 'tentativa ' + i);
+  }
+  const blocked = await login(app, { username: 'bia', password: PASSWORDS.beta }, '10.0.0.1');
+  assert.deepEqual([blocked.status, blocked.json.code], [429, 'rate_limited']);
+  assert.ok(Number(blocked.headers.get('retry-after')) > 0);
+  assert.equal((await login(app, { username: 'bia', password: PASSWORDS.beta }, '10.0.0.2')).status, 200);
+});
+
+test('M1 pela rota: 31 erros em contas diferentes pelo mesmo cliente dão 429', async (t) => {
+  const app = await buildAccountApp(t);
+  await seedAccounts(app, 31);
+  for (let i = 0; i < 30; i += 1) assert.equal((await login(app, { username: `lote.${i}`, password: 'errada-xx-' + i }, '10.9.9.9')).status, 401);
+  const res = await login(app, { username: 'lote.30', password: 'errada-final' }, '10.9.9.9');
+  assert.deepEqual([res.status, res.json.code], [429, 'rate_limited']);
+  assert.equal((await login(app, { username: 'lote.30', password: 'senha-certa-das-contas' }, '10.9.9.10')).status, 200, 'outro cliente entra');
+});
+
+test('12.5: depois de 600 erros de 600 clientes, o titular entra com a senha certa e a conta comum espera', async (t) => {
+  const app = await buildAccountApp(t);
+  await seedAccounts(app, 20);
+  for (let i = 0; i < 600; i += 1) {
+    const res = await login(app, { username: `lote.${i % 20}`, password: 'errada-' + i }, `172.16.${Math.floor(i / 250)}.${i % 250}`);
+    assert.equal(res.status, 401, 'falha ' + i);
+  }
+  const common = await login(app, { username: 'bia', password: PASSWORDS.beta }, '192.168.1.1');
+  assert.deepEqual([common.status, common.json.code], [429, 'rate_limited']);
+  const owner = await login(app, { password: PASSWORDS.owner }, '192.168.1.2');
+  assert.equal(owner.status, 200, 'o titular não entra no balde global');
+});
+
+test('12.5: com 100 erros na conta do titular e XFF rotativo, sem praxis_dev 429 e com praxis_dev 200', async (t) => {
+  const app = await buildAccountApp(t);
+  const first = await login(app, { password: PASSWORDS.owner }, '10.1.1.1');
+  assert.equal(first.status, 200);
+  const cookies = first.headers.getSetCookie();
+  const device = cookies.find((value) => value.startsWith('praxis_dev='));
+  assert.ok(device, 'login certo grava praxis_dev');
+  assert.match(device, /HttpOnly/);
+  assert.match(device, /SameSite=Lax/);
+  assert.match(device, /Path=\/api\/auth/);
+  assert.match(device, new RegExp(`Max-Age=${180 * 24 * 60 * 60}`));
+  assert.ok(cookies.some((value) => value.startsWith('praxis_sid=')), 'a sessão continua no mesmo pedido');
+  const deviceCookie = device.split(';')[0];
+  const token = decodeURIComponent(deviceCookie.slice('praxis_dev='.length));
+  const rows = app.controlDb.prepare('SELECT * FROM praxis_devices').all();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].user_id, 'u-owner');
+  assert.equal(rows[0].token_hash, hashSessionToken(token));
+  assert.ok(!JSON.stringify(rows).includes(token), 'o banco guarda só o hash');
+  assert.ok(Date.parse(rows[0].expires_at) - Date.now() > 179 * 24 * 3600e3);
+
+  for (let i = 0; i < 100; i += 1) {
+    assert.equal((await login(app, { password: 'senha-errada-' + i }, `10.2.${Math.floor(i / 50)}.${i % 50}`)).status, 401, 'falha ' + i);
+  }
+  const without = await login(app, { password: PASSWORDS.owner }, '10.3.0.1');
+  assert.deepEqual([without.status, without.json.code], [429, 'rate_limited']);
+  const withDevice = await login(app, { password: PASSWORDS.owner }, '10.3.0.2', deviceCookie);
+  assert.equal(withDevice.status, 200);
+  assert.equal(withDevice.headers.getSetCookie().some((value) => value.startsWith('praxis_dev=')), false, 'aparelho já conhecido não ganha outro');
+  assert.equal(app.controlDb.prepare('SELECT count(*) FROM praxis_devices').pluck().get(), 1);
+
+  // Cookie de aparelho de outra conta, inventado ou vencido não pula nada.
+  const bia = await login(app, { username: 'bia', password: PASSWORDS.beta }, '10.4.0.1');
+  const biaDevice = bia.headers.getSetCookie().find((value) => value.startsWith('praxis_dev=')).split(';')[0];
+  assert.equal((await login(app, { password: PASSWORDS.owner }, '10.3.0.3', biaDevice)).status, 429);
+  assert.equal((await login(app, { password: PASSWORDS.owner }, '10.3.0.4', 'praxis_dev=inventado')).status, 429);
+  app.controlDb.prepare("UPDATE praxis_devices SET expires_at = '2000-01-01T00:00:00.000Z' WHERE user_id = 'u-owner'").run();
+  assert.equal((await login(app, { password: PASSWORDS.owner }, '10.3.0.5', deviceCookie)).status, 429);
+});
+
+test('12.5: login errado não grava aparelho; exclusão da conta apaga os aparelhos dela', async (t) => {
+  const app = await buildAccountApp(t);
+  const a = await app.newPasswordAccount('ana.teste');
+  assert.equal((await login(app, { username: 'ana.teste', password: 'errada-errada' }, '10.5.0.1')).headers.getSetCookie().length, 0);
+  assert.equal(app.controlDb.prepare('SELECT count(*) FROM praxis_devices').pluck().get(), 0);
+  const ok = await login(app, { username: 'ana.teste', password: a.password }, '10.5.0.1');
+  assert.equal(ok.status, 200);
+  assert.equal(app.controlDb.prepare('SELECT count(*) FROM praxis_devices WHERE user_id = ?').pluck().get(a.id), 1);
+  const del = await app.call('DELETE', '/api/auth/account', { cookie: ok.cookie, body: { confirm: 'EXCLUIR', password: a.password } });
+  assert.equal(del.status, 200);
+  assert.equal(app.controlDb.prepare('SELECT count(*) FROM praxis_devices WHERE user_id = ?').pluck().get(a.id), 0);
+});

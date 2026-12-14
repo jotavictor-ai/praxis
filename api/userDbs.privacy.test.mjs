@@ -44,7 +44,7 @@ test('tabelas de controle da Fase 1 nunca viram tabela vazia dentro do banco de 
   const db = users.open('conta_nova');
   t.after(() => db.close());
   const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").pluck().all();
-  for (const control of ['praxis_users', 'praxis_sessions', 'praxis_identities', 'praxis_account_deletions', 'praxis_pending_purges']) {
+  for (const control of ['praxis_users', 'praxis_sessions', 'praxis_identities', 'praxis_account_deletions', 'praxis_pending_purges', 'praxis_devices']) {
     assert.ok(controlDb.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(control), control);
     assert.equal(tables.includes(control), false, control);
   }

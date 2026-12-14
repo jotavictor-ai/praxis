@@ -21,6 +21,7 @@ const CONTROL_ONLY_TABLES = new Set([
   'praxis_identities',
   'praxis_account_deletions',
   'praxis_pending_purges',
+  'praxis_devices',
 ]);
 const quote = (name) => `"${String(name).replace(/"/g, '""')}"`;
 

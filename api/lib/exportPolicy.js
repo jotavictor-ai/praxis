@@ -33,6 +33,7 @@ const controlTables = new Set([
   'praxis_identities',
   'praxis_account_deletions',
   'praxis_pending_purges',
+  'praxis_devices',
 ]);
 
 export function exportableName(table, column) {
