@@ -93,6 +93,13 @@ import { reviewSummary } from './services/reviewSummary.js';
 import { buildGovernanceSnapshot } from './services/governance.js';
 import { installGracefulShutdown } from './lib/shutdown.js';
 import { finalErrorHandler } from './lib/finalErrorHandler.js';
+import { planExportSummary } from './lib/entitlements.js';
+import { createPlanGate } from './lib/planGate.js';
+import { createBillingRouter } from './routes/billing.js';
+import { createAsaasWebhook, webhookBodyParser } from './lib/billing/webhook.js';
+import { processPendingBillingCancels } from './lib/billing/cancelQueue.js';
+import { createAsaasClient } from './lib/billing/asaasClient.js';
+import { billingConfig } from './lib/billing/config.js';
 
 // As pilhas de teste têm ambiente próprio e não abrem os arquivos de configuração da VPS.
 const envOnly = process.env.PRAXIS_ENV_ONLY === '1' || Boolean(process.env.NODE_TEST_CONTEXT);
@@ -217,6 +224,8 @@ const originLock = createOriginLock();
 if (originLock) app.use(originLock);
 // Envios em lote dos agentes (Midas e Argos) passam do limite padrão de 100 KB: corpo maior só nessas duas rotas.
 app.use(['/api/business/money/ingest', '/api/infra/ingest'], express.json({ limit: '2mb' }));
+// Webhook do Asaas (FROZEN LF2/3 12.17): corpo de até 64 KB, parser antes do express.json global.
+app.use('/api/billing/webhook/asaas', ...webhookBodyParser());
 app.use('/api/crm/import', crmImportParser, crmBodyError);
 app.use(express.json());
 
@@ -322,12 +331,20 @@ const closeAccountConnections = (userId) => {
 };
 // Exclusão de conta (FROZEN 5.9 e 12.4): pedidos em voo por conta e as pastas pela regra do praxis-backup.sh.
 const accountActivity = createAccountActivity();
+// Cancelamento no Asaas de conta apagada (FROZEN LF2/3 2.3 e 12.7): sem a cobrança ligada, nada sai para a rede.
+const cancelBilling = () => processPendingBillingCancels(controlDb, {
+  client: createAsaasClient({ config: () => billingConfig() }),
+  config: () => billingConfig(),
+});
 const deletionDeps = {
   ...resolveDeletionDirs(__dirname),
   dataDir,
   closeConnections: closeAccountConnections,
   accountActivity,
+  cancelBilling,
 };
+// Webhook do Asaas (6.6): eventos que falharam na rebusca são refeitos pela limpeza periódica (12.6).
+const billingWebhook = createAsaasWebhook({ controlDb });
 const runPortaCleanup = () => {
   try {
     cleanupExpiredDemos(controlDb, { dataDir, closeConnections: closeAccountConnections });
@@ -338,6 +355,13 @@ const runPortaCleanup = () => {
   // Purga de conta apagada que não pegou a trava do backup (12.4): tenta de novo sem esperar.
   processPendingPurges(controlDb, deletionDeps).catch((error) => {
     console.error('[conta] purga pendente falhou:', error?.code || error?.name || 'Error');
+  });
+  // Sem PRAXIS_BILLING=1 e as chaves do Asaas, não faz nada.
+  billingWebhook.retryFailed().catch((error) => {
+    console.error('[billing] reprocesso de eventos falhou:', error?.code || error?.name || 'Error');
+  });
+  cancelBilling().catch((error) => {
+    console.error('[billing] fila de cancelamento falhou:', error?.code || error?.name || 'Error');
   });
 };
 runPortaCleanup();
@@ -378,8 +402,19 @@ registerFirebaseLoginRoute(app, {
 app.use('/.well-known', createWellKnownRouter({ controlDb, now: () => Date.now() }));
 app.use(['/api/oauth', '/api/mcp'], requireMcpEnabled);
 app.use(createApiAuthMiddleware({ db: controlDb, runAs: tenant.runAs, apiKey: FORJA_API_KEY, accountActivity }));
+// Portão de plano (FROZEN LF2/3 5 e 12.2): sem PRAXIS_PLAN_ENFORCEMENT=1 passa tudo; titular e chave dos agentes
+// nunca 402. `attach` só calcula o acesso (cota da praxIA); quem barra é requireEntitlement, montado no mesmo
+// caminho de cada roteador abaixo, para o Express casar o portão como casa a rota (maiúscula, barra final).
+const planGate = createPlanGate({ controlDb });
+const { requireEntitlement } = planGate;
+app.use(planGate.attach);
 registerAccountRoutes(app, { controlDb, firebase, secureCookie: COOKIE_SECURE, deletion: deletionDeps });
 app.use('/api/access', createAccessRouter({ controlDb }));
+app.post('/api/billing/webhook/asaas', billingWebhook.handler);
+// Cobrança (FROZEN LF2/3 seção 6): sem PRAXIS_BILLING=1 e as duas chaves do Asaas, as compras dão 503 e nada sai para a rede.
+app.use('/api/billing', createBillingRouter({ controlDb }));
+// Consentimento de IA de conta que não é titular: barrado na decisão que aprova (o GET /authorize é público).
+app.use('/api/oauth/requests/:id/decision', requireEntitlement('mcp', { when: (req) => req.method === 'POST' && req.body?.approve === true }));
 app.use('/api/oauth', createOAuthRouter({ controlDb, now: () => Date.now() }));
 
 function stripPriorityPrefix(title) {
@@ -426,25 +461,37 @@ const tasks = createTasksService({
 // --- Domain routes ---
 app.use('/api/search', createSearchRouter(storageRuntime.storage));
 app.use('/api/categories', createCategoriesRouter(CATEGORIES));
-registerOpsRoutes(app, { apiDir: __dirname, storage: storageRuntime.storage, firebaseMode: firebaseConfig.mode });
+const findAccountRow = controlDb.prepare('SELECT * FROM praxis_users WHERE id = ?');
+app.use(['/api/ops/governance', '/api/ops/agent-board'], requireEntitlement('governance'));
+registerOpsRoutes(app, {
+  apiDir: __dirname,
+  storage: storageRuntime.storage,
+  firebaseMode: firebaseConfig.mode,
+  // A exportação leva só o resumo do plano da própria conta (FROZEN LF2/3 2.2).
+  planSummary: (req) => planExportSummary(req.praxisAuth?.user?.id ? findAccountRow.get(req.praxisAuth.user.id) : null),
+});
 app.use('/api/purchases', createPurchasesRouter({ purchases }));
 const projects = createProjectsService({ storage: storageRuntime.storage });
 app.use('/api/projects', createProjectsRouter({ projects, guidance: createGuidanceService({ storage: storageRuntime.storage }), getLocalDateString }));
 // Mission Control (negócios): clientes, negócios e histórico; autor da gravação só nestas rotas.
-app.use('/api/business/money', createBusinessMoneyRouter({ money: createBusinessMoneyService({ storage: storageRuntime.storage, today: () => getLocalDateString() }) }));
+app.use('/api/business/money', requireEntitlement('business'), createBusinessMoneyRouter({ money: createBusinessMoneyService({ storage: storageRuntime.storage, today: () => getLocalDateString() }) }));
 const business = createBusinessService({ storage: storageRuntime.storage, today: () => getLocalDateString() });
-app.use('/api/business', createBusinessRouter({ business }));
-app.use('/api/content', createContentRouter({ storage: storageRuntime.storage, tasks }));
+app.use('/api/business', requireEntitlement('business'), createBusinessRouter({ business }));
+app.use('/api/content', requireEntitlement('content'), createContentRouter({ storage: storageRuntime.storage, tasks }));
 const crmRuntime = {
   storage: storageRuntime.storage,
   channel: createChannel({ ownsChannel: () => isLegacyScope() && !isDemoScope(), isDemo: () => isDemoScope() }),
   ...dispatchTime(),
 };
 const dispatchClock = createDispatchClock({...crmRuntime,forEachOwnerAsync,run:createDispatchRunner(crmRuntime)});
-app.use('/api/crm', createCrmRouter({...crmRuntime,onQueueChange:dispatchClock.wake,getLastClockRun:dispatchClock.lastRunAt}));
-app.use('/api/infra', createInfraRouter({ infra: createInfraService({ storage: storageRuntime.storage }) }));
+app.use('/api/crm', requireEntitlement('crm'), createCrmRouter({...crmRuntime,onQueueChange:dispatchClock.wake,getLastClockRun:dispatchClock.lastRunAt}));
+app.use('/api/infra', requireEntitlement('business'), createInfraRouter({ infra: createInfraService({ storage: storageRuntime.storage }) }));
 app.post('/api/finance/sync', legacyOnly('bank_not_linked', 'Banco não ligado a esta conta'));
+app.use('/api/finance/ingest', requireEntitlement('finance_full'));
 app.use('/api/finance', createFinanceRouter({ db, getLocalDateString, storage: storageRuntime.storage }));
+// Voz: o POST de áudio, o retry dele (12.14: transcreve de novo) e a transcrição avulsa. Texto e leituras ficam livres.
+app.post(['/api/captures', '/api/captures/:id/retry'], requireEntitlement('voice'));
+app.use(['/api/transcribe', '/api/parse-voice'], requireEntitlement('voice'));
 registerCaptureRoutes(app, {
   db, apiDir: __dirname, isDemoScope,
   accountExists: (owner) => Boolean(controlDb.prepare('SELECT 1 FROM praxis_users WHERE id = ?').get(owner)),
@@ -471,6 +518,7 @@ app.get('/api/calendar/today', (req, res, next) => (isLegacyScope() ? next() : r
 app.use('/api/calendar', legacyOnly('calendar_not_linked', 'Agenda não ligada a esta conta'), createCalendarRouter());
 app.use('/api/rituals', createRitualsRouter({ habits, getLocalDateString }));
 const insightsService = createInsightsService({ storage: storageRuntime.storage });
+app.use(['/api/insights/weekly', '/api/insights/avoidance'], requireEntitlement('reviews_smart'));
 app.use('/api/insights', createInsightsRouter({ insights: insightsService, getLocalDateString }));
 registerPraxiaRoutes(app, { insights: insightsService, getLocalDateString, geminiApiKey: GEMINI_API_KEY, isDemoScope });
 app.use('/api/gamification', createGamificationRouter({ gamification }));
@@ -506,7 +554,7 @@ const services = {
   getLocalDateString,
   isDemoScope,
 };
-app.use('/api/mcp', createMcpRouter({ controlDb, tenant, services, now: () => Date.now(), accountActivity }));
+app.use('/api/mcp', createMcpRouter({ controlDb, tenant, services, now: () => Date.now(), accountActivity, planGate }));
 // Fim da cadeia: erro sem tratamento responde JSON curto, nunca a página HTML com a pilha.
 app.use(finalErrorHandler);
 

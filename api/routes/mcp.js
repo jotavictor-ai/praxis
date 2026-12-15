@@ -37,11 +37,13 @@ export function createMcpRouter({
   idempotency = null,
   auditor = null,
   accountActivity = null,
+  // Portão de plano (FROZEN LF2/3 12.1): vai para createMcpBearerAuth, por ferramenta, a cada chamada.
+  planGate = null,
 } = {}) {
   const router = Router();
   router.use(requireMcpEnabled);
 
-  const bearerAuth = createMcpBearerAuth({ controlDb, now, accountActivity });
+  const bearerAuth = createMcpBearerAuth({ controlDb, now, accountActivity, planGate });
   const limiter = createMcpRateLimiter({ ...rateLimits, now });
   const resolvedTools = tools ?? buildTools();
   const resolvedIdempotency = idempotency ?? createMcpIdempotencyStore({ now });

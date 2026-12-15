@@ -11,6 +11,16 @@ import {
 import { startTestServer } from './test-support/helpers.mjs';
 import { TERMS_VERSION } from './lib/legal.js';
 
+// FROZEN LF2/3 6.8: o /api/auth/me ganhou user.access (resumo do plano) e user.onboarding.preferences.
+const TODOS_OS_DIREITOS = ['core', 'praxia_basic', 'praxia_plus', 'voice', 'mcp', 'finance_full', 'reviews_smart', 'crm', 'content', 'business', 'governance'];
+const SEM_PREFERENCIAS = { modules: null, ai_mode: null, goals: [] };
+const acessoDe = (plan) => ({ plan, effective_plan: plan, status: 'active', enforced: false, entitlements: TODOS_OS_DIREITOS, read_only: [] });
+const comCamposDoMe = (json, plan) => ({
+  ...json,
+  user: { ...json.user, access: acessoDe(plan), onboarding: { ...json.user.onboarding, preferences: SEM_PREFERENCIAS } },
+});
+const onboardingDoMe = (onboarding) => ({ ...onboarding, preferences: SEM_PREFERENCIAS });
+
 function makeCookie(db, userId) {
   let raw = '';
   createSession(db, userId, { setHeader: (_k, v) => { raw = v.split(';')[0]; } }, { secureCookie: false });
@@ -131,7 +141,7 @@ test('A1: /api/auth/me e login retornam onboarding e demo_expires_at conforme FR
 
   const ownerMe = await call('GET', '/api/auth/me', { cookie: makeCookie(db, 'u-owner') });
   assert.equal(ownerMe.status, 200);
-  assert.deepEqual(ownerMe.json, ownerLogin.json);
+  assert.deepEqual(ownerMe.json, comCamposDoMe(ownerLogin.json, 'interno'));
 
   // Login e /me da conta demo fixa: demo_expires_at é null e status legacy
   const fixedDemoLogin = await call('POST', '/api/auth/login', {
@@ -155,7 +165,7 @@ test('A1: /api/auth/me e login retornam onboarding e demo_expires_at conforme FR
 
   const fixedDemoMe = await call('GET', '/api/auth/me', { cookie: makeCookie(db, 'u-demo-fixa') });
   assert.equal(fixedDemoMe.status, 200);
-  assert.deepEqual(fixedDemoMe.json, fixedDemoLogin.json);
+  assert.deepEqual(fixedDemoMe.json, comCamposDoMe(fixedDemoLogin.json, 'demo'));
 
   // /me da demonstração por visitante traz demo_expires_at ISO e status demo
   const visitorMe = await call('GET', '/api/auth/me', { cookie: makeCookie(db, 'u-visita') });
@@ -169,7 +179,8 @@ test('A1: /api/auth/me e login retornam onboarding e demo_expires_at conforme FR
       is_demo: true,
       mcp_enabled: false,
       demo_expires_at: '2099-12-31T18:00:00.000Z',
-      onboarding: { status: 'demo', first_steps: 'hidden' },
+      onboarding: { status: 'demo', first_steps: 'hidden', preferences: SEM_PREFERENCIAS },
+      access: acessoDe('demo'),
     },
     auth: 'session',
     terms: { required_version: TERMS_VERSION, accepted_version: null, accepted_at: null, needs_acceptance: false },
@@ -205,11 +216,11 @@ test('A1: first_steps fica show apenas com done, sem dismiss e completado há me
     return res.json.user.onboarding;
   };
 
-  assert.deepEqual(await readOnboarding('u-pending'), { status: 'pending', first_steps: 'hidden' });
-  assert.deepEqual(await readOnboarding('u-done-recent'), { status: 'done', first_steps: 'show' });
-  assert.deepEqual(await readOnboarding('u-done-old'), { status: 'done', first_steps: 'hidden' });
-  assert.deepEqual(await readOnboarding('u-done-dismissed'), { status: 'done', first_steps: 'hidden' });
-  assert.deepEqual(await readOnboarding('u-done-no-date'), { status: 'done', first_steps: 'hidden' });
+  assert.deepEqual(await readOnboarding('u-pending'), onboardingDoMe({ status: 'pending', first_steps: 'hidden' }));
+  assert.deepEqual(await readOnboarding('u-done-recent'), onboardingDoMe({ status: 'done', first_steps: 'show' }));
+  assert.deepEqual(await readOnboarding('u-done-old'), onboardingDoMe({ status: 'done', first_steps: 'hidden' }));
+  assert.deepEqual(await readOnboarding('u-done-dismissed'), onboardingDoMe({ status: 'done', first_steps: 'hidden' }));
+  assert.deepEqual(await readOnboarding('u-done-no-date'), onboardingDoMe({ status: 'done', first_steps: 'hidden' }));
 });
 
 test('A1: POST /api/auth/onboarding valida sessão, ações, estados legacy/demo e transições', async (t) => {
@@ -304,7 +315,7 @@ test('A1: POST /api/auth/onboarding valida sessão, ações, estados legacy/demo
 
   const mariaMe = await call('GET', '/api/auth/me', { cookie: mariaCookie });
   assert.equal(mariaMe.status, 200);
-  assert.deepEqual(mariaMe.json.user.onboarding, { status: 'done', first_steps: 'hidden' });
+  assert.deepEqual(mariaMe.json.user.onboarding, onboardingDoMe({ status: 'done', first_steps: 'hidden' }));
 
   // skip: pending -> done (grava onboarding_completed_at e first_steps vira show)
   const pedroCookie = makeCookie(db, 'u-pedro');

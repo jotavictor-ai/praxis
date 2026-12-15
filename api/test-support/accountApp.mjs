@@ -65,7 +65,7 @@ export function emulatorToken(overrides = {}, { project = EMULATOR_PROJECT, nowM
 }
 
 export async function buildAccountApp(t, {
-  firebase = EMULATOR_CONFIG, now = () => Date.now(), routeOptions = {}, captures = false, models = null,
+  firebase = EMULATOR_CONFIG, now = () => Date.now(), routeOptions = {}, captures = false, models = null, deletionExtra = {},
 } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'praxis-conta-'));
   const dataDir = path.join(dir, 'data');
@@ -114,7 +114,7 @@ export async function buildAccountApp(t, {
   app.use(createApiAuthMiddleware({ db: controlDb, apiKey: API_KEY, runAs: tenant.runAs, accountActivity, ...routeOptions.middleware }));
   const account = registerAccountRoutes(app, {
     controlDb, firebase: firebaseContext, secureCookie: false, now,
-    deletion: { dataDir, uploadsDir, backupDir, closeConnections, accountActivity, inflightWaitMs: 300, lockTimeoutSeconds: 1 },
+    deletion: { dataDir, uploadsDir, backupDir, closeConnections, accountActivity, inflightWaitMs: 300, lockTimeoutSeconds: 1, ...deletionExtra },
     ...routeOptions.account,
   });
   if (models) {

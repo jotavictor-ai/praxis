@@ -6,6 +6,7 @@ import { ownerKeyOf, TERMS_REQUIRED } from '../../praxisAuth.js';
 import { termsStatus } from '../legal.js';
 import { mcpResource, publicOrigin } from '../oauth/config.js';
 import { verifyAccessToken } from '../oauth/tokens.js';
+import { createPlanGate } from '../planGate.js';
 
 export const MCP_WRITE_TOOLS = Object.freeze(new Set([
   'praxis.tasks.create',
@@ -47,7 +48,9 @@ export function extractBearerToken(req) {
   return { present: true, token };
 }
 
-export function createMcpBearerAuth({ controlDb, now = () => Date.now(), accountActivity = null } = {}) {
+export function createMcpBearerAuth({ controlDb, now = () => Date.now(), accountActivity = null, planGate = null } = {}) {
+  // Portão de plano (FROZEN LF2/3 12.1). Sem PRAXIS_PLAN_ENFORCEMENT=1 não consulta nada.
+  const gate = planGate ?? (controlDb ? createPlanGate({ controlDb, now }) : null);
   return (req, res, next) => {
     const { present, token } = extractBearerToken(req);
     if (!present || !token) {
@@ -90,6 +93,15 @@ export function createMcpBearerAuth({ controlDb, now = () => Date.now(), account
       res.locals.authFailure = 'termos_pendentes';
       res.set('Cache-Control', 'no-store');
       return res.status(403).json(TERMS_REQUIRED);
+    }
+
+    // Plano (12.1): a cada chamada, logo depois do token, para a conta dona do token (vale para token emitido
+    // antes de a conta perder o plano). Exige `mcp` e o direito do domínio de cada ferramenta. Titular passa.
+    const denied = gate?.mcpDenial(verified.user, req.body) ?? null;
+    if (denied) {
+      res.locals.authFailure = 'plano_sem_direito';
+      res.set('Cache-Control', 'no-store');
+      return res.status(402).json(denied);
     }
 
     req.praxisAuth = {

@@ -26,6 +26,9 @@ const tabelas = manifesto.tables.map(t => t.table).filter(t => ![
   'praxis_account_deletions',
   'praxis_pending_purges',
   'praxis_devices',
+  // Fases 2 e 3 (FROZEN LF2/3 2.2): eventos de cobrança só no controle; a conta exporta só o resumo do plano.
+  'praxis_billing_events',
+  'praxis_pending_billing_cancels',
   'push_subscriptions',
 ].includes(t)).sort();
 const evento = '{"items":[{"nome":"visível","refreshToken":"restrito","authorization":"restrito"}]}';
