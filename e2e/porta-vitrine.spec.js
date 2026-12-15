@@ -157,13 +157,23 @@ test.describe('Frente B · Vitrine · Landing (B1)', () => {
         expect(scrollState.stripLeft, 'faixa horizontal rolou no celular').toBeGreaterThan(0);
       }
 
-      // Secao Planos sem preco, com Free, Pro (destaque) e Business
+      // Secao Planos com os precos confirmados (15/12/2026), Free, Pro (destaque) e Business; CTA segue Pedir convite
       const planos = page.locator('#planos');
       await expect(planos.locator('[data-plan-id="free"]')).toBeVisible();
       await expect(planos.locator('[data-plan-id="pro"]')).toBeVisible();
       await expect(planos.locator('[data-plan-id="business"]')).toBeVisible();
+      await expect(planos.getByTestId('landing-price-free')).toContainText('Grátis');
+      await expect(planos.getByTestId('landing-price-pro')).toContainText('R$ 29,90/mês');
+      await expect(planos.getByTestId('landing-price-pro')).toContainText('ou R$ 299 por ano, à vista');
+      await expect(planos.getByTestId('landing-price-business')).toContainText('R$ 49,90/mês');
+      await expect(planos.getByTestId('landing-price-business')).toContainText('ou R$ 499 por ano, à vista');
+      await expect(planos.locator('article a')).toHaveCount(3);
+      for (const link of await planos.locator('article a').all()) {
+        await expect(link).toHaveText('Pedir convite');
+        await expect(link).toHaveAttribute('href', '/pedir-acesso');
+      }
       await expect(planos.getByTestId('plans-footnote')).toHaveText(
-        'Os preços saem quando os planos pagos abrirem. No beta, quem tem convite usa tudo.',
+        'No beta, quem tem convite usa tudo sem pagar. A cobrança começa quando os planos pagos abrirem.',
       );
 
       // Perguntas: acordeao abre, fecha e traz as 2 perguntas novas
@@ -179,16 +189,18 @@ test.describe('Frente B · Vitrine · Landing (B1)', () => {
 
       const priceQuestion = page.getByRole('button', { name: 'Quanto vai custar?' });
       await priceQuestion.click();
-      await expect(page.getByText('O Free continua de graça. Pro e Business terão mensalidade')).toBeVisible();
+      await expect(page.getByText('O Free é de graça. O Pro custa R$ 29,90 por mês ou R$ 299 por ano à vista')).toBeVisible();
 
       const deleteQuestion = page.getByRole('button', { name: 'Posso apagar minha conta?' });
       await deleteQuestion.click();
       await expect(page.locator('#perguntas a[href="/termos"]')).toBeVisible();
       await expect(page.locator('#perguntas a[href="/privacidade"]')).toBeVisible();
 
-      // Nenhum texto com R$ na pagina inteira
-      const hasPrice = await page.evaluate(() => /R\$/.test(document.body.innerText));
-      expect(hasPrice, 'nenhum texto com R$ na Landing').toBe(false);
+      // R$ so nos cartoes de planos e na resposta de preco; nenhum valor fora do catalogo, nenhum parcelamento
+      const valores = await page.evaluate(() => [...new Set(document.body.innerText.match(/R\$\s?[\d.]+(?:,\d{2})?/g) || [])].sort());
+      expect(valores, 'so os precos confirmados na Landing').toEqual(['R$ 29,90', 'R$ 299', 'R$ 49,90', 'R$ 499']);
+      const parcelado = await page.evaluate(() => /\b12x\b|parcel/i.test(document.body.innerText));
+      expect(parcelado, 'sem anual parcelado').toBe(false);
 
       if (vp.width === 390) {
         await page.setViewportSize({ width: 360, height: 800 });
@@ -506,7 +518,13 @@ test.describe('Frente B · Vitrine · Head, SEO e busca (B3)', () => {
     expect(ld.inLanguage).toBe('pt-BR');
     expect(ld.url).toBe('https://onepraxis.app/');
     expect(ld.description).toBe(description);
-    expect(ld.offers).toBeUndefined();
+    expect(ld.offers.map((/** @type {{ name: string, price: string, priceCurrency: string }} */ o) => [o.name, o.price, o.priceCurrency])).toEqual([
+      ['Free', '0', 'BRL'],
+      ['Pro mensal', '29.90', 'BRL'],
+      ['Pro anual à vista', '299.00', 'BRL'],
+      ['Business mensal', '49.90', 'BRL'],
+      ['Business anual à vista', '499.00', 'BRL'],
+    ]);
     expect(ld.aggregateRating).toBeUndefined();
 
     expect(meta.noscriptHtml).toContain('Seu dia organizado.');

@@ -109,7 +109,7 @@ function PlanPriceDisplay({ plan, cycle, pricesVisible, reduced }) {
             </span>
             {!isFree ? (
               <span className="text-xs font-medium text-muted-foreground">
-                {isYearly ? '/ano' : '/mês'}
+                {isYearly ? '/ano, à vista' : '/mês'}
               </span>
             ) : null}
           </div>
@@ -846,7 +846,9 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
                 </h3>
                 <p className="text-xs text-muted-foreground">
                   {viewState === 'beta'
-                    ? 'Veja o que cada plano inclui quando as assinaturas abrirem.'
+                    ? (hasAnyPrice
+                      ? 'Estes são os preços. A cobrança só começa quando as assinaturas abrirem.'
+                      : 'Veja o que cada plano inclui quando as assinaturas abrirem.')
                     : 'Sem fidelidade. Você muda ou cancela quando quiser.'}
                 </p>
               </div>

@@ -63,7 +63,7 @@ test('catálogo: ordem free < pro < business, preços da hipótese do PRD e cota
   assert.equal(praxiaDailyLimit('interno'), null);
   assert.equal(praxiaDailyLimit('demo'), null);
   for (const id of ['free', 'pro', 'business']) {
-    assert.equal(PLAN_CATALOG[id].confirmed, false, id);
+    assert.equal(PLAN_CATALOG[id].confirmed, true, id);
     assert.ok(PLAN_CATALOG[id].name && PLAN_CATALOG[id].tagline, id);
     assert.ok(PLAN_CATALOG[id].highlights.length > 0, id);
   }

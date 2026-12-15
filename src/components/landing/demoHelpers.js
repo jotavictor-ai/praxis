@@ -1,3 +1,5 @@
+import { PRICE_ANSWER } from '../../content/landing/plans.js';
+
 export const DEMO_ERROR_MESSAGES = {
   busy: 'Muita gente testando agora. Tente de novo em alguns minutos.',
   unavailable: 'Não deu para abrir a demonstração agora. Tente de novo.',
@@ -240,7 +242,7 @@ export const FAQ_ITEMS = [
   {
     id: 'quanto-custa',
     question: 'Quanto vai custar?',
-    answer: 'O Free continua de graça. Pro e Business terão mensalidade, com desconto no anual. Os valores saem quando os planos pagos abrirem; quem entrar no beta fica sabendo primeiro.',
+    answer: PRICE_ANSWER,
   },
   {
     id: 'apagar-conta',

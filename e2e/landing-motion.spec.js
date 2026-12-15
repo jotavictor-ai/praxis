@@ -128,8 +128,9 @@ test.describe('Fase 4 · Vitrine · Movimento, momento-chave e contratos DFIT r2
       await expect(page.locator('#planos')).toContainText('Business');
       await expect(page.locator('a[href="/pedir-acesso"]').first()).toBeVisible();
 
-      const hasCurrency = await page.evaluate(() => /R\$/.test(document.body.innerText));
-      expect(hasCurrency, 'sem R$ no fallback sem JS').toBe(false);
+      // Precos confirmados (15/12/2026) tambem no fallback sem JS, iguais aos da Landing
+      const valores = await page.evaluate(() => [...new Set(document.body.innerText.match(/R\$\s?[\d.]+(?:,\d{2})?/g) || [])].sort());
+      expect(valores, 'so os precos confirmados no fallback sem JS').toEqual(['R$ 29,90', 'R$ 299', 'R$ 49,90', 'R$ 499']);
 
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -165,12 +166,12 @@ test.describe('Fase 4 · Vitrine · Movimento, momento-chave e contratos DFIT r2
       expect(metrics.scrollWidth, `${vp.name}: scrollWidth === clientWidth`).toBe(metrics.clientWidth);
     }
 
-    // (f) Nenhum texto com R$ na pagina (nem no texto nem no HTML)
+    // (f) R$ so com os precos confirmados (15/12/2026), sem parcelamento
     const currencyFound = await page.evaluate(() => ({
-      text: /R\$/.test(document.body.innerText),
-      html: /R\$/.test(document.documentElement.innerHTML),
+      valores: [...new Set(document.body.innerText.match(/R\$\s?[\d.]+(?:,\d{2})?/g) || [])].sort(),
+      parcelado: /\b12x\b|parcel/i.test(document.body.innerText),
     }));
-    expect(currencyFound).toEqual({ text: false, html: false });
+    expect(currencyFound).toEqual({ valores: ['R$ 29,90', 'R$ 299', 'R$ 49,90', 'R$ 499'], parcelado: false });
 
     // Cabecalho tem link Planos e rodape tem Termos e Privacidade
     await expect(page.locator('header nav a[href="#planos"]')).toHaveText('Planos');

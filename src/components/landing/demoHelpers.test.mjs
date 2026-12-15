@@ -85,10 +85,13 @@ test('APP_INSIDE_TABS, FAQ_ITEMS e textos da Landing seguem contrato sem travess
   ].join('\n');
 
   assert.equal(/[\u2014\u2013]/.test(allCopy), false, 'sem travessao em nenhum texto');
-  assert.equal(/R\$/.test(allCopy), false, 'sem preco R$ em nenhum texto');
+  // Precos confirmados pelo Joao (15/12/2026): R$ so aparece na resposta de preco, igual ao catalogo.
+  const semPreco = allCopy.replace(FAQ_ITEMS[6].answer, '');
+  assert.equal(/R\$/.test(semPreco), false, 'R$ so na resposta Quanto vai custar?');
+  assert.match(FAQ_ITEMS[6].answer, /R\$ 29,90 por mês ou R\$ 299 por ano à vista/);
 });
 
-test('LANDING_PLANS mantem ids, campos obrigatorios, textos fechados e zero preco', () => {
+test('LANDING_PLANS mantem ids, campos obrigatorios, textos fechados e precos confirmados', () => {
   assert.deepEqual(
     LANDING_PLANS.map((p) => p.id),
     ['free', 'pro', 'business'],
@@ -122,6 +125,11 @@ test('LANDING_PLANS mantem ids, campos obrigatorios, textos fechados e zero prec
   ]);
   assert.equal(
     PLANS_FOOTNOTE,
-    'Os preços saem quando os planos pagos abrirem. No beta, quem tem convite usa tudo.',
+    'No beta, quem tem convite usa tudo sem pagar. A cobrança começa quando os planos pagos abrirem.',
   );
+  assert.deepEqual(LANDING_PLANS.map((p) => p.prices), [
+    { monthly_cents: 0, yearly_cents: 0 },
+    { monthly_cents: 2990, yearly_cents: 29900 },
+    { monthly_cents: 4990, yearly_cents: 49900 },
+  ]);
 });

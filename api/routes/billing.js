@@ -14,7 +14,7 @@ import { isValidDocument, onlyDigits } from '../lib/billing/documents.js';
 import { dateInFortaleza, isYmd, todayInFortaleza } from '../lib/billing/dates.js';
 import { REFUND_STATUSES } from '../lib/billing/webhook.js';
 import { resolveAccess } from '../lib/entitlements.js';
-import { PLAN_CATALOG, PURCHASABLE_PLANS, planName, planRank, priceFor } from '../lib/plans.js';
+import { PLAN_CATALOG, PRICES_CONFIRMED, PURCHASABLE_PLANS, planName, planRank, priceFor } from '../lib/plans.js';
 import { createKeyedRateLimiter } from '../lib/keyedLimiter.js';
 
 const CYCLES = Object.freeze({ monthly: 'MONTHLY', yearly: 'YEARLY' });
@@ -141,7 +141,9 @@ export function createBillingRouter({
   router.get('/plans', (req, res) => {
     if (!sessionAccount(req, res)) return undefined;
     const cfg = config();
-    const visible = Boolean(cfg.pricesConfirmed);
+    // Preço visível: confirmado no catálogo (João, 15/12/2026) ou pela chave antiga. Não abre compra:
+    // checkout, troca e cancelamento seguem com 503 enquanto a cobrança estiver desligada.
+    const visible = PRICES_CONFIRMED || Boolean(cfg.pricesConfirmed);
     return res.json({
       plans: SHOWN_PLANS.map((id) => {
         const plan = PLAN_CATALOG[id];

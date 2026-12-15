@@ -73,6 +73,30 @@ test('estado 2 · beta (billing_enabled false): sem preço quando prices null e 
   await shotBoth(page, 'beta');
 });
 
+test('estado 2b · beta com preços confirmados: mostra os preços do catálogo e nenhum botão de pagar', async ({ page }) => {
+  await prepClean(page);
+  const { calls } = await stubF23(page, { billingState: 'beta', pricesVisible: true, enforced: false });
+
+  await page.goto('/assinatura');
+  const card = page.getByTestId('subscription-card');
+  await expect(card).toHaveAttribute('data-subscription-state', 'beta');
+  await expect(card).toContainText('Estes são os preços. A cobrança só começa quando as assinaturas abrirem.');
+  await expect(card.getByTestId('plan-price-pro')).toContainText('R$ 29,90');
+  await expect(card.getByTestId('plan-price-business')).toContainText('R$ 49,90');
+  await expect(card.getByTestId('plan-price-free')).toContainText('Sem cobrança mensal');
+
+  await card.getByRole('radio', { name: 'Anual' }).click();
+  await expect(card.getByTestId('plan-price-pro')).toContainText('R$ 299,00');
+  await expect(card.getByTestId('plan-price-pro')).toContainText('/ano, à vista');
+  await expect(card.getByTestId('plan-price-business')).toContainText('R$ 499,00');
+
+  // Preço visível não abre compra: nenhum botão de pagar e nenhuma chamada de compra
+  await expect(card.getByRole('button', { name: /Assinar|Pagar|Reativar|Gerar cobrança|Mudar|Trocar/i })).toHaveCount(0);
+  expect(calls.filter((c) => /\/api\/billing\/(checkout|change|cancel)/.test(c.url))).toEqual([]);
+
+  await shotBoth(page, 'beta-precos');
+});
+
 test('estado 3 · free com cobrança: mensal ↔ anual, máscara/validação CPF, checkout e link da fatura em nova aba', async ({ page }) => {
   await prepClean(page);
   const { calls } = await stubF23(page, { billingState: 'free_billing', enforced: true });

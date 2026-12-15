@@ -60,9 +60,14 @@ test('cobrança desligada: planos e assinatura respondem; compra dá 503 sem nen
   assert.equal(planos.status, 200);
   assert.equal(planos.headers.get('cache-control'), 'private, no-store');
   assert.equal(planos.json.billing_enabled, false);
-  assert.equal(planos.json.prices_visible, false);
+  // Preços confirmados pelo João (15/12/2026): aparecem mesmo com a cobrança desligada, sem abrir compra.
+  assert.equal(planos.json.prices_visible, true);
   assert.deepEqual(planos.json.plans.map((p) => p.id), ['free', 'pro', 'business']);
-  assert.ok(planos.json.plans.every((p) => p.prices === null));
+  assert.deepEqual(planos.json.plans.map((p) => p.prices), [
+    { monthly_cents: 0, yearly_cents: 0 },
+    { monthly_cents: 2990, yearly_cents: 29900 },
+    { monthly_cents: 4990, yearly_cents: 49900 },
+  ]);
   const sub = await call('u-bia', 'GET', '/api/billing/subscription');
   assert.equal(sub.status, 200);
   assert.equal(sub.json.billing_enabled, false);
@@ -75,7 +80,7 @@ test('cobrança desligada: planos e assinatura respondem; compra dá 503 sem nen
   assert.equal(fake.calls.length, 0);
 });
 
-test('planos: preço só com PRAXIS_PRICES_CONFIRMED=1, em centavos', async (t) => {
+test('planos: preço em centavos também com a chave antiga PRAXIS_PRICES_CONFIRMED=1', async (t) => {
   const { call } = await montarCobranca(t, { env: { ...ENV_LIGADO, PRAXIS_PRICES_CONFIRMED: '1' } });
   const planos = await call('u-bia', 'GET', '/api/billing/plans');
   assert.equal(planos.json.prices_visible, true);

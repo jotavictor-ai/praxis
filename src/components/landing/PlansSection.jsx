@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Check, Sparkles } from 'lucide-react';
-import { LANDING_PLANS, PLANS_FOOTNOTE } from '@/content/landing/plans';
+import { LANDING_PLANS, PLANS_FOOTNOTE, landingPriceLines } from '@/content/landing/plans';
 import { useBelowFoldReveal, useReducedMotionFlag } from './motionKit';
 
 export default function PlansSection() {
@@ -34,6 +34,7 @@ export default function PlansSection() {
         >
           {LANDING_PLANS.map((plan, index) => {
             const isPro = Boolean(plan.featured);
+            const price = landingPriceLines(plan);
             return (
               <article
                 key={plan.id}
@@ -60,6 +61,20 @@ export default function PlansSection() {
                   <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground sm:text-base">
                     {plan.tagline}
                   </p>
+
+                  {price ? (
+                    <div className="mt-5" data-testid={`landing-price-${plan.id}`}>
+                      <p className="flex flex-wrap items-baseline gap-1.5">
+                        <span className="praxis-title text-4xl font-bold tabular-nums text-foreground sm:text-[2.6rem]">
+                          {price.main}
+                        </span>
+                        {price.suffix ? (
+                          <span className="text-sm font-medium text-muted-foreground">{price.suffix}</span>
+                        ) : null}
+                      </p>
+                      <p className="mt-1 text-sm tabular-nums text-muted-foreground">{price.sub}</p>
+                    </div>
+                  ) : null}
 
                   <div className="my-6 h-px w-full bg-white/[0.08]" aria-hidden />
 

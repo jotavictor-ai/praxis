@@ -1,7 +1,9 @@
 /**
  * Catálogo de planos e direitos (FROZEN LF2/3 seção 4). Função pura, sem I/O.
  * O front recebe o catálogo por GET /api/billing/plans; não copia preço.
- * Preços são a hipótese do PRD (`confirmed: false`) até o João confirmar (PRAXIS_PRICES_CONFIRMED).
+ * Preços confirmados pelo João em 15/12/2026 (`confirmed: true`): Pro R$ 29,90/mês ou R$ 299/ano à vista,
+ * Business R$ 49,90/mês ou R$ 499/ano à vista, Free grátis. Sem anual parcelado.
+ * Preço visível não liga cobrança: comprar continua exigindo PRAXIS_BILLING e as chaves do Asaas.
  */
 
 /** Ids estáveis dos direitos. A ordem é a do contrato. */
@@ -37,7 +39,7 @@ export const PLAN_CATALOG = deepFreeze({
     praxia_daily: 10,
     prices: { monthly_cents: 0, yearly_cents: 0 },
     purchasable: false,
-    confirmed: false,
+    confirmed: true,
   },
   pro: {
     id: 'pro',
@@ -54,7 +56,7 @@ export const PLAN_CATALOG = deepFreeze({
     praxia_daily: 60,
     prices: { monthly_cents: 2990, yearly_cents: 29900 },
     purchasable: true,
-    confirmed: false,
+    confirmed: true,
   },
   business: {
     id: 'business',
@@ -70,7 +72,7 @@ export const PLAN_CATALOG = deepFreeze({
     praxia_daily: 150,
     prices: { monthly_cents: 4990, yearly_cents: 49900 },
     purchasable: true,
-    confirmed: false,
+    confirmed: true,
   },
   interno: {
     id: 'interno',
@@ -99,6 +101,9 @@ export const PLAN_CATALOG = deepFreeze({
 /** Planos que a pessoa compra, na ordem da tela. */
 export const PURCHASABLE_PLANS = Object.freeze(['pro', 'business']);
 export const BILLING_CYCLES = Object.freeze(['monthly', 'yearly']);
+
+/** Preços da vitrine confirmados pelo João: tela de Assinatura e Landing mostram os valores. Não abre compra. */
+export const PRICES_CONFIRMED = ['free', 'pro', 'business'].every((id) => PLAN_CATALOG[id].confirmed === true);
 
 const RANK = Object.freeze({ free: 0, pro: 1, business: 2 });
 
