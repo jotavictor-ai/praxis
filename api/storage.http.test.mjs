@@ -47,6 +47,8 @@ function start(extraEnv = {}) {
       PRAXIS_CAPTURE_WEBHOOK_SECRET: `gancho-${port}`, PRAXIS_API_VERSION: 'teste-revisoes',
       FORJA_TRANSCRIBE_PYTHON: '/bin/false', PRAXIS_DATA_DIR: path.join(apiDir, 'data'),
       ...extraEnv,
+      // I5: a cópia nunca lê os arquivos de segredo da VPS, nem fora do `node --test`.
+      PRAXIS_ENV_ONLY: '1',
     },
   });
   proc.child.stdout.on('data', (chunk) => { proc.log += chunk; });

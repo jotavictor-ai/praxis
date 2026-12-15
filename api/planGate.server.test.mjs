@@ -70,9 +70,6 @@ async function subir(nome, extraEnv) {
     env: {
       PATH: process.env.PATH,
       HOME: process.env.HOME,
-      // Nunca abrir os arquivos de configuração da VPS (segredos, chave do Gemini): só o env abaixo.
-      PRAXIS_ENV_ONLY: '1',
-      GEMINI_API_KEY: '',
       PORT: String(port),
       HOST: '127.0.0.1',
       PRAXIS_WEB_AUTH: '1',
@@ -88,6 +85,10 @@ async function subir(nome, extraEnv) {
       PRAXIS_MCP_ACCOUNTS: 'all',
       PRAXIS_PUBLIC_ORIGIN: ORIGEM,
       ...extraEnv,
+      // Nunca abrir os arquivos de configuração da VPS (segredos, chave do Gemini): só o env acima. Depois do extraEnv
+      // para nada sobrescrever.
+      PRAXIS_ENV_ONLY: '1',
+      GEMINI_API_KEY: '',
     },
   });
   ctx.proc.stdout.on('data', (chunk) => { ctx.log += chunk; });
