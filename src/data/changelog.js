@@ -8,6 +8,17 @@
  */
 export const changelog = [
   {
+    id: '2026-12-praxia-conversa',
+    date: '2026-12-15',
+    title: 'praxIA em conversa e conexões de IA',
+    items: [
+      'A praxIA virou conversa: pergunte do seu jeito ou peça para anotar. O que dá para responder com os seus dados vem na hora.',
+      'Quando a praxIA vai mudar algo que já existe, como concluir uma tarefa, ela mostra um cartão e só faz depois que você confirma.',
+      'Nova tela Conexões de IA, com o passo a passo para ligar o ChatGPT, o Claude e outras IAs na sua conta, e o botão para desligar.',
+      'Um contador discreto mostra quantas conversas você já usou no dia.',
+    ],
+  },
+  {
     id: '2026-12-primeiro-minuto',
     date: '2026-12-15',
     title: 'Primeiro minuto e planos',

@@ -24,6 +24,7 @@ A raiz mostra a apresentação para quem chega e o Hoje para quem já entrou. As
 | `/habitos` | `HabitsTasks` | Aplicativo |
 | `/tarefas` | `HabitsTasks` | Aplicativo |
 | `/praxis-ia` | `PraxisIa` | Aplicativo |
+| `/conexoes` | `Conexoes` | Aplicativo |
 | `/ideias` | `Ideas` | Aplicativo |
 | `/compras` | `Compras` | Aplicativo |
 | `/financas` | `Financas` | Aplicativo |
@@ -288,7 +289,10 @@ Nas integrações financeiras, `POST /api/finance/ingest/pluggy` aceita a sessã
 | GET | `/api/ops/governance` | Sessão ou chave de agente | [api/routes/ops.js](../api/routes/ops.js) |
 | POST | `/api/parse-voice` | Sessão ou chave de agente | [api/routes/parseVoice.js](../api/routes/parseVoice.js) |
 | POST | `/api/praxia/ask` | Sessão ou chave de agente | [api/routes/insights.js](../api/routes/insights.js) |
+| POST | `/api/praxia/chat` | Sessão obrigatória | [api/routes/praxiaChat.js](../api/routes/praxiaChat.js) |
 | POST | `/api/praxia/confront` | Sessão ou chave de agente | [api/routes/insights.js](../api/routes/insights.js) |
+| GET | `/api/praxia/usage` | Sessão ou chave de agente | [api/routes/praxiaUsage.js](../api/routes/praxiaUsage.js) |
+| GET | `/api/praxia/usage/owners` | Sessão ou chave de agente | [api/routes/praxiaUsage.js](../api/routes/praxiaUsage.js) |
 | GET | `/api/projects` | Sessão ou chave de agente | [api/routes/projects.js](../api/routes/projects.js) |
 | POST | `/api/projects` | Sessão ou chave de agente | [api/routes/projects.js](../api/routes/projects.js) |
 | GET | `/api/projects/:id` | Sessão ou chave de agente | [api/routes/projects.js](../api/routes/projects.js) |
