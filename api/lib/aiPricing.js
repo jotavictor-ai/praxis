@@ -3,9 +3,8 @@
  *
  * US$ por milhão de tokens de entrada e de saída, no endpoint pago da API Gemini.
  * Data desta tabela: 2026-12-15. Fonte: https://ai.google.dev/gemini-api/docs/pricing
- * ATENÇÃO (para a A.N.A. conferir antes de confiar no custo): esta execução não tinha rede (contrato da
- * Fase 5), então os valores NÃO foram lidos da página no dia. São os valores de referência que o executor
- * conhecia para as famílias "flash-lite" e "flash" e devem ser trocados pelos da página, mantendo a data.
+ * Conferido pela A.N.A. em 15/12/2026 na página oficial (nível pago, padrão, texto) e na ficha do modelo:
+ * flash-lite US$ 0,30 / 2,50 e flash US$ 1,50 / 9,00 por milhão. Saída inclui os tokens de raciocínio.
  * O custo é ESTIMADO: o medidor mostra ordem de grandeza por dono, não substitui a fatura do Google.
  */
 
@@ -13,8 +12,8 @@ const SOURCE = 'https://ai.google.dev/gemini-api/docs/pricing';
 const AS_OF = '2026-12-15';
 
 export const AI_PRICES = Object.freeze({
-  'gemini-3.5-flash-lite': Object.freeze({ input_usd_per_million: 0.10, output_usd_per_million: 0.40, as_of: AS_OF, source: SOURCE, confirmed: false }),
-  'gemini-3.5-flash': Object.freeze({ input_usd_per_million: 0.50, output_usd_per_million: 3.00, as_of: AS_OF, source: SOURCE, confirmed: false }),
+  'gemini-3.5-flash-lite': Object.freeze({ input_usd_per_million: 0.30, output_usd_per_million: 2.50, as_of: AS_OF, source: SOURCE, confirmed: true }),
+  'gemini-3.5-flash': Object.freeze({ input_usd_per_million: 1.50, output_usd_per_million: 9.00, as_of: AS_OF, source: SOURCE, confirmed: true }),
 });
 
 const tokens = (value) => (Number.isInteger(value) && value > 0 ? value : 0);
