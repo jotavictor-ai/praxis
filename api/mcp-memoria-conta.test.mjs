@@ -95,9 +95,12 @@ test('D5 limitador MCP (FROZEN 11.8, I4): conta com 600 entradas fica em no máx
   assert.equal(DEFAULT_MCP_MAX_TRACKED_KEYS_PER_ACCOUNT, 500);
 
   let nowMs = Date.parse('2026-12-11T18:00:00.000Z');
+  // Só a memória aqui: a cota por conta (Fase 5) barraria as 600 chamadas antes; ela tem teste próprio em mcp-residuos.
   const limiter = createMcpRateLimiter({
     maxReads: 2,
     maxWrites: 2,
+    maxAccountReads: Infinity,
+    maxAccountWrites: Infinity,
     now: () => nowMs,
   });
 
@@ -129,7 +132,8 @@ test('D5 limitador MCP (FROZEN 11.8, I4): conta com 600 entradas fica em no máx
 
 test('D5 memória por conta: mesmo com teto global apertado, conta A expulsa a própria entrada e preserva conta B', async () => {
   const nowMs = Date.parse('2026-12-11T18:00:00.000Z');
-  const store = createMcpIdempotencyStore({ maxEntries: 5, maxEntriesPerAccount: 5, now: () => nowMs });
+  // Sem a vaga mínima por conta da Fase 5 (I-3): aqui o teto total é o que está em prova.
+  const store = createMcpIdempotencyStore({ maxEntries: 5, maxEntriesPerAccount: 5, reservedPerAccount: 0, now: () => nowMs });
 
   await store.run(
     { userId: 'conta-b', clientId: 'c1', toolName: 'praxis.captures.add_text', input: { text: 'b' } },
@@ -176,6 +180,7 @@ test('F6 memória cheia no limitador MCP (FROZEN 12.9, achado N9): conta nova se
     maxWrites: 2,
     maxTrackedKeys: 2,
     maxTrackedKeysPerAccount: 2,
+    reservedPerAccount: 0, // falha fechada sem a vaga mínima da Fase 5 (I-3 tem teste próprio em mcp-residuos)
     now: () => nowMs,
   });
   assert.equal(limiter.consume({ userId: 'conta-a', clientId: 'cli-1', body: writeCall }).allowed, true);
@@ -221,7 +226,7 @@ test('F6 memória cheia no limitador MCP (FROZEN 12.9, achado N9): conta nova se
     tenant: null,
     services: {},
     now: () => nowMs,
-    rateLimits: { maxTrackedKeys: 2, maxTrackedKeysPerAccount: 2, maxWrites: 2 },
+    rateLimits: { maxTrackedKeys: 2, maxTrackedKeysPerAccount: 2, maxWrites: 2, reservedPerAccount: 0 },
     handlePost: (req, res) => {
       if (req.mcpAuth.user.id === 'conta-nova') handledNova += 1;
       return res.status(200).json({ ok: true });
@@ -273,6 +278,7 @@ test('F6 memória cheia na janela de repetição (FROZEN 12.9, achado N9): conta
   const store = createMcpIdempotencyStore({
     maxEntries: 2,
     maxEntriesPerAccount: 2,
+    reservedPerAccount: 0, // falha fechada sem a vaga mínima da Fase 5 (I-3 tem teste próprio em mcp-residuos)
     now: () => nowMs,
   });
 
@@ -353,7 +359,7 @@ test('F6 memória cheia na janela de repetição (FROZEN 12.9, achado N9): conta
   ).run('conta-nova', 'bruno', 'h2', 'Bruno', 0, 0);
   acceptTermsInDb(controlDb, 'conta-nova'); // conta inserida por SQL nasce sem o aceite (FROZEN 12.10)
 
-  const idempHttp = createMcpIdempotencyStore({ maxEntries: 1, maxEntriesPerAccount: 1, now: () => nowMs });
+  const idempHttp = createMcpIdempotencyStore({ maxEntries: 1, maxEntriesPerAccount: 1, reservedPerAccount: 0, now: () => nowMs });
   let toolExecNova = 0;
   const customTool = {
     name: 'praxis.captures.add_text',

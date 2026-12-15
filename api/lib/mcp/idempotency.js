@@ -3,12 +3,15 @@
  * captures.add_text, purchases.add, business.events.create e tasks.create.
  * Chave: (conta, cliente, ferramenta, SHA-256 da entrada normalizada).
  * Teto por conta (500) além do teto total (5000): uma conta nunca expulsa entrada de outra.
+ * I-3 (reteste 2): vaga mínima por conta. Com o total cheio, a conta com menos entradas que a vaga mínima ainda
+ * guarda a sua (o total passa do teto por no máximo vaga × contas liberadas); passou da vaga, troca a própria.
  */
 import { createHash } from 'node:crypto';
 
 export const DEFAULT_IDEMPOTENCY_TTL_MS = 120_000;
 export const DEFAULT_MAX_IDEMPOTENCY_ENTRIES = 5000;
 export const DEFAULT_MAX_IDEMPOTENCY_ENTRIES_PER_ACCOUNT = 500;
+export const DEFAULT_RESERVED_IDEMPOTENCY_ENTRIES_PER_ACCOUNT = 10;
 
 export const IDEMPOTENT_TOOL_NAMES = Object.freeze(new Set([
   'praxis.captures.add_text',
@@ -38,8 +41,10 @@ export function createMcpIdempotencyStore({
   ttlMs = DEFAULT_IDEMPOTENCY_TTL_MS,
   maxEntries = DEFAULT_MAX_IDEMPOTENCY_ENTRIES,
   maxEntriesPerAccount = DEFAULT_MAX_IDEMPOTENCY_ENTRIES_PER_ACCOUNT,
+  reservedPerAccount = DEFAULT_RESERVED_IDEMPOTENCY_ENTRIES_PER_ACCOUNT,
   now = () => Date.now(),
 } = {}) {
+  const reserved = Math.max(0, Math.min(Number(reservedPerAccount) || 0, maxEntriesPerAccount));
   const accounts = new Map();
   const inFlight = new Map();
   const inFlightByAccount = new Map();
@@ -97,13 +102,13 @@ export function createMcpIdempotencyStore({
       sweepAllExpired(currentNow);
     }
 
-    // Se ainda atingir o teto global, expulsa primeiro da própria conta (nunca da vizinha).
-    while (totalCompleted >= maxEntries && (accounts.get(acctKey)?.size ?? 0) > 0) {
+    // Se ainda atingir o teto global, expulsa primeiro da própria conta (nunca da vizinha), só acima da vaga mínima.
+    while (totalCompleted >= maxEntries && (accounts.get(acctKey)?.size ?? 0) >= Math.max(1, reserved)) {
       if (!evictOldestFromAccount(acctKey)) break;
     }
 
-    // Se a própria conta está vazia e o teto global está cheio com outras contas, não expulsa outra conta.
-    return totalCompleted < maxEntries;
+    // Teto global cheio com outras contas: não expulsa outra conta; dentro da vaga mínima, guarda mesmo assim.
+    return totalCompleted < maxEntries || (accounts.get(acctKey)?.size ?? 0) < reserved;
   }
 
   function canAccept(acctKey, currentNow) {
@@ -113,7 +118,7 @@ export function createMcpIdempotencyStore({
     if (totalCompleted + inFlight.size < maxEntries) return true;
     const ownCompleted = accounts.get(acctKey)?.size ?? 0;
     const ownInFlight = inFlightByAccount.get(acctKey) ?? 0;
-    return ownCompleted > ownInFlight;
+    return ownCompleted > ownInFlight || ownCompleted + ownInFlight < reserved;
   }
 
   function retryAfterCapacity(currentNow) {

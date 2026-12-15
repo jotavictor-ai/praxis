@@ -121,6 +121,10 @@ export function classifyRedirectUri(uri) {
     ALLOWED_APP_SCHEMES.has(scheme) ||
     (REVERSE_DOMAIN_SCHEME_RE.test(scheme) && !scheme.startsWith('x-') && !scheme.startsWith('vnd.'))
   ) {
+    // I-4 (reteste 2): userinfo (`user@`) em esquema de app é recusado, como já é no https.
+    if (parsed.username || parsed.password) {
+      return reject('invalid_redirect_uri');
+    }
     return { ok: true, kind: 'app', label: scheme };
   }
 

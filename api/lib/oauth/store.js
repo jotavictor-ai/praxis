@@ -46,6 +46,44 @@ export const DEFAULT_HARD_MAX_DCR_CLIENTS = 5000;
 export const DEFAULT_MAX_STORED_REQUESTS = 5000;
 const UNUSED_DCR_AGE_MS = 6 * 60 * 60 * 1000;
 const DCR_HARD_CAP_RETRY_AFTER_SECONDS = 3600;
+// R2 do reteste 2: teto duro também por visitante (registros nas últimas 6 h), além do total: quem não forja IP
+// não enche o total sozinho.
+export const DEFAULT_HARD_MAX_DCR_CLIENTS_PER_VISITOR = 20;
+// R1 do reteste 2: pedido sem conta só sai pelo teto depois deste tempo (a pessoa pode estar fazendo login).
+export const UNOPENED_REQUEST_GRACE_MS = 3 * 60 * 1000;
+
+/**
+ * R2: registros de DCR por visitante nas últimas 6 h, em memória (teto de chaves; reinício zera, o teto total
+ * no banco continua valendo). A chave é a mesma do limitador por visitante.
+ */
+export function createDcrVisitorLedger({ now = () => Date.now(), windowMs = UNUSED_DCR_AGE_MS, maxKeys = 10_000 } = {}) {
+  const byVisitor = new Map();
+  const prune = (key) => {
+    const list = byVisitor.get(key);
+    if (!list) return [];
+    const cutoff = resolveNowMs(now) - windowMs;
+    while (list.length && list[0] <= cutoff) list.shift();
+    if (!list.length) byVisitor.delete(key);
+    return list;
+  };
+  return {
+    recent(key) {
+      return prune(String(key ?? '')).length;
+    },
+    record(key) {
+      const k = String(key ?? '');
+      const list = prune(k);
+      if (!byVisitor.has(k)) {
+        if (byVisitor.size >= maxKeys) byVisitor.delete(byVisitor.keys().next().value);
+        byVisitor.set(k, list);
+      }
+      list.push(resolveNowMs(now));
+    },
+  };
+}
+
+// I-2 do reteste 2: uma rebusca CIMD em voo por client_id; quem chega no meio espera a mesma busca.
+const cimdRefetchInFlight = new WeakMap();
 const MAX_TOKEN_LENGTH = 512;
 const SUPPORTED_SCOPE_SET = new Set(SCOPES_SUPPORTED);
 
@@ -306,6 +344,15 @@ export async function resolveClientWithMeta(
         return { client: cached, fromCache: true };
       }
 
+      // I-2 (reteste 2): rebusca do mesmo client_id já em voo → espera a mesma busca em vez de usar a reserva.
+      let inFlight = cimdRefetchInFlight.get(db);
+      if (!inFlight) {
+        inFlight = new Map();
+        cimdRefetchInFlight.set(db, inFlight);
+      }
+      const running = inFlight.get(clientId);
+      if (running) return running;
+
       // FROZEN 12.4 (N1): rebusca de client_id já em cache não gasta teto global;
       // respeita só o intervalo de 5 min por client_id e o cache negativo de 5 min.
       // Reserva vencida só vale até fetched_at + 1 h + 24 h.
@@ -323,18 +370,26 @@ export async function resolveClientWithMeta(
         recordCimdRefetch(clientId);
       }
 
+      const refetch = (async () => {
+        try {
+          const rawDoc = await fetchCimd(clientId);
+          const validated = validateCimdDocument(clientId, rawDoc);
+          return { client: upsertCimdClient(db, validated, { now: nowMs }), fromCache: false };
+        } catch (err) {
+          if (typeof recordCimdFailure === 'function') {
+            recordCimdFailure(clientId);
+          }
+          if (canUseStaleFallback) {
+            return { client: cached, fromCache: true };
+          }
+          throw err;
+        }
+      })();
+      inFlight.set(clientId, refetch);
       try {
-        const rawDoc = await fetchCimd(clientId);
-        const validated = validateCimdDocument(clientId, rawDoc);
-        return { client: upsertCimdClient(db, validated, { now: nowMs }), fromCache: false };
-      } catch (err) {
-        if (typeof recordCimdFailure === 'function') {
-          recordCimdFailure(clientId);
-        }
-        if (canUseStaleFallback) {
-          return { client: cached, fromCache: true };
-        }
-        throw err;
+        return await refetch;
+      } finally {
+        if (inFlight.get(clientId) === refetch) inFlight.delete(clientId);
       }
     }
 
@@ -435,6 +490,8 @@ export function registerDcrClient(
     maxUnusedDcrClients = DEFAULT_MAX_UNUSED_DCR_CLIENTS,
     hardMaxDcrClients = DEFAULT_HARD_MAX_DCR_CLIENTS,
     onBeforeCreate,
+    visitor = null,
+    hardMaxDcrClientsPerVisitor = DEFAULT_HARD_MAX_DCR_CLIENTS_PER_VISITOR,
   } = {},
 ) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
@@ -560,7 +617,15 @@ export function registerDcrClient(
           AND c.created_at >= ?
           AND NOT EXISTS (SELECT 1 FROM praxis_oauth_grants g WHERE g.client_id = c.client_id)
       `).pluck().get(sixHoursCutoff);
-      if (recentUngrantedCount >= hardMaxDcrClients) {
+      // R2: o 429 duro do total não vale para retorno que já tem concessão viva (quem já conectou reconecta).
+      const liveGrant = () => {
+        const marks = redirectUris.map(() => '?').join(', ');
+        return Boolean(db.prepare(`SELECT 1 FROM praxis_oauth_grants WHERE redirect_uri IN (${marks}) LIMIT 1`).get(...redirectUris));
+      };
+      const heavyVisitor = Number.isInteger(visitor?.recentRegistrations)
+        && Number.isInteger(hardMaxDcrClientsPerVisitor)
+        && visitor.recentRegistrations >= hardMaxDcrClientsPerVisitor;
+      if ((recentUngrantedCount >= hardMaxDcrClients || heavyVisitor) && !liveGrant()) {
         throw new OAuthStoreError(
           429,
           'too_many_requests',
@@ -777,6 +842,9 @@ export function createAuthorizationRequest(
       // 2. mais antigos sem conta do mesmo client_id do pedido novo;
       // 3. mais antigos sem conta (user_id nulo).
       // Pedido com conta (user_id preenchido) e dentro da validade nunca sai pelo teto.
+      // R1 (reteste 2): nos passos 2 e 3 só sai pedido sem conta criado há mais de 3 min; sem nenhum, o total
+      // passa do teto por um tempo, como já acontece com os pedidos de conta.
+      const graceCutoff = new Date(nowMs - UNOPENED_REQUEST_GRACE_MS).toISOString();
       if (excess > 0) {
         const expiredDeleted = db.prepare(`
           DELETE FROM praxis_oauth_requests
@@ -795,11 +863,11 @@ export function createAuthorizationRequest(
           DELETE FROM praxis_oauth_requests
           WHERE id IN (
             SELECT id FROM praxis_oauth_requests
-            WHERE client_id = ? AND user_id IS NULL AND id != ?
+            WHERE client_id = ? AND user_id IS NULL AND id != ? AND created_at <= ?
             ORDER BY created_at ASC, rowid ASC
             LIMIT ?
           )
-        `).run(clientId, id, excess).changes;
+        `).run(clientId, id, graceCutoff, excess).changes;
         excess -= sameClientDeleted;
       }
 
@@ -808,11 +876,11 @@ export function createAuthorizationRequest(
           DELETE FROM praxis_oauth_requests
           WHERE id IN (
             SELECT id FROM praxis_oauth_requests
-            WHERE user_id IS NULL AND id != ?
+            WHERE user_id IS NULL AND id != ? AND created_at <= ?
             ORDER BY created_at ASC, rowid ASC
             LIMIT ?
           )
-        `).run(id, excess);
+        `).run(id, graceCutoff, excess);
       }
     }
   })();

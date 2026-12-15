@@ -25,6 +25,7 @@ import {
   OAuthStoreError,
   openAuthorizationRequest,
   registerDcrClient,
+  createDcrVisitorLedger,
   resolveClientWithMeta,
   revokeTokenByValue,
 } from '../lib/oauth/store.js';
@@ -272,11 +273,14 @@ export function createOAuthRouter({
   limits,
   maxUnusedDcrClients,
   hardMaxDcrClients,
+  hardMaxDcrClientsPerVisitor,
   maxStoredRequests,
 } = {}) {
   const router = Router();
   const activeLimiters = limiters || createOAuthLimiters({ ...(limits || {}), now });
   const requireSession = createSessionGuard(controlDb, now);
+  // R2 (reteste 2): quantos clientes cada visitante registrou nas últimas 6 h, para o teto duro de DCR.
+  const dcrVisitors = createDcrVisitorLedger({ now });
 
   router.use(requireMcpEnabled);
   router.use((_req, res, next) => {
@@ -573,8 +577,10 @@ export function createOAuthRouter({
     try {
       const { response, reused } = registerDcrClient(controlDb, req.body, {
         now,
+        visitor: { recentRegistrations: dcrVisitors.recent(limitCheck.visitorKey) },
         ...(maxUnusedDcrClients !== undefined ? { maxUnusedDcrClients } : {}),
         ...(hardMaxDcrClients !== undefined ? { hardMaxDcrClients } : {}),
+        ...(hardMaxDcrClientsPerVisitor !== undefined ? { hardMaxDcrClientsPerVisitor } : {}),
         onBeforeCreate: () => {
           if (!limitCheck.allowed) {
             throw new OAuthStoreError(
@@ -588,6 +594,7 @@ export function createOAuthRouter({
       });
       if (!reused) {
         activeLimiters.recordRegister(limitCheck);
+        dcrVisitors.record(limitCheck.visitorKey);
       }
       return res.status(201).json(response);
     } catch (error) {

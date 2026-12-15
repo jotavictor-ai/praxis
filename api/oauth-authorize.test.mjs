@@ -683,12 +683,21 @@ test('D3 authorize (FROZEN 11.3 / 12.4, achados B1 e N1): teto global na primeir
   assert.equal(staleRes.status, 302);
   assert.equal(networkFetches, 61, 'rebusca de cliente já em cache não pode ser barrada pelo teto global');
 
-  // 5. Teto de pedidos guardados (injetado em 5): mais antigos somem e a contagem fica exatamente em 5
+  // 5. Teto de pedidos guardados (injetado em 5). R1 (Fase 5): pedido sem conta com menos de 3 min não sai pelo
+  // teto (a pessoa pode estar fazendo login), então a bateria inteira fica; passados 4 min, o próximo pedido traz a
+  // contagem de volta a exatamente 5, tirando os mais antigos.
+  assert.equal(db.prepare('SELECT COUNT(*) FROM praxis_oauth_requests').pluck().get(), 62);
+  nowMs += 4 * 60 * 1000;
+  const late = await fetch(
+    `${base}/api/oauth/authorize?response_type=code&client_id=${encodeURIComponent('https://cimd-60.example/client.json')}&redirect_uri=${encodeURIComponent('https://cimd-60.example/cb')}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=sdepois`,
+    { redirect: 'manual', headers: { 'x-vercel-forwarded-for': '203.0.115.203' } },
+  );
+  assert.equal(late.status, 302);
   const reqRows = db.prepare('SELECT id, state FROM praxis_oauth_requests ORDER BY rowid ASC').all();
   assert.equal(reqRows.length, 5, 'contagem de pedidos deve respeitar o teto injetado de 5');
   assert.deepEqual(
     reqRows.map((r) => r.state),
-    ['s58', 's59', 's60', 'sfresh', 'sstale'],
+    ['s58', 's59', 'sfresh', 'sstale', 'sdepois'],
   );
 });
 
@@ -913,6 +922,7 @@ test('F2 teto de pedidos (FROZEN 12.2, achado N2): pedido aberto nunca sai pelo 
   const b1 = await startAuth(clientB, 'https://cliente-b.example/cb', 'b-1', '198.51.102.1');
   const b2 = await startAuth(clientB, 'https://cliente-b.example/cb', 'b-2', '198.51.102.2');
   const b3 = await startAuth(clientB, 'https://cliente-b.example/cb', 'b-3', '198.51.102.3');
+  nowMs += 4 * 60 * 1000; // R1 (Fase 5): pedido sem conta só sai pelo teto depois de 3 min
   const b4 = await startAuth(clientB, 'https://cliente-b.example/cb', 'b-4', '198.51.102.4');
   const rowsOnlyB = db.prepare('SELECT id FROM praxis_oauth_requests ORDER BY rowid ASC').all().map((r) => r.id);
   assert.deepEqual(rowsOnlyB, [b2, b3, b4], 'novo pedido do B deve apagar o mais antigo do próprio B');
@@ -923,6 +933,7 @@ test('F2 teto de pedidos (FROZEN 12.2, achado N2): pedido aberto nunca sai pelo 
   const aUnclaimed = await startAuth(clientA, 'https://cliente-a.example/cb', 'a-sem-conta', '198.51.103.1');
   const bOld = await startAuth(clientB, 'https://cliente-b.example/cb', 'b-old', '198.51.103.2');
   const bMid = await startAuth(clientB, 'https://cliente-b.example/cb', 'b-mid', '198.51.103.3');
+  nowMs += 4 * 60 * 1000; // R1 (Fase 5): pedido sem conta só sai pelo teto depois de 3 min
   const bNew = await startAuth(clientB, 'https://cliente-b.example/cb', 'b-new', '198.51.103.4');
   const rowsPreferSameClient = db.prepare('SELECT id FROM praxis_oauth_requests ORDER BY rowid ASC').all().map((r) => r.id);
   assert.deepEqual(rowsPreferSameClient, [aUnclaimed, bMid, bNew], 'mesmo client_id deve sair antes de sem conta de outro cliente');
