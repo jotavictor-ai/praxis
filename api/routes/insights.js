@@ -5,6 +5,7 @@ import { mondayOf } from '../lib/week.js';
 import { asyncRoute } from '../lib/asyncRoute.js';
 import { publicServerError } from '../lib/publicServerError.js';
 import { reserveModelCall } from '../lib/modelRequestBudget.js';
+import { reasoningEffortFor } from '../lib/modelReasoning.js';
 
 /**
  * Insights router — mounted at /api/insights
@@ -69,6 +70,7 @@ export function createInsightsRouter({ insights, getLocalDateString }) {
 
 const GEMINI_CHAT_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
 const DEFAULT_LLM_MODEL = 'gemini-3.5-flash';
+const praxiaModel = () => process.env.FORJA_PRAXIA_MODEL || process.env.FORJA_PARSE_MODEL || DEFAULT_LLM_MODEL;
 
 /** PRAXIS_DEMO_AI=live liga o modelo nas rotas de texto da conta demo (sempre pela cota). */
 export const demoAiLiveFromEnv = () => process.env.PRAXIS_DEMO_AI === 'live';
@@ -107,8 +109,8 @@ export function registerPraxiaRoutes(app, {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
         signal: AbortSignal.timeout(8000),
         body: JSON.stringify({
-          model: process.env.FORJA_PRAXIA_MODEL || process.env.FORJA_PARSE_MODEL || DEFAULT_LLM_MODEL,
-          reasoning_effort: 'none',
+          model: praxiaModel(),
+          reasoning_effort: reasoningEffortFor(praxiaModel()),
           messages: [
             { role: 'system', content: 'Você é a Praxis IA. Escolha a redação mais natural de cada grupo de frases equivalentes. Devolva JSON {"lines":[...]} com uma frase literal de cada grupo, na ordem recebida.' },
             { role: 'user', content: JSON.stringify(phrasings) },
@@ -159,8 +161,8 @@ export function registerPraxiaRoutes(app, {
             Authorization: `Bearer ${apiKey}`,
           },
           body: JSON.stringify({
-            model: process.env.FORJA_PRAXIA_MODEL || process.env.FORJA_PARSE_MODEL || DEFAULT_LLM_MODEL,
-            reasoning_effort: 'none',
+            model: praxiaModel(),
+            reasoning_effort: reasoningEffortFor(praxiaModel()),
             messages: [
               {
                 role: 'system',
