@@ -113,14 +113,14 @@ test('todos os textos de C2 seguem COPY.md, sem travessão e sem pronome tu', ()
   assert.equal(CONNECTIONS_COPY.title, 'Conexões de IA');
   assert.equal(
     CONNECTIONS_COPY.description,
-    'Ligue o ChatGPT, o Claude ou outra IA que use MCP na sua conta. Ela só enxerga o que você permitir.',
+    'Ligue o ChatGPT, o Claude ou outra IA compatível na sua conta. Ela só enxerga o que você permitir.',
   );
   assert.equal(CONNECTIONS_COPY.endpointLabel, 'Endereço do Praxis para a sua IA');
   assert.equal(CONNECTIONS_COPY.copyButton, 'Copiar endereço');
   assert.equal(CONNECTIONS_COPY.copiedNotice, 'Endereço copiado.');
   assert.equal(CONNECTIONS_COPY.stepsTitle, 'Como conectar');
   assert.deepEqual(CONNECTIONS_COPY.steps, [
-    'Na sua IA, adicione um conector MCP personalizado.',
+    'Na sua IA, adicione um conector personalizado.',
     'Cole o endereço acima.',
     'Quando ela pedir, entre no Praxis e toque em Permitir acesso.',
   ]);

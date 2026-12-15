@@ -69,7 +69,7 @@ test('Configurações baixa o JSON da conta por teclado e informa o tamanho do a
   await abrirConfiguracoes(page);
   const card = page.getByRole('region', { name: 'Exportar meus dados' });
   await expect(card).toContainText('dados pessoais e financeiros', { timeout: 3000 });
-  const botao = card.getByRole('button', { name: 'Baixar arquivo JSON' });
+  const botao = card.getByRole('button', { name: 'Baixar cópia dos dados' });
   await botao.focus();
   const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
   const bytes = await fs.readFile(await download.path());
@@ -95,7 +95,7 @@ test('a exportação mostra o preparo, permite tentar de novo e só anuncia o do
   try {
     await abrirConfiguracoes(page);
     const card = page.getByRole('region', { name: 'Exportar meus dados' });
-    const botao = card.getByRole('button', { name: 'Baixar arquivo JSON' });
+    const botao = card.getByRole('button', { name: 'Baixar cópia dos dados' });
     await expect(botao).toBeVisible({ timeout: 3000 });
     await botao.click();
     await expect(card.getByRole('button', { name: /Preparando/ })).toBeDisabled();
