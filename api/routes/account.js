@@ -370,6 +370,12 @@ export function registerAccountRoutes(app, {
           const records = deleteAccountRecords(controlDb, user.id, { now: now(), backupPolicy: deletionDeps.backupPolicy });
           if (!records) return null;
           try { closeConnections?.(user.id); } catch { /* melhor esforço: a purga roda de novo pela fila */ }
+          // 12.7: cancela no Asaas na hora; falha de rede não impede a exclusão (a limpeza tenta de novo).
+          try {
+            await deletionDeps.cancelBilling?.();
+          } catch (error) {
+            console.error('[billing] cancelamento adiado:', error?.code || error?.name || 'Error');
+          }
           // A conta já não existe: falha nos arquivos vira purga pendente (a fila conclui), nunca 500.
           let purge = { locked: false };
           try {

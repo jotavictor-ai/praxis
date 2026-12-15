@@ -262,3 +262,19 @@ test('12.17 webhook do Asaas no server.js: público (sem sessão), 503 com a cob
     assert.equal(grande.status, 413, grande.text.slice(0, 200));
   }
 });
+
+test('regressão com enforcement LIGADO: senha do titular entra; chave dos agentes e titular leem tarefas, CRM e negócios com 200', async () => {
+  const ctx = servidores.ligado;
+  const login = await call(ctx, 'POST', '/api/auth/login', { body: { password: PASS_A } });
+  assert.equal(login.status, 200, login.text.slice(0, 200));
+  assert.equal(login.json.user.legacy_owner, true);
+  const me = await call(ctx, 'GET', '/api/auth/me', { cookie: login.cookie });
+  assert.equal(me.json.user.access.plan, 'interno');
+  assert.equal(me.json.user.access.enforced, true);
+  for (const url of ['/api/tasks', '/api/crm/summary', '/api/business/overview', '/api/business/clients', '/api/content/cards', '/api/ops/governance']) {
+    for (const who of [{ key: API_KEY }, { cookie: login.cookie }]) {
+      const res = await call(ctx, 'GET', url, who);
+      assert.equal(res.status, 200, `${who.key ? 'chave' : 'titular'} ${url}: ${res.status} ${res.text.slice(0, 160)}`);
+    }
+  }
+});

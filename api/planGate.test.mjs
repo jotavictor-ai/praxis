@@ -110,7 +110,7 @@ const roteador = () => { const router = express.Router(); router.use(responder);
 function montarComoOServidor(app, gate) {
   const { requireEntitlement } = gate;
   app.use(gate.attach);
-  app.post('/api/oauth/requests/:id/decision', requireEntitlement('mcp', { when: (req) => req.body?.approve === true }));
+  app.use('/api/oauth/requests/:id/decision', requireEntitlement('mcp', { when: (req) => req.method === 'POST' && req.body?.approve === true }));
   app.use('/api/oauth', roteador());
   app.use(['/api/ops/governance', '/api/ops/agent-board'], requireEntitlement('governance'));
   app.use('/api/business/money', requireEntitlement('business'), roteador());

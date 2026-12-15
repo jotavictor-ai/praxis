@@ -7,6 +7,7 @@
  * praxis-backup.sh presa por um processo filho. Sem a trava em 20 s, a purga fica na fila persistente
  * (praxis_pending_purges) e processPendingPurges termina depois.
  */
+import { queueBillingCancel } from './billing/cancelQueue.js';
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
@@ -124,6 +125,12 @@ export function deleteAccountRecords(controlDb, userId, { now = Date.now(), back
     controlDb.prepare("UPDATE praxis_invites SET used_by = ?, name_hint = '', request_id = NULL WHERE used_by = ?")
       .run(DELETED_ACCOUNT_MARK, userId);
     controlDb.prepare('DELETE FROM praxis_identities WHERE user_id = ?').run(userId);
+    // FROZEN LF2/3 2.3 e 12.7: antes de apagar, a assinatura e o cliente do Asaas vão para a fila de cancelamento;
+    // os eventos de cobrança da conta ficam sem user_id.
+    queueBillingCancel(controlDb, userId, nowIso);
+    if (hasTable('praxis_billing_events')) {
+      controlDb.prepare('UPDATE praxis_billing_events SET user_id = NULL WHERE user_id = ?').run(userId);
+    }
     const removed = controlDb.prepare('DELETE FROM praxis_users WHERE id = ? AND legacy_owner = 0 AND is_demo = 0').run(userId);
     if (removed.changes !== 1) throw new Error('a conta mudou durante a exclusão');
 

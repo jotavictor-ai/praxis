@@ -20,7 +20,7 @@ Ao mudar o esquema, atualize o manifesto e a ficha da tabela. Rode `node scripts
 
 <!-- docs-gen:inicio tabelas -->
 
-O manifesto contém 97 tabelas e 1028 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
+O manifesto contém 97 tabelas e 1029 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
 
 ### Rotina
 
@@ -298,7 +298,7 @@ O manifesto contém 97 tabelas e 1028 colunas. O registro de storage também ofe
 | `praxis_access_requests` | `id TEXT`, `name TEXT`, `contact TEXT`, `contact_key TEXT`, `interests TEXT`, `created_at TEXT`, `status TEXT`, `invite_id TEXT` |
 | `praxis_account_deletions` | `id TEXT`, `account_hash TEXT`, `deleted_at TEXT`, `files_removed INTEGER`, `backups_removed INTEGER`, `backup_policy TEXT` |
 | `praxis_billing_events` | `event_id TEXT`, `provider TEXT`, `event_type TEXT`, `payment_id TEXT`, `subscription_id TEXT`, `customer_id TEXT`, `user_id TEXT`, `value_cents INTEGER`, `status TEXT`, `reason TEXT`, `received_at TEXT`, `processed_at TEXT`, `payment_status TEXT`, `due_date TEXT`, `extended_until TEXT`, `claimed_at TEXT`, `paid_until_before TEXT`, `plan_before TEXT`, `attempts INTEGER`, `next_retry_at TEXT` |
-| `praxis_pending_billing_cancels` | `subscription_id TEXT`, `customer_id TEXT`, `created_at TEXT`, `attempts INTEGER`, `last_error_code TEXT`, `last_attempt_at TEXT` |
+| `praxis_pending_billing_cancels` | `subscription_id TEXT`, `customer_id TEXT`, `created_at TEXT`, `attempts INTEGER`, `last_error_code TEXT`, `last_attempt_at TEXT`, `done_at TEXT` |
 | `praxis_devices` | `id TEXT`, `user_id TEXT`, `token_hash TEXT`, `created_at TEXT`, `expires_at TEXT` |
 | `praxis_identities` | `id TEXT`, `provider TEXT`, `subject TEXT`, `user_id TEXT`, `email_hint TEXT`, `email_verified INTEGER`, `sign_in_provider TEXT`, `created_at TEXT`, `last_login_at TEXT` |
 | `praxis_invites` | `id TEXT`, `token_hash TEXT`, `name_hint TEXT`, `created_by TEXT`, `created_at TEXT`, `expires_at TEXT`, `used_at TEXT`, `used_by TEXT`, `revoked_at TEXT`, `request_id TEXT` |

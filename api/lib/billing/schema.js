@@ -34,7 +34,8 @@ export const BILLING_USER_COLUMNS = Object.freeze([
  * volta os dois. attempts e next_retry_at (12.6): tentativas da rebusca que falhou e quando tentar de novo.
  *
  * praxis_pending_billing_cancels (12.7): assinatura e cliente do Asaas de conta apagada, reprocessados no cleanup
- * até 200 ou 404. last_attempt_at (além do contrato) dá o intervalo crescente entre tentativas.
+ * até 200 ou 404. last_attempt_at e done_at (além do contrato): intervalo crescente e concluída; a linha concluída fica
+ * para o webhook reconhecer pagamento de conta apagada (12.7).
  */
 export function initBillingSchema(db) {
   const existing = new Set(db.prepare('PRAGMA table_info(praxis_users)').all().map((column) => column.name));
@@ -72,7 +73,8 @@ export function initBillingSchema(db) {
       created_at TEXT NOT NULL,
       attempts INTEGER NOT NULL DEFAULT 0,
       last_error_code TEXT,
-      last_attempt_at TEXT
+      last_attempt_at TEXT,
+      done_at TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_praxis_pending_billing_cancels_sub ON praxis_pending_billing_cancels(subscription_id);
   `);
@@ -80,6 +82,10 @@ export function initBillingSchema(db) {
   const eventColumns = new Set(db.prepare('PRAGMA table_info(praxis_billing_events)').all().map((column) => column.name));
   for (const [name, type] of [['paid_until_before', 'TEXT'], ['plan_before', 'TEXT'], ['attempts', 'INTEGER NOT NULL DEFAULT 0'], ['next_retry_at', 'TEXT']]) {
     if (!eventColumns.has(name)) db.exec(`ALTER TABLE praxis_billing_events ADD COLUMN ${name} ${type}`);
+  }
+  const cancelColumns = new Set(db.prepare('PRAGMA table_info(praxis_pending_billing_cancels)').all().map((column) => column.name));
+  for (const name of ['last_attempt_at', 'done_at']) {
+    if (!cancelColumns.has(name)) db.exec(`ALTER TABLE praxis_pending_billing_cancels ADD COLUMN ${name} TEXT`);
   }
   // Na subida, só o titular com plano nulo recebe 'interno'. Nenhuma outra conta é alterada.
   db.prepare("UPDATE praxis_users SET plan = 'interno' WHERE legacy_owner = 1 AND plan IS NULL").run();
