@@ -50,7 +50,6 @@ export default function PraxisIa() {
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
   const inputRef = useRef(null);
-  const threadEndRef = useRef(null);
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
   const sendingRef = useRef(false);
@@ -105,14 +104,17 @@ export default function PraxisIa() {
     el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
   }, [draft]);
 
-  // Rola suavemente até a última fala ou indicador quando a conversa avança.
+  // Rola até o fim do documento para que a última fala e qualquer cartão fiquem acima do campo fixo.
   useEffect(() => {
     if (messages.length === 0 && !isSending) return;
-    threadEndRef.current?.scrollIntoView({
-      behavior: reduced ? 'auto' : 'smooth',
-      block: 'end',
+    const frame = window.requestAnimationFrame(() => {
+      window.scrollTo({
+        top: document.documentElement.scrollHeight,
+        behavior: reduced ? 'auto' : 'smooth',
+      });
     });
-  }, [messages.length, isSending, reduced]);
+    return () => window.cancelAnimationFrame(frame);
+  }, [messages, isSending, reduced]);
 
   const invalidateAfterDone = useCallback((actions) => {
     if (!actions.some((a) => a.status === 'done')) return;
@@ -320,8 +322,8 @@ export default function PraxisIa() {
   return (
     <div className="praxis-page flex min-h-[calc(100dvh-11.5rem)] max-w-4xl flex-col gap-4 lg:min-h-[calc(100dvh-8rem)]">
       {/* Cabeçalho compacto da praxIA */}
-      <header className="praxis-ai-panel min-w-0 rounded-2xl p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <header className="praxis-ai-panel min-w-0 rounded-2xl p-3.5 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <PraxiaAvatar state={avatarState} size="md" showStatusDot />
             <div className="min-w-0">
@@ -346,13 +348,13 @@ export default function PraxisIa() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Button asChild variant="outline" shape="pill" className="min-h-11 px-4">
+            <Button asChild variant="outline" shape="pill" className="min-h-11 px-3.5 sm:px-4">
               <Link to="/conexoes">
                 <Plug className="h-4 w-4 text-ai-foreground" aria-hidden="true" />
                 <span>Conexões</span>
               </Link>
             </Button>
-            <Button asChild variant="outline" shape="pill" className="min-h-11 px-4">
+            <Button asChild variant="outline" shape="pill" className="min-h-11 px-3.5 sm:px-4">
               <Link to="/captura">
                 <Mic className="h-4 w-4 text-ai-foreground" aria-hidden="true" />
                 <span>Captura por voz</span>
@@ -380,17 +382,17 @@ export default function PraxisIa() {
         aria-live="polite"
         aria-relevant="additions text"
         aria-busy={isSending}
-        className="flex min-w-0 flex-1 flex-col gap-4"
+        className="flex min-w-0 flex-1 flex-col gap-4 pb-2"
       >
         {messages.length === 0 && !isSending ? (
-          <div className="my-auto flex flex-col items-center rounded-2xl border border-ai/20 bg-card/65 px-5 py-8 text-center sm:px-8 sm:py-10">
-            <div className="praxis-empty-medal mb-4" data-tone="ai">
-              <Sparkles className="h-6 w-6 text-ai-foreground" aria-hidden="true" />
+          <div className="my-auto flex flex-col items-center rounded-2xl border border-ai/20 bg-card/65 px-4 py-5 text-center sm:px-8 sm:py-9">
+            <div className="praxis-empty-medal mb-3 h-11 w-11 sm:mb-4 sm:h-14 sm:w-14" data-tone="ai">
+              <Sparkles className="h-5 w-5 text-ai-foreground sm:h-6 sm:w-6" aria-hidden="true" />
             </div>
-            <h2 className="praxis-title text-xl font-semibold text-foreground sm:text-2xl [text-wrap:balance]">
+            <h2 className="praxis-title text-lg font-semibold text-foreground sm:text-2xl [text-wrap:balance]">
               O que vamos organizar agora?
             </h2>
-            <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground [text-wrap:pretty]">
+            <p className="mt-1.5 max-w-md text-xs leading-relaxed text-muted-foreground sm:mt-2 sm:text-sm [text-wrap:pretty]">
               Pergunte sobre seu dia, peça para anotar uma tarefa ou revise sua semana. Ações sensíveis só rodam depois do seu toque em Confirmar.
             </p>
 
@@ -398,7 +400,7 @@ export default function PraxisIa() {
               data-tour="praxia-perguntas"
               role="group"
               aria-label="Atalhos da conversa"
-              className="mt-6 flex w-full max-w-2xl flex-wrap justify-center gap-2"
+              className="mt-4 flex w-full max-w-2xl flex-wrap justify-center gap-2 sm:mt-6"
             >
               {PRAXIA_SHORTCUTS.map((shortcut) => (
                 <Button
@@ -407,7 +409,7 @@ export default function PraxisIa() {
                   variant={shortcut.featured ? 'ai' : 'subtle'}
                   shape="pill"
                   onClick={() => handleShortcutClick(shortcut)}
-                  className="praxis-interactive min-h-11 max-w-full px-4 text-sm font-medium active:scale-[0.97] motion-reduce:active:scale-100"
+                  className="praxis-interactive min-h-11 max-w-full px-3.5 text-xs font-medium active:scale-[0.97] motion-reduce:active:scale-100 sm:px-4 sm:text-sm"
                 >
                   <span className="truncate">{shortcut.label}</span>
                 </Button>
@@ -427,7 +429,6 @@ export default function PraxisIa() {
               />
             ))}
             {isSending ? <PraxiaThinking /> : null}
-            <div ref={threadEndRef} aria-hidden="true" className="h-1" />
           </div>
         )}
       </section>
@@ -447,7 +448,7 @@ export default function PraxisIa() {
             data-tour="praxia-perguntas"
             role="group"
             aria-label="Atalhos rápidos"
-            className="praxis-scroll-x mb-2.5 flex items-center gap-2 pb-0.5"
+            className="praxis-scroll-x mb-2 flex items-center gap-1.5 pb-0.5"
           >
             {PRAXIA_SHORTCUTS.map((shortcut) => (
               <button
@@ -455,7 +456,7 @@ export default function PraxisIa() {
                 type="button"
                 disabled={isSending}
                 onClick={() => handleShortcutClick(shortcut)}
-                className="praxis-interactive inline-flex min-h-11 shrink-0 items-center rounded-full border border-white/[0.08] bg-background/60 px-3.5 text-xs font-medium text-secondary-foreground transition-colors duration-150 hover:border-ai/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 motion-reduce:transition-none"
+                className="praxis-interactive inline-flex min-h-11 shrink-0 items-center rounded-full border border-white/[0.08] bg-background/60 px-3 text-xs font-medium text-secondary-foreground transition-colors duration-150 hover:border-ai/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 motion-reduce:transition-none"
               >
                 {shortcut.label}
               </button>

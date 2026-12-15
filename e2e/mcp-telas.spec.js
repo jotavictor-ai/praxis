@@ -757,7 +757,7 @@ test('C1: todos os estados de erro do COPY (demo, não liberada, expirado, usado
 });
 
 for (const size of VIEWPORTS) {
-  test(`E3/C2 (${size.name}px): cartão Conexões de IA exibe host, selo Não verificada, copia, tabular-nums e desconecta com confirmação`, async ({ browser }) => {
+  test(`E3/C2 (${size.name}px): resumo em Configurações leva à central /conexoes com host, selo Não verificada, copia, tabular-nums e desliga com confirmação`, async ({ browser }) => {
     const { context, page } = await openSignedIn(browser, size, { grantClipboard: true });
     const { consoleErrors, pageErrors } = trackErrors(page);
 
@@ -765,31 +765,29 @@ for (const size of VIEWPORTS) {
       const calls = await stubMcp(page);
       await page.goto('/configuracoes');
 
-      const section = page.locator('#settings-conexoes-ia');
-      await expect(section.getByRole('heading', { name: 'Conexões de IA' })).toBeVisible({ timeout: 30_000 });
+      const settingsCard = page.locator('#settings-conexoes-ia');
+      await expect(settingsCard.getByRole('heading', { name: 'Conexões de IA' })).toBeVisible({ timeout: 30_000 });
       await expect(
-        section.getByText('Ligue o ChatGPT, o Claude ou outra IA compatível na sua conta. Ela só enxerga o que você permitir.', { exact: true }),
+        settingsCard.getByText('Ligue o ChatGPT, o Claude ou outra IA compatível na sua conta. Ela só enxerga o que você permitir.', { exact: true }),
       ).toBeVisible();
+      await settingsCard.getByTestId('ai-connections-manage-link').click();
+      await expect(page).toHaveURL(/\/conexoes$/);
+
+      const main = page.getByRole('main');
+      await expect(main.getByRole('heading', { name: 'Conexões de IA', level: 1 })).toBeVisible({ timeout: 30_000 });
 
       // Endereço e cópia
-      const endpointInput = section.getByLabel('Endereço do Praxis para a sua IA');
+      const endpointInput = main.getByLabel('Endereço para colar na sua IA');
       await expect(endpointInput).toHaveValue(MCP.connections.endpoint);
-      await section.getByRole('button', { name: 'Copiar endereço', exact: true }).click();
-      await expect(section.getByTestId('ai-endpoint-copy-status')).toHaveText('Endereço copiado.');
+      await main.getByRole('button', { name: 'Copiar endereço', exact: true }).click();
+      await expect(main.getByTestId('ai-endpoint-copy-status')).toHaveText('Endereço copiado.');
       const copiedText = await page.evaluate(() => navigator.clipboard.readText());
       expect(copiedText).toBe(MCP.connections.endpoint);
 
-      // Passos
-      await expect(section.getByRole('heading', { name: 'Como conectar' })).toBeVisible();
-      await expect(section.getByText('Na sua IA, adicione um conector personalizado.', { exact: true })).toBeVisible();
-      await expect(section.getByText('Cole o endereço acima.', { exact: true })).toBeVisible();
-      await expect(section.getByText('Quando ela pedir, entre no Praxis e toque em Permitir acesso.', { exact: true })).toBeVisible();
-
-      // Lista com host, selo Não verificada, data, último uso e "ainda não usou" + tabular-nums
-      const list = section.getByTestId('ai-connections-list');
-      const chatgptRow = list.locator('li[data-client-id="https://chatgpt.com/.well-known/oauth-client.json"]');
-      const claudeRow = list.locator('li[data-client-id="https://claude.ai/.well-known/oauth-client.json"]');
-      const evilRow = list.locator('li[data-client-id="dcr_stub_evil_1"]');
+      // Cartões com host, selo Não verificada, data, último uso e "ainda não usou" + tabular-nums
+      const chatgptRow = main.locator('li[data-client-id="https://chatgpt.com/.well-known/oauth-client.json"]');
+      const claudeRow = main.locator('li[data-client-id="https://claude.ai/.well-known/oauth-client.json"]');
+      const evilRow = main.locator('li[data-client-id="dcr_stub_evil_1"]');
 
       await expect(chatgptRow).toContainText(
         /ChatGPT\s*·\s*chatgpt\.com\s*·\s*conectada em \d{2}\/\d{2}\/\d{4}\s*·\s*último uso há \d+ h/,
@@ -809,7 +807,7 @@ for (const size of VIEWPORTS) {
       await expect(evilRow.getByTestId('connection-unverified-badge')).toHaveText('Não verificada');
       await expect(evilRow.getByTestId('connection-host')).toHaveText('evil.example');
 
-      const tabularValues = await list.locator('time').evaluateAll((nodes) =>
+      const tabularValues = await main.locator('time').evaluateAll((nodes) =>
         nodes.map((el) => getComputedStyle(el).fontVariantNumeric),
       );
       expect(tabularValues.length).toBeGreaterThanOrEqual(5);
@@ -818,20 +816,20 @@ for (const size of VIEWPORTS) {
       }
 
       await assertNoHorizontalOverflow(page, `conexoes ${size.name}px`);
-      await assertTouchTargets(section, `conexoes ${size.name}px`);
-      await assertZeroTravessao(section, `conexoes ${size.name}px`);
-      await verificarContrasteAA(section.getByRole('heading', { name: 'Conexões de IA' }), 4.5);
-      await verificarContrasteAA(section.getByText('Endereço copiado.'), 4.5);
+      await assertTouchTargets(main, `conexoes ${size.name}px`);
+      await assertZeroTravessao(main, `conexoes ${size.name}px`);
+      await verificarContrasteAA(main.getByRole('heading', { name: 'Conexões de IA', level: 1 }), 4.5);
+      await verificarContrasteAA(main.getByText('Endereço copiado.'), 4.5);
       await verificarContrasteAA(evilRow.getByTestId('connection-unverified-badge'), 4.5);
       await verificarContrasteAA(evilRow.getByTestId('connection-host'), 4.5);
-      await verificarContrasteAA(chatgptRow.getByRole('button', { name: 'Desconectar' }), 4.5);
+      await verificarContrasteAA(chatgptRow.getByRole('button', { name: 'Desligar' }), 4.5);
 
-      await section.scrollIntoViewIfNeeded();
       if (size.name === '390') {
         if (process.env.PRAXIS_MCP_CAPTURAS !== '0') {
           await mkdir(CAPTURE_DIR, { recursive: true });
-          await section.screenshot({
+          await page.screenshot({
             path: `${CAPTURE_DIR}/conexoes-390.png`,
+            fullPage: true,
             animations: 'disabled',
           });
         }
@@ -840,12 +838,12 @@ for (const size of VIEWPORTS) {
       }
 
       // Cancelar no diálogo não chama DELETE
-      await chatgptRow.getByRole('button', { name: 'Desconectar', exact: true }).click();
+      await chatgptRow.getByRole('button', { name: 'Desligar', exact: true }).click();
       const dialog = page.getByRole('alertdialog');
-      await expect(dialog).toContainText('Desconectar ChatGPT?');
+      await expect(dialog).toContainText('Desligar ChatGPT?');
       await expect(dialog).toContainText('Ela perde o acesso na hora.');
-      await assertTouchTargets(dialog, `dialog desconectar ${size.name}px`);
-      await assertZeroTravessao(dialog, `dialog desconectar ${size.name}px`);
+      await assertTouchTargets(dialog, `dialog desligar ${size.name}px`);
+      await assertZeroTravessao(dialog, `dialog desligar ${size.name}px`);
       if (size.name === '390') {
         await saveCapture(page, 'conexoes-confirmar-390.png', { fullPage: false });
       }
@@ -853,29 +851,29 @@ for (const size of VIEWPORTS) {
       await expect(dialog).toHaveCount(0);
       expect(calls.filter((c) => c.key === 'disconnect')).toHaveLength(0);
 
-      // Confirmar Desconectar chama DELETE, some da lista e exibe aviso
-      await chatgptRow.getByRole('button', { name: 'Desconectar', exact: true }).click();
-      await page.getByRole('alertdialog').getByRole('button', { name: 'Desconectar', exact: true }).click();
+      // Confirmar Desligar chama DELETE, some da lista e exibe aviso
+      await chatgptRow.getByRole('button', { name: 'Desligar', exact: true }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Desligar', exact: true }).click();
 
       await expect.poll(() => calls.filter((c) => c.key === 'disconnect').length).toBe(1);
       const deleteCall = calls.find((c) => c.key === 'disconnect');
       expect(deleteCall.method).toBe('DELETE');
       expect(deleteCall.url).toContain(encodeURIComponent(MCP.connections.connections[0].client_id));
 
-      await expect(section.getByTestId('ai-disconnect-status')).toHaveText('ChatGPT desconectada.');
+      await expect(main.getByTestId('ai-disconnect-status')).toHaveText('ChatGPT desligada.');
       await expect(chatgptRow).toHaveCount(0);
       await expect(claudeRow).toBeVisible();
       await expect(evilRow).toBeVisible();
 
-      // Desconectar a não verificada (evil.example) e depois Claude mostra o estado vazio
-      await evilRow.getByRole('button', { name: 'Desconectar', exact: true }).click();
-      await page.getByRole('alertdialog').getByRole('button', { name: 'Desconectar', exact: true }).click();
+      // Desligar a não verificada (evil.example) e depois Claude mostra o estado vazio
+      await evilRow.getByRole('button', { name: 'Desligar', exact: true }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Desligar', exact: true }).click();
       await expect(evilRow).toHaveCount(0);
 
-      await claudeRow.getByRole('button', { name: 'Desconectar', exact: true }).click();
-      await page.getByRole('alertdialog').getByRole('button', { name: 'Desconectar', exact: true }).click();
-      await expect(section.getByTestId('ai-disconnect-status')).toHaveText('Claude desconectada.');
-      await expect(section.getByTestId('ai-connections-empty')).toHaveText('Nenhuma IA conectada ainda.');
+      await claudeRow.getByRole('button', { name: 'Desligar', exact: true }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Desligar', exact: true }).click();
+      await expect(main.getByTestId('ai-disconnect-status')).toHaveText('Claude desligada.');
+      await expect(main.getByTestId('ai-connections-empty')).toHaveText('Nenhuma IA conectada ainda.');
 
       expect(consoleErrors, `sem erros de console em Conexões de IA (${size.name}px)`).toEqual([]);
       expect(pageErrors, `sem pageerrors em Conexões de IA (${size.name}px)`).toEqual([]);
@@ -892,10 +890,10 @@ test('E3/C2: conexão sem host omite o domínio, plano B de cópia, estado vazio
     const { consoleErrors, pageErrors } = trackErrors(page);
     try {
       await stubMcp(page, { listConnections: { status: 200, body: MCP.connectionsWithoutHost } });
-      await page.goto('/configuracoes');
+      await page.goto('/conexoes');
 
-      const section = page.locator('#settings-conexoes-ia');
-      const row = section.locator('li[data-client-id="dcr_stub_loopback_1"]');
+      const main = page.getByRole('main');
+      const row = main.locator('li[data-client-id="dcr_stub_loopback_1"]');
       await expect(row).toBeVisible({ timeout: 30_000 });
       await expect(row.getByTestId('connection-unverified-badge')).toHaveText('Não verificada');
       await expect(row.getByTestId('connection-host')).toHaveCount(0);
@@ -903,7 +901,7 @@ test('E3/C2: conexão sem host omite o domínio, plano B de cópia, estado vazio
         /Cliente local\s+Não verificada\s*·\s*conectada em \d{2}\/\d{2}\/\d{4}\s*·\s*ainda não usou/,
       );
       await assertNoHorizontalOverflow(page, 'conexoes sem host 390px');
-      await assertZeroTravessao(section, 'conexoes sem host 390px');
+      await assertZeroTravessao(main, 'conexoes sem host 390px');
       expect(consoleErrors).toEqual([]);
       expect(pageErrors).toEqual([]);
     } finally {
@@ -923,11 +921,11 @@ test('E3/C2: conexão sem host omite o domínio, plano B de cópia, estado vazio
         });
       });
       await stubMcp(page, { listConnections: { status: 200, body: MCP.connectionsEmpty } });
-      await page.goto('/configuracoes');
+      await page.goto('/conexoes');
 
-      const section = page.locator('#settings-conexoes-ia');
-      await expect(section.getByTestId('ai-connections-empty')).toHaveText('Nenhuma IA conectada ainda.');
-      await section.getByRole('button', { name: 'Copiar endereço', exact: true }).click();
+      const main = page.getByRole('main');
+      await expect(main.getByTestId('ai-connections-empty')).toHaveText('Nenhuma IA conectada ainda.');
+      await main.getByRole('button', { name: 'Copiar endereço', exact: true }).click();
 
       const selection = await page.evaluate(() => {
         const input = document.getElementById('ai-connections-endpoint');
@@ -938,11 +936,12 @@ test('E3/C2: conexão sem host omite o domínio, plano B de cópia, estado vazio
       });
       expect(selection.focused).toBe(true);
       expect(selection.selected).toBe(MCP.connectionsEmpty.endpoint);
-      await assertZeroTravessao(section, 'conexoes vazio 390px');
+      await assertZeroTravessao(main, 'conexoes vazio 390px');
       if (process.env.PRAXIS_MCP_CAPTURAS !== '0') {
         await mkdir(CAPTURE_DIR, { recursive: true });
-        await section.screenshot({
+        await page.screenshot({
           path: `${CAPTURE_DIR}/conexoes-vazio-390.png`,
+          fullPage: true,
           animations: 'disabled',
         });
       }
@@ -953,7 +952,7 @@ test('E3/C2: conexão sem host omite o domínio, plano B de cópia, estado vazio
     }
   }
 
-  // 2. Erro ao carregar (500) mostra mensagem do COPY e recupera em Tentar de novo
+  // 2. Erro ao carregar (500) mostra mensagem e recupera em Tentar de novo
   {
     const { context, page } = await openSignedIn(browser, PHONE);
     const pageErrors = [];
@@ -977,15 +976,15 @@ test('E3/C2: conexão sem host omite o domínio, plano B de cópia, estado vazio
         });
       });
 
-      await page.goto('/configuracoes');
-      const section = page.locator('#settings-conexoes-ia');
-      const alert = section.getByRole('alert');
+      await page.goto('/conexoes');
+      const main = page.getByRole('main');
+      const alert = main.getByRole('alert');
       await expect(alert).toContainText('Não deu para carregar suas conexões.');
-      await assertTouchTargets(section, 'conexoes erro 390px');
-      await assertZeroTravessao(section, 'conexoes erro 390px');
+      await assertTouchTargets(main, 'conexoes erro 390px');
+      await assertZeroTravessao(main, 'conexoes erro 390px');
 
       await alert.getByRole('button', { name: 'Tentar de novo', exact: true }).click();
-      await expect(section.getByTestId('ai-connections-empty')).toHaveText('Nenhuma IA conectada ainda.');
+      await expect(main.getByTestId('ai-connections-empty')).toHaveText('Nenhuma IA conectada ainda.');
       expect(attempt).toBe(2);
       expect(pageErrors).toEqual([]);
     } finally {
@@ -993,7 +992,7 @@ test('E3/C2: conexão sem host omite o domínio, plano B de cópia, estado vazio
     }
   }
 
-  // 3. Oculta o cartão em 404 (PRAXIS_MCP desligado), 403 demo_account e 403 mcp_not_enabled
+  // 3. Oculta o resumo em Configurações em 404 (desligado), 403 demo_account e 403 mcp_not_enabled
   const hiddenCases = [
     { name: '404 desligado', override: { status: 404, body: { error: 'not_found' } } },
     { name: '403 demo_account', override: MCP_ERRORS.demo_account },
@@ -1019,7 +1018,7 @@ test('E3/C2: conexão sem host omite o domínio, plano B de cópia, estado vazio
 });
 
 for (const size of VIEWPORTS) {
-  test(`G1 (${size.name}px): Configurações mostra destino de app, loopback e omite separador quando destination é null`, async ({ browser }) => {
+  test(`G1 (${size.name}px): central /conexoes mostra destino de app, loopback e omite separador quando destination é null`, async ({ browser }) => {
     const { context, page } = await openSignedIn(browser, size);
     const { consoleErrors, pageErrors } = trackErrors(page);
 
@@ -1027,15 +1026,15 @@ for (const size of VIEWPORTS) {
       await stubMcp(page, {
         listConnections: { status: 200, body: MCP.connectionsWithDestinations },
       });
-      await page.goto('/configuracoes');
+      await page.goto('/conexoes');
 
-      const section = page.locator('#settings-conexoes-ia');
-      const list = section.getByTestId('ai-connections-list');
-      await expect(list).toBeVisible({ timeout: 30_000 });
+      const main = page.getByRole('main');
+      const otherCard = main.getByTestId('provider-card-other');
+      await expect(otherCard).toBeVisible({ timeout: 30_000 });
 
-      const appRow = list.locator('li[data-client-id="dcr_stub_app_dest_1"]');
-      const loopbackRow = list.locator('li[data-client-id="dcr_stub_loopback_dest_1"]');
-      const nullRow = list.locator('li[data-client-id="dcr_stub_null_dest_1"]');
+      const appRow = otherCard.locator('li[data-client-id="dcr_stub_app_dest_1"]');
+      const loopbackRow = otherCard.locator('li[data-client-id="dcr_stub_loopback_dest_1"]');
+      const nullRow = otherCard.locator('li[data-client-id="dcr_stub_null_dest_1"]');
 
       await expect(appRow.getByTestId('connection-unverified-badge')).toHaveText('Não verificada');
       await expect(appRow.getByTestId('connection-host')).toHaveCount(0);
@@ -1065,31 +1064,18 @@ for (const size of VIEWPORTS) {
       );
 
       await assertNoHorizontalOverflow(page, `conexoes destinos ${size.name}px`);
-      await assertTouchTargets(section, `conexoes destinos ${size.name}px`);
-      await assertZeroTravessao(section, `conexoes destinos ${size.name}px`);
+      await assertTouchTargets(main, `conexoes destinos ${size.name}px`);
+      await assertZeroTravessao(main, `conexoes destinos ${size.name}px`);
       await verificarContrasteAA(appRow.getByTestId('connection-destination'), 4.5);
       await verificarContrasteAA(loopbackRow.getByTestId('connection-destination'), 4.5);
 
       if (process.env.PRAXIS_MCP_CAPTURAS !== '0') {
         await mkdir(SHOTS_DIR, { recursive: true });
-        if (size.name === '390') {
-          const box = await section.boundingBox();
-          const tallHeight = Math.max(size.viewport.height, Math.ceil((box?.height || 1000) + 180));
-          await page.setViewportSize({ width: size.viewport.width, height: tallHeight });
-          await section.evaluate((el) => {
-            const top = el.getBoundingClientRect().top + window.scrollY;
-            window.scrollTo(0, Math.max(0, top - 80));
-          });
-        } else {
-          await section.scrollIntoViewIfNeeded();
-        }
-        await section.screenshot({
+        await page.screenshot({
           path: `${SHOTS_DIR}/conexoes-destinos-${size.name}.png`,
+          fullPage: true,
           animations: 'disabled',
         });
-        if (size.name === '390') {
-          await page.setViewportSize(size.viewport);
-        }
       }
 
       expect(consoleErrors, `sem erros de console em destinos (${size.name}px)`).toEqual([]);

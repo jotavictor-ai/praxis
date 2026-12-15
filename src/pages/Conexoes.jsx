@@ -244,7 +244,7 @@ function ProviderCard({
           </ul>
         ) : null}
 
-        {isMuseGuest ? (
+        {isMuseGuest && canConnect ? (
           <div
             data-testid="muse-guest-coming-soon"
             className="rounded-xl border border-dashed border-border/75 bg-background/35 px-4 py-3.5 text-sm leading-relaxed text-muted-foreground"
@@ -317,7 +317,7 @@ function NoAccessBanner({ mode }) {
             <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="praxis-card-title text-base text-foreground">
-                  {CONNECTIONS_COPY.noAccessEnforcedTitle}
+                  Ligue a IA que você já usa
                 </h2>
                 <StatusBadge tone="gold" data-testid="conexoes-plan-badge">
                   {CONNECTIONS_COPY.noAccessEnforcedBadge}
