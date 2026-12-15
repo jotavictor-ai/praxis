@@ -63,10 +63,14 @@ export function yearlyDiscountPercent(prices) {
   return pct > 0 ? pct : null;
 }
 
-/** Garante que invoice_url só abra links http(s) válidos. */
+/** Fatura só abre se for https e do Asaas (asaas.com ou subdomínio), conforme a auditoria do Argos (I2). */
 export function safeInvoiceUrl(url) {
   const clean = typeof url === 'string' ? url.trim() : '';
-  return /^https?:\/\//i.test(clean) ? clean : null;
+  let parsed;
+  try { parsed = new URL(clean); } catch { return null; }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return null;
+  const host = parsed.hostname.toLowerCase();
+  return host === 'asaas.com' || host.endsWith('.asaas.com') ? parsed.href : null;
 }
 
 export function cycleLabel(cycle) {

@@ -20,7 +20,7 @@ export const ENTITLEMENTS_BUSINESS = [
 
 export const TERMS_VERSION = '2026-12-15-rascunho';
 
-export const F23_INVOICE_URL = 'https://fatura.exemplo.invalid/cobranca/stub-001';
+export const F23_INVOICE_URL = 'https://sandbox.asaas.com/i/stub-001';
 
 const BASE_PLANS = [
   {

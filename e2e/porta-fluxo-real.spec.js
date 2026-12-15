@@ -72,7 +72,7 @@ test('visitante: Experimentar abre a demonstração real, com tour, faixa honest
     const me = await (await page.request.get('/api/auth/me')).json();
     expect(me.user.is_demo).toBe(true);
     expect(me.user.username).toMatch(/^visita-[0-9a-f]{8}$/);
-    expect(me.user.onboarding).toEqual({ status: 'demo', first_steps: 'hidden' });
+    expect(me.user.onboarding).toEqual({ status: 'demo', first_steps: 'hidden', preferences: { ai_mode: null, goals: [], modules: null } });
     const tasks = await (await page.request.get('/api/tasks?limit=200')).json();
     expect(tasks.length, 'conta de exemplo nasce com as tarefas da semente').toBeGreaterThan(0);
 

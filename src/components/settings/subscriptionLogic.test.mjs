@@ -27,10 +27,15 @@ test('formatação de centavos e cálculo de desconto anual sem hardcode', () =>
   assert.equal(yearlyDiscountPercent(null), null);
 });
 
-test('safeInvoiceUrl aceita apenas links http(s)', () => {
+test("safeInvoiceUrl aceita só https do Asaas", () => {
   assert.equal(safeInvoiceUrl('https://sandbox.asaas.com/i/123'), 'https://sandbox.asaas.com/i/123');
   assert.equal(safeInvoiceUrl('javascript:alert(1)'), null);
   assert.equal(safeInvoiceUrl(''), null);
+  assert.equal(safeInvoiceUrl('https://www.asaas.com/i/abc'), 'https://www.asaas.com/i/abc');
+  assert.equal(safeInvoiceUrl('http://sandbox.asaas.com/i/123'), null);
+  assert.equal(safeInvoiceUrl('https://asaas.com.evil.example/i/1'), null);
+  assert.equal(safeInvoiceUrl('https://evilasaas.com/i/1'), null);
+  assert.equal(safeInvoiceUrl('https://user@sandbox.asaas.com/i/1'), null);
 });
 
 test('deriveSubscriptionViewState cobre todos os 8 estados da seção 8 do FROZEN', () => {
