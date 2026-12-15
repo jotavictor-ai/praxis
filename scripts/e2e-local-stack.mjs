@@ -37,10 +37,15 @@ const useFirebase = process.env.PRAXIS_E2E_FIREBASE === '1';
 const firebasePort = Number(process.env.PRAXIS_E2E_FIREBASE_PORT || 19099);
 const firebaseProject = 'demo-praxis-auth';
 const firebaseHost = `127.0.0.1:${firebasePort}`;
-if (useFirebase) {
-  // A CSP da Vercel só conhece o Google de verdade; na pilha o SDK fala com o emulador local.
+{
+  // A CSP da Vercel só conhece o Google de verdade; na pilha o SDK fala com um emulador local.
+  // Os specs com emulador simulado (conta-stubs.js: emulatorHost 127.0.0.1:9099, respondido por
+  // page.route) precisam do mesmo furo que o emulador real; sem ele o navegador barra o fetch
+  // antes da rota e o SDK devolve "network-request-failed". Só a pilha local, nunca a Vercel.
   const csp = pageHeaders['Content-Security-Policy'] || '';
-  const emu = `http://${firebaseHost}`;
+  const emus = ['http://127.0.0.1:9099'];
+  if (useFirebase) emus.push(`http://${firebaseHost}`);
+  const emu = emus.join(' ');
   pageHeaders['Content-Security-Policy'] = csp
     .replace(/connect-src ([^;]*)/, `connect-src $1 ${emu}`)
     .replace(/frame-src ([^;]*)/, `frame-src $1 ${emu}`);
