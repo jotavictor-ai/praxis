@@ -1154,5 +1154,32 @@
       "expires_at"
     ],
     "fonte": "api/praxisAuth.js"
+  },
+  "praxis_billing_events": {
+    "finalidade": "Eventos de cobrança do Asaas reivindicados pelo id antes de processar (idempotência); guardam só ids, tipo, valor em centavos, datas e estado, nunca nome, e-mail, documento ou cartão.",
+    "gravacao": "Webhook de cobrança e conciliação do titular; o user_id vira NULL na exclusão da conta.",
+    "principais": [
+      "event_id",
+      "event_type",
+      "payment_id",
+      "subscription_id",
+      "user_id",
+      "value_cents",
+      "status",
+      "received_at"
+    ],
+    "fonte": "api/lib/billing/schema.js"
+  },
+  "praxis_pending_billing_cancels": {
+    "finalidade": "Fila de cancelamento no Asaas de conta apagada: guarda só o id da assinatura e do cliente, tentativas e o último código de erro, até o Asaas responder 200 ou 404.",
+    "gravacao": "Exclusão da conta (antes de apagar) e a rotina de limpeza, que tenta de novo com intervalo crescente.",
+    "principais": [
+      "subscription_id",
+      "customer_id",
+      "created_at",
+      "attempts",
+      "last_error_code"
+    ],
+    "fonte": "api/lib/billing/schema.js"
   }
 }

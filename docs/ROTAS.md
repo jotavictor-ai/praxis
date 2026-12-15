@@ -40,6 +40,7 @@ A raiz mostra a apresentação para quem chega e o Hoje para quem já entrou. As
 | `/rituais` | Redireciona para `/habitos-tarefas?tab=habits` | Aplicativo |
 | `/historico` | `History` | Aplicativo |
 | `/configuracoes` | `Settings` | Aplicativo |
+| `/assinatura` | `Subscription` | Aplicativo |
 | `/captura` | `VoiceCapture` | Aplicativo |
 | `/compartilhar` | `ShareCapture` | Aplicativo |
 | `/capturas` | `CaptureInbox` | Aplicativo |
@@ -118,6 +119,13 @@ Nas integrações financeiras, `POST /api/finance/ingest/pluggy` aceita a sessã
 | GET | `/api/auth/me` | Sessão obrigatória | [api/praxisAuth.js](../api/praxisAuth.js) |
 | POST | `/api/auth/onboarding` | Sessão obrigatória | [api/praxisAuth.js](../api/praxisAuth.js) |
 | POST | `/api/auth/terms` | Sessão ou chave de agente | [api/routes/account.js](../api/routes/account.js) |
+| POST | `/api/billing/cancel` | Sessão ou chave de agente | [api/routes/billing.js](../api/routes/billing.js) |
+| POST | `/api/billing/change` | Sessão ou chave de agente | [api/routes/billing.js](../api/routes/billing.js) |
+| POST | `/api/billing/checkout` | Sessão ou chave de agente | [api/routes/billing.js](../api/routes/billing.js) |
+| GET | `/api/billing/plans` | Sessão ou chave de agente | [api/routes/billing.js](../api/routes/billing.js) |
+| GET | `/api/billing/reconciliation` | Sessão ou chave de agente | [api/routes/billing.js](../api/routes/billing.js) |
+| GET | `/api/billing/subscription` | Sessão ou chave de agente | [api/routes/billing.js](../api/routes/billing.js) |
+| POST | `/api/billing/webhook/asaas` | Sem sessão | [api/server.js](../api/server.js) |
 | GET | `/api/business/activity` | Sessão ou chave de agente | [api/routes/business.js](../api/routes/business.js) |
 | GET | `/api/business/clients` | Sessão ou chave de agente | [api/routes/business.js](../api/routes/business.js) |
 | POST | `/api/business/clients` | Sessão ou chave de agente (ana, alfred) | [api/routes/business.js](../api/routes/business.js) |
@@ -138,10 +146,10 @@ Nas integrações financeiras, `POST /api/finance/ingest/pluggy` aceita a sessã
 | GET | `/api/business/overview` | Sessão ou chave de agente | [api/routes/business.js](../api/routes/business.js) |
 | GET | `/api/calendar/today` | Sessão ou chave de agente | [api/server.js](../api/server.js), [api/lib/calendarSync.js](../api/lib/calendarSync.js) |
 | GET | `/api/captures` | Sessão ou chave de agente | [api/routes/captures.js](../api/routes/captures.js) |
-| POST | `/api/captures` | Sessão ou chave de agente | [api/routes/captures.js](../api/routes/captures.js) |
+| POST | `/api/captures` | Sessão ou chave de agente | [api/server.js](../api/server.js), [api/routes/captures.js](../api/routes/captures.js) |
 | GET | `/api/captures/:id` | Sessão ou chave de agente | [api/routes/captures.js](../api/routes/captures.js) |
 | PATCH | `/api/captures/:id` | Sessão ou chave de agente | [api/routes/captures.js](../api/routes/captures.js) |
-| POST | `/api/captures/:id/retry` | Sessão ou chave de agente | [api/routes/captures.js](../api/routes/captures.js) |
+| POST | `/api/captures/:id/retry` | Sessão ou chave de agente | [api/server.js](../api/server.js), [api/routes/captures.js](../api/routes/captures.js) |
 | GET | `/api/captures/pending-count` | Sessão ou chave de agente | [api/routes/captures.js](../api/routes/captures.js) |
 | POST | `/api/captures/text` | Sessão ou chave de agente | [api/routes/captures.js](../api/routes/captures.js) |
 | GET | `/api/categories` | Sessão ou chave de agente | [api/routes/ops.js](../api/routes/ops.js) |

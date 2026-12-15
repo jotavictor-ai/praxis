@@ -8,6 +8,18 @@
  */
 export const changelog = [
   {
+    id: '2026-12-primeiro-minuto',
+    date: '2026-12-15',
+    title: 'Primeiro minuto e planos',
+    items: [
+      'Conta nova começa com a praxIA: você escolhe o que quer organizar e como quer usar IA, e o menu já vem com a sua cara.',
+      'Logo no começo, você escreve o que precisa fazer hoje, conclui a primeira e ganha os primeiros pontos.',
+      'Configurações ganhou Assinatura: mostra o seu plano e compara Free, Pro e Business. No beta, tudo segue liberado.',
+      'O que você escolhe mostrar no menu agora vale em todos os aparelhos da sua conta.',
+      'Página inicial nova, com a praxIA organizando um dia de exemplo na sua frente e os planos explicados.',
+    ],
+  },
+  {
     id: '2026-12-porta-de-entrada',
     date: '2026-12-11',
     title: 'Porta de entrada nova',
