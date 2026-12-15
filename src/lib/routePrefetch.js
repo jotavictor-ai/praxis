@@ -13,6 +13,7 @@ export const routeLoaders = {
   '/habitos': () => import('@/pages/HabitsTasks'),
   '/tarefas': () => import('@/pages/HabitsTasks'),
   '/praxis-ia': () => import('@/pages/PraxisIa'),
+  '/conexoes': () => import('@/pages/Conexoes'),
   '/ideias': () => import('@/pages/Ideas'),
   '/compras': () => import('@/pages/Compras'),
   '/financas': () => import('@/pages/Financas'),
