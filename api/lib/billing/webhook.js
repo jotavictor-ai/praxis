@@ -25,7 +25,9 @@ const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const PAID = new Set(PURCHASABLE_PLANS);
 const CYCLES = new Set(['monthly', 'yearly']);
 const CONFIRMED = new Set(['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH']);
-const REFUNDED = new Set(['REFUNDED', 'CHARGEBACK_REQUESTED', 'CHARGEBACK_DISPUTE', 'AWAITING_CHARGEBACK_REVERSAL']);
+// A234-1: só estorno e chargeback pedido tiram o período. Disputa em aberto (CHARGEBACK_DISPUTE) e disputa ganha pela
+// loja (AWAITING_CHARGEBACK_REVERSAL, o dinheiro está voltando) não mexem na conta.
+export const REFUND_STATUSES = new Set(['REFUNDED', 'CHARGEBACK_REQUESTED']);
 const SUBSCRIPTION_OVER = new Set(['INACTIVE', 'EXPIRED']);
 
 const isOwner = (row) => Number(row?.legacy_owner) === 1 || row?.legacy_owner === true;
@@ -102,10 +104,13 @@ export function createAsaasWebhook({
     bySubscription: controlDb.prepare('SELECT * FROM praxis_users WHERE asaas_subscription_id = ?'),
     byCustomer: controlDb.prepare('SELECT * FROM praxis_users WHERE asaas_customer_id = ?'),
     pendingCancel: controlDb.prepare('SELECT 1 FROM praxis_pending_billing_cancels WHERE subscription_id = ? LIMIT 1'),
-    extending: controlDb.prepare(`SELECT * FROM praxis_billing_events WHERE payment_id = ? AND status = 'processed'
-      AND extended_until IS NOT NULL ORDER BY received_at, event_id LIMIT 1`),
-    undone: controlDb.prepare(`SELECT 1 FROM praxis_billing_events WHERE payment_id = ? AND status = 'processed'
-      AND reason = 'refund_undone' LIMIT 1`),
+    // O efeito mais recente do pagamento: se ele voltou a ser confirmado depois de um estorno (chargeback revertido),
+    // um estorno novo desfaz de novo.
+    extending: controlDb.prepare(`SELECT rowid AS seq, * FROM praxis_billing_events WHERE payment_id = ? AND status = 'processed'
+      AND extended_until IS NOT NULL ORDER BY rowid DESC LIMIT 1`),
+    undone: controlDb.prepare(`SELECT rowid AS seq FROM praxis_billing_events WHERE payment_id = ? AND status = 'processed'
+      AND reason = 'refund_undone' ORDER BY rowid DESC LIMIT 1`),
+    userById: controlDb.prepare('SELECT * FROM praxis_users WHERE id = ?'),
     due: controlDb.prepare(`SELECT event_id, event_type, payment_id, subscription_id, customer_id FROM praxis_billing_events
       WHERE status = 'failed' AND COALESCE(reason, '') <> 'deleted_account' AND (next_retry_at IS NULL OR next_retry_at <= ?)
       ORDER BY received_at LIMIT 20`),
@@ -180,6 +185,14 @@ export function createAsaasWebhook({
     return { row };
   }
 
+  /** Dona do período estendido pelo pagamento estornado, do mesmo cliente (A234-1). */
+  function refundOwner(paymentId, customerId) {
+    const ext = paymentId ? q.extending.get(paymentId) : null;
+    const row = ext?.user_id ? q.userById.get(ext.user_id) : null;
+    if (!row || !customerId || row.asaas_customer_id !== customerId || isOwner(row) || isDemo(row)) return null;
+    return { row };
+  }
+
   function applyPayment(eventId, payment, subscription) {
     const subscriptionId = safeId(payment.subscription);
     const customerId = safeId(payment.customer);
@@ -196,7 +209,11 @@ export function createAsaasWebhook({
       return { status: 'failed', reason: 'deleted_account' };
     }
 
-    const found = accountFor({ subscriptionId, customerId, externalReference: payment.externalReference });
+    let found = accountFor({ subscriptionId, customerId, externalReference: payment.externalReference });
+    // A234-1: estorno de pagamento que estendeu o período de uma conta que já cancelou (assinatura limpa) ainda desfaz.
+    if (!found.row && REFUND_STATUSES.has(status) && found.reason === 'stale_subscription') {
+      found = refundOwner(base.payment_id, customerId) ?? found;
+    }
     if (!found.row) return finish(eventId, 'ignored', found.reason, base);
     const row = found.row;
     const fields = { ...base, user_id: row.id };
@@ -254,14 +271,27 @@ export function createAsaasWebhook({
       return finish(eventId, 'processed', 'overdue', fields);
     }
 
-    if (REFUNDED.has(status)) {
-      if (q.undone.get(base.payment_id)) return finish(eventId, 'ignored', 'already_undone', fields);
+    if (REFUND_STATUSES.has(status)) {
       const ext = base.payment_id ? q.extending.get(base.payment_id) : null;
+      const undone = base.payment_id ? q.undone.get(base.payment_id) : null;
+      if (undone && (!ext || undone.seq > ext.seq)) return finish(eventId, 'ignored', 'already_undone', fields);
       if (!ext || ext.user_id !== row.id) return finish(eventId, 'ignored', 'nothing_to_undo', fields);
       // Só desfaz se foi este pagamento que definiu o período atual; outro pagamento que cobre mais segue valendo.
       if (row.paid_until !== ext.extended_until) return finish(eventId, 'processed', 'covered_by_other_payment', fields);
-      controlDb.prepare(`UPDATE praxis_users SET paid_until = ?, plan = ?, plan_status = 'refunded', overdue_since = NULL
-        WHERE id = ?`).run(ext.paid_until_before ?? null, ext.plan_before ?? null, row.id);
+      // A234-1: a assinatura segue ativa no Asaas e vai cobrar de novo. O plano estornado fica como troca pendente para
+      // o próximo pagamento confirmado com valor pelo menos igual ao preço promover outra vez (a troca já pendente vale).
+      const restoredPlan = ext.plan_before ?? null;
+      const refundedPlan = PAID.has(row.plan) ? row.plan : null;
+      const subscriptionActive = Boolean(subscriptionId) && row.asaas_subscription_id === subscriptionId
+        && subscription?.deleted !== true && !SUBSCRIPTION_OVER.has(subscription?.status);
+      const keepPending = PAID.has(row.pending_plan) && CYCLES.has(row.pending_plan_cycle);
+      const schedule = subscriptionActive && refundedPlan && refundedPlan !== restoredPlan && !keepPending;
+      controlDb.prepare(`UPDATE praxis_users SET paid_until = ?, plan = ?, plan_status = 'refunded', overdue_since = NULL,
+        pending_plan = ?, pending_plan_cycle = ? WHERE id = ?`).run(
+        ext.paid_until_before ?? null, restoredPlan,
+        schedule ? refundedPlan : row.pending_plan, schedule ? (row.billing_cycle === 'yearly' ? 'yearly' : 'monthly') : row.pending_plan_cycle,
+        row.id,
+      );
       return finish(eventId, 'processed', 'refund_undone', fields);
     }
 

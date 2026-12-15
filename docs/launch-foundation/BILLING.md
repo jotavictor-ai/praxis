@@ -25,7 +25,7 @@ A cobrança só liga com as três primeiras juntas. Depois de mudar o ambiente, 
 - URL: `https://onepraxis.app/api/billing/webhook/asaas`. Sempre pelo domínio da Vercel: com a trava de origem (B4, `PRAXIS_ORIGIN_SECRET`) ligada, o host direto da VPS responde `403 origin_locked`.
 - Token de autenticação: o mesmo valor de `PRAXIS_ASAAS_WEBHOOK_TOKEN` (o Asaas mostra só na criação).
 - Envio sequencial, versão da API 3.
-- Eventos a marcar: `PAYMENT_CONFIRMED`, `PAYMENT_RECEIVED`, `PAYMENT_OVERDUE`, `PAYMENT_REFUNDED`, `PAYMENT_CHARGEBACK_REQUESTED`, `PAYMENT_CHARGEBACK_DISPUTE`, `PAYMENT_AWAITING_CHARGEBACK_REVERSAL`, `SUBSCRIPTION_DELETED`, `SUBSCRIPTION_INACTIVATED`. Outros eventos não fazem mal: ficam registrados como `ignored`.
+- Eventos a marcar: `PAYMENT_CONFIRMED`, `PAYMENT_RECEIVED`, `PAYMENT_OVERDUE`, `PAYMENT_REFUNDED`, `PAYMENT_CHARGEBACK_REQUESTED`, `PAYMENT_CHARGEBACK_DISPUTE`, `PAYMENT_AWAITING_CHARGEBACK_REVERSAL`, `SUBSCRIPTION_DELETED`, `SUBSCRIPTION_INACTIVATED`. Outros eventos não fazem mal: ficam registrados como `ignored`. Só `REFUNDED` e `CHARGEBACK_REQUESTED` desfazem o período; disputa em aberto ou ganha pela loja não mexe na conta. Se a assinatura segue ativa depois do estorno, o próximo pagamento confirmado devolve o plano.
 
 O webhook nunca confia no corpo: ele só usa os ids e rebusca o pagamento e a assinatura no Asaas. O plano só muda pelo estado rebuscado.
 
