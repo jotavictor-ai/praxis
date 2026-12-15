@@ -1,6 +1,30 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
 import { FAQ_ITEMS } from './demoHelpers';
+
+function FaqAnswerContent({ item }) {
+  if (!Array.isArray(item.parts) || item.parts.length === 0) {
+    return <p>{item.answer}</p>;
+  }
+  return (
+    <p>
+      {item.parts.map((part, idx) =>
+        part.to ? (
+          <Link
+            key={`${item.id}-link-${idx}`}
+            to={part.to}
+            className="font-medium text-primary underline decoration-primary/45 underline-offset-4 transition-colors hover:text-gold-soft focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {part.label}
+          </Link>
+        ) : (
+          <React.Fragment key={`${item.id}-text-${idx}`}>{part.text}</React.Fragment>
+        ),
+      )}
+    </p>
+  );
+}
 
 export default function FaqAccordion() {
   const [openId, setOpenId] = useState(null);
@@ -10,7 +34,7 @@ export default function FaqAccordion() {
   };
 
   return (
-    <div className="mt-10 divide-y divide-white/[0.08] rounded-3xl border border-white/[0.08] bg-card/70">
+    <div className="landing-surface mt-10 divide-y divide-white/[0.08] rounded-3xl">
       {FAQ_ITEMS.map((item) => {
         const isOpen = openId === item.id;
         const buttonId = `faq-btn-${item.id}`;
@@ -24,7 +48,7 @@ export default function FaqAccordion() {
                 aria-expanded={isOpen}
                 aria-controls={panelId}
                 onClick={() => toggle(item.id)}
-                className="flex min-h-14 w-full items-center justify-between gap-4 py-4 text-left text-base font-semibold text-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:rounded-xl sm:py-5"
+                className="landing-pressable flex min-h-14 w-full items-center justify-between gap-4 py-4 text-left text-base font-semibold text-foreground hover:text-primary focus-visible:rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:py-5"
               >
                 <span>{item.question}</span>
                 <ChevronDown
@@ -39,10 +63,15 @@ export default function FaqAccordion() {
               id={panelId}
               role="region"
               aria-labelledby={buttonId}
-              hidden={!isOpen}
-              className="pb-5 pr-8 text-sm leading-7 text-muted-foreground sm:text-base sm:leading-7"
+              aria-hidden={!isOpen}
+              data-open={isOpen ? 'true' : 'false'}
+              className="landing-faq-body"
             >
-              <p>{item.answer}</p>
+              <div className="landing-faq-inner">
+                <div className="pb-5 pr-6 text-sm leading-7 text-muted-foreground sm:pr-8 sm:text-base sm:leading-7">
+                  <FaqAnswerContent item={item} />
+                </div>
+              </div>
             </div>
           </div>
         );

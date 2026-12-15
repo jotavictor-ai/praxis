@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -8,29 +8,31 @@ import {
   Leaf,
   Loader2,
   Mic,
-  MoveRight,
+  Play,
   ShieldCheck,
-  Sparkles,
   X,
   Zap,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import PraxisBrand from '@/components/brand/PraxisBrand';
 import HeroStage from '@/components/landing/HeroStage';
+import PraxiaKeyMoment from '@/components/landing/PraxiaKeyMoment';
 import AppInsideShowcase from '@/components/landing/AppInsideShowcase';
+import PlansSection from '@/components/landing/PlansSection';
 import FaqAccordion from '@/components/landing/FaqAccordion';
 import {
   FLOW_STEPS,
   HERO_TRUST_BADGES,
   MODULES_LIST,
 } from '@/components/landing/demoHelpers';
+import {
+  useBelowFoldReveal,
+  useLandingJsClass,
+  useMagnetic,
+  useReducedMotionFlag,
+} from '@/components/landing/motionKit';
 import { usePublicDemo } from '@/components/landing/usePublicDemo';
 import '@/components/landing/landing.css';
-
-// O painel de voz (framer-motion) fica fora do pedaco inicial da Landing e so carrega perto da dobra.
-const PraxisVoiceFlowDemo = lazy(() =>
-  import('@/components/landing/PraxisLivePreview').then((m) => ({ default: m.PraxisVoiceFlowDemo })),
-);
 
 const STEP_STYLE = {
   mic: {
@@ -50,69 +52,15 @@ const STEP_STYLE = {
   },
 };
 
-function WhenNearViewport({ children, placeholder }) {
-  const ref = useRef(null);
-  const [near, setNear] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || near) return undefined;
-    if (typeof IntersectionObserver === 'undefined') {
-      setNear(true);
-      return undefined;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) setNear(true);
-      },
-      { rootMargin: '240px 0px' },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [near]);
-
-  return (
-    <div ref={ref}>
-      {near ? <Suspense fallback={placeholder}>{children}</Suspense> : placeholder}
-    </div>
-  );
-}
-
-function VoiceDemoPlaceholder() {
-  return (
-    <div
-      className="relative flex min-h-[340px] flex-col items-center justify-center rounded-3xl border border-ai/20 bg-background/60 p-6 text-center sm:p-8"
-      aria-hidden
-    >
-      <span className="inline-flex items-center gap-2 rounded-full border border-ai/35 bg-ai/14 px-3 py-1.5 text-xs font-medium text-ai-foreground">
-        <Mic className="h-3.5 w-3.5" aria-hidden />
-        praxIA ouvindo
-      </span>
-      <div className="mt-6 flex h-16 w-16 items-center justify-center rounded-full border border-ai/30 bg-background/90 shadow-[0_0_40px_hsl(var(--ai)/0.18)]">
-        <Mic className="h-6 w-6 text-primary" aria-hidden />
-      </div>
-      <p className="mt-5 max-w-md text-xs leading-relaxed text-foreground/80 sm:text-sm">
-        &ldquo;Preciso revisar o orçamento, responder dois clientes, estudar 40 minutos e treinar às 19h.&rdquo;
-      </p>
-      <div className="mt-6 grid w-full grid-cols-3 gap-2 text-center text-xs text-muted-foreground">
-        {[
-          ['2', 'tarefas'],
-          ['1', 'foco'],
-          ['1', 'treino'],
-        ].map(([value, label]) => (
-          <div key={label} className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-2.5">
-            <span className="block text-sm font-semibold tabular-nums text-foreground">{value}</span>
-            {label}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function SectionLabel({ children, tone = 'gold' }) {
   return (
-    <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.035] px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+    <div
+      className={`mb-4 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.14em] ${
+        tone === 'ai'
+          ? 'border-ai/30 bg-ai/[0.1] text-ai-foreground'
+          : 'border-primary/25 bg-primary/[0.08] text-primary'
+      }`}
+    >
       <span className={`h-1.5 w-1.5 rounded-full ${tone === 'ai' ? 'bg-ai' : 'bg-primary'}`} aria-hidden />
       {children}
     </div>
@@ -120,7 +68,19 @@ function SectionLabel({ children, tone = 'gold' }) {
 }
 
 export default function Landing() {
+  useLandingJsClass();
+  const reduced = useReducedMotionFlag();
   const { demoEnabled, demoLoading, demoError, demoOrigin, triggerDemo } = usePublicDemo();
+  const heroPrimaryRef = useRef(null);
+  const stepsRef = useRef(null);
+  const philosophyRef = useRef(null);
+  useMagnetic(heroPrimaryRef, { strength: 6, reduced });
+  const stepsReveal = useBelowFoldReveal(stepsRef, reduced);
+  const philosophyReveal = useBelowFoldReveal(philosophyRef, reduced);
+
+  const [enabledModules, setEnabledModules] = useState(() =>
+    new Set(MODULES_LIST.map((mod) => mod.id)),
+  );
   const [accountDeletedNotice, setAccountDeletedNotice] = useState(() => {
     if (typeof window === 'undefined') return false;
     return new URLSearchParams(window.location.search).get('conta') === 'excluida';
@@ -135,26 +95,44 @@ export default function Landing() {
     }
   }, [accountDeletedNotice]);
 
+  const toggleModule = (mod) => {
+    if (mod.fixed) return;
+    setEnabledModules((prev) => {
+      const next = new Set(prev);
+      if (next.has(mod.id)) {
+        next.delete(mod.id);
+      } else {
+        next.add(mod.id);
+      }
+      return next;
+    });
+  };
+
   return (
     <div className="landing-page min-h-screen bg-background text-foreground selection:bg-primary/30 selection:text-white">
-      <header className="fixed inset-x-0 top-0 z-50 border-b border-white/[0.06] bg-background/85 backdrop-blur-2xl supports-[backdrop-filter]:bg-background/70">
+      <div className="landing-grain" aria-hidden />
+
+      <header className="landing-header fixed inset-x-0 top-0 z-50 border-b border-white/[0.07] bg-background/92 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
           <a
             href="#topo"
             aria-label="Praxis, início"
-            className="inline-flex min-h-11 items-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="landing-pressable inline-flex min-h-11 items-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <PraxisBrand taglineClassName="hidden sm:block" />
           </a>
 
           <nav className="hidden items-center gap-7 text-sm text-muted-foreground md:flex" aria-label="Navegação principal">
-            <a className="inline-flex min-h-11 items-center transition-colors hover:text-foreground" href="#como-funciona">
+            <a className="landing-pressable inline-flex min-h-11 items-center hover:text-foreground focus-visible:rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href="#como-funciona">
               Como funciona
             </a>
-            <a className="inline-flex min-h-11 items-center transition-colors hover:text-foreground" href="#por-dentro">
+            <a className="landing-pressable inline-flex min-h-11 items-center hover:text-foreground focus-visible:rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href="#por-dentro">
               O app por dentro
             </a>
-            <a className="inline-flex min-h-11 items-center transition-colors hover:text-foreground" href="#perguntas">
+            <a className="landing-pressable inline-flex min-h-11 items-center hover:text-foreground focus-visible:rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href="#planos">
+              Planos
+            </a>
+            <a className="landing-pressable inline-flex min-h-11 items-center hover:text-foreground focus-visible:rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href="#perguntas">
               Perguntas
             </a>
           </nav>
@@ -163,47 +141,24 @@ export default function Landing() {
             <Button
               asChild
               variant="ghost"
-              className={`${demoLoading ? 'hidden sm:inline-flex' : 'inline-flex'} min-h-11 rounded-full px-3 text-xs font-medium text-muted-foreground hover:bg-white/[0.06] hover:text-foreground sm:px-4 sm:text-sm`}
+              className="landing-pressable inline-flex min-h-11 rounded-full px-3 text-xs font-medium text-muted-foreground hover:bg-white/[0.06] hover:text-foreground sm:px-4 sm:text-sm"
             >
               <Link to="/entrar">Entrar</Link>
             </Button>
 
-            {demoEnabled ? (
-              <Button
-                type="button"
-                disabled={demoLoading}
-                aria-busy={demoLoading || undefined}
-                onClick={() => triggerDemo('header')}
-                className="min-h-11 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 sm:px-5 sm:text-sm"
-              >
-                {demoLoading ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-                    <span>Abrindo a demonstração…</span>
-                  </>
-                ) : (
-                  'Experimentar'
-                )}
-              </Button>
-            ) : (
-              <Button
-                asChild
-                className="min-h-11 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 sm:px-5 sm:text-sm"
-              >
-                <Link to="/pedir-acesso" data-primary="true">
-                  Pedir convite
-                </Link>
-              </Button>
-            )}
+            <Link
+              to="/pedir-acesso"
+              data-primary="true"
+              className="landing-cta-primary inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:px-5 sm:text-sm"
+            >
+              <span className="landing-cta-sheen" aria-hidden />
+              <span>Pedir convite</span>
+            </Link>
           </div>
         </div>
-        {demoOrigin === 'header' && demoError ? (
-          <div className="border-t border-destructive/25 bg-background/95 px-4 py-2 text-center">
-            <p role="status" aria-live="polite" className="text-xs text-destructive">
-              {demoError}
-            </p>
-          </div>
-        ) : null}
+
+        <span className="landing-scroll-progress" aria-hidden />
+
         {accountDeletedNotice ? (
           <div
             role="status"
@@ -217,7 +172,7 @@ export default function Landing() {
                 type="button"
                 aria-label="Fechar aviso"
                 onClick={() => setAccountDeletedNotice(false)}
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="landing-pressable inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-white/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -226,32 +181,56 @@ export default function Landing() {
         ) : null}
       </header>
 
-      <main>
+      <main className="relative z-10">
         {/* 1. Topo */}
-        <section id="topo" className="relative isolate overflow-hidden px-4 pb-20 pt-24 sm:px-6 sm:pb-28 sm:pt-32 lg:px-8 lg:pb-32 lg:pt-36">
-          <div className="landing-grid absolute inset-0 -z-20 opacity-40" aria-hidden />
-          <div
-            className="pointer-events-none absolute left-1/2 top-0 -z-10 h-[620px] w-[840px] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,hsl(var(--primary)/0.11),transparent_63%)] blur-3xl"
-            aria-hidden
-          />
-          <div
-            className="pointer-events-none absolute -right-[14%] top-[18%] -z-10 h-[520px] w-[520px] rounded-full bg-[radial-gradient(circle,hsl(var(--ai)/0.12),transparent_66%)] blur-3xl"
-            aria-hidden
-          />
+        <section id="topo" className="landing-aurora-hero relative isolate overflow-hidden px-4 pb-20 pt-24 sm:px-6 sm:pb-28 sm:pt-32 lg:px-8 lg:pb-32 lg:pt-36">
+          <div className="landing-grid absolute inset-0 -z-20 opacity-45" aria-hidden />
 
-          <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,0.96fr)_minmax(0,1.04fr)] lg:gap-10 xl:gap-14">
+          <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-10 xl:gap-14">
             <div className="relative z-10 min-w-0 max-w-2xl">
-              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-ai/30 bg-ai/[0.1] px-3.5 py-1.5 text-xs font-medium text-ai-foreground sm:mb-6">
-                <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary/28 bg-primary/[0.09] px-3.5 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-primary sm:mb-6">
+                <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />
                 Tarefas, hábitos, foco e dinheiro
               </div>
 
-              <h1 className="praxis-title text-[clamp(3.25rem,12.8vw,3.85rem)] font-extrabold leading-[1.04] tracking-[-0.04em] lg:text-[3rem] xl:text-[3.25rem]">
-                Seu dia organizado.
-                <span className="landing-hero-gradient mt-1.5 block">
-                  Pela sua IA ou por você.
+              <h1
+                aria-label="Seu dia organizado. Pela sua IA ou por você."
+                className="praxis-title text-[clamp(3.2rem,12.6vw,3.85rem)] font-extrabold leading-[1.03] tracking-[-0.04em] lg:text-[3.15rem] xl:text-[3.6rem]"
+              >
+                <span className="landing-hero-line-mask">
+                  <span className="landing-hero-line landing-hero-line-1">
+                    Seu dia organizado.
+                  </span>
+                </span>
+                <span className="landing-hero-line-mask mt-1.5">
+                  <span className="landing-hero-line landing-hero-line-2 landing-hero-gradient">
+                    Pela sua IA ou por você.
+                  </span>
                 </span>
               </h1>
+
+              {/* Traco de acento sob a segunda linha do titulo */}
+              <svg
+                viewBox="0 0 320 14"
+                fill="none"
+                aria-hidden="true"
+                className="mt-2 h-3 w-52 max-w-full sm:w-64"
+              >
+                <defs>
+                  <linearGradient id="praxisHeroAccent" x1="0" y1="0" x2="320" y2="0" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="hsl(40 58% 62%)" />
+                    <stop offset="56%" stopColor="hsl(40 52% 74%)" />
+                    <stop offset="100%" stopColor="hsl(255 92% 77%)" />
+                  </linearGradient>
+                </defs>
+                <path
+                  d="M2 10.5C82 3.2 198 2.4 318 8.2"
+                  stroke="url(#praxisHeroAccent)"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  className="landing-hero-stroke-path"
+                />
+              </svg>
 
               <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-muted-foreground sm:mt-6 sm:text-lg sm:leading-8">
                 Fale o que está na cabeça e a praxIA monta o seu dia: tarefa com hora, hábito na rotina e conta para pagar. Prefere organizar na mão? Também funciona.
@@ -259,57 +238,51 @@ export default function Landing() {
 
               <div className="mt-7 sm:mt-8">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                  {demoEnabled ? (
-                    <>
-                      <Button
-                        type="button"
-                        size="lg"
-                        disabled={demoLoading}
-                        aria-busy={demoLoading || undefined}
-                        onClick={() => triggerDemo('hero')}
-                        className="group min-h-12 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-[0_14px_45px_hsl(var(--primary)/0.22)] hover:bg-primary/90"
-                      >
-                        {demoLoading ? (
-                          <>
-                            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                            <span>Abrindo a demonstração…</span>
-                          </>
-                        ) : (
-                          <>
-                            <span>Experimentar agora</span>
-                            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
-                          </>
-                        )}
-                      </Button>
+                  <Link
+                    ref={heroPrimaryRef}
+                    to="/pedir-acesso"
+                    data-primary="true"
+                    className="landing-cta-primary group inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                  >
+                    <span className="landing-cta-sheen" aria-hidden />
+                    <span>Pedir convite</span>
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+                  </Link>
 
-                      <Button
-                        asChild
-                        size="lg"
-                        variant="outline"
-                        className="min-h-12 rounded-full border-white/15 bg-white/[0.03] px-6 text-sm font-medium text-foreground hover:bg-white/[0.07]"
-                      >
-                        <Link to="/pedir-acesso">Pedir convite</Link>
-                      </Button>
-                    </>
-                  ) : (
+                  {demoEnabled ? (
                     <Button
-                      asChild
+                      type="button"
                       size="lg"
-                      className="group min-h-12 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-[0_14px_45px_hsl(var(--primary)/0.22)] hover:bg-primary/90"
+                      variant="outline"
+                      disabled={demoLoading}
+                      aria-busy={demoLoading || undefined}
+                      onClick={() => triggerDemo('hero')}
+                      className="landing-pressable min-h-12 rounded-full border-primary/40 bg-card/85 px-6 text-sm font-semibold text-foreground hover:border-primary/70 hover:bg-primary/[0.09] hover:text-foreground"
                     >
-                      <Link to="/pedir-acesso" data-primary="true">
-                        <span>Pedir convite</span>
-                        <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
-                      </Link>
+                      {demoLoading ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden />
+                          <span>Abrindo a demonstração…</span>
+                        </>
+                      ) : (
+                        <>
+                          <Play className="h-3.5 w-3.5 fill-primary text-primary" aria-hidden />
+                          <span>Experimentar agora</span>
+                        </>
+                      )}
                     </Button>
-                  )}
+                  ) : null}
                 </div>
 
                 {demoEnabled ? (
                   <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-                    Sem cadastro. Uma conta de exemplo só sua, com dados inventados.
+                    Cadastro por convite. Para testar sem cadastro, abra uma conta de exemplo só sua com dados inventados.
                   </p>
-                ) : null}
+                ) : (
+                  <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+                    Beta fechado por convite. Deixe seu contato para receber seu link quando abrir vaga.
+                  </p>
+                )}
 
                 {demoOrigin === 'hero' && demoError ? (
                   <p role="status" aria-live="polite" className="mt-3 text-sm font-medium text-destructive">
@@ -321,7 +294,7 @@ export default function Landing() {
               <div className="mt-7 flex flex-wrap gap-x-5 gap-y-2.5 text-xs text-muted-foreground sm:mt-8">
                 {HERO_TRUST_BADGES.map((item) => (
                   <span key={item} className="flex items-center gap-2">
-                    <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-success/30 bg-success/12">
+                    <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-success/35 bg-success/12">
                       <Check className="h-2.5 w-2.5 text-success-foreground" aria-hidden />
                     </span>
                     {item}
@@ -337,18 +310,18 @@ export default function Landing() {
         </section>
 
         {/* 2. Faixa */}
-        <section aria-label="Ritmo do Praxis" className="border-y border-white/[0.06] bg-white/[0.018] px-4 py-6 sm:px-6 lg:px-8">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-6 gap-y-3 text-sm font-medium text-foreground/85 sm:gap-x-10">
+        <section aria-label="Ritmo do Praxis" className="border-y border-white/[0.07] bg-card/45 px-4 py-6 sm:px-6 lg:px-8">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-5 gap-y-3 text-sm font-semibold text-foreground/90 sm:gap-x-8">
             <span className="flex items-center gap-2">
               <Mic className="h-4 w-4 text-primary" aria-hidden />
               Fale.
             </span>
-            <MoveRight className="hidden h-4 w-4 text-white/20 sm:block" aria-hidden />
+            <span className="landing-rhythm-beam hidden sm:inline-block" aria-hidden />
             <span className="flex items-center gap-2">
               <BrainCircuit className="h-4 w-4 text-ai-foreground" aria-hidden />
               Organize.
             </span>
-            <MoveRight className="hidden h-4 w-4 text-white/20 sm:block" aria-hidden />
+            <span className="landing-rhythm-beam landing-rhythm-beam-2 hidden sm:inline-block" aria-hidden />
             <span className="flex items-center gap-2">
               <Zap className="h-4 w-4 text-success-foreground" aria-hidden />
               Execute.
@@ -356,7 +329,7 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* 3. Como funciona */}
+        {/* 3. Como funciona + Momento-chave roteirizado */}
         <section id="como-funciona" className="scroll-mt-24 px-4 py-20 sm:px-6 sm:py-28 lg:px-8">
           <div className="mx-auto max-w-7xl">
             <div className="mx-auto max-w-3xl text-center">
@@ -369,20 +342,22 @@ export default function Landing() {
               </p>
             </div>
 
-            <div className="mt-12 grid grid-cols-1 gap-4 lg:mt-16 lg:grid-cols-3 lg:gap-5">
-              {FLOW_STEPS.map((step) => {
+            <div ref={stepsRef} className="mt-12 grid grid-cols-1 gap-4 lg:mt-16 lg:grid-cols-3 lg:gap-5">
+              {FLOW_STEPS.map((step, index) => {
                 const visual = STEP_STYLE[step.iconKey];
                 const Icon = visual.icon;
                 return (
                   <article
                     key={step.number}
-                    className="landing-card-interactive relative overflow-hidden rounded-3xl border border-white/[0.08] bg-card p-6 hover:border-white/[0.14] hover:bg-surface-elevated/70 sm:p-7"
+                    data-landing-reveal={stepsReveal}
+                    style={{ '--reveal-delay': `${index * 60}ms` }}
+                    className="landing-surface landing-card-interactive overflow-hidden rounded-3xl p-6 sm:p-7"
                   >
                     <div className="mb-7 flex items-center justify-between gap-4">
                       <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border ${visual.shell}`}>
                         <Icon className={`h-5 w-5 ${visual.accent}`} aria-hidden />
                       </div>
-                      <span className="text-xs font-medium tabular-nums text-muted-foreground">
+                      <span className="font-mono text-xs font-semibold tabular-nums text-muted-foreground">
                         {step.number}
                       </span>
                     </div>
@@ -393,32 +368,14 @@ export default function Landing() {
               })}
             </div>
 
-            <div className="praxis-ai-panel relative mt-10 overflow-hidden rounded-[2rem] px-5 py-10 sm:px-10 sm:py-14 lg:px-14">
-              <div className="landing-grid absolute inset-0 opacity-20" aria-hidden />
-              <div className="relative grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] lg:gap-14">
-                <div className="text-center lg:text-left">
-                  <p className="text-xs font-medium uppercase tracking-[0.16em] text-ai-foreground">
-                    Do jeito que você fala
-                  </p>
-                  <h3 className="praxis-title mt-3 text-3xl font-bold sm:text-4xl">
-                    Fale como quem manda um áudio.
-                  </h3>
-                  <p className="mt-4 text-sm leading-7 text-muted-foreground sm:text-base">
-                    &ldquo;Preciso revisar o orçamento, responder dois clientes, estudar 40 minutos e treinar às 19h.&rdquo; A praxIA separa, coloca hora e manda para o seu dia.
-                  </p>
-                </div>
-                <WhenNearViewport placeholder={<VoiceDemoPlaceholder />}>
-                  <PraxisVoiceFlowDemo />
-                </WhenNearViewport>
-              </div>
-            </div>
+            <PraxiaKeyMoment />
           </div>
         </section>
 
         {/* 4. O app por dentro */}
         <section
           id="por-dentro"
-          className="scroll-mt-24 border-y border-white/[0.06] bg-white/[0.016] px-4 py-20 sm:px-6 sm:py-28 lg:px-8"
+          className="landing-section-deferred scroll-mt-24 border-y border-white/[0.06] bg-white/[0.014] px-4 py-20 sm:px-6 sm:py-28 lg:px-8"
         >
           <div className="mx-auto max-w-7xl">
             <div className="max-w-2xl">
@@ -436,7 +393,7 @@ export default function Landing() {
         </section>
 
         {/* 5. So o que voce usa */}
-        <section id="modulos" className="scroll-mt-24 px-4 py-20 sm:px-6 sm:py-24 lg:px-8">
+        <section id="modulos" className="landing-section-deferred scroll-mt-24 px-4 py-20 sm:px-6 sm:py-24 lg:px-8">
           <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-16">
             <div>
               <h2 className="praxis-title text-3xl font-bold sm:text-5xl">
@@ -445,34 +402,60 @@ export default function Landing() {
               <p className="mt-4 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
                 Comece com tarefas e hábitos. Finanças, metas, ideias, compras e negócios entram quando fizer sentido e saem do menu quando não fizer.
               </p>
+              <p className="mt-4 font-mono text-xs tabular-nums text-primary" data-testid="modules-active-count">
+                {enabledModules.size} de {MODULES_LIST.length} ativos na simulação do menu
+              </p>
             </div>
 
             <ul className="flex flex-wrap gap-2.5 sm:gap-3" aria-label="Módulos disponíveis no Praxis">
-              {MODULES_LIST.map((mod) => (
-                <li
-                  key={mod.label}
-                  className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium ${
-                    mod.fixed
-                      ? 'border-primary/35 bg-primary/[0.1] text-foreground'
-                      : 'border-white/[0.09] bg-card/85 text-foreground/90'
-                  }`}
-                >
-                  <span>{mod.label}</span>
-                  {mod.fixed ? (
-                    <span className="rounded-full border border-primary/30 bg-primary/15 px-2 py-0.5 text-[11px] font-medium text-primary">
-                      fixo
-                    </span>
-                  ) : null}
-                </li>
-              ))}
+              {MODULES_LIST.map((mod) => {
+                const isOn = enabledModules.has(mod.id);
+                if (mod.fixed) {
+                  return (
+                    <li key={mod.id}>
+                      <span className="inline-flex min-h-11 items-center gap-2 rounded-full border border-primary/40 bg-primary/[0.12] px-4 py-2 text-sm font-medium text-foreground">
+                        <span>{mod.label}</span>
+                        <span className="rounded-full border border-primary/35 bg-primary/15 px-2 py-0.5 font-mono text-[11px] font-medium text-primary">
+                          fixo
+                        </span>
+                      </span>
+                    </li>
+                  );
+                }
+                return (
+                  <li key={mod.id}>
+                    <button
+                      type="button"
+                      aria-pressed={isOn}
+                      onClick={() => toggleModule(mod)}
+                      className={`landing-pressable inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                        isOn
+                          ? 'border-white/16 bg-card text-foreground hover:border-primary/40'
+                          : 'border-white/[0.07] bg-background/60 text-muted-foreground line-through decoration-white/30 hover:border-white/15 hover:text-foreground/80'
+                      }`}
+                    >
+                      <span
+                        className={`h-2 w-2 rounded-full transition-colors ${
+                          isOn ? 'bg-success' : 'bg-white/20'
+                        }`}
+                        aria-hidden
+                      />
+                      <span>{mod.label}</span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         </section>
 
-        {/* 6. Por que Praxis */}
+        {/* 6. Planos (depois de So o que voce usa, sem preco) */}
+        <PlansSection />
+
+        {/* 7. Por que Praxis (sem cartao dentro de cartao) */}
         <section
           id="filosofia"
-          className="scroll-mt-24 border-t border-white/[0.06] px-4 py-20 sm:px-6 sm:py-28 lg:px-8"
+          className="landing-section-deferred scroll-mt-24 border-t border-white/[0.06] px-4 py-20 sm:px-6 sm:py-28 lg:px-8"
         >
           <div className="mx-auto max-w-7xl">
             <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-16">
@@ -486,69 +469,75 @@ export default function Landing() {
                 </p>
               </div>
 
-              <div className="relative overflow-hidden rounded-[2rem] border border-white/[0.08] bg-card/75 p-5 sm:p-8 lg:p-9">
-                <div
-                  className="pointer-events-none absolute right-0 top-0 h-64 w-64 bg-[radial-gradient(circle,hsl(var(--ai)/0.11),transparent_68%)]"
-                  aria-hidden
-                />
-                <div className="relative grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="rounded-2xl border border-white/[0.07] bg-background/55 p-5 sm:p-6">
-                    <div className="mb-5 flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.035]">
-                      <CalendarDays className="h-5 w-5 text-muted-foreground" aria-hidden />
-                    </div>
-                    <p className="text-xs font-medium text-muted-foreground">Antes</p>
-                    <p className="praxis-title mt-2 text-xl font-semibold">
-                      Planejar para sentir que avançou.
-                    </p>
-                    <ul className="mt-5 space-y-3 text-sm text-muted-foreground">
-                      <li className="flex gap-2.5">
-                        <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-white/30" aria-hidden />
-                        Anotações espalhadas
-                      </li>
-                      <li className="flex gap-2.5">
-                        <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-white/30" aria-hidden />
-                        Decidir a mesma coisa todo dia
-                      </li>
-                      <li className="flex gap-2.5">
-                        <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-white/30" aria-hidden />
-                        Culpa por não manter o sistema
-                      </li>
-                    </ul>
+              <div ref={philosophyRef} className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
+                <article
+                  data-landing-reveal={philosophyReveal}
+                  style={{ '--reveal-delay': '0ms' }}
+                  className="landing-surface landing-card-interactive rounded-3xl p-6 sm:p-7"
+                >
+                  <div className="mb-5 flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.09] bg-white/[0.035]">
+                    <CalendarDays className="h-5 w-5 text-muted-foreground" aria-hidden />
                   </div>
+                  <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                    Antes
+                  </p>
+                  <p className="praxis-title mt-2 text-xl font-semibold text-foreground">
+                    Planejar para sentir que avançou.
+                  </p>
+                  <ul className="mt-5 space-y-3 text-sm text-muted-foreground">
+                    <li className="flex gap-2.5">
+                      <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-white/30" aria-hidden />
+                      Anotações espalhadas
+                    </li>
+                    <li className="flex gap-2.5">
+                      <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-white/30" aria-hidden />
+                      Decidir a mesma coisa todo dia
+                    </li>
+                    <li className="flex gap-2.5">
+                      <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-white/30" aria-hidden />
+                      Culpa por não manter o sistema
+                    </li>
+                  </ul>
+                </article>
 
-                  <div className="rounded-2xl border border-primary/25 bg-primary/[0.06] p-5 sm:p-6">
-                    <div className="mb-5 flex h-10 w-10 items-center justify-center rounded-xl border border-primary/30 bg-primary/12">
-                      <ShieldCheck className="h-5 w-5 text-primary" aria-hidden />
-                    </div>
-                    <p className="text-xs font-medium text-primary">Com Praxis</p>
-                    <p className="praxis-title mt-2 text-xl font-semibold">
-                      Organizar para começar.
-                    </p>
-                    <ul className="mt-5 space-y-3 text-sm text-foreground/85">
-                      <li className="flex gap-2.5">
-                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-success-foreground" aria-hidden />
-                        Um lugar para o dia inteiro
-                      </li>
-                      <li className="flex gap-2.5">
-                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-success-foreground" aria-hidden />
-                        A praxIA sugere, você decide
-                      </li>
-                      <li className="flex gap-2.5">
-                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-success-foreground" aria-hidden />
-                        Revisão curta e honesta
-                      </li>
-                    </ul>
+                <article
+                  data-landing-reveal={philosophyReveal}
+                  style={{ '--reveal-delay': '70ms' }}
+                  className="landing-surface-gold landing-card-interactive rounded-3xl p-6 sm:p-7"
+                >
+                  <div className="mb-5 flex h-10 w-10 items-center justify-center rounded-xl border border-primary/35 bg-primary/14">
+                    <ShieldCheck className="h-5 w-5 text-primary" aria-hidden />
                   </div>
-                </div>
+                  <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-primary">
+                    Com Praxis
+                  </p>
+                  <p className="praxis-title mt-2 text-xl font-semibold text-foreground">
+                    Organizar para começar.
+                  </p>
+                  <ul className="mt-5 space-y-3 text-sm text-foreground/90">
+                    <li className="flex gap-2.5">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-success-foreground" aria-hidden />
+                      Um lugar para o dia inteiro
+                    </li>
+                    <li className="flex gap-2.5">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-success-foreground" aria-hidden />
+                      A praxIA sugere, você decide
+                    </li>
+                    <li className="flex gap-2.5">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-success-foreground" aria-hidden />
+                      Revisão curta e honesta
+                    </li>
+                  </ul>
+                </article>
               </div>
             </div>
           </div>
         </section>
 
-        {/* 7. Perguntas */}
+        {/* 8. Perguntas */}
         <section
           id="perguntas"
-          className="scroll-mt-24 border-t border-white/[0.06] bg-white/[0.014] px-4 py-20 sm:px-6 sm:py-28 lg:px-8"
+          className="landing-section-deferred scroll-mt-24 border-t border-white/[0.06] bg-white/[0.014] px-4 py-20 sm:px-6 sm:py-28 lg:px-8"
         >
           <div className="mx-auto max-w-3xl">
             <h2 className="praxis-title text-3xl font-bold sm:text-5xl">
@@ -558,69 +547,57 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* 8. Fechamento */}
-        <section className="px-4 py-20 sm:px-6 sm:py-28 lg:px-8">
-          <div className="relative mx-auto max-w-7xl overflow-hidden rounded-[2.25rem] border border-primary/25 bg-[linear-gradient(135deg,hsl(var(--primary)/0.09),hsl(var(--card))_48%,hsl(var(--ai)/0.10))] px-6 py-14 text-center sm:px-10 sm:py-20 lg:px-16">
+        {/* 9. Fechamento */}
+        <section className="landing-section-deferred px-4 py-20 sm:px-6 sm:py-28 lg:px-8">
+          <div className="landing-aurora-closing landing-surface-gold relative mx-auto max-w-7xl overflow-hidden rounded-[2.25rem] px-6 py-14 text-center sm:px-10 sm:py-20 lg:px-16">
             <div className="landing-grid absolute inset-0 opacity-20" aria-hidden />
-            <div
-              className="pointer-events-none absolute left-1/2 top-0 h-[340px] w-[580px] -translate-x-1/2 bg-[radial-gradient(circle,hsl(var(--primary)/0.12),transparent_66%)] blur-2xl"
-              aria-hidden
-            />
             <div className="relative mx-auto max-w-3xl">
-              <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10">
+              <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/35 bg-primary/14">
                 <Leaf className="h-6 w-6 text-primary" aria-hidden />
               </div>
               <h2 className="praxis-title text-3xl font-bold sm:text-5xl lg:text-6xl">
                 Menos plano. Mais prática.
               </h2>
               <p className="mx-auto mt-4 max-w-2xl text-base leading-8 text-muted-foreground sm:text-lg">
-                Teste agora com a conta de exemplo, ou peça seu convite para usar com a sua rotina.
+                {demoEnabled
+                  ? 'Peça seu convite para usar com a sua rotina, ou teste agora com a conta de exemplo.'
+                  : 'Peça seu convite para usar o Praxis com a sua rotina.'}
               </p>
 
               <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row sm:items-center">
+                <Link
+                  to="/pedir-acesso"
+                  data-primary="true"
+                  className="landing-cta-primary group inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-primary px-7 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                >
+                  <span className="landing-cta-sheen" aria-hidden />
+                  <span>Pedir convite</span>
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+                </Link>
+
                 {demoEnabled ? (
-                  <>
-                    <Button
-                      type="button"
-                      size="lg"
-                      disabled={demoLoading}
-                      aria-busy={demoLoading || undefined}
-                      onClick={() => triggerDemo('closing')}
-                      className="group min-h-12 rounded-full bg-primary px-7 text-sm font-semibold text-primary-foreground shadow-[0_14px_45px_hsl(var(--primary)/0.2)] hover:bg-primary/90"
-                    >
-                      {demoLoading ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                          <span>Abrindo a demonstração…</span>
-                        </>
-                      ) : (
-                        <>
-                          <span>Experimentar agora</span>
-                          <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
-                        </>
-                      )}
-                    </Button>
-                    <Button
-                      asChild
-                      size="lg"
-                      variant="outline"
-                      className="min-h-12 rounded-full border-white/15 bg-white/[0.03] px-7 text-sm font-medium text-foreground hover:bg-white/[0.07]"
-                    >
-                      <Link to="/pedir-acesso">Pedir convite</Link>
-                    </Button>
-                  </>
-                ) : (
                   <Button
-                    asChild
+                    type="button"
                     size="lg"
-                    className="group min-h-12 rounded-full bg-primary px-7 text-sm font-semibold text-primary-foreground shadow-[0_14px_45px_hsl(var(--primary)/0.2)] hover:bg-primary/90"
+                    variant="outline"
+                    disabled={demoLoading}
+                    aria-busy={demoLoading || undefined}
+                    onClick={() => triggerDemo('closing')}
+                    className="landing-pressable min-h-12 rounded-full border-primary/40 bg-background/75 px-7 text-sm font-semibold text-foreground hover:border-primary/70 hover:bg-primary/[0.09] hover:text-foreground"
                   >
-                    <Link to="/pedir-acesso" data-primary="true">
-                      <span>Pedir convite</span>
-                      <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
-                    </Link>
+                    {demoLoading ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden />
+                        <span>Abrindo a demonstração…</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="h-3.5 w-3.5 fill-primary text-primary" aria-hidden />
+                        <span>Experimentar agora</span>
+                      </>
+                    )}
                   </Button>
-                )}
+                ) : null}
               </div>
 
               {demoOrigin === 'closing' && demoError ? (
@@ -633,33 +610,33 @@ export default function Landing() {
         </section>
       </main>
 
-      {/* 9. Rodape */}
-      <footer className="border-t border-white/[0.06] px-4 py-8 sm:px-6 lg:px-8">
+      {/* 10. Rodape */}
+      <footer className="relative z-10 border-t border-white/[0.06] px-4 py-8 sm:px-6 lg:px-8">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 text-center sm:flex-row sm:text-left">
           <PraxisBrand />
           <p className="text-xs text-muted-foreground">Fale. Organize. Execute.</p>
-          <div className="flex flex-wrap items-center justify-center gap-4 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-muted-foreground sm:gap-4">
             <Link
               to="/entrar"
-              className="inline-flex min-h-11 items-center px-2 transition-colors hover:text-foreground"
+              className="landing-pressable inline-flex min-h-11 items-center px-2 hover:text-foreground focus-visible:rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Entrar
             </Link>
             <Link
               to="/pedir-acesso"
-              className="inline-flex min-h-11 items-center px-2 transition-colors hover:text-foreground"
+              className="landing-pressable inline-flex min-h-11 items-center px-2 hover:text-foreground focus-visible:rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Pedir convite
             </Link>
             <Link
               to="/termos"
-              className="inline-flex min-h-11 items-center px-2 transition-colors hover:text-foreground"
+              className="landing-pressable inline-flex min-h-11 items-center px-2 hover:text-foreground focus-visible:rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Termos de uso
             </Link>
             <Link
               to="/privacidade"
-              className="inline-flex min-h-11 items-center px-2 transition-colors hover:text-foreground"
+              className="landing-pressable inline-flex min-h-11 items-center px-2 hover:text-foreground focus-visible:rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Privacidade
             </Link>
