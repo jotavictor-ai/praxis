@@ -88,6 +88,7 @@ test('estado 2b · beta com preços confirmados: mostra os preços do catálogo 
   await card.getByRole('radio', { name: 'Anual' }).click();
   await expect(card.getByTestId('plan-price-pro')).toContainText('R$ 299,00');
   await expect(card.getByTestId('plan-price-pro')).toContainText('/ano, à vista');
+  await expect(card.getByTestId('plan-price-pro')).toContainText('Pagamento único; dá R$ 24,92 por mês');
   await expect(card.getByTestId('plan-price-business')).toContainText('R$ 499,00');
 
   // Preço visível não abre compra: nenhum botão de pagar e nenhuma chamada de compra

@@ -115,7 +115,7 @@ function PlanPriceDisplay({ plan, cycle, pricesVisible, reduced }) {
           </div>
           {monthlyEquivalent ? (
             <p className="flex flex-wrap items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
-              <span>Equivale a {monthlyEquivalent}/mês</span>
+              <span>Pagamento único; dá {monthlyEquivalent} por mês</span>
               {discount ? (
                 <span className="rounded-full border border-success/30 bg-success/12 px-2 py-0.5 text-[11px] font-medium text-success-foreground">
                   -{discount}%
