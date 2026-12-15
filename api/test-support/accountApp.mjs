@@ -31,6 +31,7 @@ import { createAccountActivity } from '../lib/accountDeletion.js';
 import { registerCaptureRoutes } from '../routes/captures.js';
 import { registerPraxiaRoutes } from '../routes/insights.js';
 import { registerParseVoiceRoutes } from '../routes/parseVoice.js';
+import { registerPraxiaUsageRoutes } from '../routes/praxiaUsage.js';
 import { startTestServer } from './helpers.mjs';
 
 export const EMULATOR_PROJECT = 'demo-praxis-auth';
@@ -125,6 +126,7 @@ export async function buildAccountApp(t, {
     registerParseVoiceRoutes(app, {
       getLocalDateString: today, addDaysLocal: () => '2026-12-15', geminiApiKey: 'chave-falsa', requestModel: models.requestModel, isDemoScope,
     });
+    registerPraxiaUsageRoutes(app);
   }
   if (captures) {
     // Rota real de áudio (apiDir = pasta temporária: uploads/captures fica em uploadsDir).

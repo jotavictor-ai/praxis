@@ -5004,6 +5004,105 @@
       "firestoreIndexDesign": "derive from complete query matrix; SQL index metadata is not deployable Firestore index config"
     },
     {
+      "table": "praxis_ai_usage",
+      "group": "identity",
+      "presentAtCapture": false,
+      "optionalLazy": false,
+      "target": "aiUsage/{ownerDayRouteModel}",
+      "columns": [
+        {
+          "name": "owner_ref",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 1,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "day",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 2,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "route",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 3,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "model",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 4,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "calls",
+          "sqlType": "INTEGER",
+          "nullable": false,
+          "defaultSql": "0",
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "input_tokens",
+          "sqlType": "INTEGER",
+          "nullable": false,
+          "defaultSql": "0",
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "output_tokens",
+          "sqlType": "INTEGER",
+          "nullable": false,
+          "defaultSql": "0",
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "est_cost_micros",
+          "sqlType": "INTEGER",
+          "nullable": false,
+          "defaultSql": "0",
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_praxis_ai_usage_day",
+          "unique": false,
+          "partial": false,
+          "columns": [
+            "day"
+          ],
+          "sql": "CREATE INDEX idx_praxis_ai_usage_day ON praxis_ai_usage(day)"
+        },
+        {
+          "name": "sqlite_autoindex_praxis_ai_usage_1",
+          "unique": true,
+          "partial": false,
+          "columns": [
+            "owner_ref",
+            "day",
+            "route",
+            "model"
+          ],
+          "sql": null
+        }
+      ],
+      "foreignKeys": [],
+      "cutoverPolicy": "preserve IDs, values, dates, links and receipts; reconcile before enabling writes",
+      "firestoreIndexDesign": "derive from complete query matrix; SQL index metadata is not deployable Firestore index config"
+    },
+    {
       "table": "praxis_devices",
       "group": "identity",
       "presentAtCapture": false,

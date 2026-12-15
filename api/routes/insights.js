@@ -99,9 +99,9 @@ export function registerPraxiaRoutes(app, {
     const { facts, phrasings } = await insights.ask(question, getLocalDateString());
     const answer = { answer_lines: phrasings.map(([first]) => first), facts, generated_by: 'regra' };
     if (!apiKey || demoBlocked(req) || !phrasings.some(group => group.length > 1)) return res.json(answer);
-    // O titular segue sem cota em ask; conta real e demo em modo live passam pela reserva e pela cota diária (M2).
-    const ownerScope = req.praxisOwner === 'legacy' && !isDemoScope(req);
-    const release = ownerScope ? () => {} : reserveModelCall(app, req, res);
+    // Todo pedido ao modelo passa pela franquia do dia (Fase 5, 8.5): o titular e a chave pelo teto de segurança.
+    const model = praxiaModel();
+    const release = reserveModelCall(app, req, res, { route: 'ask', model });
     if (!release) return;
     try {
       const response = await requestModel(GEMINI_CHAT_URL, {
@@ -109,8 +109,8 @@ export function registerPraxiaRoutes(app, {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
         signal: AbortSignal.timeout(8000),
         body: JSON.stringify({
-          model: praxiaModel(),
-          reasoning_effort: reasoningEffortFor(praxiaModel()),
+          model,
+          reasoning_effort: reasoningEffortFor(model),
           messages: [
             { role: 'system', content: 'Você é a Praxis IA. Escolha a redação mais natural de cada grupo de frases equivalentes. Devolva JSON {"lines":[...]} com uma frase literal de cada grupo, na ordem recebida.' },
             { role: 'user', content: JSON.stringify(phrasings) },
@@ -120,6 +120,7 @@ export function registerPraxiaRoutes(app, {
       });
       if (response.ok) {
         const data = await response.json();
+        release.record(model, data?.usage);
         const lines = JSON.parse(data.choices?.[0]?.message?.content || '{}').lines;
         if (Array.isArray(lines) && lines.length === phrasings.length && lines.every((line, i) => phrasings[i].includes(line))) {
           return res.json({ answer_lines: lines, facts, generated_by: 'modelo' });
@@ -143,7 +144,8 @@ export function registerPraxiaRoutes(app, {
         return res.json({ ...rulesMirror, avoidance_headline: avoidance.headline });
       }
 
-      const release = reserveModelCall(app, req, res);
+      const model = praxiaModel();
+      const release = reserveModelCall(app, req, res, { route: 'confront', model });
       if (!release) return;
       try {
         const context = [
@@ -161,8 +163,8 @@ export function registerPraxiaRoutes(app, {
             Authorization: `Bearer ${apiKey}`,
           },
           body: JSON.stringify({
-            model: praxiaModel(),
-            reasoning_effort: reasoningEffortFor(praxiaModel()),
+            model,
+            reasoning_effort: reasoningEffortFor(model),
             messages: [
               {
                 role: 'system',
@@ -180,6 +182,7 @@ Sem listas numeradas dentro das strings. Sem emoji.`,
 
         if (llmRes.ok) {
           const data = await llmRes.json();
+          release.record(model, data?.usage);
           const parsed = JSON.parse(data.choices?.[0]?.message?.content || '{}');
           const lines = Array.isArray(parsed.lines)
             ? parsed.lines.map((s) => String(s).trim()).filter(Boolean).slice(0, 5)

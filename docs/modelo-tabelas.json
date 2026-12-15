@@ -1181,5 +1181,20 @@
       "last_error_code"
     ],
     "fonte": "api/lib/billing/schema.js"
+  },
+  "praxis_ai_usage": {
+    "finalidade": "Franquia e medidor de custo da praxIA: por conta, dia, rota e modelo, guarda só contagens de pedidos e de tokens e o custo estimado (sem texto da conversa).",
+    "gravacao": "Rotas da praxIA (conversa, perguntas prontas, confronto e voz) a cada pedido ao modelo; a exclusão de conta apaga as linhas da conta.",
+    "principais": [
+      "owner_ref",
+      "day",
+      "route",
+      "model",
+      "calls",
+      "input_tokens",
+      "output_tokens",
+      "est_cost_micros"
+    ],
+    "fonte": "api/lib/aiUsage.js"
   }
 }

@@ -22,6 +22,11 @@ export const DEFAULT_MCP_WRITE_LIMIT = 30;
 export const DEFAULT_MCP_WINDOW_MS = 60_000;
 export const DEFAULT_MCP_MAX_TRACKED_KEYS = 5000;
 export const DEFAULT_MCP_MAX_TRACKED_KEYS_PER_ACCOUNT = 500;
+// I-3 (reteste 2): vaga mínima por conta no limitador.
+export const DEFAULT_MCP_RESERVED_KEYS_PER_ACCOUNT = 2;
+// Cota por conta (Argos F5-9): somando todos os clientes da conta na mesma janela.
+export const DEFAULT_MCP_ACCOUNT_READ_LIMIT = 240;
+export const DEFAULT_MCP_ACCOUNT_WRITE_LIMIT = 60;
 
 export function resourceMetadataUrl() {
   return `${publicOrigin()}/.well-known/oauth-protected-resource/api/mcp`;
@@ -150,10 +155,16 @@ export function createMcpRateLimiter({
   maxWrites = DEFAULT_MCP_WRITE_LIMIT,
   maxTrackedKeys = DEFAULT_MCP_MAX_TRACKED_KEYS,
   maxTrackedKeysPerAccount = DEFAULT_MCP_MAX_TRACKED_KEYS_PER_ACCOUNT,
+  reservedPerAccount = DEFAULT_MCP_RESERVED_KEYS_PER_ACCOUNT,
+  maxAccountReads = DEFAULT_MCP_ACCOUNT_READ_LIMIT,
+  maxAccountWrites = DEFAULT_MCP_ACCOUNT_WRITE_LIMIT,
   now = () => Date.now(),
   writeTools = MCP_WRITE_TOOLS,
 } = {}) {
   const accounts = new Map();
+  // Cota por conta: janelas da conta inteira, fora dos baldes por cliente (trocar de cliente não zera a conta).
+  const accountWindows = new Map();
+  const reserved = Math.max(0, Math.min(Number(reservedPerAccount) || 0, maxTrackedKeysPerAccount));
   let totalEntries = 0;
 
   function accountKeyOf(userId) {
@@ -214,12 +225,13 @@ export function createMcpRateLimiter({
       sweepAllExpired(cutoff);
     }
 
-    // Se ainda atingir o teto global, expulsa primeiro da própria conta (nunca da vizinha).
-    while (totalEntries >= maxTrackedKeys && (accounts.get(acctKey)?.size ?? 0) > 0) {
+    // Se ainda atingir o teto global, expulsa primeiro da própria conta (nunca da vizinha), só acima da vaga mínima.
+    while (totalEntries >= maxTrackedKeys && (accounts.get(acctKey)?.size ?? 0) >= Math.max(1, reserved)) {
       if (!evictOldestFromAccount(acctKey)) break;
     }
 
-    return totalEntries < maxTrackedKeys;
+    // I-3: dentro da vaga mínima a conta entra mesmo com o total cheio (o total passa por vaga × contas liberadas).
+    return totalEntries < maxTrackedKeys || (accounts.get(acctKey)?.size ?? 0) < reserved;
   }
 
   function retryAfterCapacity(current) {
@@ -268,6 +280,36 @@ export function createMcpRateLimiter({
 
     let entry = getBucket(acctKey, cliKey, cutoff);
 
+    let accountWindow = accountWindows.get(acctKey);
+    if (accountWindow) {
+      pruneWindow(accountWindow.reads, cutoff);
+      pruneWindow(accountWindow.writes, cutoff);
+      if (!accountWindow.reads.length && !accountWindow.writes.length) {
+        accountWindows.delete(acctKey);
+        accountWindow = null;
+      }
+    }
+    if (writes > 0 && (accountWindow ? accountWindow.writes.length : 0) + writes > maxAccountWrites) {
+      return {
+        allowed: false,
+        status: 429,
+        code: 'rate_limited',
+        retryable: true,
+        bucket: 'account_write',
+        retryAfterSeconds: retryAfter(accountWindow?.writes, current),
+      };
+    }
+    if (reads > 0 && (accountWindow ? accountWindow.reads.length : 0) + reads > maxAccountReads) {
+      return {
+        allowed: false,
+        status: 429,
+        code: 'rate_limited',
+        retryable: true,
+        bucket: 'account_read',
+        retryAfterSeconds: retryAfter(accountWindow?.reads, current),
+      };
+    }
+
     if (writes > 0 && (entry ? entry.writes.length : 0) + writes > maxWrites) {
       return {
         allowed: false,
@@ -314,6 +356,12 @@ export function createMcpRateLimiter({
 
     for (let i = 0; i < reads; i += 1) entry.reads.push(current);
     for (let i = 0; i < writes; i += 1) entry.writes.push(current);
+    if (!accountWindow) {
+      accountWindow = { reads: [], writes: [] };
+      accountWindows.set(acctKey, accountWindow);
+    }
+    for (let i = 0; i < reads; i += 1) accountWindow.reads.push(current);
+    for (let i = 0; i < writes; i += 1) accountWindow.writes.push(current);
 
     return { allowed: true };
   }
@@ -328,6 +376,7 @@ export function createMcpRateLimiter({
 
   function reset() {
     accounts.clear();
+    accountWindows.clear();
     totalEntries = 0;
   }
 
