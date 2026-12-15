@@ -4856,6 +4856,22 @@
           "defaultSql": null,
           "pkPosition": 0,
           "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "paid_until_before",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "plan_before",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
         }
       ],
       "indexes": [
@@ -4886,6 +4902,77 @@
             "event_id"
           ],
           "sql": null
+        }
+      ],
+      "foreignKeys": [],
+      "cutoverPolicy": "preserve IDs, values, dates, links and receipts; reconcile before enabling writes",
+      "firestoreIndexDesign": "derive from complete query matrix; SQL index metadata is not deployable Firestore index config"
+    },
+    {
+      "table": "praxis_pending_billing_cancels",
+      "group": "identity",
+      "presentAtCapture": false,
+      "optionalLazy": false,
+      "target": "pendingBillingCancels/{cancelId}",
+      "columns": [
+        {
+          "name": "subscription_id",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "customer_id",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "created_at",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "attempts",
+          "sqlType": "INTEGER",
+          "nullable": false,
+          "defaultSql": "0",
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "last_error_code",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "last_attempt_at",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_praxis_pending_billing_cancels_sub",
+          "unique": false,
+          "partial": false,
+          "columns": [
+            "subscription_id"
+          ],
+          "sql": "CREATE INDEX idx_praxis_pending_billing_cancels_sub ON praxis_pending_billing_cancels(subscription_id)"
         }
       ],
       "foreignKeys": [],

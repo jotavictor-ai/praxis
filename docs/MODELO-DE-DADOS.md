@@ -20,7 +20,7 @@ Ao mudar o esquema, atualize o manifesto e a ficha da tabela. Rode `node scripts
 
 <!-- docs-gen:inicio tabelas -->
 
-O manifesto contém 96 tabelas e 1018 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
+O manifesto contém 97 tabelas e 1026 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
 
 ### Rotina
 
@@ -276,6 +276,7 @@ O manifesto contém 96 tabelas e 1018 colunas. O registro de storage também ofe
 | `praxis_access_requests` | Fila pública de pedidos de acesso com deduplicação por contato normalizado e vínculo ao convite gerado. | [Recepção pública de pedidos de acesso, gestão do titular e limpeza periódica.](../api/lib/accessRequests.js) | `id`, `name`, `contact`, `contact_key`, `interests`, `created_at`, `status`, `invite_id` | Controle SQLite |
 | `praxis_account_deletions` | Recibo de exclusão de conta sem dado pessoal: só o sha256 do id, a data e quantos arquivos e backups saíram. | [Exclusão de conta.](../api/praxisAuth.js) | `id`, `account_hash`, `deleted_at`, `backup_policy` | Controle SQLite |
 | `praxis_billing_events` | Eventos de cobrança do Asaas reivindicados pelo id antes de processar (idempotência); guardam só ids, tipo, valor em centavos, datas e estado, nunca nome, e-mail, documento ou cartão. | [Webhook de cobrança e conciliação do titular; o user_id vira NULL na exclusão da conta.](../api/lib/billing/schema.js) | `event_id`, `event_type`, `payment_id`, `subscription_id`, `user_id`, `value_cents`, `status`, `received_at` | Controle SQLite |
+| `praxis_pending_billing_cancels` | Fila de cancelamento no Asaas de conta apagada: guarda só o id da assinatura e do cliente, tentativas e o último código de erro, até o Asaas responder 200 ou 404. | [Exclusão da conta (antes de apagar) e a rotina de limpeza, que tenta de novo com intervalo crescente.](../api/lib/billing/schema.js) | `subscription_id`, `customer_id`, `created_at`, `attempts`, `last_error_code` | Controle SQLite |
 | `praxis_devices` | Aparelho onde a conta já entrou com a senha certa (cookie praxis_dev, 180 dias); guarda só o hash do cookie e libera o login desse aparelho dos baldes conta e global. | [Login por senha certo; apagada na exclusão da conta.](../api/praxisAuth.js) | `id`, `user_id`, `token_hash`, `expires_at` | Controle SQLite |
 | `praxis_identities` | Identidade Firebase (Google ou e-mail) ligada a uma conta, achada só por provedor e uid; o e-mail aparece só mascarado, para exibição. | [Login e vínculo Firebase, desvínculo e exclusão de conta.](../api/praxisAuth.js) | `id`, `provider`, `subject`, `user_id`, `email_hint`, `sign_in_provider` | Controle SQLite |
 | `praxis_invites` | Convites de uso único emitidos pelo titular, armazenados apenas pelo hash SHA-256 do token. | [Gestão de convites do titular e aceite atômico de convite.](../api/lib/invites.js) | `id`, `token_hash`, `name_hint`, `expires_at`, `used_at`, `used_by`, `revoked_at`, `request_id` | Controle SQLite |
@@ -296,7 +297,8 @@ O manifesto contém 96 tabelas e 1018 colunas. O registro de storage também ofe
 | --- | --- |
 | `praxis_access_requests` | `id TEXT`, `name TEXT`, `contact TEXT`, `contact_key TEXT`, `interests TEXT`, `created_at TEXT`, `status TEXT`, `invite_id TEXT` |
 | `praxis_account_deletions` | `id TEXT`, `account_hash TEXT`, `deleted_at TEXT`, `files_removed INTEGER`, `backups_removed INTEGER`, `backup_policy TEXT` |
-| `praxis_billing_events` | `event_id TEXT`, `provider TEXT`, `event_type TEXT`, `payment_id TEXT`, `subscription_id TEXT`, `customer_id TEXT`, `user_id TEXT`, `value_cents INTEGER`, `status TEXT`, `reason TEXT`, `received_at TEXT`, `processed_at TEXT`, `payment_status TEXT`, `due_date TEXT`, `extended_until TEXT`, `claimed_at TEXT` |
+| `praxis_billing_events` | `event_id TEXT`, `provider TEXT`, `event_type TEXT`, `payment_id TEXT`, `subscription_id TEXT`, `customer_id TEXT`, `user_id TEXT`, `value_cents INTEGER`, `status TEXT`, `reason TEXT`, `received_at TEXT`, `processed_at TEXT`, `payment_status TEXT`, `due_date TEXT`, `extended_until TEXT`, `claimed_at TEXT`, `paid_until_before TEXT`, `plan_before TEXT` |
+| `praxis_pending_billing_cancels` | `subscription_id TEXT`, `customer_id TEXT`, `created_at TEXT`, `attempts INTEGER`, `last_error_code TEXT`, `last_attempt_at TEXT` |
 | `praxis_devices` | `id TEXT`, `user_id TEXT`, `token_hash TEXT`, `created_at TEXT`, `expires_at TEXT` |
 | `praxis_identities` | `id TEXT`, `provider TEXT`, `subject TEXT`, `user_id TEXT`, `email_hint TEXT`, `email_verified INTEGER`, `sign_in_provider TEXT`, `created_at TEXT`, `last_login_at TEXT` |
 | `praxis_invites` | `id TEXT`, `token_hash TEXT`, `name_hint TEXT`, `created_by TEXT`, `created_at TEXT`, `expires_at TEXT`, `used_at TEXT`, `used_by TEXT`, `revoked_at TEXT`, `request_id TEXT` |

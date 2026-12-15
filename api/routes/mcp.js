@@ -37,13 +37,13 @@ export function createMcpRouter({
   idempotency = null,
   auditor = null,
   accountActivity = null,
-  // Portão de plano (FROZEN LF2/3 5): conta não titular sem o direito `mcp` = 402, depois do Bearer.
-  planGuard = null,
+  // Portão de plano (FROZEN LF2/3 12.1): vai para createMcpBearerAuth, por ferramenta, a cada chamada.
+  planGate = null,
 } = {}) {
   const router = Router();
   router.use(requireMcpEnabled);
 
-  const bearerAuth = createMcpBearerAuth({ controlDb, now, accountActivity });
+  const bearerAuth = createMcpBearerAuth({ controlDb, now, accountActivity, planGate });
   const limiter = createMcpRateLimiter({ ...rateLimits, now });
   const resolvedTools = tools ?? buildTools();
   const resolvedIdempotency = idempotency ?? createMcpIdempotencyStore({ now });
@@ -52,8 +52,7 @@ export function createMcpRouter({
   router.get('/', methodNotAllowed);
   router.delete('/', methodNotAllowed);
 
-  const guardPlan = typeof planGuard === 'function' ? planGuard : (_req, _res, next) => next();
-  router.post('/', bearerAuth, guardPlan, (req, res, next) => {
+  router.post('/', bearerAuth, (req, res, next) => {
     const verdict = limiter.consume({
       userId: req.mcpAuth.user.id,
       clientId: req.mcpAuth.clientId,

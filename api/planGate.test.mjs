@@ -1,7 +1,8 @@
 /**
- * FROZEN LF2/3 seção 5: portão de plano no servidor. Matriz plano × rota com enforcement ligado e desligado,
- * titular e chave dos agentes nunca 402, só leitura, mutação do mapa (lista fixa no próprio teste),
- * MCP por portador de token, falha aberta e o gancho da cota diária da praxIA por plano.
+ * FROZEN LF2/3 seção 5 com a revisão do Argos (12.1, 12.2, 12.14): portão de plano no servidor.
+ * Aqui o portão roda montado por roteador como em server.js (roteadores falsos): matriz plano × rota ligada e
+ * desligada, maiúscula e barra final, titular e chave nunca 402, só leitura, falha aberta, MCP por ferramenta pelo
+ * router de verdade e a cota da praxIA. As montagens do server.js de verdade: planGate.server.test.mjs.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +10,7 @@ import Database from 'better-sqlite3';
 import express from 'express';
 import { createApiAuthMiddleware, createSession, initAuthSchema } from './praxisAuth.js';
 import { TERMS_VERSION } from './lib/legal.js';
-import { PLAN_GATE_MAP, createPlanGate, entitlementForRequest } from './lib/planGate.js';
+import { MCP_TOOL_ENTITLEMENTS, PLAN_GATE_MAP, createPlanGate, mcpEntitlementsFor } from './lib/planGate.js';
 import { createDailyQuota, reserveModelCall } from './lib/modelRequestBudget.js';
 import { resolveAccess } from './lib/entitlements.js';
 import { startTestServer } from './test-support/helpers.mjs';
@@ -28,15 +29,23 @@ const MAPA_FIXO = [
   ['/api/infra', 'business'],
   ['/api/ops/governance', 'governance'],
   ['/api/ops/agent-board', 'governance'],
-  ['/api/captures', 'voice'],
+  ['POST /api/captures', 'voice'],
+  ['POST /api/captures/:id/retry', 'voice'],
   ['/api/transcribe', 'voice'],
   ['/api/parse-voice', 'voice'],
   ['/api/finance/ingest', 'finance_full'],
   ['/api/insights/weekly', 'reviews_smart'],
   ['/api/insights/avoidance', 'reviews_smart'],
-  ['/api/oauth/requests', 'mcp'],
+  ['POST /api/oauth/requests/:id/decision (approve)', 'mcp'],
   ['/api/mcp', 'mcp'],
 ];
+// 12.1: ferramentas do MCP com direito de domínio (as demais exigem só `mcp`).
+const FERRAMENTAS_FIXAS = {
+  'praxis.crm.radar': 'crm',
+  'praxis.business.overview': 'business',
+  'praxis.business.events.create': 'business',
+  'praxis.governance.status': 'governance',
+};
 
 // Uma chamada por linha da tabela da seção 5 (o MCP tem teste próprio, pelo portador do token).
 const ROTAS = [
@@ -56,6 +65,14 @@ const ROTAS = [
   ['GET', '/api/insights/weekly', 'reviews_smart'],
   ['GET', '/api/insights/avoidance', 'reviews_smart'],
   ['POST', '/api/oauth/requests/pedido-1/decision', 'mcp', { approve: true }],
+  // 12.2 (F23-2): o Express casa sem diferenciar maiúscula e aceita barra final; o portão tem de casar igual.
+  ['POST', '/API/CRM/accounts', 'crm'],
+  ['GET', '/api/Business/', 'business'],
+  ['POST', '/api/crm/accounts/', 'crm'],
+  ['GET', '/Api/Ops/Governance/', 'governance'],
+  ['POST', '/API/CAPTURES/c1/RETRY', 'voice'],
+  ['POST', '/api/Parse-Voice/', 'voice'],
+  ['POST', '/API/OAUTH/requests/pedido-1/DECISION', 'mcp', { approve: true }],
 ];
 
 // Nunca barradas por plano.
@@ -86,6 +103,28 @@ const PODE = {
 const NOME_DO_PLANO = { crm: 'Business', content: 'Business', business: 'Business', governance: 'Business',
   voice: 'Pro', mcp: 'Pro', finance_full: 'Pro', reviews_smart: 'Pro' };
 
+const responder = (req, res) => res.json({ ok: true, plan: req.praxisAccess?.effective_plan ?? null });
+const roteador = () => { const router = express.Router(); router.use(responder); return router; };
+
+/** Mesmas montagens de server.js (12.2), com roteadores falsos no lugar dos de domínio. */
+function montarComoOServidor(app, gate) {
+  const { requireEntitlement } = gate;
+  app.use(gate.attach);
+  app.post('/api/oauth/requests/:id/decision', requireEntitlement('mcp', { when: (req) => req.body?.approve === true }));
+  app.use('/api/oauth', roteador());
+  app.use(['/api/ops/governance', '/api/ops/agent-board'], requireEntitlement('governance'));
+  app.use('/api/business/money', requireEntitlement('business'), roteador());
+  app.use('/api/business', requireEntitlement('business'), roteador());
+  app.use('/api/content', requireEntitlement('content'), roteador());
+  app.use('/api/crm', requireEntitlement('crm'), roteador());
+  app.use('/api/infra', requireEntitlement('business'), roteador());
+  app.use('/api/finance/ingest', requireEntitlement('finance_full'));
+  app.post(['/api/captures', '/api/captures/:id/retry'], requireEntitlement('voice'));
+  app.use(['/api/transcribe', '/api/parse-voice'], requireEntitlement('voice'));
+  app.use(['/api/insights/weekly', '/api/insights/avoidance'], requireEntitlement('reviews_smart'));
+  app.use(responder);
+}
+
 function montar(t, { enforcement, findAccount = null, now = () => NOW } = {}) {
   const db = new Database(':memory:');
   initAuthSchema(db);
@@ -108,8 +147,7 @@ function montar(t, { enforcement, findAccount = null, now = () => NOW } = {}) {
   app.use(express.json());
   app.use(createApiAuthMiddleware({ db, apiKey: KEY }));
   const gate = createPlanGate({ controlDb: db, findAccount, enforcement: () => enforcement, now });
-  app.use(gate.middleware);
-  app.use((req, res) => res.json({ ok: true, plan: req.praxisAccess?.effective_plan ?? null }));
+  montarComoOServidor(app, gate);
   const cookieFor = (userId) => {
     let raw = '';
     createSession(db, userId, { setHeader: (_k, v) => { raw = v.split(';')[0]; } }, { secureCookie: false });
@@ -148,13 +186,16 @@ async function servir(t, opts) {
   return { ...ctx, call };
 }
 
-test('mutação: o mapa do código é exatamente a lista fixa do teste', () => {
-  assert.deepEqual(PLAN_GATE_MAP.map((row) => [row.prefix, row.entitlement]), MAPA_FIXO);
-});
-
-test('cada linha do mapa é alcançada por uma chamada da matriz', () => {
-  const vistas = new Set(ROTAS.map(([method, url, , body]) => entitlementForRequest(method, url, body)?.prefix));
-  for (const [prefix] of MAPA_FIXO.filter(([p]) => p !== '/api/mcp')) assert.ok(vistas.has(prefix), prefix);
+test('mutação: a lista do contrato e as ferramentas do MCP são exatamente as listas fixas do teste', () => {
+  assert.deepEqual(PLAN_GATE_MAP.map((row) => [...row]), MAPA_FIXO);
+  assert.deepEqual({ ...MCP_TOOL_ENTITLEMENTS }, FERRAMENTAS_FIXAS);
+  assert.deepEqual(mcpEntitlementsFor({ method: 'tools/call', params: { name: 'praxis.tasks.list' } }), ['mcp']);
+  assert.deepEqual(mcpEntitlementsFor([
+    { method: 'tools/call', params: { name: 'praxis.tasks.list' } },
+    { method: 'tools/call', params: { name: 'praxis.crm.radar' } },
+    { method: 'tools/call', params: { name: 'praxis.business.events.create' } },
+  ]), ['mcp', 'crm', 'business']);
+  assert.deepEqual(mcpEntitlementsFor({ method: 'tools/call', params: { name: 'praxis.finance.overview' } }), ['mcp']);
 });
 
 test('matriz com enforcement LIGADO: 402 só onde o plano não tem o direito', async (t) => {
@@ -227,33 +268,11 @@ test('falha aberta: erro ao ler a conta não barra ninguém', async (t) => {
   assert.equal((await call('free', 'GET', '/api/crm/summary')).status, 200);
 });
 
-test('MCP: portador de token de conta sem o direito recebe 402; titular e Pro passam', async (t) => {
-  const { gate, db } = montar(t, { enforcement: true });
-  t.after(() => db.close());
-  const app = express();
-  app.use((req, _res, next) => {
-    const id = req.get('x-conta');
-    req.praxisAuth = { type: 'mcp', user: { id, legacy_owner: id === 'u-owner' } };
-    req.mcpAuth = { user: req.praxisAuth.user };
-    next();
-  });
-  app.post('/api/mcp', gate.mcpGuard, (_req, res) => res.json({ ok: true }));
-  const server = await startTestServer(app);
-  t.after(() => server.close());
-  const chamar = (id) => fetch(server.base + '/api/mcp', { method: 'POST', headers: { 'x-conta': id } });
-  const barrada = await chamar('u-free');
-  assert.equal(barrada.status, 402);
-  assert.equal((await barrada.json()).required_plan, 'pro');
-  assert.equal((await chamar('u-pro')).status, 200);
-  assert.equal((await chamar('u-owner')).status, 200);
-});
-
-test('MCP sem enforcement: guarda passa direto', async (t) => {
-  const { gate, db } = montar(t, { enforcement: false });
-  t.after(() => db.close());
-  let passou = false;
-  gate.mcpGuard({ praxisAuth: { type: 'mcp', user: { id: 'u-free' } } }, {}, () => { passou = true; });
-  assert.equal(passou, true);
+test('MCP sem enforcement: a decisão do portão nem consulta a conta', () => {
+  let consultas = 0;
+  const gate = createPlanGate({ findAccount: () => { consultas += 1; return { id: 'u-free' }; }, enforcement: () => false });
+  assert.equal(gate.mcpDenial({ id: 'u-free' }, { method: 'tools/call', params: { name: 'praxis.crm.radar' } }), null);
+  assert.equal(consultas, 0);
 });
 
 test('cota da praxIA por plano entra no modelRequestBudget só com enforcement', () => {
@@ -287,7 +306,7 @@ test('reserveModelCall usa o teto do plano efetivo quando o portão está ligado
   assert.equal(semEnforcement, 12, 'acesso não enforced não aplica teto do plano');
 });
 
-test('MCP de verdade: o router aplica a guarda depois do Bearer (token de conta Free = 402; titular e Pro passam)', async (t) => {
+test('12.1 (F23-1) MCP de verdade, por ferramenta e a cada chamada: Free barrado; Pro abre rotina mas não CRM/negócios; titular abre tudo', async (t) => {
   const { ensureOAuthTables } = await import('./lib/oauth/schema.js');
   const { issueTokenPair } = await import('./lib/oauth/tokens.js');
   const { createMcpRouter } = await import('./routes/mcp.js');
@@ -298,23 +317,70 @@ test('MCP de verdade: o router aplica a guarda depois do Bearer (token de conta 
     process.env[k] = v;
   }
   t.after(() => { for (const [k, v] of Object.entries(anteriores)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } });
-  const { db, gate } = montar(t, { enforcement: true });
+  let ligado = true;
+  const db = new Database(':memory:');
+  initAuthSchema(db);
   ensureOAuthTables(db);
+  const insert = db.prepare(`INSERT INTO praxis_users (id, username, password_hash, display_name, legacy_owner, onboarding_status,
+    terms_version, terms_accepted_at, plan, plan_status, paid_until, had_paid_plan) VALUES (?, ?, 'x', ?, ?, 'done', ?, ?, ?, ?, ?, ?)`);
+  const aceite = [TERMS_VERSION, new Date(NOW).toISOString()];
+  insert.run('u-owner', 'jota', 'Jota', 1, ...aceite, 'free', 'canceled', vencidoHa30, 1);
+  insert.run('u-free', 'livre', 'Livre', 0, ...aceite, null, null, null, 0);
+  insert.run('u-pro', 'pro', 'Pro', 0, ...aceite, 'pro', 'active', futuro, 1);
+  const gate = createPlanGate({ controlDb: db, enforcement: () => ligado, now: () => NOW });
+  let chegou = 0;
   const app = express();
   app.use(express.json());
   app.use('/api/mcp', createMcpRouter({
-    controlDb: db, tenant: null, services: {}, now: () => NOW, planGuard: gate.mcpGuard,
-    handlePost: (_req, res) => res.json({ ok: true }),
+    controlDb: db, tenant: null, services: {}, now: () => NOW, planGate: gate,
+    handlePost: (_req, res) => { chegou += 1; res.json({ ok: true }); },
   }));
   const server = await startTestServer(app);
   t.after(async () => { await server.close(); db.close(); });
-  const chamar = async (userId) => {
-    const { access_token: token } = issueTokenPair(db, { userId, clientId: 'https://ia.exemplo/client.json', scope: 'routine:read', resource: `${origem}/api/mcp`, now: NOW });
-    return fetch(server.base + '/api/mcp', { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: '{}' });
+  // Token emitido ANTES de qualquer mudança de plano: o portão confere a conta a cada chamada.
+  const tokens = {};
+  for (const userId of ['u-owner', 'u-free', 'u-pro']) {
+    tokens[userId] = issueTokenPair(db, { userId, clientId: 'https://ia.exemplo/client.json',
+      scope: 'routine:read routine:write business:read business:write crm:read governance:read finance:read', resource: `${origem}/api/mcp`, now: NOW }).access_token;
+  }
+  const ferramenta = async (userId, nome) => {
+    const res = await fetch(server.base + '/api/mcp', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${tokens[userId]}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: nome, arguments: {} } }),
+    });
+    return { status: res.status, json: await res.json().catch(() => null) };
   };
-  const livre = await chamar('u-free');
+  const livre = await ferramenta('u-free', 'praxis.tasks.list');
   assert.equal(livre.status, 402);
-  assert.equal((await livre.json()).code, 'plan_required');
-  assert.equal((await chamar('u-pro')).status, 200);
-  assert.equal((await chamar('u-owner')).status, 200);
+  assert.equal(livre.json.entitlement, 'mcp');
+  assert.equal(livre.json.required_plan, 'pro');
+  assert.equal((await ferramenta('u-pro', 'praxis.tasks.list')).status, 200);
+  assert.equal((await ferramenta('u-pro', 'praxis.finance.overview')).status, 200, 'finanças básicas são livres');
+  for (const [nome, direito] of Object.entries(FERRAMENTAS_FIXAS)) {
+    const barrada = await ferramenta('u-pro', nome);
+    assert.equal(barrada.status, 402, nome);
+    assert.equal(barrada.json.entitlement, direito, nome);
+    assert.equal(barrada.json.required_plan, 'business', nome);
+  }
+  // Lote com uma ferramenta proibida é barrado inteiro.
+  const lote = await fetch(server.base + '/api/mcp', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${tokens['u-pro']}`, 'content-type': 'application/json' },
+    body: JSON.stringify([
+      { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'praxis.tasks.list', arguments: {} } },
+      { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'praxis.crm.radar', arguments: {} } },
+    ]),
+  });
+  assert.equal(lote.status, 402);
+  for (const nome of ['praxis.tasks.list', ...Object.keys(FERRAMENTAS_FIXAS)]) {
+    assert.equal((await ferramenta('u-owner', nome)).status, 200, `titular ${nome}`);
+  }
+  // A conta perde o plano depois de o token ser emitido: a próxima chamada já é barrada.
+  db.prepare("UPDATE praxis_users SET plan = 'free', paid_until = NULL WHERE id = 'u-pro'").run();
+  assert.equal((await ferramenta('u-pro', 'praxis.tasks.list')).status, 402);
+  // Sem enforcement: tudo passa.
+  ligado = false;
+  assert.equal((await ferramenta('u-free', 'praxis.crm.radar')).status, 200);
+  assert.ok(chegou > 0);
 });

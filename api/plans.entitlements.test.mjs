@@ -202,6 +202,62 @@ test('cancelado depois do fim do período não ganha carência', () => {
   assert.deepEqual(sorted(depois.read_only), sorted(['praxia_plus', 'voice', 'mcp', 'finance_full', 'reviews_smart']));
 });
 
+test('12.5 (F23-5): estorno não ganha carência: Free na hora depois de paid_until, sem grace_ends_at', () => {
+  const estornado = conta({ plan: 'pro', plan_status: 'refunded', paid_until: iso(P), had_paid_plan: 1 });
+  const antes = ligado(estornado, P - SEC);
+  assert.equal(antes.effective_plan, 'pro', 'paid_until anterior ainda no futuro: segue o plano (regra 5)');
+  assert.equal(antes.status, 'refunded');
+  assert.equal(antes.cancel_at_period_end, false);
+  const depois = ligado(estornado, P + SEC);
+  assert.equal(depois.effective_plan, 'free');
+  assert.equal(depois.status, 'refunded');
+  assert.equal(depois.grace_ends_at, null);
+  assert.deepEqual(sorted(depois.entitlements), sorted(FREE));
+  assert.deepEqual(sorted(depois.read_only), sorted(['praxia_plus', 'voice', 'mcp', 'finance_full', 'reviews_smart']));
+  // Estorno do único pagamento: paid_until recuou para o passado e não sobra nenhum dia de carência.
+  const unico = ligado(conta({ plan: 'pro', plan_status: 'refunded', paid_until: iso(P - DAY), had_paid_plan: 1 }), P);
+  assert.equal(unico.effective_plan, 'free');
+  // Upgrade estornado: volta ao plano e ao paid_until de antes (gravados pelo webhook) e segue nele.
+  const voltou = ligado(conta({ plan: 'pro', plan_status: 'refunded', paid_until: iso(P + 10 * DAY), had_paid_plan: 1 }), P);
+  assert.equal(voltou.effective_plan, 'pro');
+});
+
+test('12.3 (F23-3): interno ou demo gravado em conta comum vale Free', () => {
+  for (const plan of ['interno', 'demo']) {
+    const access = ligado(conta({ plan, plan_status: 'active', paid_until: iso(P + 30 * DAY), had_paid_plan: 1 }), P);
+    assert.equal(access.plan, 'free', plan);
+    assert.equal(access.effective_plan, 'free', plan);
+    assert.deepEqual(sorted(access.entitlements), sorted(FREE), plan);
+  }
+  // O titular e a demo continuam pelas regras 1 e 2, não pela coluna.
+  assert.equal(ligado(conta({ legacy_owner: 1, plan: 'free' }), P).effective_plan, 'interno');
+  assert.equal(ligado(conta({ is_demo: 1, plan: 'free' }), P).effective_plan, 'demo');
+});
+
+test('12.12 (F23-12): troca agendada para plano menor vence a carência do plano maior, nas bordas', () => {
+  const agendada = conta({ plan: 'business', plan_status: 'active', pending_plan: 'pro', pending_plan_cycle: 'monthly',
+    paid_until: iso(P), had_paid_plan: 1 });
+  const umAntes = ligado(agendada, P - SEC);
+  assert.equal(umAntes.effective_plan, 'business');
+  assert.equal(umAntes.reason, 'paid');
+  const naBorda = ligado(agendada, P);
+  assert.equal(naBorda.effective_plan, 'pro', 'now >= paid_until: o Business não recebe carência, vira Pro');
+  assert.deepEqual(sorted(naBorda.entitlements), sorted(PRO));
+  const umDepois = ligado(agendada, P + SEC);
+  assert.equal(umDepois.effective_plan, 'pro');
+  assert.equal(umDepois.entitlements.includes('crm'), false);
+  assert.equal(umDepois.status, 'past_due');
+  assert.equal(umDepois.grace_ends_at, iso(P + 7 * DAY));
+  assert.equal(ligado(agendada, P + 7 * DAY - SEC).effective_plan, 'pro');
+  assert.equal(ligado(agendada, P + 7 * DAY).effective_plan, 'free');
+  // Cancelado com troca agendada: no fim do período vai para Free, sem carência e sem o Pro.
+  const cancelada = ligado({ ...agendada, plan_status: 'canceled' }, P + SEC);
+  assert.equal(cancelada.effective_plan, 'free');
+  // Troca para plano MAIOR agendada não é a regra 7: carência sobre o plano atual.
+  const subida = ligado(conta({ plan: 'pro', pending_plan: 'business', paid_until: iso(P), had_paid_plan: 1 }), P + SEC);
+  assert.equal(subida.effective_plan, 'pro');
+});
+
 test('saída tem o formato da 4.1 e o resumo do /me tem só os seis campos', () => {
   const access = ligado(conta({ plan: 'pro', paid_until: iso(P) }), P - SEC);
   assert.deepEqual(Object.keys(access).sort(), ['cancel_at_period_end', 'effective_plan', 'enforced', 'entitlements', 'grace_ends_at',
@@ -248,6 +304,25 @@ test('migração: colunas novas, tabela de eventos e índices; roda duas vezes s
     assert.ok(indices.includes('user_id,received_at'));
     assert.ok(indices.includes('payment_id'));
     assert.ok(indices.includes('event_id'), 'event_id é a chave');
+    for (const nome of ['paid_until_before', 'plan_before']) assert.ok(eventos.includes(nome), nome);
+    const fila = db.pragma('table_info(praxis_pending_billing_cancels)').map((c) => c.name);
+    for (const nome of ['subscription_id', 'customer_id', 'created_at', 'attempts', 'last_error_code']) assert.ok(fila.includes(nome), nome);
+  } finally { db.close(); }
+});
+
+test('migração: tabela de eventos criada antes da revisão do Argos ganha paid_until_before e plan_before', () => {
+  const db = bancoAntigo();
+  try {
+    db.exec(`CREATE TABLE praxis_billing_events (event_id TEXT PRIMARY KEY, provider TEXT NOT NULL DEFAULT 'asaas',
+      event_type TEXT NOT NULL, payment_id TEXT, subscription_id TEXT, customer_id TEXT, user_id TEXT, value_cents INTEGER,
+      status TEXT NOT NULL, reason TEXT, received_at TEXT NOT NULL, processed_at TEXT, payment_status TEXT, due_date TEXT,
+      extended_until TEXT, claimed_at TEXT)`);
+    db.prepare("INSERT INTO praxis_billing_events (event_id, event_type, status, received_at) VALUES ('evt_1', 'PAYMENT_CONFIRMED', 'processed', '2027-01-01')").run();
+    initAuthSchema(db);
+    initAuthSchema(db);
+    const eventos = db.pragma('table_info(praxis_billing_events)').map((c) => c.name);
+    for (const nome of ['paid_until_before', 'plan_before']) assert.ok(eventos.includes(nome), nome);
+    assert.equal(db.prepare('SELECT COUNT(*) FROM praxis_billing_events').pluck().get(), 1);
   } finally { db.close(); }
 });
 
@@ -275,8 +350,10 @@ test('eventos de cobrança ficam só no controle: não vão para o banco da cont
     initAuthSchema(control);
     initializeDatabase(conta);
     alignSchema(control, conta, { log: { warn() {}, log() {} } });
-    assert.equal(conta.prepare("SELECT 1 FROM sqlite_master WHERE name = 'praxis_billing_events'").get(), undefined);
-    assert.equal(exportableName('praxis_billing_events'), false);
+    for (const tabela of ['praxis_billing_events', 'praxis_pending_billing_cancels']) {
+      assert.equal(conta.prepare('SELECT 1 FROM sqlite_master WHERE name = ?').get(tabela), undefined, tabela);
+      assert.equal(exportableName(tabela), false, tabela);
+    }
   } finally { control.close(); conta.close(); }
 });
 

@@ -24,6 +24,7 @@ const CONTROL_ONLY_TABLES = new Set([
   'praxis_devices',
   // Fases 2 e 3: eventos de cobrança (Asaas) só no controle.
   'praxis_billing_events',
+  'praxis_pending_billing_cancels',
 ]);
 const quote = (name) => `"${String(name).replace(/"/g, '""')}"`;
 

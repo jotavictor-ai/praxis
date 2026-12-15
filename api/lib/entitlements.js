@@ -20,7 +20,7 @@ function toMs(value) {
 }
 
 const isoOrNull = (ms) => (ms === null ? null : new Date(ms).toISOString());
-const STATUSES = new Set(['active', 'trialing', 'past_due', 'canceled']);
+const STATUSES = new Set(['active', 'trialing', 'past_due', 'canceled', 'refunded']);
 
 function baseAccess(account, plan, enforced) {
   const pending = typeof account?.pending_plan === 'string' && account.pending_plan ? account.pending_plan : null;
@@ -69,6 +69,7 @@ export function resolveAccess(account, { now = Date.now(), enforcement = false, 
     return { ...baseAccess(null, 'demo', enforced), entitlements: [...ENTITLEMENTS], reason: 'demo' };
   }
 
+  // 12.3: interno/demo gravado numa conta que não é titular nem demo vale como free.
   const plan = normalizePlan(account?.plan === 'interno' || account?.plan === 'demo' ? 'free' : account?.plan);
   const access = baseAccess(account, plan, enforced);
   const described = describe(account, access, nowMs, graceDays);
@@ -84,6 +85,8 @@ function describe(account, access, nowMs, graceDays) {
   const trialEnds = toMs(account?.trial_ends_at);
   const paidUntil = toMs(account?.paid_until);
   const canceled = access.status === 'canceled';
+  // 12.5: estorno/chargeback não tem fatura em aberto nem carência, como o cancelado.
+  const refunded = access.status === 'refunded';
   const grace = Math.max(0, Number.isFinite(Number(graceDays)) ? Number(graceDays) : DEFAULT_GRACE_DAYS) * DAY_MS;
 
   // 4. Teste em andamento.
@@ -101,18 +104,19 @@ function describe(account, access, nowMs, graceDays) {
         reason: canceled ? 'canceled_until_period_end' : 'paid',
       };
     }
-    // 7. Downgrade agendado vale a partir de paid_until: a carência e a queda passam a ser sobre ele.
+    // 7 (12.12: antes das regras 5 e 6 quando now >= paid_until). Downgrade agendado vale a partir de
+    // paid_until: o efetivo passa a ser o plano menor, e a carência e a queda passam a ser sobre ele.
     const pending = access.pending_plan;
     const downgrade = pending && PAID_PLANS.has(pending) && planRank(pending) < planRank(plan) ? pending : null;
     const periodPlan = downgrade ?? plan;
-    if (canceled) {
-      // Cancelado não tem fatura em aberto: acabou o período, volta para Free.
+    if (canceled || refunded) {
+      // Cancelado ou estornado não tem fatura em aberto: acabou o período, volta para Free, sem carência.
       return {
         ...access,
         effective_plan: 'free',
         entitlements: planEntitlements('free'),
         read_only: lostEntitlements(account, plan),
-        reason: 'canceled_expired',
+        reason: canceled ? 'canceled_expired' : 'refunded',
       };
     }
     const graceEnds = paidUntil + grace;
