@@ -6,6 +6,7 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza' }
 const password = process.env.PRAXIS_E2E_PASSWORD;
 const shots = process.env.PRAXIS_P3_SHOTS;
 const questions = ['Como foi minha semana?', 'Qual hábito priorizar hoje?', 'O que estou adiando?', 'Como está meu foco?'];
+const chatMessages = ['Como foi minha semana?', 'Quais hábitos faltam hoje?', 'O que estou adiando?', 'Como está meu foco?'];
 const names = ['semana', 'habito', 'adiamentos', 'foco'];
 const habit = 'Leitura diária';
 const task = 'Leitura da proposta';
@@ -63,17 +64,27 @@ for (const width of [390, 1440]) {
       await signedIn(page);
       await page.goto('/');
       await page.getByTestId('day-tools').getByRole('link', { name: 'Praxis IA' }).click();
-      const answer = page.getByRole('region', { name: 'Resposta da Praxis IA' });
+      const thread = page.getByTestId('praxia-thread');
       for (const [index, title] of questions.entries()) {
+        const chatDone = page.waitForResponse((res) => res.url().endsWith('/api/praxia/chat') && res.request().method() === 'POST');
         await page.getByRole('button', { name: title, exact: true }).click();
-        await expect(answer.getByRole('heading', { name: title })).toBeVisible();
-        await expect(answer).toContainText([/marcações|desde segunda/, /Leitura diária/, /Agendar a revisão/, /25 minutos/][index]);
-        const { facts } = await post(page.request, 'praxia/ask', { question_id: names[index] });
+        const uiRes = await chatDone;
+        expect(uiRes.ok(), title).toBeTruthy();
+        expect(uiRes.request().postDataJSON().message).toBe(chatMessages[index]);
+        const userMessage = thread.getByTestId('praxia-msg-user').nth(index);
+        const answer = thread.getByTestId('praxia-msg-assistant').nth(index);
+        await expect(userMessage).toHaveText(title);
+        await expect(answer).toHaveAttribute('data-route', 'local');
+        await expect(answer.getByTestId('praxia-reply-text')).toContainText([/marcações|desde segunda/, /Leitura diária/, /Agendar a revisão/, /25 minutos/][index]);
+        const chat = await post(page.request, 'praxia/chat', { message: chatMessages[index] });
+        expect(chat.route).toBe('local');
+        const { facts } = chat;
         const evidence = answer.getByTestId('praxia-evidence');
         await expect(evidence.getByTestId('praxia-period')).toContainText(facts.week_start ? `${facts.week_start.slice(8, 10)}/${facts.week_start.slice(5, 7)} a ` : 'Hoje, ');
         if (facts.habits) await expect(evidence.getByTestId('fact-habits')).toHaveText(`${facts.habits.done} de ${facts.habits.due} hábitos previstos`);
         if (facts.tasks) await expect(evidence.getByTestId('fact-tasks')).toContainText(`${facts.tasks.open} ${facts.tasks.open === 1 ? 'tarefa' : 'tarefas'} em aberto`);
         if (facts.focus) await expect(evidence.getByTestId('fact-focus')).toContainText(`${facts.focus.sessions} ${facts.focus.sessions === 1 ? 'sessão' : 'sessões'} de foco`);
+        if (facts.streak_days != null) await expect(evidence.getByTestId('fact-streak')).toContainText(`${facts.streak_days} ${facts.streak_days === 1 ? 'dia' : 'dias'} de sequência`);
         await shot(page, 'ia-' + names[index]);
       }
       const openSearch = async () => {
@@ -173,12 +184,20 @@ for (const width of [390, 1440]) {
 
 test('resposta sem registros ainda mostra período e não inventa contagens', async ({ page }) => {
   await signedIn(page);
-  await page.route('**/api/praxia/ask', route => route.fulfill({
+  await page.route('**/api/praxia/chat', route => route.fulfill({
     status: 200, contentType: 'application/json',
-    body: JSON.stringify({ answer_lines: ['Ainda não tenho dado de foco nesta semana.'], facts: { week_start: today, through: today, focus: null }, generated_by: 'regra' }),
+    body: JSON.stringify({
+      reply: 'Ainda não tenho dado de foco nesta semana.',
+      route: 'local',
+      actions: [],
+      usage: { used_today: 0, limit_today: null, resets_at: `${today}T03:00:00.000Z` },
+      facts: { week_start: today, through: today, focus: null },
+    }),
   }));
   await page.goto('/praxis-ia');
   await page.getByRole('button', { name: 'Como está meu foco?' }).click();
+  await expect(page.getByTestId('praxia-msg-user').last()).toHaveText('Como está meu foco?');
+  await expect(page.getByTestId('praxia-reply-text').last()).toHaveText('Ainda não tenho dado de foco nesta semana.');
   const evidence = page.getByTestId('praxia-evidence');
   await expect(evidence.getByTestId('praxia-period')).toContainText(`${today.slice(8, 10)}/${today.slice(5, 7)}`);
   await expect(evidence).toContainText('Sem registros para esta resposta');

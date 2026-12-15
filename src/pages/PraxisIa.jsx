@@ -32,6 +32,11 @@ import { cn } from '@/lib/utils';
 
 const USAGE_QUERY_KEY = ['praxia', 'usage'];
 
+// O roteador local responde à pergunta de hábitos sem acionar o modelo de planejamento.
+const LOCAL_SHORTCUT_REQUEST = Object.freeze({
+  habito: 'Quais hábitos faltam hoje?',
+});
+
 function nextMessageId(prefix = 'msg') {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 }
@@ -127,11 +132,15 @@ export default function PraxisIa() {
     queryClient.invalidateQueries({ queryKey: USAGE_QUERY_KEY });
   }, [queryClient]);
 
-  const sendMessage = useCallback(async (rawText) => {
+  const sendMessage = useCallback(async (rawText, options = null) => {
     const clean = String(rawText || '').trim();
     if (!clean || sendingRef.current) return;
 
     const clipped = clean.slice(0, MAX_MESSAGE_LENGTH);
+    const requestClean = typeof options?.requestText === 'string' && options.requestText.trim()
+      ? options.requestText.trim()
+      : clipped;
+    const requestClipped = requestClean.slice(0, MAX_MESSAGE_LENGTH);
     const historyToSend = buildRequestHistory(messagesRef.current);
 
     const userMsg = {
@@ -148,7 +157,7 @@ export default function PraxisIa() {
 
     try {
       const payload = {
-        message: clipped,
+        message: requestClipped,
         ...(historyToSend.length > 0 ? { history: historyToSend } : {}),
       };
       const data = await praxisApi.praxia.chat(payload);
@@ -175,6 +184,7 @@ export default function PraxisIa() {
           : {}),
         ...(data?.usage && typeof data.usage === 'object' ? { usage: data.usage } : {}),
         retryMessage: clipped,
+        ...(requestClipped !== clipped ? { retryRequestText: requestClipped } : {}),
         createdAt: new Date().toISOString(),
       };
 
@@ -188,6 +198,7 @@ export default function PraxisIa() {
         actions: [],
         isError: true,
         retryMessage: clipped,
+        ...(requestClipped !== clipped ? { retryRequestText: requestClipped } : {}),
         createdAt: new Date().toISOString(),
       };
       setMessages((prev) => [...prev, errorMsg]);
@@ -283,7 +294,8 @@ export default function PraxisIa() {
       });
       return;
     }
-    sendMessage(shortcut.text);
+    const requestText = LOCAL_SHORTCUT_REQUEST[shortcut.id];
+    sendMessage(shortcut.text, requestText ? { requestText } : null);
   }, [sendMessage]);
 
   const handleClearConversation = () => {
@@ -430,7 +442,7 @@ export default function PraxisIa() {
                 busyActionMap={busyActionMap}
                 onConfirmAction={(msgId, act) => handleActionDecision(msgId, act, 'confirm')}
                 onCancelAction={(msgId, act) => handleActionDecision(msgId, act, 'cancel')}
-                onRetryMessage={sendMessage}
+                onRetryMessage={(text) => sendMessage(text, msg.retryRequestText ? { requestText: msg.retryRequestText } : null)}
               />
             ))}
             {isSending ? <PraxiaThinking /> : null}
