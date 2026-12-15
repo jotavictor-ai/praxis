@@ -35,6 +35,8 @@ for (const size of VIEWPORTS) {
     const context = await openContext(browser, size);
     const page = await context.newPage();
     const consoleErrors = [];
+    const oauthConnectionCalls = [];
+    page.on('request', (request) => { if (new URL(request.url()).pathname === '/api/oauth/connections') oauthConnectionCalls.push(request.url()); });
     const pageErrors = [];
     page.on('console', (msg) => {
       if (msg.type() === 'error') consoleErrors.push(msg.text());
@@ -76,8 +78,12 @@ for (const size of VIEWPORTS) {
       await expect(page.getByTestId('hero-value')).toBeVisible({ timeout: 30_000 });
       await expect(page.getByRole('main').getByRole('button', { name: 'Sair da conta' })).toBeVisible();
       await page.waitForLoadState('networkidle');
-      // Chave desligada: o cartão Conexões de IA não aparece e nem chama /api/oauth/connections.
-      await expect(page.getByText('Conexões de IA')).toHaveCount(0);
+      // Chave desligada (Fase 5, FROZEN 5.2): o cartão vira resumo "Em breve" com link para /conexoes,
+      // e continua sem chamar /api/oauth/connections.
+      const connectionsCard = page.locator('#settings-conexoes-ia');
+      await expect(connectionsCard.getByRole('heading', { name: 'Conexões de IA' })).toBeVisible();
+      await expect(connectionsCard.getByText('Em breve', { exact: true })).toBeVisible();
+      expect(oauthConnectionCalls, 'sem chamada a /api/oauth/connections com a chave desligada').toEqual([]);
       const settingsOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(settingsOverflow, `configuracoes ${size.name}px sem overflow`).toBeLessThanOrEqual(1);
 
