@@ -1,4 +1,4 @@
-import { praxiaDailyLimit } from './plans.js';
+import { aiUsageFor, dailyLimitFor, ownerRefOf } from './aiUsage.js';
 
 const budgets = new WeakMap();
 const dailyQuotas = new WeakMap();
@@ -21,8 +21,9 @@ function nonNegativeInt(raw, fallback) {
 const UNKNOWN_OWNER = 'sem-dono';
 
 /**
- * PRAXIS_MODEL_DAILY_QUOTA (ask, confront, parse-voice) e PRAXIS_TRANSCRIBE_DAILY_QUOTA (cada chamada real ao
- * transcritor). 0 fecha (QA r1 Q6); vazio, negativo ou inválido volta ao padrão.
+ * PRAXIS_MODEL_DAILY_QUOTA e PRAXIS_TRANSCRIBE_DAILY_QUOTA (cada chamada real ao transcritor). 0 fecha (QA r1 Q6);
+ * vazio, negativo ou inválido volta ao padrão. Desde a Fase 5 a cota do modelo é lida do banco (aiUsage.js,
+ * reserveModelRequest); a cota em memória abaixo segue só para a transcrição.
  */
 export function dailyQuotaLimits(env = process.env) {
   return {
@@ -69,16 +70,6 @@ export function dailyQuotaFor(app) {
 
 function ownerOf(req) {
   return req.praxisOwner ?? req.praxisAuth?.user?.id ?? null;
-}
-
-/**
- * Teto diário da praxIA pelo plano (FROZEN LF2/3 5): só quando o portão está ligado e deixou o acesso no
- * pedido (req.praxisAccess.enforced). Sem enforcement, interno e demo: undefined = cota de env de hoje.
- */
-function planModelLimit(req) {
-  const access = req?.praxisAccess;
-  if (!access?.enforced) return undefined;
-  return praxiaDailyLimit(access.effective_plan) ?? undefined;
 }
 
 export function sendQuotaExceeded(res, retryAfterSeconds) {
@@ -158,22 +149,44 @@ export function modelRequestBudgetFor(app, now = Date.now) {
 }
 
 /**
- * Reserva uma chamada ao modelo: limite por minuto (20, 2 ativas) e, para conta não titular, a cota diária
- * (M2). A cota só é gasta quando a reserva por minuto passa.
+ * Reserva um pedido ao modelo (Fase 5, 8.5): limite por minuto em memória (20, 2 ativas) e a franquia do dia
+ * lida do banco (praxis_ai_usage, api/lib/aiUsage.js), um contador só para chat, ask, confront e parse-voice.
+ * Titular e chave dos agentes: teto de segurança PRAXIS_OWNER_AI_DAILY_CAP. A franquia só é gasta quando a
+ * reserva por minuto passa. Devolve { ok: true, release, record } ou { ok: false, reason, retryAfterSeconds, resets_at }.
+ * record(model, usage) grava os tokens de UMA chamada (formato OpenAI: prompt_tokens, completion_tokens).
  */
-export function reserveModelCall(app, req, res) {
-  const owner = ownerOf(req);
-  const reservation = modelRequestBudgetFor(app).acquire(owner);
-  if (!reservation.release) {
-    res.set('Retry-After', String(reservation.retryAfter));
-    res.status(429).json({ error: 'model_rate_limited', code: 'model_rate_limited', retry_after: reservation.retryAfter });
-    return null;
-  }
-  const daily = dailyQuotaFor(app).consume(owner, 'model', planModelLimit(req));
+export function reserveModelRequest(app, req, { route = 'model', model = '' } = {}) {
+  const reservation = modelRequestBudgetFor(app).acquire(ownerOf(req));
+  if (!reservation.release) return { ok: false, reason: 'minute', retryAfterSeconds: reservation.retryAfter };
+  const usage = aiUsageFor(app);
+  const ownerRef = ownerRefOf(req);
+  const daily = usage.reserve(ownerRef, { route, model, limit: dailyLimitFor(req).limit });
   if (!daily.allowed) {
     reservation.release();
-    sendQuotaExceeded(res, daily.retryAfterSeconds);
+    return { ok: false, reason: 'daily', retryAfterSeconds: daily.retryAfterSeconds, resets_at: daily.resets_at, used: daily.used, limit: daily.limit };
+  }
+  const record = (usedModel, tokens) => usage.record(ownerRef, {
+    route, model: usedModel || model, input_tokens: tokens?.prompt_tokens, output_tokens: tokens?.completion_tokens,
+  });
+  return { ok: true, release: reservation.release, record };
+}
+
+/**
+ * Reserva para as rotas antigas (ask, confront, parse-voice): sem vaga, responde 429 model_rate_limited e devolve
+ * null; com vaga, devolve release (com release.record(model, usage) para o medidor).
+ */
+export function reserveModelCall(app, req, res, options = {}) {
+  const reserved = reserveModelRequest(app, req, options);
+  if (!reserved.ok) {
+    if (reserved.reason === 'daily') {
+      sendQuotaExceeded(res, reserved.retryAfterSeconds);
+    } else {
+      res.set('Retry-After', String(reserved.retryAfterSeconds));
+      res.status(429).json({ error: 'model_rate_limited', code: 'model_rate_limited', retry_after: reserved.retryAfterSeconds });
+    }
     return null;
   }
-  return reservation.release;
+  const release = () => reserved.release();
+  release.record = reserved.record;
+  return release;
 }

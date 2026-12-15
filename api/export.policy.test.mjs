@@ -21,6 +21,8 @@ const excluidos = [
   'finance_fixed_confirmation_requests.payload_hash', 'finance_obligation_confirmations.payload_hash',
   'finance_obligation_requests.payload_hash', 'finance_payments.intent_key', 'finance_transactions.intent_key',
   'praxis_access_requests.contact_key', 'praxis_account_deletions.account_hash', 'praxis_devices.token_hash', 'praxis_invites.token_hash',
+  // Fase 5: contagens de tokens do medidor da praxIA (não são credenciais); a tabela é só de controle.
+  'praxis_ai_usage.input_tokens', 'praxis_ai_usage.output_tokens',
   'praxis_oauth_clients.client_secret_hash', 'praxis_oauth_clients.token_endpoint_auth_method',
   'praxis_oauth_codes.code_hash', 'praxis_oauth_tokens', 'praxis_oauth_tokens.token_hash',
   'praxis_sessions', 'praxis_sessions.token', 'praxis_sessions.token_hash', 'praxis_users.password_hash', 'praxis_users.password_login',

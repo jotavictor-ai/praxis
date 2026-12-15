@@ -52,6 +52,7 @@ import { createSearchRouter } from './routes/search.js';
 import { createInsightsRouter, registerPraxiaRoutes } from './routes/insights.js';
 import { createReviewSummaryRouter, createWeeklyReviewsRouter } from './routes/weeklyReviews.js';
 import { registerParseVoiceRoutes } from './routes/parseVoice.js';
+import { registerPraxiaUsageRoutes } from './routes/praxiaUsage.js';
 import { registerOpsRoutes, createCategoriesRouter } from './routes/ops.js';
 import { registerCaptureRoutes } from './routes/captures.js';
 import { initCaptureQueueSchema, enqueueTextCapture } from './captureQueue.js';
@@ -100,6 +101,7 @@ import { createAsaasWebhook, webhookBodyParser } from './lib/billing/webhook.js'
 import { processPendingBillingCancels } from './lib/billing/cancelQueue.js';
 import { createAsaasClient } from './lib/billing/asaasClient.js';
 import { billingConfig } from './lib/billing/config.js';
+import { createAiUsage, initAiUsageSchema, setAiUsage } from './lib/aiUsage.js';
 
 // As pilhas de teste têm ambiente próprio e não abrem os arquivos de configuração da VPS.
 const envOnly = process.env.PRAXIS_ENV_ONLY === '1' || Boolean(process.env.NODE_TEST_CONTEXT);
@@ -262,6 +264,10 @@ prepareUserData(controlDb, { personalSeeds: true });
 initAuthSchema(controlDb);
 ensureOAuthTables(controlDb);
 ensureDefaultUser(controlDb);
+// Fase 5: franquia e medidor da praxIA no banco de controle (sobrevive a reinício).
+initAiUsageSchema(controlDb);
+const aiUsage = createAiUsage({ db: controlDb });
+setAiUsage(app, aiUsage);
 
 // Um banco por pessoa: as rotas recebem `db`, que sempre aponta para o banco de quem o servidor
 // identificou na requisição. Enquanto o servidor sobe (sem requisição), aponta para o banco legado.
@@ -469,6 +475,8 @@ registerOpsRoutes(app, {
   firebaseMode: firebaseConfig.mode,
   // A exportação leva só o resumo do plano da própria conta (FROZEN LF2/3 2.2).
   planSummary: (req) => planExportSummary(req.praxisAuth?.user?.id ? findAccountRow.get(req.praxisAuth.user.id) : null),
+  // A conta exporta só as próprias linhas do medidor da praxIA (Fase 5).
+  aiUsage: (req) => aiUsage.exportRows(req.praxisOwner),
 });
 app.use('/api/purchases', createPurchasesRouter({ purchases }));
 const projects = createProjectsService({ storage: storageRuntime.storage });
@@ -521,6 +529,8 @@ const insightsService = createInsightsService({ storage: storageRuntime.storage 
 app.use(['/api/insights/weekly', '/api/insights/avoidance'], requireEntitlement('reviews_smart'));
 app.use('/api/insights', createInsightsRouter({ insights: insightsService, getLocalDateString }));
 registerPraxiaRoutes(app, { insights: insightsService, getLocalDateString, geminiApiKey: GEMINI_API_KEY, isDemoScope });
+// Franquia e medidor da praxIA (Fase 5): uso da própria conta e, para o titular, por conta.
+registerPraxiaUsageRoutes(app);
 app.use('/api/gamification', createGamificationRouter({ gamification }));
 app.use('/api/weekly-reviews', createWeeklyReviewsRouter({ weeklyReviews }));
 app.use('/api/review', createReviewSummaryRouter({ storage: storageRuntime.storage }));

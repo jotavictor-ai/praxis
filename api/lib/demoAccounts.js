@@ -64,6 +64,10 @@ export function deleteVisitorDemoAccount(controlDb, userId, { dataDir, closeConn
   let deleted = false;
   controlDb.transaction(() => {
     controlDb.prepare('DELETE FROM praxis_sessions WHERE user_id = ?').run(safeId);
+    // Fase 5: o medidor da praxIA da visita sai com ela.
+    if (controlDb.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'praxis_ai_usage'").get()) {
+      controlDb.prepare('DELETE FROM praxis_ai_usage WHERE owner_ref = ?').run(safeId);
+    }
     const info = controlDb.prepare(`
       DELETE FROM praxis_users
       WHERE id = ? AND is_demo = 1 AND legacy_owner = 0 AND demo_expires_at IS NOT NULL

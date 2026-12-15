@@ -131,6 +131,8 @@ export function deleteAccountRecords(controlDb, userId, { now = Date.now(), back
     if (hasTable('praxis_billing_events')) {
       controlDb.prepare('UPDATE praxis_billing_events SET user_id = NULL WHERE user_id = ?').run(userId);
     }
+    // Fase 5: o medidor da praxIA guarda o id em claro; some com a conta.
+    if (hasTable('praxis_ai_usage')) controlDb.prepare('DELETE FROM praxis_ai_usage WHERE owner_ref = ?').run(userId);
     const removed = controlDb.prepare('DELETE FROM praxis_users WHERE id = ? AND legacy_owner = 0 AND is_demo = 0').run(userId);
     if (removed.changes !== 1) throw new Error('a conta mudou durante a exclusão');
 

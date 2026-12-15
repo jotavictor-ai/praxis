@@ -70,8 +70,9 @@ export function readBackupMeta(backupDir, { owner, now = Date.now() } = {}) {
 /**
  * planSummary(req): resumo do plano da própria conta para a exportação (FROZEN LF2/3 2.2), sem ids do Asaas.
  * Sem a função, a exportação fica como antes.
+ * aiUsage(req): linhas do medidor da praxIA da própria conta (Fase 5); sem a função, nada muda.
  */
-export function registerOpsRoutes(app, { apiDir, storage, firebaseMode = 'off', planSummary = null }) {
+export function registerOpsRoutes(app, { apiDir, storage, firebaseMode = 'off', planSummary = null, aiUsage = null }) {
   app.get('/api/health', (req, res) => {
     res.json({
       status: 'ok',
@@ -102,7 +103,11 @@ export function registerOpsRoutes(app, { apiDir, storage, firebaseMode = 'off', 
     if (typeof planSummary === 'function') {
       try { plan = planSummary(req) ?? null; } catch { plan = null; }
     }
-    res.json({ format_version: 1, exported_at, owner: req.praxisOwner, ...(plan !== undefined && { plan }), tables });
+    let ai_usage;
+    if (typeof aiUsage === 'function') {
+      try { ai_usage = aiUsage(req) ?? []; } catch { ai_usage = []; }
+    }
+    res.json({ format_version: 1, exported_at, owner: req.praxisOwner, ...(plan !== undefined && { plan }), ...(ai_usage !== undefined && { ai_usage }), tables });
   }));
 
   app.get('/api/ops/backup-meta', (req, res) => {
