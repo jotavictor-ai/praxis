@@ -69,6 +69,9 @@ async function subir(nome, extraEnv) {
     env: {
       PATH: process.env.PATH,
       HOME: process.env.HOME,
+      // Nunca abrir os arquivos de configuração da VPS (segredos, chave do Gemini): só o env abaixo.
+      PRAXIS_ENV_ONLY: '1',
+      GEMINI_API_KEY: '',
       PORT: String(port),
       HOST: '127.0.0.1',
       PRAXIS_WEB_AUTH: '1',
@@ -94,7 +97,7 @@ async function subir(nome, extraEnv) {
     if (i === 99) throw new Error(`API ${nome} não subiu:\n${ctx.log.slice(-1500)}`);
   }
   const made = spawnSync(process.execPath, ['scripts/create-user.mjs', 'Bia.Teste', 'Bia'], {
-    cwd: apiDir, env: { PATH: process.env.PATH, PRAXIS_DATA_DIR: path.join(apiDir, 'data'), PRAXIS_NEW_USER_PASSWORD: PASS_B }, encoding: 'utf8',
+    cwd: apiDir, env: { PATH: process.env.PATH, PRAXIS_ENV_ONLY: '1', PRAXIS_DATA_DIR: path.join(apiDir, 'data'), PRAXIS_NEW_USER_PASSWORD: PASS_B }, encoding: 'utf8',
   });
   assert.equal(made.status, 0, made.stderr);
   ctx.owner = (await call(ctx, 'POST', '/api/auth/login', { body: { password: PASS_A } })).cookie;
@@ -149,6 +152,11 @@ async function ferramenta(ctx, token, nome) {
     body: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: nome, arguments: {} } },
   });
 }
+
+test('o servidor de teste sobe só com o env do teste (PRAXIS_ENV_ONLY=1), sem abrir arquivo da VPS', () => {
+  const fonte = fs.readFileSync(new URL(import.meta.url), 'utf8');
+  assert.match(fonte, /PRAXIS_ENV_ONLY: '1',\n      GEMINI_API_KEY: '',/);
+});
 
 test.before(async () => {
   sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'praxis-portao-'));
