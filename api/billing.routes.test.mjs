@@ -289,7 +289,7 @@ test('troca: upgrade só vale depois do pagamento (updatePendingPayments true); 
 });
 
 test('assinatura: próxima cobrança e fatura lidas do Asaas; rede fora dá campos nulos, nunca 500', async (t) => {
-  const { call, fake, db, conta } = await montarCobranca(t);
+  const { call, fake, db, conta, state } = await montarCobranca(t);
   await call('u-bia', 'POST', '/api/billing/checkout', checkout());
   assinante(db, 'u-bia', { plan: 'pro', plan_status: 'active', billing_cycle: 'monthly', paid_until: futuro, pending_plan: null, had_paid_plan: 1 });
   const sub = conta('u-bia').asaas_subscription_id;
@@ -301,11 +301,46 @@ test('assinatura: próxima cobrança e fatura lidas do Asaas; rede fora dá camp
   assert.equal(lida.json.can_cancel, true);
   assert.equal(lida.json.can_change, true);
   assert.equal(lida.json.access.effective_plan, 'pro');
+  state.now += 61 * 1000; // passa o cache de 60 s (A234-3)
   fake.failNext({ kind: 'network' });
   const fora = await call('u-bia', 'GET', '/api/billing/subscription');
   assert.equal(fora.status, 200);
   assert.equal(fora.json.invoice_url, null);
   assert.equal(fora.json.next_due_date, null);
+});
+
+test('A234-3 assinatura: 20 GET seguidos (ou em paralelo) = no máximo 1 leitura no Asaas por conta em 60 s', async (t) => {
+  const { call, fake, db, conta, state } = await montarCobranca(t);
+  await call('u-bia', 'POST', '/api/billing/checkout', checkout());
+  await call('u-caio', 'POST', '/api/billing/checkout', checkout());
+  const LISTA = /^\/subscriptions\/[^/]+\/payments/;
+  const leituras = () => fake.count('GET', LISTA);
+  const antes = leituras();
+  for (let i = 0; i < 20; i += 1) {
+    const res = await call('u-bia', 'GET', '/api/billing/subscription');
+    assert.equal(res.status, 200);
+    assert.equal(res.json.next_due_date, '2027-03-10');
+  }
+  assert.equal(leituras() - antes, 1, '20 GET seguidos');
+  fake.setDelay(60); // as 20 leituras se sobrepõem de verdade
+  await Promise.all(Array.from({ length: 20 }, () => call('u-caio', 'GET', '/api/billing/subscription')));
+  fake.setDelay(0);
+  assert.equal(leituras() - antes, 2, 'outra conta tem a própria leitura, e 20 em paralelo viram 1');
+  // Depois de 60 s lê de novo.
+  state.now += 61 * 1000;
+  await call('u-bia', 'GET', '/api/billing/subscription');
+  assert.equal(leituras() - antes, 3);
+  // A conta mudou (webhook confirmou e estendeu): lê de novo na hora, sem esperar o minuto.
+  assinante(db, 'u-bia', { plan: 'pro', plan_status: 'active', billing_cycle: 'monthly', paid_until: futuro, pending_plan: null, had_paid_plan: 1 });
+  await call('u-bia', 'GET', '/api/billing/subscription');
+  assert.equal(leituras() - antes, 4);
+  // Cancelar limpa a assinatura: nada mais é lido.
+  assert.equal((await call('u-bia', 'POST', '/api/billing/cancel')).status, 200);
+  const depois = leituras();
+  const sem = await call('u-bia', 'GET', '/api/billing/subscription');
+  assert.equal(sem.json.invoice_url, null);
+  assert.equal(leituras(), depois);
+  void conta;
 });
 
 test('conciliação: só titular (sessão ou chave), sem dado pessoal, totais sem repetir pagamento', async (t) => {
