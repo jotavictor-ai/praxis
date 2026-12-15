@@ -208,7 +208,8 @@ test('1. Convite por e-mail: termos, criação no Firebase, confirmação REST, 
 
     const gate = page.getByTestId('onboarding-gate');
     await expect(gate).toBeVisible({ timeout: 30_000 });
-    await expect(gate.getByRole('heading', { name: 'O que você quer organizar?' })).toBeVisible();
+    // Onboarding de 5 etapas (0e903ce): a primeira tela é a saudação da praxIA.
+    await expect(gate.getByTestId('onboarding-step-1')).toBeVisible();
 
     const meRes = await page.request.get('/api/auth/me');
     expect(meRes.status()).toBe(200);
@@ -260,7 +261,8 @@ test('2. Convite por Google (1440): termos, popup do emulador e conta nova entra
 
     const gate = page.getByTestId('onboarding-gate');
     await expect(gate).toBeVisible({ timeout: 30_000 });
-    await expect(gate.getByRole('heading', { name: 'O que você quer organizar?' })).toBeVisible();
+    // Onboarding de 5 etapas (0e903ce): a primeira tela é a saudação da praxIA.
+    await expect(gate.getByTestId('onboarding-step-1')).toBeVisible();
 
     const meRes = await page.request.get('/api/auth/me');
     expect(meRes.status()).toBe(200);
@@ -466,7 +468,8 @@ test('6. Excluir conta da jornada 1: todas as etapas, aviso na Landing, bloqueio
 
     // Se o onboarding da conta nova abrir, pula tudo para alcançar Configurações.
     const gate = page.getByTestId('onboarding-gate');
-    if (await gate.isVisible({ timeout: 10_000 }).catch(() => false)) {
+    // isVisible() não espera: o portão do onboarding de 5 etapas aparece depois do login.
+    if (await gate.waitFor({ state: 'visible', timeout: 10_000 }).then(() => true).catch(() => false)) {
       await gate.getByRole('button', { name: 'Pular tudo' }).click();
       await expect(gate).toHaveCount(0, { timeout: 20_000 });
     }
