@@ -101,8 +101,8 @@ export default function PraxiaChatMessage({
       <motion.article
         data-testid="praxia-msg-user"
         aria-label="Sua mensagem"
-        initial={reduced ? false : { opacity: 0, y: 6, scale: 0.985 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
+        initial={reduced ? false : { opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
         transition={transition}
         className="flex justify-end"
       >
@@ -128,8 +128,8 @@ export default function PraxiaChatMessage({
       <motion.article
         data-testid="praxia-msg-assistant"
         aria-label="Aviso de limite da praxIA"
-        initial={reduced ? false : { opacity: 0, y: 6, scale: 0.985 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
+        initial={reduced ? false : { opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
         transition={transition}
         className="flex items-start gap-2.5"
       >
@@ -157,7 +157,7 @@ export default function PraxiaChatMessage({
             </p>
             {planLink ? (
               <div className="mt-3.5">
-                <Button asChild shape="pill" className="min-h-11 px-5 font-semibold">
+                <Button asChild shape="pill" className="h-auto min-h-11 px-5 py-2.5 font-semibold">
                   <Link to={planLink}>
                     <span>Ver planos</span>
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -195,8 +195,8 @@ export default function PraxiaChatMessage({
       data-testid="praxia-msg-assistant"
       data-route={message.route || undefined}
       aria-label="Resposta da praxIA"
-      initial={reduced ? false : { opacity: 0, y: 6, scale: 0.985 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
+      initial={reduced ? false : { opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
       transition={transition}
       className="flex items-start gap-2.5"
     >
@@ -228,7 +228,7 @@ export default function PraxiaChatMessage({
                 variant="outline"
                 shape="pill"
                 onClick={() => onRetryMessage(message.retryMessage)}
-                className="min-h-11 px-4 text-sm font-medium"
+                className="h-auto min-h-11 px-4 text-sm font-medium"
               >
                 <RefreshCw className="h-4 w-4" aria-hidden="true" />
                 <span>Tentar de novo</span>

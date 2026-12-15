@@ -118,8 +118,8 @@ export default function PraxiaActionCard({
       data-testid={`praxia-action-${status}`}
       data-action-status={status}
       data-action-id={action?.action_id || undefined}
-      initial={reduced ? false : { opacity: 0, y: 6, scale: 0.985 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
+      initial={reduced ? false : { opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
       transition={motionTransition('feedback', reduced)}
       className={shellClass}
     >
@@ -226,7 +226,7 @@ export default function PraxiaActionCard({
             asChild
             variant={status === 'blocked' && safeLink.startsWith('/assinatura') ? 'default' : 'outline'}
             shape="pill"
-            className="min-h-11 px-4 text-sm font-medium"
+            className="h-auto min-h-11 px-4 text-sm font-medium"
           >
             <Link to={safeLink}>
               <span>{linkLabel}</span>
@@ -244,7 +244,7 @@ export default function PraxiaActionCard({
             variant="outline"
             shape="pill"
             onClick={onRetry}
-            className="min-h-11 px-4 text-sm font-medium"
+            className="h-auto min-h-11 px-4 text-sm font-medium"
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
             <span>Tentar de novo</span>
