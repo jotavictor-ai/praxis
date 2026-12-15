@@ -8,6 +8,7 @@ import { createApiAuthMiddleware, createSession, initAuthSchema } from '../praxi
 import { TERMS_VERSION } from '../lib/legal.js';
 import { billingConfig } from '../lib/billing/config.js';
 import { createBillingRouter } from '../routes/billing.js';
+import { createAsaasWebhook, WEBHOOK_PATH, webhookBodyParser } from '../lib/billing/webhook.js';
 import { createFakeAsaas, FAKE_KEY } from './fakeAsaas.mjs';
 import { startTestServer } from './helpers.mjs';
 
@@ -51,9 +52,19 @@ export async function montarCobranca(t, { env = { ...ENV_LIGADO }, now = Date.pa
     log,
     ...extra,
   });
+  const webhook = createAsaasWebhook({
+    controlDb: db,
+    fetch: fake.fetch,
+    config: () => billingConfig(state.env),
+    now: () => state.now,
+    log,
+  });
+  // Mesma ordem do server.js: parser de 64 KB do webhook antes do express.json global (12.17).
   const app = express();
+  app.use(WEBHOOK_PATH, ...webhookBodyParser());
   app.use(express.json());
   app.use(createApiAuthMiddleware({ db, apiKey: API_KEY }));
+  app.post(WEBHOOK_PATH, webhook.handler);
   app.use('/api/billing', router);
   const server = await startTestServer(app);
   t.after(async () => { await server.close(); db.close(); });
@@ -76,5 +87,16 @@ export async function montarCobranca(t, { env = { ...ENV_LIGADO }, now = Date.pa
     return { status: res.status, json, text, headers: res.headers };
   }
   const conta = (id) => db.prepare('SELECT * FROM praxis_users WHERE id = ?').get(id);
-  return { db, fake, state, logs, call, conta, base: server.base, router };
+  /** POST do webhook como o Asaas manda (token no cabeçalho asaas-access-token). */
+  async function webhookCall(body, { token = WEBHOOK_TOKEN, raw = null } = {}) {
+    const headers = { 'content-type': 'application/json' };
+    if (token !== null) headers['asaas-access-token'] = token;
+    const res = await fetch(server.base + WEBHOOK_PATH, { method: 'POST', headers, body: raw ?? JSON.stringify(body) });
+    const text = await res.text();
+    let json = null;
+    try { json = text ? JSON.parse(text) : null; } catch { /* não JSON */ }
+    return { status: res.status, json, text };
+  }
+  const evento = (id) => db.prepare('SELECT * FROM praxis_billing_events WHERE event_id = ?').get(id);
+  return { db, fake, state, logs, call, conta, base: server.base, router, webhook, webhookCall, evento };
 }

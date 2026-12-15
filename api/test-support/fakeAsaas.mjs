@@ -13,6 +13,8 @@ export function createFakeAsaas({ apiKey = FAKE_KEY, baseUrl = 'https://api-sand
   const failures = [];
   let seq = 0;
   let delayMs = 0;
+  let inFlight = 0;
+  let maxInFlight = 0;
   const nextId = (prefix) => `${prefix}_${String(++seq).padStart(6, '0')}`;
 
   function json(status, body) {
@@ -98,6 +100,16 @@ export function createFakeAsaas({ apiKey = FAKE_KEY, baseUrl = 'https://api-sand
     const headers = Object.fromEntries(Object.entries(init.headers || {}).map(([k, v]) => [k.toLowerCase(), v]));
     const body = init.body ? JSON.parse(init.body) : undefined;
     calls.push({ method, path, body, headers, url: String(url) });
+    inFlight += 1;
+    maxInFlight = Math.max(maxInFlight, inFlight);
+    try {
+      return await answer(url, init, method, path, body, headers, parsed);
+    } finally {
+      inFlight -= 1;
+    }
+  }
+
+  async function answer(url, init, method, path, body, headers, parsed) {
     if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
     const failure = failures.findIndex((f) => f.match(method, path));
     if (failure !== -1) {
@@ -123,6 +135,9 @@ export function createFakeAsaas({ apiKey = FAKE_KEY, baseUrl = 'https://api-sand
       failures.push({ kind, status, body, match: (mm, pp) => (!method || mm === method) && (!path || (path instanceof RegExp ? path.test(pp) : pp === path)) });
     },
     setDelay(ms) { delayMs = ms; },
+    /** Maior número de pedidos ao mesmo tempo desde o último reset (serialização por conta, 12.9). */
+    maxInFlight: () => maxInFlight,
+    resetInFlight() { maxInFlight = inFlight; },
     /** "No painel": muda o status (e opcionalmente o valor) de um pagamento. */
     setPayment(id, fields) { Object.assign(payments.get(id), fields); return payments.get(id); },
     /** Cria um pagamento novo para a assinatura (próximo ciclo). */

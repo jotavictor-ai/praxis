@@ -61,7 +61,8 @@ async function subir(nome, extraEnv) {
     },
   });
   fs.symlinkSync(fs.realpathSync(path.join(here, 'node_modules')), path.join(apiDir, 'node_modules'));
-  const port = 19000 + Math.floor(Math.random() * 900);
+  // Faixa própria: os outros testes que sobem o server.js usam 19000-19900 e 20000-30000.
+  const port = 31000 + Math.floor(Math.random() * 2000);
   const ctx = { apiDir, base: `http://127.0.0.1:${port}`, log: '' };
   ctx.proc = spawn(process.execPath, ['server.js'], {
     cwd: apiDir,
@@ -249,4 +250,15 @@ test('desligado (produção sem a chave): ninguém recebe 402, nem a Free nem o 
   }
   const token = tokenMcp(ctx, ctx.biaId);
   assert.notEqual((await ferramenta(ctx, token, 'praxis.crm.radar')).status, 402);
+});
+
+test('12.17 webhook do Asaas no server.js: público (sem sessão), 503 com a cobrança desligada, 413 acima de 64 KB', async () => {
+  for (const ctx of Object.values(servidores)) {
+    const pequeno = await call(ctx, 'POST', '/api/billing/webhook/asaas', { body: { id: 'evt_1', event: 'PAYMENT_CONFIRMED' } });
+    assert.equal(pequeno.status, 503, pequeno.text.slice(0, 200));
+    assert.equal(pequeno.json.code, 'billing_disabled');
+    // 70 KB passa no express.json global (100 KB); só o parser de 64 KB montado antes dele recusa.
+    const grande = await call(ctx, 'POST', '/API/Billing/Webhook/Asaas', { body: { id: 'evt_2', event: 'PAYMENT_CONFIRMED', lixo: 'x'.repeat(70 * 1024) } });
+    assert.equal(grande.status, 413, grande.text.slice(0, 200));
+  }
 });

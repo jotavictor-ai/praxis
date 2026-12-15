@@ -439,6 +439,8 @@ export const PUBLIC_API_PATHS = new Set([
   '/api/auth/access-request',
   '/api/auth/firebase',
   '/api/webhooks/capture-text',
+  // Webhook do Asaas (FROZEN LF2/3 6.6): autentica pelo próprio token, em tempo constante.
+  '/api/billing/webhook/asaas',
   '/api/mcp',
   '/api/oauth/authorize',
   '/api/oauth/token',

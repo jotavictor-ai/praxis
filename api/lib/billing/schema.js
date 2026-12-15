@@ -31,7 +31,7 @@ export const BILLING_USER_COLUMNS = Object.freeze([
  * paid_until; o estorno só recua se foi ele) e claimed_at (quando o processamento atual começou; decide o 409
  * de "processing há menos de 5 min" sem reescrever received_at). Nada de nome, e-mail, documento ou cartão.
  * paid_until_before e plan_before (12.5): como a conta estava antes do evento que estendeu ou promoveu; o estorno
- * volta os dois.
+ * volta os dois. attempts e next_retry_at (12.6): tentativas da rebusca que falhou e quando tentar de novo.
  *
  * praxis_pending_billing_cancels (12.7): assinatura e cliente do Asaas de conta apagada, reprocessados no cleanup
  * até 200 ou 404. last_attempt_at (além do contrato) dá o intervalo crescente entre tentativas.
@@ -60,7 +60,9 @@ export function initBillingSchema(db) {
       extended_until TEXT,
       claimed_at TEXT,
       paid_until_before TEXT,
-      plan_before TEXT
+      plan_before TEXT,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      next_retry_at TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_praxis_billing_events_user ON praxis_billing_events(user_id, received_at);
     CREATE INDEX IF NOT EXISTS idx_praxis_billing_events_payment ON praxis_billing_events(payment_id);
@@ -76,8 +78,8 @@ export function initBillingSchema(db) {
   `);
   // Banco criado antes da revisão do Argos (12.5): acrescenta as colunas do estorno sem recriar a tabela.
   const eventColumns = new Set(db.prepare('PRAGMA table_info(praxis_billing_events)').all().map((column) => column.name));
-  for (const name of ['paid_until_before', 'plan_before']) {
-    if (!eventColumns.has(name)) db.exec(`ALTER TABLE praxis_billing_events ADD COLUMN ${name} TEXT`);
+  for (const [name, type] of [['paid_until_before', 'TEXT'], ['plan_before', 'TEXT'], ['attempts', 'INTEGER NOT NULL DEFAULT 0'], ['next_retry_at', 'TEXT']]) {
+    if (!eventColumns.has(name)) db.exec(`ALTER TABLE praxis_billing_events ADD COLUMN ${name} ${type}`);
   }
   // Na subida, só o titular com plano nulo recebe 'interno'. Nenhuma outra conta é alterada.
   db.prepare("UPDATE praxis_users SET plan = 'interno' WHERE legacy_owner = 1 AND plan IS NULL").run();

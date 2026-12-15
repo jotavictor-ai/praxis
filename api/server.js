@@ -96,6 +96,7 @@ import { finalErrorHandler } from './lib/finalErrorHandler.js';
 import { planExportSummary } from './lib/entitlements.js';
 import { createPlanGate } from './lib/planGate.js';
 import { createBillingRouter } from './routes/billing.js';
+import { createAsaasWebhook, WEBHOOK_PATH, webhookBodyParser } from './lib/billing/webhook.js';
 
 // As pilhas de teste têm ambiente próprio e não abrem os arquivos de configuração da VPS.
 const envOnly = process.env.PRAXIS_ENV_ONLY === '1' || Boolean(process.env.NODE_TEST_CONTEXT);
@@ -220,6 +221,8 @@ const originLock = createOriginLock();
 if (originLock) app.use(originLock);
 // Envios em lote dos agentes (Midas e Argos) passam do limite padrão de 100 KB: corpo maior só nessas duas rotas.
 app.use(['/api/business/money/ingest', '/api/infra/ingest'], express.json({ limit: '2mb' }));
+// Webhook do Asaas (FROZEN LF2/3 12.17): corpo de até 64 KB, parser antes do express.json global.
+app.use(WEBHOOK_PATH, ...webhookBodyParser());
 app.use('/api/crm/import', crmImportParser, crmBodyError);
 app.use(express.json());
 
@@ -331,6 +334,8 @@ const deletionDeps = {
   closeConnections: closeAccountConnections,
   accountActivity,
 };
+// Webhook do Asaas (6.6): eventos que falharam na rebusca são refeitos pela limpeza periódica (12.6).
+const billingWebhook = createAsaasWebhook({ controlDb });
 const runPortaCleanup = () => {
   try {
     cleanupExpiredDemos(controlDb, { dataDir, closeConnections: closeAccountConnections });
@@ -341,6 +346,10 @@ const runPortaCleanup = () => {
   // Purga de conta apagada que não pegou a trava do backup (12.4): tenta de novo sem esperar.
   processPendingPurges(controlDb, deletionDeps).catch((error) => {
     console.error('[conta] purga pendente falhou:', error?.code || error?.name || 'Error');
+  });
+  // Sem PRAXIS_BILLING=1 e as chaves do Asaas, não faz nada.
+  billingWebhook.retryFailed().catch((error) => {
+    console.error('[billing] reprocesso de eventos falhou:', error?.code || error?.name || 'Error');
   });
 };
 runPortaCleanup();
@@ -389,6 +398,7 @@ const { requireEntitlement } = planGate;
 app.use(planGate.attach);
 registerAccountRoutes(app, { controlDb, firebase, secureCookie: COOKIE_SECURE, deletion: deletionDeps });
 app.use('/api/access', createAccessRouter({ controlDb }));
+app.post(WEBHOOK_PATH, billingWebhook.handler);
 // Cobrança (FROZEN LF2/3 seção 6): sem PRAXIS_BILLING=1 e as duas chaves do Asaas, as compras dão 503 e nada sai para a rede.
 app.use('/api/billing', createBillingRouter({ controlDb }));
 // Consentimento de IA de conta que não é titular: barrado na decisão que aprova (o GET /authorize é público).
