@@ -146,7 +146,7 @@ Não recolocar Pierre MCP no `default`. Não esmagar `locked=1`. App do banco = 
 - Pix, boleto, pagar pelo app.
 - Multi-usuário, investimento como produto (corretora, alocação, tesouro direto completo). Auto-invest do Inter é **saldo**, não módulo novo.
 - Renomear `FORJA_*` / path / systemd.
-- DNS `dopraxis.app`.
+- DNS `onepraxis.app`.
 - Key Pierre no unit sem a frase `liga o Pierre na Praxis` (já ligada se o sync de 01/09 rodou; este plano **não** mexe no secret).
 
 ---

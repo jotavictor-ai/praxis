@@ -67,7 +67,7 @@ backup-meta last → 2026-07-24T03:15:01Z · source praxis.db
 CI (GitHub) → success no push ca7ff9a
 ```
 
-`dopraxis.app` apex: **não resolve** (não conta como regressão de app; é DNS/compra).
+`onepraxis.app` apex: comprado na Hostinger (14/12/2026), ainda no estacionamento da Hostinger; aponta para a Vercel na promoção 1.9 (não conta como regressão de app; é DNS).
 
 ---
 

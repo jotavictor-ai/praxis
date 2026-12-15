@@ -14,8 +14,8 @@
   "redirects": [
     {
       "source": "/:path*",
-      "has": [{ "type": "host", "value": "www.dopraxis.app" }],
-      "destination": "https://dopraxis.app/:path*",
+      "has": [{ "type": "host", "value": "www.onepraxis.app" }],
+      "destination": "https://onepraxis.app/:path*",
       "permanent": true
     }
   ],

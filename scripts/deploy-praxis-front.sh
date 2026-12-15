@@ -19,4 +19,4 @@ DEP=$(grep -oE 'praxis-[a-z0-9]+-jotaai\.vercel\.app' <<<"$OUT" | tail -1 || tru
 vercel alias set "$DEP" dopraxis.vercel.app || true
 echo "OK: alias → $DEP"
 echo "Prod: https://dopraxis.vercel.app"
-echo "Custom (após comprar/DNS): https://dopraxis.app"
+echo "Custom (após DNS da promoção 1.9): https://onepraxis.app"

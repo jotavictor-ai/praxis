@@ -187,8 +187,8 @@ const SKIP_REASONS = new Set(['time', 'energy', 'context', 'other']);
 
 const allowedBrowserOrigins = new Set([
   'https://dopraxis.vercel.app',
-  'https://dopraxis.app',
-  'https://www.dopraxis.app',
+  'https://onepraxis.app',
+  'https://www.onepraxis.app',
   'https://praxis-jota.vercel.app',
   'https://forja-do-jota.vercel.app',
   'http://localhost:5173',

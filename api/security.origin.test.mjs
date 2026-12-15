@@ -68,7 +68,7 @@ test('origem externa não lê resposta autenticada nem grava captura com cookie'
     request.end(JSON.stringify({ password: 'senha-local-de-teste' }));
   });
   assert.equal(proxiedLocalStatus, 200);
-  const evil = 'https://evil.dopraxis.app';
+  const evil = 'https://evil.onepraxis.app';
   const read = await fetch(base + '/api/auth/me', { headers: { Cookie: cookie, Origin: evil } });
   assert.notEqual(read.headers.get('access-control-allow-origin'), evil);
   const write = await fetch(base + '/api/captures/text', {

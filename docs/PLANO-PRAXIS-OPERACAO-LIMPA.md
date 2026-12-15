@@ -156,7 +156,7 @@ praxis-api  SQLite = fonte da ABA
 - Multi-usuário, família, investimento, aposta.
 - Movimento de dinheiro pelo Praxis.
 - Renomear `FORJA_*` / systemd / path `apps/praxis`.
-- DNS `dopraxis.app`.
+- DNS `onepraxis.app`.
 
 ---
 
