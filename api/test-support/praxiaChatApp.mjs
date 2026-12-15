@@ -168,7 +168,9 @@ export async function buildPraxiaChatApp(t, { mount = null, now = () => Date.now
   }
   /** Roda `fn` no escopo de dados da conta (como uma requisição dela). */
   const as = (owner, fn) => tenant.runAs(owner === 'u-owner' ? LEGACY_OWNER : owner, fn);
-  const setPlan = (userId, plan) => controlDb.prepare("UPDATE praxis_users SET plan = ?, plan_status = 'active' WHERE id = ?").run(plan, userId);
+  // Plano pago com período em dia (paid_until no futuro); free sem período.
+  const setPlan = (userId, plan) => controlDb.prepare("UPDATE praxis_users SET plan = ?, plan_status = 'active', paid_until = ? WHERE id = ?")
+    .run(plan, plan === 'free' ? null : '2099-01-01T00:00:00.000Z', userId);
 
   return {
     base: server.base, dir, controlDb, tenant, services, insights, usage, call, cookieFor, as, setPlan,

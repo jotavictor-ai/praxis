@@ -7,7 +7,7 @@ import { TenantScopeError } from '../tenantDb.js';
 import { publicOrigin } from '../oauth/config.js';
 import { BusinessError } from '../../services/business/rules.js';
 
-const FORBIDDEN_ACTION_LINKS = Object.freeze({
+export const FORBIDDEN_ACTION_LINKS = Object.freeze({
   'content.review': { path: '/conteudo', label: 'Aprovação de conteúdo exige decisão humana no app.' },
   'crm.dispatch.real': { path: '/crm', label: 'Disparo real de campanha no CRM exige confirmação humana no app.' },
   'business.deal.confirm': { path: '/negocios', label: 'Confirmação de valores de negócio exige ação humana no app.' },

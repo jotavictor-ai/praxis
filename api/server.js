@@ -53,6 +53,8 @@ import { createInsightsRouter, registerPraxiaRoutes } from './routes/insights.js
 import { createReviewSummaryRouter, createWeeklyReviewsRouter } from './routes/weeklyReviews.js';
 import { registerParseVoiceRoutes } from './routes/parseVoice.js';
 import { registerPraxiaUsageRoutes } from './routes/praxiaUsage.js';
+import { registerPraxiaChatRoutes } from './routes/praxiaChat.js';
+import { createPendingActions, createPraxiaActions } from './lib/praxiaActions.js';
 import { registerOpsRoutes, createCategoriesRouter } from './routes/ops.js';
 import { registerCaptureRoutes } from './routes/captures.js';
 import { initCaptureQueueSchema, enqueueTextCapture } from './captureQueue.js';
@@ -565,6 +567,9 @@ const services = {
   isDemoScope,
 };
 app.use('/api/mcp', createMcpRouter({ controlDb, tenant, services, now: () => Date.now(), accountActivity, planGate }));
+// praxIA em conversa (Fase 5): as mesmas ferramentas do MCP; pendência em memória que só a sessão web confirma.
+const praxiaActions = createPraxiaActions({ controlDb, tenant, services, planGate, accountActivity, getLocalDateString, pending: createPendingActions() });
+registerPraxiaChatRoutes(app, { actions: praxiaActions, services, insights: insightsService, getLocalDateString, geminiApiKey: GEMINI_API_KEY });
 // Fim da cadeia: erro sem tratamento responde JSON curto, nunca a página HTML com a pilha.
 app.use(finalErrorHandler);
 
