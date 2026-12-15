@@ -263,9 +263,31 @@ test('só leitura: depois da carência, GET/HEAD passam e escrita dá 402 com re
   assert.equal((await call('free', 'GET', '/api/crm/summary')).status, 402);
 });
 
-test('falha aberta: erro ao ler a conta não barra ninguém', async (t) => {
-  const { call } = await servir(t, { enforcement: true, findAccount: () => { throw new Error('banco fora'); } });
+test('A234-2 falha fechada: erro ao ler a conta dá 503 plan_check_unavailable na rota com portão; isentos passam', async (t) => {
+  let leituras = 0;
+  const quebrado = () => { leituras += 1; throw new Error('banco fora'); };
+  const { call } = await servir(t, { enforcement: true, findAccount: quebrado });
+  for (const [metodo, rota] of [['GET', '/api/crm/summary'], ['POST', '/api/captures'], ['GET', '/API/Business/'], ['POST', '/api/oauth/requests/r1/decision']]) {
+    const res = await call('free', metodo, rota, metodo === 'POST' ? { approve: true } : undefined);
+    assert.equal(res.status, 503, `${metodo} ${rota}`);
+    assert.equal(res.json.code, 'plan_check_unavailable', `${metodo} ${rota}`);
+  }
+  // Rota sem portão e decisão que recusa não dependem da leitura.
+  assert.equal((await call('free', 'GET', '/api/tasks')).status, 200);
+  assert.equal((await call('free', 'POST', '/api/oauth/requests/r1/decision', { approve: false })).status, 200);
+  // Titular, chave e demo são isentos antes da leitura.
+  const antes = leituras;
+  for (const ator of ['interno', 'chave', 'demo']) {
+    assert.equal((await call(ator, 'GET', '/api/crm/summary')).status, 200, ator);
+    assert.equal((await call(ator, 'POST', '/api/captures')).status, 200, ator);
+  }
+  assert.equal(leituras, antes, 'isento não lê a conta');
+});
+
+test('A234-2 com enforcement desligado a falha de leitura não muda nada', async (t) => {
+  const { call } = await servir(t, { enforcement: false, findAccount: () => { throw new Error('banco fora'); } });
   assert.equal((await call('free', 'GET', '/api/crm/summary')).status, 200);
+  assert.equal((await call('free', 'POST', '/api/captures')).status, 200);
 });
 
 test('MCP sem enforcement: a decisão do portão nem consulta a conta', () => {
@@ -327,7 +349,10 @@ test('12.1 (F23-1) MCP de verdade, por ferramenta e a cada chamada: Free barrado
   insert.run('u-owner', 'jota', 'Jota', 1, ...aceite, 'free', 'canceled', vencidoHa30, 1);
   insert.run('u-free', 'livre', 'Livre', 0, ...aceite, null, null, null, 0);
   insert.run('u-pro', 'pro', 'Pro', 0, ...aceite, 'pro', 'active', futuro, 1);
-  const gate = createPlanGate({ controlDb: db, enforcement: () => ligado, now: () => NOW });
+  let quebrado = false;
+  const lerConta = db.prepare('SELECT * FROM praxis_users WHERE id = ?');
+  const findAccount = (id) => { if (quebrado) throw new Error('banco fora'); return lerConta.get(id); };
+  const gate = createPlanGate({ findAccount, enforcement: () => ligado, now: () => NOW });
   let chegou = 0;
   const app = express();
   app.use(express.json());
@@ -379,6 +404,13 @@ test('12.1 (F23-1) MCP de verdade, por ferramenta e a cada chamada: Free barrado
   // A conta perde o plano depois de o token ser emitido: a próxima chamada já é barrada.
   db.prepare("UPDATE praxis_users SET plan = 'free', paid_until = NULL WHERE id = 'u-pro'").run();
   assert.equal((await ferramenta('u-pro', 'praxis.tasks.list')).status, 402);
+  // A234-2: leitura da conta falhou: 503 plan_check_unavailable para a conta comum; o titular segue.
+  quebrado = true;
+  const semLeitura = await ferramenta('u-pro', 'praxis.tasks.list');
+  assert.equal(semLeitura.status, 503);
+  assert.equal(semLeitura.json.code, 'plan_check_unavailable');
+  assert.equal((await ferramenta('u-owner', 'praxis.crm.radar')).status, 200);
+  quebrado = false;
   // Sem enforcement: tudo passa.
   ligado = false;
   assert.equal((await ferramenta('u-free', 'praxis.crm.radar')).status, 200);

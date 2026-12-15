@@ -67,6 +67,12 @@ export function planRequiredBody(entitlement, { readOnly = false } = {}) {
   };
 }
 
+/** A234-2: a conta comum numa rota com portão sem conseguir ler o plano (falha fechada, só com enforcement). */
+export const PLAN_CHECK_UNAVAILABLE = Object.freeze({
+  error: 'Não deu para conferir o seu plano agora. Tente de novo em instantes.',
+  code: 'plan_check_unavailable',
+});
+
 const isOwner = (user) => user?.legacy_owner === true || Number(user?.legacy_owner) === 1;
 const isDemo = (user) => user?.is_demo === true || Number(user?.is_demo) === 1;
 
@@ -89,7 +95,7 @@ export function createPlanGate({
     return statement.get(userId);
   });
 
-  /** Acesso calculado da conta, ou null quando não dá para saber (falha aberta). */
+  /** Acesso calculado da conta, ou null quando não dá para saber (o portão fecha com 503; o attach só não calcula). */
   function accessFor(userId) {
     if (!userId) return null;
     try {
@@ -127,7 +133,10 @@ export function createPlanGate({
       if (!enforcement() || exempt(req.praxisAuth)) return next();
       if (when && !when(req)) return next();
       const access = req.praxisAccess ?? accessFor(req.praxisAuth.user?.id);
-      if (!access) return next();
+      if (!access) {
+        res.set('Cache-Control', 'private, no-store');
+        return res.status(503).json(PLAN_CHECK_UNAVAILABLE);
+      }
       req.praxisAccess = access;
       const denied = decide(access, entitlement, String(req.method).toUpperCase());
       if (!denied) return next();
@@ -138,12 +147,13 @@ export function createPlanGate({
 
   /**
    * 12.1: decisão do MCP para a conta dona do token (api/lib/mcp/auth.js, a cada chamada).
-   * Devolve o corpo do 402 ou null. Vale para token emitido antes de a conta perder o plano.
+   * Devolve o corpo do 402 (ou PLAN_CHECK_UNAVAILABLE, que vira 503) ou null. Vale para token emitido antes de a conta
+   * perder o plano.
    */
   function mcpDenial(user, body) {
     if (!enforcement() || !user || isOwner(user) || isDemo(user)) return null;
     const access = accessFor(user.id);
-    if (!access) return null;
+    if (!access) return PLAN_CHECK_UNAVAILABLE;
     for (const entitlement of mcpEntitlementsFor(body)) {
       const denied = decide(access, entitlement, 'POST');
       if (denied) return denied;

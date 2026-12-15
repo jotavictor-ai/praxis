@@ -6,7 +6,7 @@ import { ownerKeyOf, TERMS_REQUIRED } from '../../praxisAuth.js';
 import { termsStatus } from '../legal.js';
 import { mcpResource, publicOrigin } from '../oauth/config.js';
 import { verifyAccessToken } from '../oauth/tokens.js';
-import { createPlanGate } from '../planGate.js';
+import { createPlanGate, PLAN_CHECK_UNAVAILABLE } from '../planGate.js';
 
 export const MCP_WRITE_TOOLS = Object.freeze(new Set([
   'praxis.tasks.create',
@@ -99,9 +99,10 @@ export function createMcpBearerAuth({ controlDb, now = () => Date.now(), account
     // antes de a conta perder o plano). Exige `mcp` e o direito do domínio de cada ferramenta. Titular passa.
     const denied = gate?.mcpDenial(verified.user, req.body) ?? null;
     if (denied) {
-      res.locals.authFailure = 'plano_sem_direito';
+      const unavailable = denied.code === PLAN_CHECK_UNAVAILABLE.code;
+      res.locals.authFailure = unavailable ? 'plano_indisponivel' : 'plano_sem_direito';
       res.set('Cache-Control', 'no-store');
-      return res.status(402).json(denied);
+      return res.status(unavailable ? 503 : 402).json(denied);
     }
 
     req.praxisAuth = {
