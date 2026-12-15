@@ -548,6 +548,20 @@ export function createApiAuthMiddleware({ db, apiKey, runAs = null, accountActiv
 
 const UNKNOWN_USER_HASH = bcrypt.hashSync(randomBytes(18).toString('hex'), 12);
 
+/**
+ * N3 do Argos: tempo de um bcrypt de custo 12 neste processo, medido uma vez na primeira necessidade.
+ * Com o teto global cheio, nome inexistente espera isso e responde 401, sem rodar bcrypt a cada pedido.
+ */
+let bcryptCostMs = null;
+export function unknownNameDelayMs() {
+  if (bcryptCostMs === null) {
+    const started = process.hrtime.bigint();
+    bcrypt.compareSync('medida', UNKNOWN_USER_HASH);
+    bcryptCostMs = Math.max(1, Math.round(Number(process.hrtime.bigint() - started) / 1e6));
+  }
+  return bcryptCostMs;
+}
+
 function typedLoginName(req) {
   return typeof req.body?.username === 'string' ? req.body.username.trim() : '';
 }
@@ -719,6 +733,14 @@ export function registerAuthRoutes(app, db, {
       knownDevice: Boolean(user && isKnownDevice(db, req, user.id)),
     };
     const limit = loginLimiter.check(attempt);
+    if (!limit.allowed && limit.globalOnly && !user) {
+      // N3: mesmo status, corpo e tempo de uma senha errada; não conta como falha nova.
+      res.locals.authFailure = 'limite_global_nome';
+      const started = process.hrtime.bigint();
+      const delay = unknownNameDelayMs();
+      const spent = Number(process.hrtime.bigint() - started) / 1e6;
+      return setTimeout(() => res.status(401).json({ error: 'Invalid password' }), Math.max(0, delay - spent));
+    }
     if (!limit.allowed) {
       res.locals.authFailure = 'limite_de_login';
       res.set('Retry-After', String(limit.retryAfterSeconds));

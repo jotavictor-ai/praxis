@@ -105,7 +105,7 @@ export async function buildAccountApp(t, {
 
   const app = express();
   app.use(express.json());
-  registerAuthRoutes(app, controlDb, { secureCookie: false, firebaseConfig: firebase, accountActivity });
+  registerAuthRoutes(app, controlDb, { secureCookie: false, firebaseConfig: firebase, accountActivity, ...routeOptions.auth });
   registerPortaPublicRoutes(app, { controlDb, dataDir, secureCookie: false, closeConnections, provisionUserDb, now });
   registerFirebaseLoginRoute(app, {
     controlDb, firebase: firebaseContext, secureCookie: false, provisionUserDb, cleanupFailedProvision, now, accountActivity,

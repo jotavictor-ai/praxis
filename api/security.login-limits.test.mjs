@@ -97,7 +97,50 @@ test('N1 repro 2: 600 falhas em nomes aleatórios; a conta comum B com a senha c
   const owner = await login(app, { password: PASSWORDS.owner }, '192.168.1.2');
   assert.equal(owner.status, 200, 'o titular não entra no balde global');
   const ghost = await login(app, { username: 'fantasma.seguinte', password: 'errada' }, '192.168.1.3');
-  assert.deepEqual([ghost.status, ghost.json.code], [429, 'rate_limited'], 'nome inexistente segue no global');
+  // N3: o global segue barrando o nome inexistente, mas responde como senha errada (401), não 429.
+  assert.deepEqual([ghost.status, ghost.json], [401, { error: 'Invalid password' }], 'nome inexistente: 401 igual a senha errada');
+});
+
+test('limitador (N3): globalOnly só quando o global é o único balde que recusa', () => {
+  const limiter = createLoginLimiter({ now: clock().now, globalMax: 2 });
+  limiter.fail({ account: 'nome:a', client: 'g1' });
+  limiter.fail({ account: 'nome:b', client: 'g2' });
+  assert.deepEqual(
+    { ...limiter.check({ account: 'nome:c', client: 'livre' }), retryAfterSeconds: 0 },
+    { allowed: false, retryAfterSeconds: 0, globalOnly: true },
+  );
+  for (let i = 0; i < 30; i += 1) limiter.fail({ account: `conta:${i}`, client: 'cheio' });
+  assert.equal(limiter.check({ account: 'nome:c', client: 'cheio' }).globalOnly, false, 'balde do cliente também recusou: segue 429');
+  assert.equal(limiter.check({ account: 'conta:x', client: 'livre' }).allowed, true);
+});
+
+test('N3 (Argos): com o global cheio, conta existente com senha errada e nome inexistente dão mesmo status, corpo e tempo (< 100 ms)', async (t) => {
+  const app = await buildAccountApp(t, { routeOptions: { auth: { loginLimiter: createLoginLimiter({ globalMax: 3 }) } } });
+  // Conta real usa bcrypt custo 12 (praxisAuth e invites); a de teste também, para comparar tempo de verdade.
+  app.controlDb.prepare("INSERT INTO praxis_users (id, username, password_hash, display_name, terms_version) VALUES ('u-doze', 'doze', ?, 'Doze', 'x')")
+    .run(bcrypt.hashSync('senha-certa-doze', 12));
+  for (let i = 0; i < 3; i += 1) {
+    assert.equal((await login(app, { username: `fantasma.${i}`, password: 'errada' }, `172.20.0.${i}`)).status, 401);
+  }
+  const timed = async (body, client) => {
+    const started = process.hrtime.bigint();
+    const res = await login(app, body, client);
+    return { status: res.status, json: res.json, retry: res.headers.get('retry-after'), ms: Number(process.hrtime.bigint() - started) / 1e6 };
+  };
+  await timed({ username: 'fantasma.aquece', password: 'errada' }, '172.21.0.1'); // mede o bcrypt uma vez
+  const samples = [];
+  for (let i = 0; i < 4; i += 1) {
+    const existing = await timed({ username: 'doze', password: 'errada-' + i }, `172.22.0.${i}`);
+    const ghost = await timed({ username: `fantasma.novo.${i}`, password: 'errada-' + i }, `172.23.0.${i}`);
+    assert.deepEqual([ghost.status, ghost.json, ghost.retry], [existing.status, existing.json, existing.retry], 'mesmo status, corpo e sem Retry-After');
+    assert.equal(ghost.status, 401);
+    samples.push(Math.abs(existing.ms - ghost.ms));
+  }
+  samples.sort((a, b) => a - b);
+  const median = (samples[1] + samples[2]) / 2;
+  assert.ok(median < 100, `diferença mediana de tempo ${median.toFixed(1)} ms (amostras ${samples.map((v) => v.toFixed(0)).join(', ')})`);
+  // A espera não conta como falha nova: a senha certa da conta existente segue entrando.
+  assert.equal((await login(app, { username: 'doze', password: 'senha-certa-doze' }, '172.24.0.1')).status, 200);
 });
 
 test('N1: falhas em contas existentes por clientes rotativos não enchem o global', async (t) => {

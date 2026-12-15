@@ -37,13 +37,24 @@ export function createLoginLimiter({
   }
 
   return {
+    /**
+     * globalOnly (N3 do Argos): só o balde global recusou. Ele só existe para nome inexistente, então um 429
+     * aqui diria "esse nome não existe" (conta existente com senha errada seguiria em 401). A rota responde
+     * igual a uma senha errada, sem contar.
+     */
     check(request) {
       let retryAfterSeconds = 0;
+      let deniedByOther = false;
+      let deniedByGlobal = false;
       for (const [bucket, key] of applicable(request)) {
         const result = bucket.check(key);
-        if (!result.allowed) retryAfterSeconds = Math.max(retryAfterSeconds, result.retryAfterSeconds);
+        if (result.allowed) continue;
+        retryAfterSeconds = Math.max(retryAfterSeconds, result.retryAfterSeconds);
+        if (bucket === buckets.global) deniedByGlobal = true;
+        else deniedByOther = true;
       }
-      return retryAfterSeconds ? { allowed: false, retryAfterSeconds } : { allowed: true };
+      if (!retryAfterSeconds) return { allowed: true };
+      return { allowed: false, retryAfterSeconds, globalOnly: deniedByGlobal && !deniedByOther };
     },
     fail(request) {
       for (const [bucket, key] of applicable(request)) bucket.hit(key);
