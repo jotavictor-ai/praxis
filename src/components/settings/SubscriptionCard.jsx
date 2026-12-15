@@ -535,13 +535,19 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
       data-subscription-state={viewState}
     >
       <SectionRead read={read} what="a assinatura" loading={<SubscriptionSkeleton />}>
-        {/* 1. Cartão de estado atual */}
-        <Card className="praxis-panel min-w-0">
-          <CardHeader className="pb-3">
+        {/* 1. Cartão de estado atual (sem card aninhado) */}
+        <Card
+          className={cn(
+            'praxis-panel min-w-0',
+            (viewState === 'past_due' || viewState === 'awaiting_payment') && 'border-warning/40 bg-warning/[0.06]',
+            (viewState === 'beta' || viewState === 'read_only') && 'border-primary/30 bg-primary/[0.05]',
+          )}
+        >
+          <CardHeader className="pb-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle id="titulo-assinatura" className="flex items-center gap-2 text-base">
                 <CreditCard className="h-4 w-4 text-primary" aria-hidden="true" />
-                <span>Assinatura</span>
+                <span>{standalone ? 'Situação da conta' : 'Assinatura'}</span>
               </CardTitle>
               <div className="flex flex-wrap items-center gap-2">
                 {viewState === 'beta' ? <StatusBadge tone="gold">Beta</StatusBadge> : null}
@@ -569,10 +575,10 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
             </div>
           </CardHeader>
 
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-3.5 pt-1">
             {/* Estado BETA (billing_enabled: false) */}
             {viewState === 'beta' ? (
-              <div className="space-y-2 rounded-xl border border-primary/25 bg-primary/[0.06] p-4" data-testid="subscription-beta-banner">
+              <div className="space-y-1" data-testid="subscription-beta-banner">
                 <p className="text-sm font-semibold text-foreground">
                   Plano atual: {effectivePlanName}
                 </p>
@@ -584,22 +590,17 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
 
             {/* Estado FREE com cobrança */}
             {viewState === 'free_billing' ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-background/40 p-4">
-                <div className="min-w-0 space-y-1">
-                  <p className="text-sm font-semibold text-foreground">Plano atual: Free</p>
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    Escolha um plano abaixo para liberar voz, conexões de IA ou os módulos de trabalho.
-                  </p>
-                </div>
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-foreground">Plano atual: Free</p>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  Escolha um plano abaixo para liberar voz, conexões de IA ou os módulos de trabalho.
+                </p>
               </div>
             ) : null}
 
             {/* Estado AGUARDANDO PAGAMENTO */}
             {viewState === 'awaiting_payment' ? (
-              <div
-                data-testid="subscription-awaiting-banner"
-                className="space-y-3 rounded-xl border border-warning/35 bg-warning/[0.08] p-4"
-              >
+              <div data-testid="subscription-awaiting-banner" className="space-y-3">
                 <div className="space-y-1">
                   <p className="text-sm font-semibold text-foreground">
                     {pendingPlanName ? `Plano ${pendingPlanName} aguardando pagamento` : 'Aguardando pagamento'}
@@ -644,13 +645,9 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
 
             {/* Estado PAST_DUE (em carência) */}
             {viewState === 'past_due' ? (
-              <div
-                role="alert"
-                data-testid="subscription-past-due-banner"
-                className="space-y-3 rounded-xl border border-warning/45 bg-warning/[0.1] p-4"
-              >
-                <div className="flex items-start gap-3">
-                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warning-foreground" aria-hidden="true" />
+              <div role="alert" data-testid="subscription-past-due-banner" className="space-y-3">
+                <div className="flex items-start gap-2.5">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning-foreground" aria-hidden="true" />
                   <div className="min-w-0 space-y-1">
                     <p className="text-sm font-semibold text-foreground">
                       Pagamento em aberto no plano {effectivePlanName}
@@ -691,11 +688,7 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
 
             {/* Estado READ_ONLY (caiu para Free após carência) */}
             {viewState === 'read_only' && readOnlySummary ? (
-              <div
-                role="alert"
-                data-testid="subscription-readonly-banner"
-                className="space-y-3 rounded-xl border border-primary/35 bg-primary/[0.08] p-4"
-              >
+              <div role="alert" data-testid="subscription-readonly-banner" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm leading-relaxed text-foreground">
                   Seus dados de {readOnlySummary.modulesText} estão guardados e visíveis; para editar de novo, reative o {readOnlySummary.planName}.
                 </p>
@@ -704,7 +697,7 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
                     type="button"
                     shape="pill"
                     onClick={() => openCheckoutForPlanId(readOnlySummary.requiredPlan)}
-                    className="min-h-11 px-5 font-semibold"
+                    className="min-h-11 shrink-0 px-5 font-semibold"
                   >
                     <span>Reativar {readOnlySummary.planName}</span>
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -717,7 +710,7 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
             {viewState === 'canceled' ? (
               <div
                 data-testid="subscription-canceled-banner"
-                className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-background/45 p-4 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0 space-y-1">
                   <p className="text-sm font-semibold text-foreground">
@@ -745,26 +738,26 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
 
             {/* Estado ATIVO */}
             {viewState === 'active' ? (
-              <div className="space-y-4" data-testid="subscription-active-banner">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div className="rounded-xl border border-white/[0.07] bg-background/40 p-3.5">
+              <div className="space-y-3.5" data-testid="subscription-active-banner">
+                <div className="grid grid-cols-1 divide-y divide-white/[0.07] rounded-xl border border-white/[0.07] bg-background/40 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                  <div className="px-4 py-3">
                     <p className="text-xs text-muted-foreground">Plano atual</p>
-                    <p className="mt-1 font-display text-lg font-semibold text-foreground">
+                    <p className="mt-0.5 font-display text-lg font-semibold text-foreground">
                       {effectivePlanName}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-white/[0.07] bg-background/40 p-3.5">
+                  <div className="px-4 py-3">
                     <p className="text-xs text-muted-foreground">Ciclo</p>
-                    <p className="mt-1 text-sm font-semibold text-foreground">
+                    <p className="mt-0.5 text-sm font-semibold text-foreground">
                       {cycleLabel(subscription?.cycle) || 'Mensal'}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-white/[0.07] bg-background/40 p-3.5">
+                  <div className="px-4 py-3">
                     <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Próxima cobrança</span>
                     </p>
-                    <p className="mt-1 text-sm font-semibold tabular-nums text-foreground">
+                    <p className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">
                       {nextDueFormatted || 'Em breve'}
                     </p>
                   </div>
@@ -901,6 +894,7 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
                 const isRecommended = plan.id === 'pro';
                 const isHighlighted = highlightPlan ? plan.id === highlightPlan : isRecommended;
                 const isCurrentPlan = viewState !== 'read_only'
+                  && viewState !== 'canceled'
                   && effectivePlanId === plan.id
                   && (viewState !== 'active' || !subscription?.cycle || subscription.cycle === cycle);
                 const isPaidPlan = plan.id === 'pro' || plan.id === 'business';
