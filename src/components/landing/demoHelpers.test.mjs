@@ -2,11 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   APP_INSIDE_TABS,
+  DEMO_SCREEN_STATS,
   FAQ_ITEMS,
+  FLOW_STEPS,
+  HERO_TRUST_BADGES,
+  MODULES_LIST,
+  PRAXIA_HERO_ITEMS,
+  PRAXIA_KEY_PHRASE,
   classifyDemoError,
   nextTabIndex,
   screenAltText,
 } from './demoHelpers.js';
+import { LANDING_PLANS, PLANS_FOOTNOTE } from '../../content/landing/plans.js';
 
 test('classifyDemoError mapeia codigos do FROZEN para as frases do COPY', () => {
   assert.deepEqual(
@@ -42,17 +49,79 @@ test('nextTabIndex navega abas por teclado com volta nas pontas', () => {
   assert.equal(nextTabIndex(2, 'Enter', 6), null);
 });
 
-test('APP_INSIDE_TABS e FAQ_ITEMS seguem ordem, textos e regra de zero travessao', () => {
+test('APP_INSIDE_TABS, FAQ_ITEMS e textos da Landing seguem contrato sem travessao nem preco', () => {
   assert.deepEqual(
     APP_INSIDE_TABS.map((t) => t.slug),
     ['hoje', 'habitos', 'tarefas', 'financas', 'negocios', 'praxia'],
   );
   assert.equal(screenAltText(APP_INSIDE_TABS[0]), 'Tela Hoje do Praxis com dados de exemplo');
   assert.equal(screenAltText(APP_INSIDE_TABS[5]), 'Tela praxIA do Praxis com dados de exemplo');
-  assert.equal(FAQ_ITEMS.length, 6);
+  assert.equal(PRAXIA_KEY_PHRASE, 'amanhã 9h reunião com a Carla, pagar a luz na sexta, treinar às 19h');
+  assert.equal(PRAXIA_HERO_ITEMS.length, 3);
+  assert.equal(FAQ_ITEMS.length, 8);
+  assert.equal(FAQ_ITEMS[6].question, 'Quanto vai custar?');
+  assert.equal(FAQ_ITEMS[7].question, 'Posso apagar minha conta?');
+  assert.ok(Array.isArray(FAQ_ITEMS[7].parts));
+  assert.equal(
+    FAQ_ITEMS[7].parts.some((p) => p.to === '/termos' && p.label === 'Termos de uso'),
+    true,
+  );
+  assert.equal(
+    FAQ_ITEMS[7].parts.some((p) => p.to === '/privacidade' && p.label === 'Política de privacidade'),
+    true,
+  );
+
   const allCopy = [
-    ...APP_INSIDE_TABS.flatMap((t) => [t.label, t.title, t.description, screenAltText(t)]),
+    PRAXIA_KEY_PHRASE,
+    ...HERO_TRUST_BADGES,
+    ...PRAXIA_HERO_ITEMS.flatMap((i) => [i.kind, i.title, i.meta, i.slotTime, i.slotBucket]),
+    ...FLOW_STEPS.flatMap((s) => [s.title, s.description]),
+    ...APP_INSIDE_TABS.flatMap((t) => [t.label, t.title, t.description, t.metric, screenAltText(t)]),
+    ...DEMO_SCREEN_STATS.flatMap((d) => [`${d.value}${d.suffix}`, d.label, d.source]),
+    ...MODULES_LIST.map((m) => m.label),
     ...FAQ_ITEMS.flatMap((f) => [f.question, f.answer]),
+    ...LANDING_PLANS.flatMap((p) => [p.name, p.tagline, ...p.highlights]),
+    PLANS_FOOTNOTE,
   ].join('\n');
-  assert.equal(/[\u2014\u2013]/.test(allCopy), false);
+
+  assert.equal(/[\u2014\u2013]/.test(allCopy), false, 'sem travessao em nenhum texto');
+  assert.equal(/R\$/.test(allCopy), false, 'sem preco R$ em nenhum texto');
+});
+
+test('LANDING_PLANS mantem ids, campos obrigatorios, textos fechados e zero preco', () => {
+  assert.deepEqual(
+    LANDING_PLANS.map((p) => p.id),
+    ['free', 'pro', 'business'],
+  );
+  assert.deepEqual(
+    LANDING_PLANS.map((p) => p.name),
+    ['Free', 'Pro', 'Business'],
+  );
+  assert.equal(LANDING_PLANS[0].tagline, 'Para organizar o dia.');
+  assert.deepEqual(LANDING_PLANS[0].highlights, [
+    'Hoje, hábitos e tarefas',
+    'Metas, foco, ideias e compras',
+    'Finanças do dia a dia',
+    'praxIA para começar',
+  ]);
+  assert.equal(LANDING_PLANS[1].tagline, 'Para quem quer a IA trabalhando junto.');
+  assert.equal(LANDING_PLANS[1].featured, true);
+  assert.deepEqual(LANDING_PLANS[1].highlights, [
+    'Tudo do Free',
+    'praxIA com mais conversa por dia',
+    'Fale em vez de digitar',
+    'Ligue a IA que você já usa',
+    'Finanças completas e revisões da semana',
+  ]);
+  assert.equal(LANDING_PLANS[2].tagline, 'Para quem toca um negócio.');
+  assert.deepEqual(LANDING_PLANS[2].highlights, [
+    'Tudo do Pro',
+    'Clientes e vendas (CRM)',
+    'Negócios e dinheiro de cada cliente',
+    'Conteúdo e controle das tarefas da equipe de IA',
+  ]);
+  assert.equal(
+    PLANS_FOOTNOTE,
+    'Os preços saem quando os planos pagos abrirem. No beta, quem tem convite usa tudo.',
+  );
 });

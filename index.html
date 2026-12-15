@@ -15,18 +15,18 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Praxis" />
     <meta name="description" content="Tarefas, hábitos, foco e dinheiro num app só. Fale o que está na cabeça e a praxIA monta o seu dia. Teste sem cadastro." />
-    <link rel="canonical" href="https://dopraxis.vercel.app/" />
+    <link rel="canonical" href="https://onepraxis.app/" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="pt_BR" />
     <meta property="og:site_name" content="Praxis" />
     <meta property="og:title" content="Praxis · Seu dia organizado, pela sua IA ou por você" />
     <meta property="og:description" content="Tarefas, hábitos, foco e dinheiro num app só. Fale o que está na cabeça e a praxIA monta o seu dia. Teste sem cadastro." />
-    <meta property="og:image" content="https://dopraxis.vercel.app/landing/og.png" />
-    <meta property="og:url" content="https://dopraxis.vercel.app/" />
+    <meta property="og:image" content="https://onepraxis.app/landing/og.png" />
+    <meta property="og:url" content="https://onepraxis.app/" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Praxis · Seu dia organizado, pela sua IA ou por você" />
     <meta name="twitter:description" content="Tarefas, hábitos, foco e dinheiro num app só. Fale o que está na cabeça e a praxIA monta o seu dia. Teste sem cadastro." />
-    <meta name="twitter:image" content="https://dopraxis.vercel.app/landing/og.png" />
+    <meta name="twitter:image" content="https://onepraxis.app/landing/og.png" />
     <title>Praxis · Seu dia organizado, pela sua IA ou por você</title>
     <script type="application/ld+json">
       {
@@ -36,7 +36,7 @@
         "applicationCategory": "ProductivityApplication",
         "operatingSystem": "Web",
         "inLanguage": "pt-BR",
-        "url": "https://dopraxis.vercel.app/",
+        "url": "https://onepraxis.app/",
         "description": "Tarefas, hábitos, foco e dinheiro num app só. Fale o que está na cabeça e a praxIA monta o seu dia. Teste sem cadastro."
       }
     </script>
@@ -47,9 +47,135 @@
   </head>
   <body>
     <noscript>
-      <main style="max-width:40rem;margin:4rem auto;padding:1.5rem;font-family:system-ui,sans-serif;color:#f1f1f4;line-height:1.6">
-        <h1>Seu dia organizado. Pela sua IA ou por você.</h1>
-        <p>Fale o que está na cabeça e a praxIA monta o seu dia: tarefa com hora, hábito na rotina e conta para pagar. Prefere organizar na mão? Também funciona.</p>
+      <style>
+        .ns-wrap{max-width:56rem;margin:0 auto;padding:2rem 1.25rem 4rem;font-family:system-ui,-apple-system,sans-serif;color:#f1f1f4;line-height:1.6}
+        .ns-wrap a{color:#d4af67;text-decoration:underline}
+        .ns-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem;padding-bottom:1.5rem;border-bottom:1px solid rgba(255,255,255,.1)}
+        .ns-btn{display:inline-block;padding:.75rem 1.35rem;border-radius:999px;background:#d4af67;color:#111116 !important;font-weight:700;text-decoration:none !important}
+        .ns-sec{padding:2.25rem 0;border-bottom:1px solid rgba(255,255,255,.08)}
+        .ns-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;margin-top:1.25rem}
+        .ns-card{padding:1.25rem;border-radius:1rem;border:1px solid rgba(255,255,255,.1);background:#17171d}
+        .ns-card-pro{border-color:rgba(212,175,103,.45);background:#1b1915}
+        .ns-muted{color:#a8a8b3}
+        .ns-faq h3{margin:1.25rem 0 .35rem;font-size:1.05rem}
+        .ns-faq p{margin:0;color:#c2c2cc}
+      </style>
+      <main class="ns-wrap">
+        <header class="ns-top">
+          <strong>Praxis</strong>
+          <nav aria-label="Navegação principal">
+            <a href="#como-funciona">Como funciona</a> ·
+            <a href="#por-dentro">O app por dentro</a> ·
+            <a href="#planos">Planos</a> ·
+            <a href="#perguntas">Perguntas</a> ·
+            <a href="/entrar">Entrar</a>
+          </nav>
+        </header>
+
+        <section id="topo" class="ns-sec">
+          <p class="ns-muted">Tarefas, hábitos, foco e dinheiro</p>
+          <h1 style="font-size:clamp(2.2rem,7vw,3.4rem);line-height:1.06;margin:.5rem 0 1rem">Seu dia organizado. <span style="color:#d4af67">Pela sua IA ou por você.</span></h1>
+          <p>Fale o que está na cabeça e a praxIA monta o seu dia: tarefa com hora, hábito na rotina e conta para pagar. Prefere organizar na mão? Também funciona.</p>
+          <p style="margin-top:1.25rem"><a class="ns-btn" href="/pedir-acesso">Pedir convite</a></p>
+          <p class="ns-muted" style="margin-top:1rem">Funciona no celular e no computador · Instala como app · Você escolhe o que aparece no menu</p>
+        </section>
+
+        <section id="como-funciona" class="ns-sec">
+          <h2>Do áudio ao próximo passo.</h2>
+          <p class="ns-muted">Você não precisa preencher formulário para organizar o dia.</p>
+          <div class="ns-grid">
+            <article class="ns-card"><h3>01 · Fale ou escreva</h3><p class="ns-muted">Mande um áudio como mandaria para um amigo, ou digite rápido. Do jeito que vier.</p></article>
+            <article class="ns-card"><h3>02 · A praxIA organiza</h3><p class="ns-muted">Cada coisa vai para o lugar certo: tarefa com hora, hábito na rotina, conta com vencimento.</p></article>
+            <article class="ns-card"><h3>03 · Você executa</h3><p class="ns-muted">O Hoje mostra o que fazer agora. Um toque conclui. O Modo Foco segura o resto.</p></article>
+          </div>
+          <p class="ns-muted" style="margin-top:1rem">Exemplo ilustrativo: "amanhã 9h reunião com a Carla, pagar a luz na sexta, treinar às 19h" vira 3 coisas organizadas no seu dia.</p>
+        </section>
+
+        <section id="por-dentro" class="ns-sec">
+          <h2>Uma tela para cada parte do dia.</h2>
+          <p class="ns-muted">Telas reais da conta de exemplo. Os dados são inventados, o app é o mesmo.</p>
+          <ul>
+            <li><strong>Hoje:</strong> Abra e saiba o que fazer agora. O próximo passo no topo, o dia em linha do tempo e os hábitos numa linha só.</li>
+            <li><strong>Hábitos:</strong> Sequência que aguenta dia ruim. Um toque marca. Não deu? "Não rolou" registra sem quebrar a sequência.</li>
+            <li><strong>Tarefas:</strong> O que é de hoje, da semana e o que ficou para trás. Tarefa com hora e repetição.</li>
+            <li><strong>Finanças:</strong> Quanto dá para gastar até o salário. Contas, cartões e dívidas num lugar, com o que vence nos próximos 7 dias.</li>
+            <li><strong>Negócios:</strong> Seus clientes e o dinheiro de cada um.</li>
+            <li><strong>praxIA:</strong> Pergunte sobre a sua semana. A resposta vem dos seus registros, não de frase pronta.</li>
+          </ul>
+        </section>
+
+        <section id="modulos" class="ns-sec">
+          <h2>Ligue só o que você usa.</h2>
+          <p class="ns-muted">Comece com tarefas e hábitos. Finanças, metas, ideias, compras e negócios entram quando fizer sentido e saem do menu quando não fizer.</p>
+          <p>Tarefas (fixo) · Hábitos (fixo) · Modo Foco · Finanças · Metas · Ideias · Compras · Negócios</p>
+        </section>
+
+        <section id="planos" class="ns-sec">
+          <h2>Planos</h2>
+          <div class="ns-grid">
+            <article class="ns-card">
+              <h3>Free</h3>
+              <p class="ns-muted">Para organizar o dia.</p>
+              <ul>
+                <li>Hoje, hábitos e tarefas</li>
+                <li>Metas, foco, ideias e compras</li>
+                <li>Finanças do dia a dia</li>
+                <li>praxIA para começar</li>
+              </ul>
+            </article>
+            <article class="ns-card ns-card-pro">
+              <h3>Pro</h3>
+              <p class="ns-muted">Para quem quer a IA trabalhando junto.</p>
+              <ul>
+                <li>Tudo do Free</li>
+                <li>praxIA com mais conversa por dia</li>
+                <li>Fale em vez de digitar</li>
+                <li>Ligue a IA que você já usa</li>
+                <li>Finanças completas e revisões da semana</li>
+              </ul>
+            </article>
+            <article class="ns-card">
+              <h3>Business</h3>
+              <p class="ns-muted">Para quem toca um negócio.</p>
+              <ul>
+                <li>Tudo do Pro</li>
+                <li>Clientes e vendas (CRM)</li>
+                <li>Negócios e dinheiro de cada cliente</li>
+                <li>Conteúdo e controle das tarefas da equipe de IA</li>
+              </ul>
+            </article>
+          </div>
+          <p class="ns-muted" style="margin-top:1rem">Os preços saem quando os planos pagos abrirem. No beta, quem tem convite usa tudo.</p>
+        </section>
+
+        <section id="filosofia" class="ns-sec">
+          <h2>Porque saber o que fazer não é o mesmo que fazer.</h2>
+          <p class="ns-muted">Praxis é ação consciente. O app existe para uma coisa: diminuir a distância entre a intenção e a prática.</p>
+        </section>
+
+        <section id="perguntas" class="ns-sec ns-faq">
+          <h2>Perguntas</h2>
+          <h3>Preciso criar conta para testar?</h3>
+          <p>Não. O botão Experimentar abre uma conta de exemplo só sua, com dados inventados. Ela some sozinha depois de algumas horas.</p>
+          <h3>Como consigo uma conta de verdade?</h3>
+          <p>O Praxis está em beta fechado. Peça seu convite: quando abrir vaga, você recebe um link para criar seu acesso.</p>
+          <h3>Funciona no celular?</h3>
+          <p>Funciona no navegador do celular e do computador. No celular, dá para instalar na tela inicial como um app.</p>
+          <h3>Sou obrigado a usar a IA?</h3>
+          <p>Não. Dá para fazer tudo na mão. A praxIA entra quando você quer falar em vez de digitar, ou quer uma leitura da sua semana.</p>
+          <h3>Onde ficam os meus dados?</h3>
+          <p>Cada conta tem um banco de dados próprio no servidor do Praxis. A conta de exemplo fica separada de tudo e é apagada quando vence.</p>
+          <h3>A praxIA manda mensagem ou publica algo por mim?</h3>
+          <p>Não. Ela organiza e responde dentro do app. Nada sai para fora sem você mandar.</p>
+          <h3>Quanto vai custar?</h3>
+          <p>O Free continua de graça. Pro e Business terão mensalidade, com desconto no anual. Os valores saem quando os planos pagos abrirem; quem entrar no beta fica sabendo primeiro.</p>
+          <h3>Posso apagar minha conta?</h3>
+          <p>Pode. Em Configurações › Conta você baixa seus dados e apaga a conta quando quiser. Leia os <a href="/termos">Termos de uso</a> e a <a href="/privacidade">Política de privacidade</a>.</p>
+        </section>
+
+        <footer style="padding-top:1.75rem" class="ns-muted">
+          <p>Fale. Organize. Execute. · <a href="/entrar">Entrar</a> · <a href="/pedir-acesso">Pedir convite</a> · <a href="/termos">Termos de uso</a> · <a href="/privacidade">Privacidade</a></p>
+        </footer>
       </main>
     </noscript>
     <div id="root"></div>

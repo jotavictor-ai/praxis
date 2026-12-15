@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://dopraxis.vercel.app/sitemap.xml
+Sitemap: https://onepraxis.app/sitemap.xml

@@ -43,10 +43,36 @@ export const PRAXIA_HERO_CHUNKS = [
   'às 19h',
 ];
 
+export const PRAXIA_KEY_PHRASE = PRAXIA_HERO_CHUNKS.join(' ');
+
 export const PRAXIA_HERO_ITEMS = [
-  { kind: 'Tarefa', title: 'Reunião com a Carla', meta: 'amanhã, 9:00', tone: 'gold' },
-  { kind: 'Conta', title: 'Pagar a luz', meta: 'sexta', tone: 'warning' },
-  { kind: 'Hábito', title: 'Treinar', meta: 'todo dia, 19:00', tone: 'success' },
+  {
+    id: 'carla',
+    kind: 'Tarefa',
+    title: 'Reunião com a Carla',
+    meta: 'amanhã, 9:00',
+    slotTime: '09:00',
+    slotBucket: 'Agenda de amanhã',
+    tone: 'gold',
+  },
+  {
+    id: 'luz',
+    kind: 'Conta',
+    title: 'Pagar a luz',
+    meta: 'sexta',
+    slotTime: 'sexta',
+    slotBucket: 'Contas a vencer',
+    tone: 'warning',
+  },
+  {
+    id: 'treino',
+    kind: 'Hábito',
+    title: 'Treinar',
+    meta: 'todo dia, 19:00',
+    slotTime: '19:00',
+    slotBucket: 'Rotina diária',
+    tone: 'success',
+  },
 ];
 
 export const HERO_TRUST_BADGES = [
@@ -82,6 +108,7 @@ export const APP_INSIDE_TABS = [
     label: 'Hoje',
     title: 'Abra e saiba o que fazer agora.',
     description: 'O próximo passo no topo, o dia em linha do tempo e os hábitos numa linha só.',
+    metric: '4 de 11 resolvidos · 2/5 hábitos',
     tone: 'gold',
   },
   {
@@ -89,6 +116,7 @@ export const APP_INSIDE_TABS = [
     label: 'Hábitos',
     title: 'Sequência que aguenta dia ruim.',
     description: 'Um toque marca. Não deu? "Não rolou" registra sem quebrar a sequência.',
+    metric: '2/5 hábitos hoje · 18 dias sem açúcar',
     tone: 'success',
   },
   {
@@ -96,6 +124,7 @@ export const APP_INSIDE_TABS = [
     label: 'Tarefas',
     title: 'O que é de hoje, da semana e o que ficou para trás.',
     description: 'Tarefa com hora e repetição. O que venceu continua à vista até você resolver.',
+    metric: '4 de 11 no dia · com hora e repetição',
     tone: 'gold',
   },
   {
@@ -103,6 +132,7 @@ export const APP_INSIDE_TABS = [
     label: 'Finanças',
     title: 'Quanto dá para gastar até o salário.',
     description: 'Contas, cartões e dívidas num lugar, com o que vence nos próximos 7 dias.',
+    metric: 'Contas, cartões e próximos 7 dias',
     tone: 'warning',
   },
   {
@@ -110,6 +140,7 @@ export const APP_INSIDE_TABS = [
     label: 'Negócios',
     title: 'Seus clientes e o dinheiro de cada um.',
     description: 'Para quem toca um negócio: clientes, propostas e quanto entra por mês.',
+    metric: '6 negócios ativos · 4 no portfólio',
     tone: 'info',
   },
   {
@@ -117,7 +148,46 @@ export const APP_INSIDE_TABS = [
     label: 'praxIA',
     title: 'Pergunte sobre a sua semana.',
     description: '"Como foi minha semana?" "O que estou adiando?" A resposta vem dos seus registros, não de frase pronta.',
+    metric: '22/25 hábitos na semana',
     tone: 'ai',
+  },
+];
+
+/**
+ * Numeros reais extraidos diretamente das telas da conta de exemplo (public/landing/*.webp).
+ */
+export const DEMO_SCREEN_STATS = [
+  {
+    id: 'passos',
+    value: 4,
+    suffix: '/11',
+    label: 'passos resolvidos hoje',
+    source: 'Tela Hoje',
+    tone: 'gold',
+  },
+  {
+    id: 'habitos-hoje',
+    value: 2,
+    suffix: '/5',
+    label: 'hábitos marcados hoje',
+    source: 'Tela Hoje',
+    tone: 'success',
+  },
+  {
+    id: 'habitos-semana',
+    value: 22,
+    suffix: '/25',
+    label: 'hábitos feitos na semana',
+    source: 'Tela praxIA',
+    tone: 'ai',
+  },
+  {
+    id: 'sequencia',
+    value: 11,
+    suffix: ' dias',
+    label: 'de sequência ativa',
+    source: 'Barra do app',
+    tone: 'gold',
   },
 ];
 
@@ -126,14 +196,14 @@ export function screenAltText(tab) {
 }
 
 export const MODULES_LIST = [
-  { label: 'Tarefas', fixed: true },
-  { label: 'Hábitos', fixed: true },
-  { label: 'Modo Foco', fixed: false },
-  { label: 'Finanças', fixed: false },
-  { label: 'Metas', fixed: false },
-  { label: 'Ideias', fixed: false },
-  { label: 'Compras', fixed: false },
-  { label: 'Negócios', fixed: false },
+  { id: 'tarefas', label: 'Tarefas', fixed: true },
+  { id: 'habitos', label: 'Hábitos', fixed: true },
+  { id: 'foco', label: 'Modo Foco', fixed: false },
+  { id: 'financas', label: 'Finanças', fixed: false },
+  { id: 'metas', label: 'Metas', fixed: false },
+  { id: 'ideias', label: 'Ideias', fixed: false },
+  { id: 'compras', label: 'Compras', fixed: false },
+  { id: 'negocios', label: 'Negócios', fixed: false },
 ];
 
 export const FAQ_ITEMS = [
@@ -166,5 +236,22 @@ export const FAQ_ITEMS = [
     id: 'praxia-envia',
     question: 'A praxIA manda mensagem ou publica algo por mim?',
     answer: 'Não. Ela organiza e responde dentro do app. Nada sai para fora sem você mandar.',
+  },
+  {
+    id: 'quanto-custa',
+    question: 'Quanto vai custar?',
+    answer: 'O Free continua de graça. Pro e Business terão mensalidade, com desconto no anual. Os valores saem quando os planos pagos abrirem; quem entrar no beta fica sabendo primeiro.',
+  },
+  {
+    id: 'apagar-conta',
+    question: 'Posso apagar minha conta?',
+    answer: 'Pode. Em Configurações › Conta você baixa seus dados e apaga a conta quando quiser. Leia os Termos de uso e a Política de privacidade.',
+    parts: [
+      { text: 'Pode. Em Configurações › Conta você baixa seus dados e apaga a conta quando quiser. Leia os ' },
+      { label: 'Termos de uso', to: '/termos' },
+      { text: ' e a ' },
+      { label: 'Política de privacidade', to: '/privacidade' },
+      { text: '.' },
+    ],
   },
 ];
