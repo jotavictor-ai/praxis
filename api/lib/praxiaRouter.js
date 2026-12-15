@@ -50,9 +50,18 @@ const LOCAL = [
 /** "hoje" só é consulta quando há uma pergunta sobre o que existe (o que tenho, minhas tarefas, meu dia...). */
 const TODAY_QUERY = /\b(o que|quais|tenho|tem|minhas tarefas|minha lista|meu dia|tarefas)\b/;
 
+/**
+ * "Qual hábito priorizar hoje?" é a pergunta pronta de hábitos: os dados respondem (o primeiro hábito em
+ * aberto), então vai para a rota local antes da regra de planejamento, que casaria por "priorizar".
+ */
+const HABIT_PRIORITY_QUERY = /^(qual|quais) (o )?(habitos?|dos habitos)\b.*\bprioriz\w*\b(.*\bhoje\b)?/;
+
 export function routeMessage(text) {
   const message = normalizeMessage(text);
   if (!message) return { route: 'chat', register: false };
+  if (message.length <= MAX_LOCAL_LENGTH && HABIT_PRIORITY_QUERY.test(message)) {
+    return { route: 'local', intent: 'habitos', register: false };
+  }
   if (PLAN.some((re) => re.test(message))) return { route: 'plan', register: false };
   if (REGISTER.test(message)) return { route: 'chat', register: true };
   if (message.length <= MAX_LOCAL_LENGTH) {

@@ -32,11 +32,6 @@ import { cn } from '@/lib/utils';
 
 const USAGE_QUERY_KEY = ['praxia', 'usage'];
 
-// O roteador local responde à pergunta de hábitos sem acionar o modelo de planejamento.
-const LOCAL_SHORTCUT_REQUEST = Object.freeze({
-  habito: 'Quais hábitos faltam hoje?',
-});
-
 function nextMessageId(prefix = 'msg') {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 }
@@ -294,8 +289,7 @@ export default function PraxisIa() {
       });
       return;
     }
-    const requestText = LOCAL_SHORTCUT_REQUEST[shortcut.id];
-    sendMessage(shortcut.text, requestText ? { requestText } : null);
+    sendMessage(shortcut.text);
   }, [sendMessage]);
 
   const handleClearConversation = () => {

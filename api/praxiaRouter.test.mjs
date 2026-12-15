@@ -52,6 +52,8 @@ const CASES = [
   ['quanto da pra gastar ate o salario', 'local', 'gastar'],
   ['quanto eu ainda posso gastar esse mes?', 'local', 'gastar'],
   // local · metas
+  ['Qual hábito priorizar hoje?', 'local', 'habitos'],
+  ['qual habito priorizar', 'local', 'habitos'],
   ['Minhas metas', 'local', 'metas'],
   ['como estão minhas metas?', 'local', 'metas'],
   ['quais sao minhas metas', 'local', 'metas'],
@@ -61,6 +63,7 @@ const CASES = [
   ['Organiza meu dia', 'plan'],
   ['monta meu dia de amanhã', 'plan'],
   ['me ajuda a priorizar', 'plan'],
+  ['me ajuda a priorizar meus hábitos da semana', 'plan'],
   ['o que eu faço primeiro hoje?', 'plan'],
   ['organiza minhas tarefas de hoje por prioridade', 'plan'],
   ['planejar a semana que vem com foco no TCC', 'plan'],
