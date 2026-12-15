@@ -8,7 +8,7 @@ Análise técnica comparativa das **8 alternativas** de integração entre a **P
 
 | Dimensão | Praxis (`apps/praxis`) | Jota Fit (`apps/jota-fit`) |
 |---|---|---|
-| **Runtime UI** | React `18.3.1` + React Router `6.30.4` + Vite `6.4.3` (instaladas pelo `package-lock.json`) | React `19.3.1` + React Router `8.4.0` + Vite `8.3.4` |
+| **Runtime UI** | React `18.3.1` + React Router `7.18.7` + Vite `6.4.3` (instaladas pelo `package-lock.json`) | React `19.3.1` + React Router `8.4.0` + Vite `8.3.4` |
 | **Estado e Queries** | `@tanstack/react-query` `5.90.21` (lockfile) + cache offline próprio | `@tanstack/react-query` `5.104.2` + Firestore IndexedDB multi-aba |
 | **Backend e Dados** | Express na VPS + SQLite (`better-sqlite3`, camada dual `api/storage` com paridade Firestore) | Zero backend próprio (`/api/` sem handlers, sem Cloud Functions); acesso direto ao Firestore `(default)` em `southamerica-east1` com regras e testes de emulador |
 | **Autenticação** | Cookie de sessão `praxis_sid` (`HttpOnly`, `SameSite=Lax`, `Secure`) no Express | Firebase Auth `13.2.0` (e-mail link + Google) com `authDomain` próprio `jota-fit.web.app` e retorno `/__/auth/handler` no mesmo domínio para funcionar no iPhone/Safari |
