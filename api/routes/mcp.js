@@ -37,6 +37,8 @@ export function createMcpRouter({
   idempotency = null,
   auditor = null,
   accountActivity = null,
+  // Portão de plano (FROZEN LF2/3 5): conta não titular sem o direito `mcp` = 402, depois do Bearer.
+  planGuard = null,
 } = {}) {
   const router = Router();
   router.use(requireMcpEnabled);
@@ -50,7 +52,8 @@ export function createMcpRouter({
   router.get('/', methodNotAllowed);
   router.delete('/', methodNotAllowed);
 
-  router.post('/', bearerAuth, (req, res, next) => {
+  const guardPlan = typeof planGuard === 'function' ? planGuard : (_req, _res, next) => next();
+  router.post('/', bearerAuth, guardPlan, (req, res, next) => {
     const verdict = limiter.consume({
       userId: req.mcpAuth.user.id,
       clientId: req.mcpAuth.clientId,

@@ -1,3 +1,5 @@
+import { praxiaDailyLimit } from './plans.js';
+
 const budgets = new WeakMap();
 const dailyQuotas = new WeakMap();
 const WINDOW_MS = 60_000;
@@ -37,7 +39,8 @@ export function createDailyQuota({ now = () => Date.now(), limits = dailyQuotaLi
   const used = new Map();
   let currentDay = null;
   return {
-    consume(rawOwner, kind) {
+    /** limit (opcional): teto do plano para esta chamada (FROZEN LF2/3 5); sem ele vale o de env. */
+    consume(rawOwner, kind, limit) {
       if (rawOwner === LEGACY) return { allowed: true };
       const owner = rawOwner || UNKNOWN_OWNER;
       const at = now();
@@ -48,7 +51,8 @@ export function createDailyQuota({ now = () => Date.now(), limits = dailyQuotaLi
       }
       const key = `${kind}:${owner}`;
       const count = used.get(key) || 0;
-      if (count >= (limits[kind] ?? 0)) {
+      const ceiling = Number.isInteger(limit) && limit >= 0 ? limit : (limits[kind] ?? 0);
+      if (count >= ceiling) {
         const nextDayAt = (day + 1) * DAY_MS - QUOTA_DAY_OFFSET_MS;
         return { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil((nextDayAt - at) / 1000)) };
       }
@@ -65,6 +69,16 @@ export function dailyQuotaFor(app) {
 
 function ownerOf(req) {
   return req.praxisOwner ?? req.praxisAuth?.user?.id ?? null;
+}
+
+/**
+ * Teto diário da praxIA pelo plano (FROZEN LF2/3 5): só quando o portão está ligado e deixou o acesso no
+ * pedido (req.praxisAccess.enforced). Sem enforcement, interno e demo: undefined = cota de env de hoje.
+ */
+function planModelLimit(req) {
+  const access = req?.praxisAccess;
+  if (!access?.enforced) return undefined;
+  return praxiaDailyLimit(access.effective_plan) ?? undefined;
 }
 
 export function sendQuotaExceeded(res, retryAfterSeconds) {
@@ -155,7 +169,7 @@ export function reserveModelCall(app, req, res) {
     res.status(429).json({ error: 'model_rate_limited', code: 'model_rate_limited', retry_after: reservation.retryAfter });
     return null;
   }
-  const daily = dailyQuotaFor(app).consume(owner, 'model');
+  const daily = dailyQuotaFor(app).consume(owner, 'model', planModelLimit(req));
   if (!daily.allowed) {
     reservation.release();
     sendQuotaExceeded(res, daily.retryAfterSeconds);

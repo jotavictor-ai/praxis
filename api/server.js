@@ -94,6 +94,7 @@ import { buildGovernanceSnapshot } from './services/governance.js';
 import { installGracefulShutdown } from './lib/shutdown.js';
 import { finalErrorHandler } from './lib/finalErrorHandler.js';
 import { planExportSummary } from './lib/entitlements.js';
+import { createPlanGate } from './lib/planGate.js';
 
 // As pilhas de teste têm ambiente próprio e não abrem os arquivos de configuração da VPS.
 const envOnly = process.env.PRAXIS_ENV_ONLY === '1' || Boolean(process.env.NODE_TEST_CONTEXT);
@@ -379,6 +380,9 @@ registerFirebaseLoginRoute(app, {
 app.use('/.well-known', createWellKnownRouter({ controlDb, now: () => Date.now() }));
 app.use(['/api/oauth', '/api/mcp'], requireMcpEnabled);
 app.use(createApiAuthMiddleware({ db: controlDb, runAs: tenant.runAs, apiKey: FORJA_API_KEY, accountActivity }));
+// Portão de plano (FROZEN LF2/3 5): sem PRAXIS_PLAN_ENFORCEMENT=1 passa tudo; titular e chave dos agentes nunca 402.
+const planGate = createPlanGate({ controlDb });
+app.use(planGate.middleware);
 registerAccountRoutes(app, { controlDb, firebase, secureCookie: COOKIE_SECURE, deletion: deletionDeps });
 app.use('/api/access', createAccessRouter({ controlDb }));
 app.use('/api/oauth', createOAuthRouter({ controlDb, now: () => Date.now() }));
@@ -514,7 +518,7 @@ const services = {
   getLocalDateString,
   isDemoScope,
 };
-app.use('/api/mcp', createMcpRouter({ controlDb, tenant, services, now: () => Date.now(), accountActivity }));
+app.use('/api/mcp', createMcpRouter({ controlDb, tenant, services, now: () => Date.now(), accountActivity, planGuard: planGate.mcpGuard }));
 // Fim da cadeia: erro sem tratamento responde JSON curto, nunca a página HTML com a pilha.
 app.use(finalErrorHandler);
 
