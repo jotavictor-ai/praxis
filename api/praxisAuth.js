@@ -9,6 +9,9 @@ import { publicFirebaseConfig } from './lib/firebaseToken.js';
 import { createLoginLimiter } from './lib/loginLimits.js';
 import { clientKeyFromRequest } from './lib/portaLimits.js';
 import { initBillingSchema } from './lib/billing/schema.js';
+import { buildPreferences, readPreferences } from './lib/onboardingPreferences.js';
+import { resolveAccess, summarizeAccess } from './lib/entitlements.js';
+import { graceDaysFrom, planEnforcementEnabled } from './lib/billing/config.js';
 
 export const SESSION_COOKIE = 'praxis_sid';
 /** Aparelho conhecido (FROZEN 12.5): cookie aleatório, só o hash no banco, 180 dias. */
@@ -38,7 +41,7 @@ export function hashSessionToken(token) {
   return createHash('sha256').update(String(token)).digest('hex');
 }
 const FIRST_STEPS_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
-const ONBOARDING_ACTIONS = new Set(['complete', 'skip', 'dismiss_first_steps']);
+const ONBOARDING_ACTIONS = new Set(['complete', 'skip', 'dismiss_first_steps', 'save_preferences']);
 const VALID_ONBOARDING_STATUSES = new Set(['legacy', 'pending', 'done', 'demo']);
 
 export function isVisitorDemoUser(user) {
@@ -632,7 +635,8 @@ export function registerAuthRoutes(app, db, {
           display_name: 'Local dev',
           legacy_owner: true,
           is_demo: false,
-          onboarding: { status: 'legacy', first_steps: 'hidden' },
+          onboarding: { status: 'legacy', first_steps: 'hidden', preferences: readPreferences(null) },
+          access: summarizeAccess(resolveAccess({ legacy_owner: 1 }, { enforcement: planEnforcementEnabled() })),
         },
         auth: 'open',
       });
@@ -640,8 +644,13 @@ export function registerAuthRoutes(app, db, {
     const session = getSessionFromRequest(db, req);
     if (!session) return rejectSession(db, req, res);
     if (isDeleting(session.user_id)) return rejectDeleting(res);
+    const user = serializeAuthUser(session);
+    // FROZEN LF2/3 6.8: plano resolvido (resumo) e preferências do onboarding, lidos da própria conta.
+    const account = db.prepare('SELECT * FROM praxis_users WHERE id = ?').get(session.user_id) ?? session;
+    user.access = summarizeAccess(resolveAccess(account, { enforcement: planEnforcementEnabled(), graceDays: graceDaysFrom() }));
+    user.onboarding = { ...user.onboarding, preferences: readPreferences(account) };
     res.json({
-      user: serializeAuthUser(session),
+      user,
       auth: 'session',
       terms: termsStatus(session),
     });
@@ -678,6 +687,25 @@ export function registerAuthRoutes(app, db, {
         error: 'O onboarding não se aplica a esta conta.',
         code: 'not_applicable',
       });
+    }
+
+    if (action === 'save_preferences') {
+      // 12.16: só as 3 colunas, a partir do objeto montado no servidor; nada mais do corpo é lido.
+      const built = buildPreferences(req.body);
+      if (!built.ok) {
+        return res.status(400).json({ error: 'Preferências inválidas.', code: 'invalid_preferences' });
+      }
+      const { modules, ai_mode: aiMode, goals } = built.preferences;
+      db.prepare(`
+        UPDATE praxis_users
+        SET onboarding_modules_json = ?, onboarding_ai_mode = ?, onboarding_goals_json = ?
+        WHERE id = ?
+      `).run(JSON.stringify(modules), aiMode, JSON.stringify(goals), user.id);
+      const saved = db.prepare(`
+        SELECT id, onboarding_status, onboarding_completed_at, first_steps_dismissed_at
+        FROM praxis_users WHERE id = ?
+      `).get(user.id);
+      return res.json({ onboarding: { ...buildOnboardingPayload(saved), preferences: built.preferences } });
     }
 
     const nowIso = new Date().toISOString();
