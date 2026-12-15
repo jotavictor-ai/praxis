@@ -1,6 +1,15 @@
 # Praxis · Launch Foundation · Roteiro da promoção 1.9 (onepraxis.app)
 
-Escrito em 15/12/2026 pela A.N.A. (sessão praxis-launch-foundation). **Não executado.** A promoção só começa com o sim do João para a 1.9 (o Odin pergunta). Cada etapa tem: quem faz, comandos, prova e como voltar atrás. Segredo nenhum aparece em comando, log ou chat: valores vêm de arquivo `600` e só se compara hash.
+Escrito em 15/12/2026 pela A.N.A. (sessão praxis-launch-foundation). **Executado em 15/12/2026 (00:00 a 00:40 em Fortaleza), etapas 0 a 7 e 10**, com o sim do João (Duet, 14/12 23:01). Relatório: `shared/decisoes-odin/propostas/2026-12-15-praxis-promocao-1-9-relatorio.md`. Faltam as etapas 8, 9, 11 e 12 (João) e o portão 13.
+
+## O que a execução corrigiu neste roteiro
+
+- **Etapa 1:** as 2 falhas de e-mail eram da pilha local: a CSP dela só abria o emulador real (`PRAXIS_E2E_FIREBASE=1`), e os specs com emulador simulado (`127.0.0.1:9099`) eram barrados pelo navegador antes da rota. Corrigido em `scripts/e2e-local-stack.mjs` (`9fdb7be`).
+- **Etapa 3, modelo:** o `gemini-3.5-flash-lite` responde 400 a `reasoning_effort: 'none'` (só aceita `minimal`). Com a troca só no env, a praxIA e o parse de voz caíam em silêncio para as respostas por regra. Corrigido em `api/lib/modelReasoning.js` (`873a32b`); prova: `generated_by: modelo` e `parser: llm` em produção.
+- **Etapa 3, cotas:** `PRAXIS_MODEL_DAILY_QUOTA=60` e `PRAXIS_TRANSCRIBE_DAILY_QUOTA=20` gravados explícitos (mesmo valor do padrão do código) e `PRAXIS_SIGNUP_MODE=invite` explícito.
+- **Etapa 4:** a Vercel recomendou `A @ 216.198.79.1` + `A @ 64.29.17.1` e `CNAME www 90a135f70fd84ec6.vercel-dns-017.com.` (não o `76.76.21.21`). `vercel domains rm dopraxis.app` pede aprovação humana no CLI: ficou para o João.
+- **Etapa 5:** o apex passa a servir o deploy automático do último push; confira se `dopraxis.vercel.app` aponta para o mesmo deploy (`vercel inspect` nos dois) e alinhe com `vercel alias set`.
+- **Etapa 10 (Argos, L1 a L3):** segredo só em `production` e com `--sensitive`, lido num subshell; sem `tcpdump -A` (a sonda `praxis-chain-probe.sh` da skill compara o `x-praxis-origin` pelo sha256, com `PRAXIS_PROBE_HOST`); antes de ligar a API, provado `x-middleware-*` = 0 na resposta e nenhum cabeçalho de resposta com o hash do segredo. Cada etapa tem: quem faz, comandos, prova e como voltar atrás. Segredo nenhum aparece em comando, log ou chat: valores vêm de arquivo `600` e só se compara hash.
 
 Legenda: **[A]** A.N.A. executa · **[J]** João faz no console ou no celular · **[V]** verificado ao escrever este roteiro · **[H]** hipótese que a própria etapa prova.
 
