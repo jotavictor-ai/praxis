@@ -45,7 +45,7 @@ git fetch && git log --oneline -3 main
 git worktree add /root/.hermes/cache/scratch/praxis-19 ana/lf1-decisoes3
 cd /root/.hermes/cache/scratch/praxis-19 && git rebase main   # ou merge; conflito = parar e olhar
 ```
-Prova: portão inteiro no resultado (`praxis-gate-final.sh <repo> <saida>` da skill), API com emulador e `--test-concurrency=3` com 0 pulados, specs de login e conta (`conta-*`, `contas`, `porta-fluxo-real`) em pilha limpa.
+Prova: portão inteiro no resultado (`praxis-gate-final.sh <repo> <saida>` da skill), API com emulador e `--test-concurrency=3` com 0 pulados, specs de login e conta (`conta-*`, `contas`, `porta-fluxo-real`) em pilha limpa. **Antes:** fechar a causa das 2 falhas de e-mail e senha com emulador simulado em `conta-login` (caso "trata todos os códigos") e `conta-convite` (caso "Convite por e-mail"), que em 15/12 falharam iguais no candidato e na base `d9656c6` (na Fase 1 passavam). Não promover com elas vermelhas sem saber o motivo.
 Voltar: apagar o worktree; nada saiu da máquina.
 
 ## 2. Backups e ensaio na cópia [A]
