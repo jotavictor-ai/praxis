@@ -2,10 +2,15 @@ import React from 'react';
 import { History, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { isPlanRequiredError } from '@/lib/planAccess';
 import { readErrorMessage, staleCopyLabel } from '@/lib/readState';
+import PlanRequiredCard from '@/components/shared/PlanRequiredCard';
 
 /** A seção não foi lida: diz a causa e oferece reler. Nunca vira "vazio". */
 export function SectionLoadError({ what, read, className, testId }) {
+  if (isPlanRequiredError(read?.error)) {
+    return <PlanRequiredCard error={read.error} className={className} testId={testId || 'plan-required-card'} />;
+  }
   return (
     <div
       role="alert"

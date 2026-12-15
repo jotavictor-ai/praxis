@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LogOut, X } from 'lucide-react';
+import { Lock, LogOut, X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { praxisApi } from '@/api/praxisClient';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/AuthContext';
-import { primaryNavItems, secondaryNavItems, filterSecondaryNav } from '@/lib/praxisNav';
+import { primaryNavItems, secondaryNavItems } from '@/lib/praxisNav';
 import { readEnabledModules, subscribeEnabledModules } from '@/lib/modules';
+import { resolveNavItemsWithAccess, resolvePreferredModules } from '@/lib/planAccess';
 import PraxisBrand from '@/components/brand/PraxisBrand';
 import { prefetchHandlers } from '@/lib/routePrefetch';
 
@@ -95,26 +96,34 @@ function isNavActive(location, item) {
 function NavLinkRow({ item, isActive, onClose, density = 'primary' }) {
   const Icon = item.icon;
   const isAiAccent = item.accent === 'ai';
-  const LinkTag = item.external ? 'a' : Link;
-  const linkProps = item.external
+  const isLocked = Boolean(item.isPlanLocked);
+  const destination = item.targetPath || item.path;
+  const LinkTag = !isLocked && item.external ? 'a' : Link;
+  const linkProps = !isLocked && item.external
     ? { href: item.external, target: '_blank', rel: 'noopener noreferrer' }
-    : { to: item.path, 'aria-current': isActive ? 'page' : undefined, ...prefetchHandlers(item.path) };
+    : {
+      to: destination,
+      'aria-current': isActive && !isLocked ? 'page' : undefined,
+      ...prefetchHandlers(isLocked ? '/assinatura' : item.path),
+    };
 
   return (
     <LinkTag
       {...linkProps}
       onClick={onClose}
+      data-module-id={item.moduleId || undefined}
+      data-plan-locked={isLocked ? item.planState?.requiredPlan : undefined}
       className={cn(
         'praxis-interactive group relative flex min-h-11 items-center gap-3 rounded-xl border font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-200 active:scale-[0.98] motion-reduce:transform-none motion-reduce:transition-none',
         density === 'primary' ? 'px-3.5 py-2.5 text-[15px]' : 'px-3.5 py-2 text-[14px]',
-        isActive
+        isActive && !isLocked
           ? isAiAccent
             ? 'border-ai/25 bg-gradient-to-r from-ai/[0.15] via-ai/[0.06] to-transparent text-foreground shadow-[inset_0_1px_0_hsl(0_0%_100%/0.04)]'
             : 'border-primary/22 bg-gradient-to-r from-primary/[0.13] via-primary/[0.05] to-transparent text-foreground shadow-[inset_0_1px_0_hsl(0_0%_100%/0.04)]'
           : 'border-transparent text-sidebar-foreground/72 hover:border-white/[0.05] hover:bg-white/[0.035] hover:text-sidebar-foreground',
       )}
     >
-      {isActive ? (
+      {isActive && !isLocked ? (
         <span
           className={cn(
             'absolute left-0 top-2.5 bottom-2.5 w-[2.5px] rounded-full',
@@ -126,7 +135,7 @@ function NavLinkRow({ item, isActive, onClose, density = 'primary' }) {
       <span
         className={cn(
           'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors',
-          isActive
+          isActive && !isLocked
             ? isAiAccent
               ? 'bg-ai/15 text-ai-foreground'
               : 'bg-primary/14 text-primary'
@@ -137,18 +146,31 @@ function NavLinkRow({ item, isActive, onClose, density = 'primary' }) {
       >
         <Icon className="h-[17px] w-[17px]" aria-hidden />
       </span>
-      <span className="min-w-0 truncate">{item.label}</span>
+      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+      {isLocked && item.planState?.badgeLabel ? (
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold leading-4 text-primary">
+          <Lock className="h-2.5 w-2.5" aria-hidden />
+          <span>{item.planState.badgeLabel}</span>
+        </span>
+      ) : item.isReadOnly && item.planState?.badgeLabel ? (
+        <span className="inline-flex shrink-0 items-center rounded-full border border-white/10 bg-white/[0.05] px-2 py-0.5 text-[10px] font-medium leading-4 text-muted-foreground">
+          {item.planState.badgeLabel}
+        </span>
+      ) : null}
     </LinkTag>
   );
 }
 
 export default function Sidebar({ open, onClose }) {
   const location = useLocation();
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
   const closeRef = useRef(null);
-  const [enabledModules, setEnabledModules] = useState(() => readEnabledModules());
+  const [localModules, setLocalModules] = useState(() => readEnabledModules());
 
-  useEffect(() => subscribeEnabledModules(setEnabledModules), []);
+  useEffect(() => {
+    setLocalModules(readEnabledModules());
+    return subscribeEnabledModules(setLocalModules);
+  }, [user]);
 
   useEffect(() => {
     if (!open || !closeRef.current?.getClientRects().length) return undefined;
@@ -194,13 +216,16 @@ export default function Sidebar({ open, onClose }) {
   });
 
   const unlockedAchievementCount = (gamificationNav?.achievements || []).filter((a) => a.unlocked).length;
+  const enabledModules = resolvePreferredModules({ user, localModules });
 
-  const visiblePrimary = primaryNavItems.filter(
-    (item) => !item.moduleId || enabledModules[item.moduleId] !== false,
-  );
-  const secondary = filterSecondaryNav(secondaryNavItems, {
+  const visiblePrimary = resolveNavItemsWithAccess(primaryNavItems, {
+    enabledModules,
+    user,
+  });
+  const secondary = resolveNavItemsWithAccess(secondaryNavItems, {
     unlockedAchievementCount,
     enabledModules,
+    user,
   });
 
   return (

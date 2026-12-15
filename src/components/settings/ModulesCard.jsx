@@ -1,11 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { LayoutGrid, RotateCcw } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { LayoutGrid, Lock, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { StatusBadge } from '@/components/shared/StatusBadge';
+import { useAuth } from '@/lib/AuthContext';
+import { isDemoUser } from '@/lib/demoUser';
+import { failureMessage } from '@/lib/apiFailure';
 import {
   DEFAULT_ENABLED_MODULES,
   MODULE_CATALOG,
@@ -13,6 +17,11 @@ import {
   subscribeEnabledModules,
   writeEnabledModules,
 } from '@/lib/modules';
+import {
+  getModulePlanState,
+  isLegacyOwnerUser,
+  resolvePreferredModules,
+} from '@/lib/planAccess';
 
 const GROUP_ORDER = [
   'Organização pessoal',
@@ -22,12 +31,26 @@ const GROUP_ORDER = [
 ];
 
 export default function ModulesCard() {
-  const [enabled, setEnabled] = useState(() => readEnabledModules());
+  const { user, updateOnboarding } = useAuth();
+  const [localModules, setLocalModules] = useState(() => readEnabledModules());
+  const [saving, setSaving] = useState(false);
+
+  const persistToServer = Boolean(
+    user
+    && !isLegacyOwnerUser(user)
+    && !isDemoUser(user)
+    && user?.onboarding?.status !== 'legacy',
+  );
 
   useEffect(() => {
-    setEnabled(readEnabledModules());
-    return subscribeEnabledModules((next) => setEnabled(next));
-  }, []);
+    setLocalModules(readEnabledModules());
+    return subscribeEnabledModules((next) => setLocalModules(next));
+  }, [user]);
+
+  const enabled = useMemo(
+    () => resolvePreferredModules({ user, localModules }),
+    [user, localModules],
+  );
 
   const grouped = useMemo(() => {
     const map = new Map(GROUP_ORDER.map((g) => [g, []]));
@@ -48,17 +71,46 @@ export default function ModulesCard() {
     [enabled],
   );
 
+  async function applyModules(nextMap, successMessage) {
+    const previous = { ...enabled };
+    const updated = writeEnabledModules(nextMap);
+    setLocalModules(updated);
+
+    if (!persistToServer) {
+      toast.success(successMessage);
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const prefs = user?.onboarding?.preferences || {};
+      await updateOnboarding({
+        action: 'save_preferences',
+        modules: updated,
+        ai_mode: prefs.ai_mode || 'praxia',
+        goals: Array.isArray(prefs.goals) ? prefs.goals : [],
+      });
+      toast.success(successMessage);
+    } catch (err) {
+      const rolledBack = writeEnabledModules(previous);
+      setLocalModules(rolledBack);
+      toast.error(failureMessage(err, 'Não deu para salvar os módulos agora. Tente de novo.'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
   function handleToggle(mod, nextVal) {
-    if (mod.core) return;
-    const updated = writeEnabledModules({ ...enabled, [mod.id]: nextVal });
-    setEnabled(updated);
-    toast.success(`${mod.label} ${nextVal ? 'exibido no menu' : 'ocultado do menu'}`);
+    if (mod.core || saving) return;
+    applyModules(
+      { ...enabled, [mod.id]: nextVal },
+      `${mod.label} ${nextVal ? 'exibido no menu' : 'ocultado do menu'}`,
+    );
   }
 
   function handleReset() {
-    const updated = writeEnabledModules({ ...DEFAULT_ENABLED_MODULES });
-    setEnabled(updated);
-    toast.success('Menu restaurado para o padrão');
+    if (saving) return;
+    applyModules({ ...DEFAULT_ENABLED_MODULES }, 'Menu restaurado para o padrão');
   }
 
   return (
@@ -77,6 +129,7 @@ export default function ModulesCard() {
                 variant="ghost"
                 size="sm"
                 shape="pill"
+                disabled={saving}
                 className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground"
                 onClick={handleReset}
               >
@@ -100,6 +153,7 @@ export default function ModulesCard() {
               {items.map((mod) => {
                 const isOn = Boolean(enabled[mod.id]);
                 const switchId = `module-switch-${mod.id}`;
+                const planState = getModulePlanState(mod.id, user);
                 return (
                   <li key={mod.id} className="flex min-h-12 items-center justify-between gap-3 px-3.5 py-2.5">
                     <div className="min-w-0 flex-1">
@@ -114,6 +168,17 @@ export default function ModulesCard() {
                         ) : mod.id === 'frentes' ? (
                           <StatusBadge tone="ai">Agentes</StatusBadge>
                         ) : null}
+                        {planState.access === 'locked' && planState.badgeLabel ? (
+                          <Link
+                            to={`/assinatura?plano=${encodeURIComponent(planState.requiredPlan || 'business')}&modulo=${encodeURIComponent(mod.id)}`}
+                            className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <Lock className="h-3 w-3" aria-hidden />
+                            <span>no {planState.badgeLabel}</span>
+                          </Link>
+                        ) : planState.access === 'read_only' ? (
+                          <StatusBadge tone="warning">Só leitura</StatusBadge>
+                        ) : null}
                       </div>
                       <p className="truncate font-mono text-[11px] text-muted-foreground">
                         {mod.path}
@@ -122,7 +187,7 @@ export default function ModulesCard() {
                     <Switch
                       id={switchId}
                       checked={isOn}
-                      disabled={mod.core}
+                      disabled={mod.core || saving}
                       aria-label={`${mod.label} no menu`}
                       onCheckedChange={(checked) => handleToggle(mod, checked)}
                     />

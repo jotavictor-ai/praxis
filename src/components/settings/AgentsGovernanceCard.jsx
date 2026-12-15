@@ -7,6 +7,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusBadge } from '@/components/shared/StatusBadge';
+import PlanRequiredCard from '@/components/shared/PlanRequiredCard';
+import { isPlanRequiredError } from '@/lib/planAccess';
 
 const APPROVAL_LABELS = {
   'content.review': 'Aprovação de conteúdo antes de publicar',
@@ -104,6 +106,8 @@ export default function AgentsGovernanceCard() {
             <Skeleton className="h-14 w-full rounded-xl" />
             <Skeleton className="h-20 w-full rounded-xl" />
           </div>
+        ) : query.isError && isPlanRequiredError(query.error) ? (
+          <PlanRequiredCard error={query.error} compact />
         ) : query.isError || !gov ? (
           <div className="space-y-3 rounded-xl border border-warning/30 bg-warning/[0.06] p-4 text-sm">
             <p className="font-medium text-warning-foreground">Não foi possível ler as permissões dos agentes.</p>
