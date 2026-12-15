@@ -6,6 +6,8 @@ import { clearTermsRequired, subscribeTermsRequired } from '@/lib/termsGate';
 import { clearPendingIntent, userKeyOf } from '@/lib/pendingIntent';
 import { queryClientInstance } from '@/lib/query-client';
 import { adoptAccount, purgeTabData, releaseAccount, subscribeAccountChanged, watchOtherTabs } from '@/lib/accountScope';
+import { writeEnabledModules } from '@/lib/modules';
+import { isLegacyOwnerUser } from '@/lib/planAccess';
 
 const AuthContext = createContext();
 
@@ -75,6 +77,13 @@ export const AuthProvider = ({ children }) => {
   const enterAccount = useCallback((nextUser) => {
     const { switched } = adoptAccount(userKeyOf(nextUser));
     if (switched) queryClientInstance.clear();
+    // Preferências de módulos vindas do servidor vencem o cache local (FROZEN 7.1).
+    const serverModules = !isLegacyOwnerUser(nextUser)
+      ? nextUser?.onboarding?.preferences?.modules
+      : null;
+    if (serverModules && typeof serverModules === 'object') {
+      writeEnabledModules(serverModules);
+    }
     return switched;
   }, []);
 
@@ -213,12 +222,63 @@ export const AuthProvider = ({ children }) => {
     return session;
   };
 
-  /** action: complete | skip | dismiss_first_steps. Atualiza user.onboarding com a resposta do servidor. */
-  const updateOnboarding = async (action) => {
-    const result = await praxisApi.auth.onboarding(action);
-    if (result?.onboarding) setUser((current) => (current ? { ...current, onboarding: result.onboarding } : current));
+  /**
+   * actionOrPayload: 'complete' | 'skip' | 'dismiss_first_steps' | { action: 'save_preferences', modules, ai_mode, goals } | { action: ... }.
+   * Atualiza user.onboarding (e o cache local de módulos quando houver preferências).
+   */
+  const updateOnboarding = async (actionOrPayload) => {
+    const payload = typeof actionOrPayload === 'string'
+      ? { action: actionOrPayload }
+      : (actionOrPayload || {});
+    const result = await praxisApi.auth.onboarding(payload);
+    setUser((current) => {
+      if (!current) return current;
+      const prevOnboarding = current.onboarding || {};
+      const nextOnboarding = result?.onboarding
+        ? { ...prevOnboarding, ...result.onboarding }
+        : { ...prevOnboarding };
+      if (payload.action === 'save_preferences') {
+        const nextPrefs = result?.onboarding?.preferences
+          || result?.preferences
+          || {
+            modules: payload.modules ?? prevOnboarding?.preferences?.modules ?? null,
+            ai_mode: payload.ai_mode ?? prevOnboarding?.preferences?.ai_mode ?? null,
+            goals: payload.goals ?? prevOnboarding?.preferences?.goals ?? [],
+          };
+        nextOnboarding.preferences = nextPrefs;
+      } else if (prevOnboarding.preferences && !nextOnboarding.preferences) {
+        nextOnboarding.preferences = prevOnboarding.preferences;
+      }
+      return { ...current, onboarding: nextOnboarding };
+    });
+    const savedModules = result?.onboarding?.preferences?.modules
+      || result?.preferences?.modules
+      || (payload.action === 'save_preferences' ? payload.modules : null);
+    if (savedModules && typeof savedModules === 'object') {
+      writeEnabledModules(savedModules);
+    }
     return result;
   };
+
+  /** Atualiza user.access em memória depois de mudanças de assinatura vindas do servidor. */
+  const updateUserAccess = useCallback((nextAccess) => {
+    if (!nextAccess || typeof nextAccess !== 'object') return;
+    setUser((current) => {
+      if (!current) return current;
+      return {
+        ...current,
+        access: {
+          ...(current.access || {}),
+          plan: nextAccess.plan ?? current.access?.plan,
+          effective_plan: nextAccess.effective_plan ?? current.access?.effective_plan,
+          status: nextAccess.status ?? current.access?.status,
+          enforced: nextAccess.enforced ?? current.access?.enforced,
+          entitlements: Array.isArray(nextAccess.entitlements) ? nextAccess.entitlements : current.access?.entitlements,
+          read_only: Array.isArray(nextAccess.read_only) ? nextAccess.read_only : current.access?.read_only,
+        },
+      };
+    });
+  }, []);
 
   const checkAppState = () => {};
 
@@ -244,6 +304,7 @@ export const AuthProvider = ({ children }) => {
       startDemo,
       acceptInvite,
       updateOnboarding,
+      updateUserAccess,
     }}>
       {children}
     </AuthContext.Provider>
