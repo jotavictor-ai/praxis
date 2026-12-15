@@ -5,7 +5,7 @@
 **Data:** 2026-09-01
 **Status:** plano. João autorizou: escrever o PRD e em seguida implementar fase a fase até `main`.
 **Produto:** quatro frentes de uso diário. Não é onda nova 1–24. Não reabre operação limpa (chrome da Lista, `PraxisBand`, first fold de Finanças, Pierre no servidor).
-**URL viva:** https://dopraxis.vercel.app
+**URL viva:** https://onepraxis.app
 **Agentes:** A.N.A. orquestra, QA visual e shipa. Executor: **Gemini 3.7 flash high (`agy`)**, **uma fase por spawn**.
 **Como pede:** este turno já autoriza a escada `fase 1 → 5` até a main. Se quiser parar: `para na fase N`.
 
@@ -153,7 +153,7 @@ Não recolocar Pierre MCP no `default`. Não esmagar `locked=1`. App do banco = 
 
 ## 6. Fases (uma por vez, Gemini)
 
-Cada fase: testes do recorte → `npm run prepush:check` → A.N.A. prova visual (Desktop 1280 e 390) → A.N.A. push `main` (CLI **não** dá push/deploy) → `ship:api` + restart `praxis-api` se API → `deploy:prod` + alias `dopraxis.vercel.app` → `smoke:prod` no path tocado.
+Cada fase: testes do recorte → `npm run prepush:check` → A.N.A. prova visual (Desktop 1280 e 390) → A.N.A. push `main` (CLI **não** dá push/deploy) → `ship:api` + restart `praxis-api` se API → `deploy:prod` + alias `onepraxis.app` → `smoke:prod` no path tocado.
 
 CLI: branch `ana/ux-habito-fase-N`. Commit no branch. Sem push, sem secret, sem “melhorar” Jota Fit.
 
@@ -182,7 +182,7 @@ CLI: branch `ana/ux-habito-fase-N`. Commit no branch. Sem push, sem secret, sem 
 **Done-when**
 
 - `rg -n "window\\.prompt" src` → zero hits (exceto PWA `deferred.prompt()` em `PwaInstallBanner.jsx`, que **não** se mexe).
-- Print reproduzido (sono 7 h, água 2 L) abre Dialog Praxis, não o card “dopraxis.vercel.app diz”.
+- Print reproduzido (sono 7 h, água 2 L) abre Dialog Praxis, não o card “onepraxis.app diz”.
 - Cancelar deixa o hábito aberto.
 - Registrar 1 L em meta 2 L grava `value: 1` e marca o dia.
 

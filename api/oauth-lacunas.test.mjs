@@ -17,7 +17,7 @@ import {
   revokeTokenByValue,
 } from './lib/oauth/store.js';
 
-const ORIGIN = 'https://dopraxis.vercel.app';
+const ORIGIN = 'https://onepraxis.app';
 const RESOURCE = `${ORIGIN}/api/mcp`;
 const VERIFIER = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
 const CHALLENGE = computeS256Challenge(VERIFIER);

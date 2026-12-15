@@ -56,7 +56,7 @@ North star pessoal: João treina do início ao fim no Jota Fit dentro da Praxis 
 | Sessão | `src/components/workouts/WorkoutSessionView.jsx` (chrome de shell desliga via `useWorkoutSessionMode`) |
 | API | `api/workouts.js` + `api/lib/workoutV4Core.js` |
 | Cliente | `src/api/praxisClient.js` (`praxisApi.workouts.*`). Há um `workoutsApi.js` paralelo, incompleto. A UI usa o objeto em `praxisClient`. |
-| URL prod | `https://dopraxis.vercel.app/treinos` |
+| URL prod | `https://onepraxis.app/treinos` |
 
 Abas internas atuais: **Hoje · Biblioteca · Mapa · Programa · Histórico**.
 
@@ -382,7 +382,7 @@ Arquivos:
 
 Fora da F1: pasta `src/modules/jota-fit/`, F2 schema, F3 tabs, conserto do treino livre, tela Progresso.
 
-Estimativa: 1 run de CLI (Codex / Grok 4.6 high / Gemini 3.7) + QA A.N.A. + `prepush:check` + push + `deploy:prod` + alias `dopraxis.vercel.app`. Sem `ship:api` (API não muda).
+Estimativa: 1 run de CLI (Codex / Grok 4.6 high / Gemini 3.7) + QA A.N.A. + `prepush:check` + push + `deploy:prod` + alias `onepraxis.app`. Sem `ship:api` (API não muda).
 
 ---
 

@@ -19,7 +19,7 @@ import { createMcpRouter } from './routes/mcp.js';
 import { startTestServer } from './test-support/helpers.mjs';
 import { acceptTermsInDb } from './test-support/terms.mjs';
 
-const ORIGIN = 'https://dopraxis.vercel.app';
+const ORIGIN = 'https://onepraxis.app';
 const RESOURCE = `${ORIGIN}/api/mcp`;
 const EXPECTED_METADATA_URL = `${ORIGIN}/.well-known/oauth-protected-resource/api/mcp`;
 const CLIENT_A = 'https://ia-a.exemplo/client.json';

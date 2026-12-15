@@ -35,7 +35,7 @@ async function startWellKnownApp(t) {
 }
 
 test('A1: rotas de descoberta respondem 404 com no-store quando PRAXIS_MCP está desligada', async (t) => {
-  withEnv(t, { PRAXIS_MCP: undefined, PRAXIS_PUBLIC_ORIGIN: 'https://dopraxis.vercel.app' });
+  withEnv(t, { PRAXIS_MCP: undefined, PRAXIS_PUBLIC_ORIGIN: 'https://onepraxis.app' });
   const base = await startWellKnownApp(t);
 
   for (const path of [
@@ -52,12 +52,12 @@ test('A1: rotas de descoberta respondem 404 com no-store quando PRAXIS_MCP está
 });
 
 test('A1: oauth-protected-resource responde igual nos dois caminhos com FROZEN §3 e max-age=300', async (t) => {
-  withEnv(t, { PRAXIS_MCP: '1', PRAXIS_PUBLIC_ORIGIN: 'https://dopraxis.vercel.app' });
+  withEnv(t, { PRAXIS_MCP: '1', PRAXIS_PUBLIC_ORIGIN: 'https://onepraxis.app' });
   const base = await startWellKnownApp(t);
 
   const expected = {
-    resource: 'https://dopraxis.vercel.app/api/mcp',
-    authorization_servers: ['https://dopraxis.vercel.app'],
+    resource: 'https://onepraxis.app/api/mcp',
+    authorization_servers: ['https://onepraxis.app'],
     scopes_supported: [...SCOPES_SUPPORTED],
     bearer_methods_supported: ['header'],
     resource_name: 'Praxis',
@@ -84,15 +84,15 @@ test('A1: oauth-protected-resource responde igual nos dois caminhos com FROZEN �
 });
 
 test('A1: oauth-authorization-server e openid-configuration devolvem o mesmo documento da FROZEN §3', async (t) => {
-  withEnv(t, { PRAXIS_MCP: '1', PRAXIS_PUBLIC_ORIGIN: 'https://dopraxis.vercel.app/' });
+  withEnv(t, { PRAXIS_MCP: '1', PRAXIS_PUBLIC_ORIGIN: 'https://onepraxis.app/' });
   const base = await startWellKnownApp(t);
 
   const expected = {
-    issuer: 'https://dopraxis.vercel.app',
-    authorization_endpoint: 'https://dopraxis.vercel.app/api/oauth/authorize',
-    token_endpoint: 'https://dopraxis.vercel.app/api/oauth/token',
-    registration_endpoint: 'https://dopraxis.vercel.app/api/oauth/register',
-    revocation_endpoint: 'https://dopraxis.vercel.app/api/oauth/revoke',
+    issuer: 'https://onepraxis.app',
+    authorization_endpoint: 'https://onepraxis.app/api/oauth/authorize',
+    token_endpoint: 'https://onepraxis.app/api/oauth/token',
+    registration_endpoint: 'https://onepraxis.app/api/oauth/register',
+    revocation_endpoint: 'https://onepraxis.app/api/oauth/revoke',
     response_types_supported: ['code'],
     grant_types_supported: ['authorization_code', 'refresh_token'],
     code_challenge_methods_supported: ['S256'],

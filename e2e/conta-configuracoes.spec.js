@@ -5,7 +5,7 @@ import { latestRelease } from '../src/data/changelog.js';
 import { CONTA, errorBody, stubConta } from './conta-stubs.js';
 
 const BASE = process.env.PRAXIS_E2E_BASE || '';
-test.skip(!BASE || /dopraxis\.(vercel\.app|app)/i.test(BASE), 'Defina PRAXIS_E2E_BASE local (nunca produção).');
+test.skip(!BASE || /dopraxis\.(vercel\.app|app)|onepraxis\.app/i.test(BASE), 'Defina PRAXIS_E2E_BASE local (nunca produção).');
 
 async function expectNoOverflow(page, label) {
   const dims = await page.evaluate(() => ({

@@ -5,7 +5,7 @@
 **Data:** 2026-08-27  
 **Status:** plano (sem código ainda)  
 **Produto:** limpar a bancada diária da Praxis. Não é onda nova do plano 1–24.  
-**URL viva:** https://dopraxis.vercel.app  
+**URL viva:** https://onepraxis.app  
 **Agentes:** A.N.A. orquestra, faz QA visual e shipa. Executor de código: **Gemini 3.7 high (`agy`)**, **uma fase por spawn**. Finanças vivas correlacionam com o **Midas** (Pierre MCP só no perfil `midas`).  
 **Como pede:** `arrocha fase N` · depois `arrocha fase N+1`. Sem “faz tudo” neste PRD.
 
@@ -162,7 +162,7 @@ praxis-api  SQLite = fonte da ABA
 
 ## 6. Fases (uma por vez, Gemini)
 
-Cada fase: testes do recorte → `npm run prepush:check` → A.N.A. prova visual (Desktop, 1280 e 390) → push `main` (A.N.A., não o CLI) → `ship:api` + restart `praxis-api` se API → `deploy:prod` + alias `dopraxis.vercel.app` → `smoke:prod` no path tocado.
+Cada fase: testes do recorte → `npm run prepush:check` → A.N.A. prova visual (Desktop, 1280 e 390) → push `main` (A.N.A., não o CLI) → `ship:api` + restart `praxis-api` se API → `deploy:prod` + alias `onepraxis.app` → `smoke:prod` no path tocado.
 
 CLI **não** dá push/deploy. A.N.A. QA independente. Relatório do Gemini ≠ pronto.
 
@@ -336,7 +336,7 @@ npm run prepush:check
 # ship: A.N.A. depois do QA visual
 ```
 
-Visual: `dopraxis.vercel.app/habitos-tarefas`, `/ideias`, `/compras`, `/financas`. Screenshot não prova clique na área nem o clip. A.N.A. abre no Desktop.
+Visual: `onepraxis.app/habitos-tarefas`, `/ideias`, `/compras`, `/financas`. Screenshot não prova clique na área nem o clip. A.N.A. abre no Desktop.
 
 ---
 

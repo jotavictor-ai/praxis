@@ -11,7 +11,7 @@ A API em `76.13.227.227:18556` (proxy Vercel `/api/*`) respondia com dados pesso
 ## Arquitetura escolhida
 
 ```
-Browser (praxis-jota.vercel.app)
+Browser (onepraxis.app)
   → fetch /api/* same-origin (Vercel rewrite → VPS)
   → Cookie HttpOnly praxis_sid (sessão SQLite)
   → Middleware aceita sessão OU Bearer FORJA_API_KEY (A.N.A./crons)
@@ -63,8 +63,8 @@ curl -H "Authorization: Bearer $FORJA_API_KEY" http://127.0.0.1:18556/api/tasks?
 
 ## Checklist pós-deploy (P1-T08)
 
-- [x] `curl https://praxis-jota.vercel.app/api/health` → 200
-- [x] `curl https://praxis-jota.vercel.app/api/tasks` → 401
+- [x] `curl https://onepraxis.app/api/health` → 200
+- [x] `curl https://onepraxis.app/api/tasks` → 401
 - [x] Login no browser → dashboard carrega
 - [ ] `curl` com Bearer → 200 em tasks (requer `FORJA_API_KEY` no env do serviço)
 - [x] Rate limit login após abuso → 429

@@ -13,7 +13,7 @@ import { acceptTermsOver } from './test-support/terms.mjs';
 const OWNER_PASSWORD = 'senha-do-titular-regressao';
 const API_KEY = 'chave-dos-agentes-regressao';
 const VERIFIER = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
-const RESOURCE = 'https://dopraxis.vercel.app/api/mcp';
+const RESOURCE = 'https://onepraxis.app/api/mcp';
 const REDIRECT = 'https://ia-regressao.exemplo/callback';
 
 test('titular, FORJA_API_KEY e MCP do titular seguem como hoje', async (t) => {

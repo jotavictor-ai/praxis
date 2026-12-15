@@ -659,7 +659,7 @@ test('F3 DCR (FROZEN 12.3, achado N3): registros em massa não apagam cliente de
     scope: 'routine:read',
     state: 'st-keep',
     codeChallenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
-    resource: 'https://dopraxis.vercel.app/api/mcp',
+    resource: 'https://onepraxis.app/api/mcp',
     now: () => nowMs,
   });
 

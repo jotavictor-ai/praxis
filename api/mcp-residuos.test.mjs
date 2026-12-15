@@ -29,7 +29,7 @@ import { createMcpRateLimiter } from './lib/mcp/auth.js';
 import { startTestServer } from './test-support/helpers.mjs';
 import { acceptTermsInDb } from './test-support/terms.mjs';
 
-const ORIGIN = 'https://dopraxis.vercel.app';
+const ORIGIN = 'https://onepraxis.app';
 const RESOURCE = `${ORIGIN}/api/mcp`;
 const CHALLENGE = computeS256Challenge('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk');
 const MIN = 60 * 1000;

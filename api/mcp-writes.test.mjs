@@ -50,7 +50,7 @@ import { issueTokenPair } from './lib/oauth/tokens.js';
 import { createMcpRouter } from './routes/mcp.js';
 import { startTestServer } from './test-support/helpers.mjs';
 
-const ORIGIN = 'https://dopraxis.vercel.app';
+const ORIGIN = 'https://onepraxis.app';
 const RESOURCE = `${ORIGIN}/api/mcp`;
 const CLIENT_A = 'https://ia-a.exemplo/client.json';
 const TODAY = '2026-12-11';

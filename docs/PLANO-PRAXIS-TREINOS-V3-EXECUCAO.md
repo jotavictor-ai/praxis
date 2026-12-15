@@ -5,7 +5,7 @@
 **Status:** PRD (sem código até `arrocha fase N` / “faz tudo”)  
 **Data:** 2026-07-29  
 **Pedido João:** evoluir design da parte de treino — **visibilidade** e **simplicidade**; opinião A.N.A. + browser ao vivo → este plano → implement via Codex (high) com A.N.A. QA/ship.  
-**Base viva:** `https://dopraxis.vercel.app/treinos` · HEAD referência no commit do PRD  
+**Base viva:** `https://onepraxis.app/treinos` · HEAD referência no commit do PRD  
 **Stack atual:** V1 programa/sessão + V2 logbook/`band_level` (+ RIR/warmup/detalhes já no `WorkoutSessionView`) — **evoluir UI de execução, não reescrever API**.  
 **Marca:** `docs/DESIGN.md` — premium quieto, preto + ouro; **não** verde fitness / Barlow sports do UI Pro Max genérico.
 
@@ -212,7 +212,7 @@ Ship default João multi-fase UI: **Ship B** = um deploy no fim do lote pedido; 
 - [ ] Na sessão, linha “Última: …” mais legível (se já existe, reforçar)
 - [ ] Empty/error states inalterados em qualidade
 - [ ] E2E workouts ajustado se quebrou
-- [ ] Ship B se ainda não: `deploy:prod` + alias `dopraxis.vercel.app` + browser proof
+- [ ] Ship B se ainda não: `deploy:prod` + alias `onepraxis.app` + browser proof
 
 ---
 
@@ -249,7 +249,7 @@ Ship default João multi-fase UI: **Ship B** = um deploy no fim do lote pedido; 
 | Codex “redesign genérico fitness” | Brief: DESIGN.md Praxis + anti laranja/Barlow; comps A/B paths |
 | Esconder elástico e João não achar | Regra auto-open + label Mais com badge se valor ativo |
 | Quebrar e2e seletores | Atualizar `e2e/workouts-v1.spec.js` na mesma fase |
-| Ship front sem alias | `deploy:prod` + alias `dopraxis.vercel.app` obrigatório |
+| Ship front sem alias | `deploy:prod` + alias `onepraxis.app` obrigatório |
 | Mexer API sem necessidade | PRD proíbe; review diff |
 | Sidebar hide quebra layout mobile | Mobile já usa bottom nav — testar os dois |
 | Scope creep Programa editor | Fora; só se bug bloqueia sessão |
@@ -261,7 +261,7 @@ Ship default João multi-fase UI: **Ship B** = um deploy no fim do lote pedido; 
 ```text
 Praxis Treinos V3 — modo execução (UI only unless blocked).
 
-Repo: apps/praxis (joaovsgoncalves1-jpg/praxis). Prod: dopraxis.vercel.app.
+Repo: apps/praxis (joaovsgoncalves1-jpg/praxis). Prod: onepraxis.app.
 Read: docs/PLANO-PRAXIS-TREINOS-V3-EXECUCAO.md (source of truth).
 Also: docs/DESIGN.md, src/components/workouts/WorkoutSessionView.jsx, src/pages/Treinos.jsx.
 

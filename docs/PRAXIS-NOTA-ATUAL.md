@@ -4,7 +4,7 @@
 
 **Data:** 2026-07-24  
 **HEAD:** `ca7ff9a` — `fix(focus): persist active session so leaving Foco can resume`  
-**Prod:** https://dopraxis.vercel.app · deploy Ready 2026-07-22 21:11 UTC  
+**Prod:** https://onepraxis.app · deploy Ready 2026-07-22 21:11 UTC  
 **Evidência:** `npm run smoke:prod` **completo OK** (2026-07-24, VPS) + health/backup-meta vivos  
 **Status narrativo:** `docs/ONDE-ESTAMOS.md` (mesma data; se divergir do git/prod, confia no git/prod)
 

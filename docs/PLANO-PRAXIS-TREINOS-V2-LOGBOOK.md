@@ -68,7 +68,7 @@ npm run test:workouts
 npm run prepush:check
 git commit + push main
 npm run ship:api + systemctl restart praxis-api|forja-api
-npm run deploy:prod + alias dopraxis.vercel.app
+npm run deploy:prod + alias onepraxis.app
 grep bundle + smoke:prod parcial/completo
 ```
 

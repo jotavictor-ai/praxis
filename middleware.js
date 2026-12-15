@@ -48,8 +48,8 @@ function readSecret() {
 
 export default function middleware(request) {
   const host = (request.headers.get('host') || '').split(':')[0].toLowerCase();
-  // dopraxis.vercel.app NÃO redireciona: smoke, watchdog e sessões abertas usam esse host (o cookie
-  // praxis_sid é do host). Virar o canônico para onepraxis.app é passo próprio do roteiro da 1.9.
+  // A Praxis responde só em onepraxis.app (15/12/2026). Os *.vercel.app do projeto ficam atrás da
+  // proteção de deploy da Vercel; www.onepraxis.app vira o apex aqui e no vercel.json.
   if (host === 'www.onepraxis.app') {
     const url = new URL(request.url);
     url.hostname = CANONICAL_HOST;

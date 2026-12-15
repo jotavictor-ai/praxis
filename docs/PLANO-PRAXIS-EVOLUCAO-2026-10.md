@@ -19,7 +19,7 @@ Escopo: só construção e validação. Uso, piloto e decisões de rotina ficam 
 | **E** acabamento final | **No ar** | `01f8826` |
 | **F** Hoje com cara de produto | **No ar** | `140f083` |
 
-- `main` = `origin/main` em `f70af44`, árvore limpa. Produção: https://dopraxis.vercel.app (deploy `praxis-5sfo0lnyx`) e API `praxis-api` reiniciada depois do backup de 15/10.
+- `main` = `origin/main` em `f70af44`, árvore limpa. Produção: https://onepraxis.app (deploy `praxis-5sfo0lnyx`) e API `praxis-api` reiniciada depois do backup de 15/10.
 - `smoke:prod` completo verde depois de A, B e do ajuste do Sêneca. 214 testes da API verdes depois da saída de treino e alimentação.
 - O banco ainda tem as 16 tabelas de treino e alimentação, sem tela. Backup de antes da saída: `/root/.hermes/backups/praxis/praxis-pre-fase8-20261015.db`.
 
@@ -35,7 +35,7 @@ Escopo: só construção e validação. Uso, piloto e decisões de rotina ficam 
 - Esforço do executor: Opus 5.5 `high` na Fase B. Confirmar o esforço com o João antes de cada fase.
 
 ## Fases
-Cada fase entra no ar completa: código, testes focados, QA da A.N.A. no navegador (desktop e 390 px, com cópia do banco real), push, deploy, alias `dopraxis.vercel.app` e smoke. A próxima fase só começa depois da validação da anterior.
+Cada fase entra no ar completa: código, testes focados, QA da A.N.A. no navegador (desktop e 390 px, com cópia do banco real), push, deploy, alias `onepraxis.app` e smoke. A próxima fase só começa depois da validação da anterior.
 
 ### Fase A: acabamento das abas (no ar)
 - Padding dos cards corrigido na origem (`src/lib/cardPadding.js` + `ui/card.jsx`): o `sm:` do CardContent deixava o topo em 0 quando o card definia o próprio padding.
@@ -99,11 +99,11 @@ Loja de moedas, ranking, temporadas, OneSignal, telas de treino e alimentação,
 
 ## Pendências conhecidas
 - CI do GitHub desligado manualmente (último run 15/09). O gate é `prepush:check` + testes focados + smoke.
-- `deploy-praxis-front.sh` às vezes falha (`exit 134` ou `Not authorized`) depois de o deploy Git ficar pronto. Nesse caso: `vercel ls --yes`, conferir string nova no bundle e `vercel alias set <host> dopraxis.vercel.app`.
+- `deploy-praxis-front.sh` às vezes falha (`exit 134` ou `Not authorized`) depois de o deploy Git ficar pronto. Nesse caso: `vercel ls --yes`, conferir string nova no bundle e `vercel alias set <host> onepraxis.app`.
 - Leitura do Google Agenda na cópia de QA falha (`aes.KeyUnwrap integrity check failed` no `gog`). Em produção o serviço não mostrou esse erro; investigar só se a agenda sumir do app.
 
 ## Execução
 - Implementação: Claude Code Opus 5.5 (`--model opus`, resolve `claude-opus-5-5`), esforço combinado com o João, uma fase por vez, num `git worktree` em `/root/.hermes/cache/scratch/` quando outro executor estiver na `main`. Contrato em `.agent-context/TASK.md` com o pacote de skills em `.agent-context/skills/`.
 - Revisão de design: Fable 5.1 (`--model fable`), só leitura, quando a fase mexer em composição de tela.
 - QA independente da A.N.A. antes de cada publicação, com API e prévia numa cópia do banco (`FORJA_CALENDAR_SYNC_ENABLED=0`). O relatório do executor não vale como prova.
-- Ship: backup se `api/` mudou, push `main`, `systemctl restart praxis-api` se `api/` mudou, deploy + alias, `smoke:prod`, grep de string nova no bundle de `dopraxis.vercel.app`.
+- Ship: backup se `api/` mudou, push `main`, `systemctl restart praxis-api` se `api/` mudou, deploy + alias, `smoke:prod`, grep de string nova no bundle de `onepraxis.app`.

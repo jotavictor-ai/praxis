@@ -24,7 +24,7 @@ Contato: [PENDENTE: e-mail de contato, decisão do João].
 
 Neste texto, "nós" significa quem oferece a Praxis, e "você" significa a pessoa que usa a conta.
 
-O endereço da Praxis é onepraxis.app. Até a virada para esse endereço, ela também funciona em dopraxis.vercel.app. Se o endereço mudar, avisaremos dentro do próprio aplicativo.
+O endereço da Praxis é onepraxis.app. Se o endereço mudar, avisaremos dentro do próprio aplicativo.
 
 ## 3. Como você aceita estes termos
 

@@ -28,4 +28,4 @@ O ajuste `aacd291` tirou as importações de `api/` do front. As regras comparti
 
 Frentes fica em `/frentes` e guarda próximo passo, bloqueio e histórico. A conclusão confere se o passo visto pela pessoa ainda é o atual. O link Jota Fit e os endereços antigos de treino e nutrição abrem o app próprio. [Serviço de frentes](../api/services/personal/projects.js) · [Destino do Jota Fit](../src/components/jota-fit/JotaFitRedirect.jsx)
 
-O alias usado pelo app é `dopraxis.vercel.app`. O roteiro de operação cobre publicação, conferência do alias, smoke e restauração. A verificação desta documentação usou servidores locais e bancos descartáveis. [Arquitetura](ARQUITETURA.md) · [Como rodar e publicar](COMO-RODAR.md)
+O endereço do app é `onepraxis.app` (único desde 15/12/2026). O roteiro de operação cobre publicação, conferência do alias, smoke e restauração. A verificação desta documentação usou servidores locais e bancos descartáveis. [Arquitetura](ARQUITETURA.md) · [Como rodar e publicar](COMO-RODAR.md)

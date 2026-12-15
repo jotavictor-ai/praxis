@@ -33,7 +33,7 @@ const SEED_PROJECTS = [
     status_summary: 'Produto ativo e em evolução contínua para uso próprio.',
     current_slice: 'Jota Fit + continuidade das frentes',
     next_step: 'Usar a nova visão de Projetos no fluxo real e corrigir o que atrapalhar a retomada.',
-    prod_url: 'https://dopraxis.vercel.app',
+    prod_url: 'https://onepraxis.app',
     repo_path: 'apps/praxis',
     sort_order: 1,
   },

@@ -1,7 +1,7 @@
 # Praxis — auditoria UI 2026-07-22
 
 **Escopo:** feedback João (prints) — símbolo vs logo, X da notificação, partículas sumidas, bolas de brilho sem sentido.  
-**Base:** worktree `apps/praxis` @ `221ab9d` + bundle prod `dopraxis.vercel.app`.  
+**Base:** worktree `apps/praxis` @ `221ab9d` + bundle prod `onepraxis.app`.  
 **Não é** nota de produto / ondas. Só visual + bugs de interação.
 
 ---
@@ -147,4 +147,4 @@ No print do João (card escuro vazio + ring **0%**): o orb do `HeroDay`/`NowBloc
 - EmberCanvas orphan: só definição em `EmberCanvas.jsx`  
 - Orbs: `HeroDay.jsx` L66, `NowBlock.jsx` L23/L75, `index.css` body L110–113  
 
-**URL checada:** `https://dopraxis.vercel.app/` HTTP 200, asset `index-CM0sGf_6.js`.
+**URL checada:** `https://onepraxis.app/` HTTP 200, asset `index-CM0sGf_6.js`.

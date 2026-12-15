@@ -197,11 +197,8 @@ const HABIT_OUTCOMES = new Set(['done', 'skipped']);
 const SKIP_REASONS = new Set(['time', 'energy', 'context', 'other']);
 
 const allowedBrowserOrigins = new Set([
-  'https://dopraxis.vercel.app',
+  // Só o domínio da Praxis (15/12/2026). www.onepraxis.app redireciona na borda e não roda o app.
   'https://onepraxis.app',
-  'https://www.onepraxis.app',
-  'https://praxis-jota.vercel.app',
-  'https://forja-do-jota.vercel.app',
   'http://localhost:5173',
   'http://127.0.0.1:5173',
 ]);

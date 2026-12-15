@@ -79,7 +79,7 @@ Sem bucket honesto, Animália/Breno não têm pra onde ir. `farmacia` mistura co
 - `gofluxo` existe em `CATEGORIES` com label **GoFluxo**
 - parse de voz e select de captura conhecem a chave
 - 4 tarefas recategorizadas (lista abaixo)
-- Badge aparece em `dopraxis.vercel.app`
+- Badge aparece em `onepraxis.app`
 - RCA (`farmacia`) intacto
 
 ### Fora desta frente
@@ -207,7 +207,7 @@ curl -sS -X PUT -H "Authorization: Bearer $FORJA_API_KEY" -H "Content-Type: appl
 **P1-T02** — `api/routes/parseVoice.js`: incluir `gofluxo` no set, aliases `gofluxo|animalia|breno|parceria`, prompt do parser.  
 **P1-T03** — `src/pages/VoiceCapture.jsx`: item `GoFluxo` no select hardcoded.  
 **P1-T04** — recategorizar as 4 tarefas da tabela.  
-**P1-T05** — `prepush:check` → push → `deploy:prod` + alias `dopraxis.vercel.app` → badge visível. Sem `ship:api` se só o parse mudou? Parse é API: `ship:api` + restart `praxis-api`.
+**P1-T05** — `prepush:check` → push → `deploy:prod` + alias `onepraxis.app` → badge visível. Sem `ship:api` se só o parse mudou? Parse é API: `ship:api` + restart `praxis-api`.
 
 ---
 

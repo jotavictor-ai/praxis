@@ -70,7 +70,7 @@ test('isNavigableRedirect segue a tabela inteira da FROZEN 11.2 (com ?code=x&sta
     'smb://evil.example/share?code=x&state=y',
     'data:text/html,<script>alert(1)</script>',
     'vbscript:msgbox(1)',
-    'blob:https://dopraxis.vercel.app/x',
+    'blob:https://onepraxis.app/x',
     'about:blank',
     'ws://evil.example/cb?code=x&state=y',
     'wss://evil.example/cb?code=x&state=y',

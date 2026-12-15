@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Smoke produção Praxis — front + API via dopraxis.vercel.app (rewrites).
+# Smoke produção Praxis — front + API via onepraxis.app (rewrites).
 # Uso:
 #   ./scripts/smoke-praxis-prod.sh
-#   PRAXIS_BASE=https://dopraxis.vercel.app PRAXIS_USER=jota PRAXIS_APP_PASSWORD='...' ./scripts/smoke-praxis-prod.sh
+#   PRAXIS_BASE=https://onepraxis.app PRAXIS_USER=jota PRAXIS_APP_PASSWORD='...' ./scripts/smoke-praxis-prod.sh
 set -euo pipefail
 
-BASE="${PRAXIS_BASE:-https://dopraxis.vercel.app}"
+BASE="${PRAXIS_BASE:-https://onepraxis.app}"
 USER="${PRAXIS_USER:-jota}"
 PASS="${PRAXIS_APP_PASSWORD:-${FORJA_APP_PASSWORD:-}}"
 COOKIE_JAR="$(mktemp)"

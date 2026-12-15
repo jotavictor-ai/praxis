@@ -109,7 +109,7 @@ export const MCP = {
     redirect: 'vnd.youtube://watch?code=x&state=y',
   },
   connections: {
-    endpoint: 'https://dopraxis.vercel.app/api/mcp',
+    endpoint: 'https://onepraxis.app/api/mcp',
     connections: [
       {
         client_id: 'https://chatgpt.com/.well-known/oauth-client.json',
@@ -141,7 +141,7 @@ export const MCP = {
     ],
   },
   connectionsWithoutHost: {
-    endpoint: 'https://dopraxis.vercel.app/api/mcp',
+    endpoint: 'https://onepraxis.app/api/mcp',
     connections: [
       {
         client_id: 'dcr_stub_loopback_1',
@@ -155,7 +155,7 @@ export const MCP = {
     ],
   },
   connectionsWithDestinations: {
-    endpoint: 'https://dopraxis.vercel.app/api/mcp',
+    endpoint: 'https://onepraxis.app/api/mcp',
     connections: [
       {
         client_id: 'dcr_stub_app_dest_1',
@@ -196,7 +196,7 @@ export const MCP = {
     ],
   },
   connectionsEmpty: {
-    endpoint: 'https://dopraxis.vercel.app/api/mcp',
+    endpoint: 'https://onepraxis.app/api/mcp',
     connections: [],
   },
   disconnected: { ok: true },

@@ -156,7 +156,7 @@ Tela principal com:
 
 ## 10. Próximo passo
 
-1. **Domínio:** `onepraxis.app` (comprado na Hostinger em 12/2026; DNS aponta para a Vercel na promoção 1.9 da Launch Foundation). Interim: `dopraxis.vercel.app`. Repo: `joaovsgoncalves1-jpg/praxis`.
+1. **Domínio:** `onepraxis.app` (comprado na Hostinger em 12/2026; DNS aponta para a Vercel na promoção 1.9 da Launch Foundation). Endereço único desde 15/12/2026 (`dopraxis.vercel.app` saiu). Repo: `joaovsgoncalves1-jpg/praxis`.
 2. **Definir stack final do rename** (Vercel domain, package name, variáveis de ambiente, Google Calendar account branding)
 3. **Wireframe de baixa fidelidade** das 5 telas do MVP
 4. **Implementação por fase:**

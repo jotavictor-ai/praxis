@@ -1,5 +1,7 @@
 # Praxis · Launch Foundation · Roteiro da promoção 1.9 (onepraxis.app)
 
+> **Atualização 15/12/2026:** a Praxis passou a responder só em `onepraxis.app`. `dopraxis.vercel.app` saiu da Vercel, do Firebase e da lista de origens da API; o texto abaixo é o registro da promoção 1.9 como foi feita.
+
 Escrito em 15/12/2026 pela A.N.A. (sessão praxis-launch-foundation). **Executado em 15/12/2026 (00:00 a 00:40 em Fortaleza), etapas 0 a 7 e 10**, com o sim do João (Duet, 14/12 23:01). Relatório: `shared/decisoes-odin/propostas/2026-12-15-praxis-promocao-1-9-relatorio.md`. Faltam as etapas 8, 9, 11 e 12 (João) e o portão 13.
 
 ## O que a execução corrigiu neste roteiro

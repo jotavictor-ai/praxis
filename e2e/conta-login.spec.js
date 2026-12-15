@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { CONTA, errorBody, stubConta } from './conta-stubs.js';
 
 const BASE = process.env.PRAXIS_E2E_BASE || '';
-test.skip(!BASE || /dopraxis\.(vercel\.app|app)/i.test(BASE), 'Defina PRAXIS_E2E_BASE local (nunca produção).');
+test.skip(!BASE || /dopraxis\.(vercel\.app|app)|onepraxis\.app/i.test(BASE), 'Defina PRAXIS_E2E_BASE local (nunca produção).');
 
 function makeEmulatorJwt(email = 'maria@exemplo.com', emailVerified = true) {
   const b64 = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url');

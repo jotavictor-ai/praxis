@@ -157,7 +157,7 @@ F8–F12 do doc antigo (Athlete, painel personal, IA, domínio próprio, arquiva
 
 ## 6. O que já está feito (não jogar fora)
 
-Motor, na Praxis, produção `dopraxis.vercel.app/jota-fit` (`ae92378`):
+Motor, na Praxis, produção `onepraxis.app/jota-fit` (`ae92378`):
 
 - `workout_*` canônico, 1324 GIF, mapa, logbook, PR, 1RM, Trocar, treino livre no client
 - 5 seções (Hoje/Programa/Biblioteca/Progresso/Corpo)

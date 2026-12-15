@@ -16,7 +16,7 @@ O comando `npm run prepush:check` roda o lint, a checagem da documentação e o 
 ## Na semana
 
 - [ ] Abrir **Revisar**, consultar os números da semana e salvar a reflexão.
-- [ ] Conferir o resultado do smoke no alias `dopraxis.vercel.app`.
+- [ ] Conferir o resultado do smoke em `onepraxis.app`.
 - [ ] Abrir **Configurações**, conferir **Backup verificado** e a data da cópia. Em caso de falha, conferir a última cópia bem-sucedida. O cron previsto é diário às 03h15. [Painel de backup](../src/components/settings/BackupCard.jsx) · [Rotina de cópia](../scripts/install-praxis-backup-cron.sh)
 
 ## Operação na VPS

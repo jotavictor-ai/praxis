@@ -13,7 +13,7 @@ import {
   verifyAccessToken,
 } from './lib/oauth/tokens.js';
 
-const RESOURCE = 'https://dopraxis.vercel.app/api/mcp';
+const RESOURCE = 'https://onepraxis.app/api/mcp';
 const CLIENT_A = 'https://ia-a.exemplo/client.json';
 const CLIENT_B = 'https://ia-b.exemplo/client.json';
 
@@ -61,7 +61,7 @@ test('hashToken calcula SHA-256 em hex e constantTimeEqual compara sem atalho', 
 });
 
 test('issueTokenPair grava acesso (3600s) e refresh (30d) sem nunca guardar token cru no banco e verifyAccessToken valida', (t) => {
-  withEnv(t, { PRAXIS_MCP_ACCOUNTS: 'owner', PRAXIS_PUBLIC_ORIGIN: 'https://dopraxis.vercel.app' });
+  withEnv(t, { PRAXIS_MCP_ACCOUNTS: 'owner', PRAXIS_PUBLIC_ORIGIN: 'https://onepraxis.app' });
   const db = setupDb(t);
   const t0 = Date.parse('2026-12-11T18:00:00.000Z');
 
@@ -115,7 +115,7 @@ test('issueTokenPair grava acesso (3600s) e refresh (30d) sem nunca guardar toke
 });
 
 test('verifyAccessToken devolve null para resource diferente, vencido, revogado, demo, apagada e fora de PRAXIS_MCP_ACCOUNTS', (t) => {
-  withEnv(t, { PRAXIS_MCP_ACCOUNTS: 'all', PRAXIS_PUBLIC_ORIGIN: 'https://dopraxis.vercel.app' });
+  withEnv(t, { PRAXIS_MCP_ACCOUNTS: 'all', PRAXIS_PUBLIC_ORIGIN: 'https://onepraxis.app' });
   const db = setupDb(t);
   const t0 = Date.parse('2026-12-11T18:00:00.000Z');
 

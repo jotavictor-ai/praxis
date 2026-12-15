@@ -588,8 +588,8 @@ npm run smoke:prod
 
 ### Gates de produção
 
-- `https://dopraxis.vercel.app/frentes` abre autenticado;
-- `https://dopraxis.vercel.app/projetos` redireciona para `/frentes`;
+- `https://onepraxis.app/frentes` abre autenticado;
+- `https://onepraxis.app/projetos` redireciona para `/frentes`;
 - API pública devolve orientação fresca autenticada;
 - prioridade 1 e motivo aparecem corretamente;
 - nomes das nove frentes canônicas estão presentes;

@@ -19,7 +19,7 @@ import {
 import { createOAuthRouter } from './routes/oauth.js';
 import { formatRedirectDisplay } from './lib/oauth/redirects.js';
 
-const ORIGIN = 'https://dopraxis.vercel.app';
+const ORIGIN = 'https://onepraxis.app';
 const RESOURCE = `${ORIGIN}/api/mcp`;
 
 function withEnv(t, entries) {

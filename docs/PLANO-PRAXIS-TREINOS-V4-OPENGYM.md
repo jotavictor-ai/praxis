@@ -3,9 +3,9 @@
 > **Histórico.** Referência atual de 06/12/2026, base `275f043`. Este plano descreve treino ou nutrição dentro da Praxis. Hoje os endereços antigos abrem o Jota Fit, que tem app próprio. [Telas e destinos atuais](ROTAS.md#telas)
 
 **Data:** 2026-08-22  
-**Status:** fases 0–15 no `main`. Prod `dopraxis.vercel.app/treinos`. Heatmap: API viva; UI com fallback do histórico.  
+**Status:** fases 0–15 no `main`. Prod `onepraxis.app/treinos`. Heatmap: API viva; UI com fallback do histórico.  
 **Produto:** módulo **Treinos** na Praxis (`/treinos`) — evolução V1–V3, não app paralelo  
-**URL canônica:** `https://dopraxis.vercel.app/treinos`  
+**URL canônica:** `https://onepraxis.app/treinos`  
 **Referência visual/funcional:** Reel IG `DcVfUp6Cvs6` · [openGym](https://gitea.com/DuarteSantos/openGym) (AGPL-3.0) · dataset [hasaneyldrm/exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset) (MIT metadata + mídia © Gym visual)  
 **Clone local de estudo (VPS):** `/tmp/opengym-src` (shallow; regenerar se sumir)  
 **Playbook:** `brains/ana-brain-core/05-playbooks/opengym-reel-absorvido-praxis-treinos.md`  
@@ -238,7 +238,7 @@ Excluir warmup, band-only sem kg se kg=0 e não bw, cardio.
 | **12** | Superset + freestyle | `superset_group` no day_exercise; UI par A↔B; sessão freestyle | Programa com par; rest skip entre par | alto |
 | **13** | Agent read API | Endpoints read-only documentados p/ A.N.A. (`muscle-map`, `estimate-1rm`, last workouts) | curl + nota skill `praxis-treinos-v4` | baixo |
 | **14** | PT instructions top-N | Traduz/saves steps PT só exercícios do programa ativo + top uso | Steps PT no sheet dos do João | médio |
-| **15** | Harden + ship full | E2E estendido; smoke treinos; perf GIF; docs ONDE-ESTAMOS | `prepush` + `test:workouts` + browser QA + alias `dopraxis.vercel.app` | médio |
+| **15** | Harden + ship full | E2E estendido; smoke treinos; perf GIF; docs ONDE-ESTAMOS | `prepush` + `test:workouts` + browser QA + alias `onepraxis.app` | médio |
 
 ### Fase 0 — detalhe (antes de qualquer migrate)
 
@@ -272,7 +272,7 @@ Entregar: summary, files, testes, riscos
 2. `npm run test:workouts` + `npm run prepush:check`.  
 3. Merge main (committer João Victor).  
 4. Se `api/`: `npm run ship:api` + restart `praxis-api`.  
-5. `npm run deploy:prod` + alias `dopraxis.vercel.app`.  
+5. `npm run deploy:prod` + alias `onepraxis.app`.  
 6. Browser QA no path da fase (não só screenshot).  
 7. Marcar fase `done` no taskflow + commit doc se status mudar.  
 8. Resposta curta ao João: feito · prova · commit · URL · próxima fase.

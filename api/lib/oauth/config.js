@@ -3,7 +3,7 @@
  * Lê o ambiente a cada chamada para acompanhar trocas em testes e reinícios.
  */
 
-const DEFAULT_PUBLIC_ORIGIN = 'https://dopraxis.vercel.app';
+const DEFAULT_PUBLIC_ORIGIN = 'https://onepraxis.app';
 
 export const SCOPES_SUPPORTED = Object.freeze([
   'routine:read',

@@ -332,7 +332,7 @@ test('12.1 (F23-1) MCP de verdade, por ferramenta e a cada chamada: Free barrado
   const { ensureOAuthTables } = await import('./lib/oauth/schema.js');
   const { issueTokenPair } = await import('./lib/oauth/tokens.js');
   const { createMcpRouter } = await import('./routes/mcp.js');
-  const origem = 'https://dopraxis.vercel.app';
+  const origem = 'https://onepraxis.app';
   const anteriores = {};
   for (const [k, v] of Object.entries({ PRAXIS_MCP: '1', PRAXIS_MCP_ACCOUNTS: 'all', PRAXIS_PUBLIC_ORIGIN: origem })) {
     anteriores[k] = process.env[k];

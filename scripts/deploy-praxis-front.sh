@@ -15,8 +15,8 @@ OUT=$(vercel --prod --yes | tee /dev/stderr)
 DEP=$(grep -oE 'praxis-[a-z0-9]+-jotaai\.vercel\.app' <<<"$OUT" | tail -1 || true)
 [[ -n "$DEP" ]] || DEP=$(vercel ls --yes 2>&1 | awk '/● Ready.*Production/ {print $3; exit}')
 [[ -n "$DEP" ]] || { echo "FAIL: não achei deploy Production" >&2; exit 1; }
-# Canônico único (custom domain só responde depois do DNS/compra)
-vercel alias set "$DEP" dopraxis.vercel.app || true
+# Endereço único da Praxis desde 15/12/2026 (domínio do projeto; o --prod já costuma apontar,
+# o alias explícito garante). Nenhum *.vercel.app recebe alias manual.
+vercel alias set "$DEP" onepraxis.app || true
 echo "OK: alias → $DEP"
-echo "Prod: https://dopraxis.vercel.app"
-echo "Custom (após DNS da promoção 1.9): https://onepraxis.app"
+echo "Prod: https://onepraxis.app"

@@ -5,7 +5,7 @@
 **Data:** 2026-08-12  
 **Status:** plano (sem código ainda)  
 **Produto:** módulo **Finanças** na Praxis (não app paralelo, não vira o Midas)  
-**URL canônica (quando existir):** `https://dopraxis.vercel.app/financas`  
+**URL canônica (quando existir):** `https://onepraxis.app/financas`  
 **Agentes:** A.N.A. orquestra/shipa. Midas e A.N.A. **leem e escrevem** a mesma API. Pierre (Open Finance) é fonte **read-only** no servidor.  
 **Não-alvo:** clonar Mint/Organizze; pagar Pix pelo app; colocar chave Pierre no frontend.
 
@@ -129,7 +129,7 @@ Meli+ ~75 (manter) · iCloud 66,90 · TIM ~46
 5. **Copy humana.** Nada de “cockpit”, “preset”, “exposure”, “50 da API”.
 6. **Não poluir o Hoje.** 1 card fino: caixa + 1 vencimento + link “Finanças”.
 7. **Marca Praxis.** Preto + dourado, `PraxisPage`, `StatTile`, empty kit. Sem verde fintech.
-8. **Ship por fase.** Cada fase fecha com teste + `prepush:check` + push + `ship:api` se API + `deploy:prod` + alias `dopraxis.vercel.app`.
+8. **Ship por fase.** Cada fase fecha com teste + `prepush:check` + push + `ship:api` se API + `deploy:prod` + alias `onepraxis.app`.
 
 ---
 
@@ -448,7 +448,7 @@ UI mostra chip `foto 12/08` até a primeira correção ou sync.
 
 ## 13. Fases (arrocha uma por vez)
 
-Cada fase: teste API → `prepush:check` → push `main` → `ship:api` + restart `praxis-api` se API → `deploy:prod` + alias `dopraxis.vercel.app` → smoke do path novo.
+Cada fase: teste API → `prepush:check` → push `main` → `ship:api` + restart `praxis-api` se API → `deploy:prod` + alias `onepraxis.app` → smoke do path novo.
 
 ### Fase 0 — Esqueleto
 

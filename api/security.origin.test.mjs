@@ -77,7 +77,24 @@ test('origem externa não lê resposta autenticada nem grava captura com cookie'
   });
   assert.equal(write.status, 403);
   const allowed = await fetch(base + '/api/auth/me', {
-    headers: { Cookie: cookie, Origin: 'https://dopraxis.vercel.app' },
+    headers: { Cookie: cookie, Origin: 'https://onepraxis.app' },
   });
-  assert.equal(allowed.headers.get('access-control-allow-origin'), 'https://dopraxis.vercel.app');
+  assert.equal(allowed.headers.get('access-control-allow-origin'), 'https://onepraxis.app');
+  // Só onepraxis.app (15/12/2026): endereços antigos e o www (que só redireciona) não leem nem gravam.
+  for (const retired of [
+    'https://dopraxis.vercel.app',
+    'https://praxis-jota.vercel.app',
+    'https://forja-do-jota.vercel.app',
+    'https://dopraxis.app',
+    'https://www.onepraxis.app',
+    'https://praxis-jotaai.vercel.app',
+  ]) {
+    const r = await fetch(base + '/api/auth/me', { headers: { Cookie: cookie, Origin: retired } });
+    assert.notEqual(r.headers.get('access-control-allow-origin'), retired, retired);
+    const w = await fetch(base + '/api/captures/text', {
+      method: 'POST', headers: { Cookie: cookie, Origin: retired, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'captura indevida' }),
+    });
+    assert.equal(w.status, 403, retired);
+  }
 });

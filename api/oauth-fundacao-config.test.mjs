@@ -42,12 +42,12 @@ test('mcpEnabled só liga quando PRAXIS_MCP é exatamente 1 e reage a trocas no 
 
 test('publicOrigin e mcpResource usam padrão, removem barra final e leem o ambiente a cada chamada', (t) => {
   withEnv(t, { PRAXIS_PUBLIC_ORIGIN: undefined });
-  assert.equal(publicOrigin(), 'https://dopraxis.vercel.app');
-  assert.equal(mcpResource(), 'https://dopraxis.vercel.app/api/mcp');
+  assert.equal(publicOrigin(), 'https://onepraxis.app');
+  assert.equal(mcpResource(), 'https://onepraxis.app/api/mcp');
 
-  process.env.PRAXIS_PUBLIC_ORIGIN = 'https://dopraxis.vercel.app/';
-  assert.equal(publicOrigin(), 'https://dopraxis.vercel.app');
-  assert.equal(mcpResource(), 'https://dopraxis.vercel.app/api/mcp');
+  process.env.PRAXIS_PUBLIC_ORIGIN = 'https://onepraxis.app/';
+  assert.equal(publicOrigin(), 'https://onepraxis.app');
+  assert.equal(mcpResource(), 'https://onepraxis.app/api/mcp');
 
   process.env.PRAXIS_PUBLIC_ORIGIN = 'http://127.0.0.1:4179///';
   assert.equal(publicOrigin(), 'http://127.0.0.1:4179');
@@ -58,7 +58,7 @@ test('publicOrigin e mcpResource usam padrão, removem barra final e leem o ambi
   assert.equal(mcpResource(), 'http://127.0.0.1:4179/api/mcp');
 
   process.env.PRAXIS_PUBLIC_ORIGIN = '   ';
-  assert.equal(publicOrigin(), 'https://dopraxis.vercel.app');
+  assert.equal(publicOrigin(), 'https://onepraxis.app');
 });
 
 test('SCOPES_SUPPORTED mantém exatamente os 8 escopos na ordem da FROZEN seção 6', () => {

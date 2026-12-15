@@ -1,6 +1,6 @@
 # Como o João usa a Praxis
 
-Conferido em 06/12/2026 na base `275f043`. Abra a Praxis em `dopraxis.vercel.app`. [Endereço de publicação](PRAXIS-DEPLOY-ALIASES.md)
+Conferido em 06/12/2026 na base `275f043`. Abra a Praxis em `onepraxis.app` (endereço único desde 15/12/2026). [Endereço de publicação](PRAXIS-DEPLOY-ALIASES.md)
 
 ## O dia a dia
 

@@ -2,10 +2,10 @@
 
 > **Histórico.** Referência atual de 06/12/2026, base `275f043`. Este é o estado das lentes em agosto. A entrega P3 já permite mover tarefas pelo menu do cartão. [Estado do sprint](ONDE-ESTAMOS.md)
 
-**Status:** MVP 0–3 no ar em `dopraxis.vercel.app` (`3b3ba8f`, 2026-08-24). Fase 4 (Foco→andamento + marcas de hábito) continua opcional.  
+**Status:** MVP 0–3 no ar em `onepraxis.app` (`3b3ba8f`, 2026-08-24). Fase 4 (Foco→andamento + marcas de hábito) continua opcional.  
 **Data:** 2026-08-24  
 **Referência visual:** Sistema Forja (`/productivity` e `/habits`) como **padrão de lentes + catálogo de hábitos**, não como pele.  
-**URL viva:** https://dopraxis.vercel.app/habitos-tarefas  
+**URL viva:** https://onepraxis.app/habitos-tarefas  
 **Código hoje:** `src/pages/HabitsTasks.jsx` (1410 linhas, só lista)
 
 ---
@@ -312,7 +312,7 @@ Fechamento do MVP (1–3) ou da fase pedida:
 git add … && git commit   # committer canônico
 git push origin main
 # api/ só mudou teste: sem ship:api / sem restart
-npm run deploy:prod         # alias dopraxis.vercel.app
+npm run deploy:prod         # alias onepraxis.app
 npm run smoke:prod
 ```
 

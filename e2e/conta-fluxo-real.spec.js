@@ -21,7 +21,7 @@ const FIREBASE_ACCOUNT_GONE_MSG =
   'E-mail ou senha incorretos. Confira os dois e tente de novo.';
 
 test.skip(
-  !EMU || !BASE || /dopraxis\.(vercel\.app|app)/i.test(BASE),
+  !EMU || !BASE || /dopraxis\.(vercel\.app|app)|onepraxis\.app/i.test(BASE),
   'Requer pilha local descartável com PRAXIS_E2E_FIREBASE=1 (scripts/e2e-local-stack.mjs).',
 );
 test.describe.configure({ mode: 'serial' });

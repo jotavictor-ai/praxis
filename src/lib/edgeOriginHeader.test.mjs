@@ -6,9 +6,9 @@ import middleware, { ORIGIN_HEADER, withOriginHeader } from '../../middleware.js
 const req = (url, headers = {}) => new Request(url, { headers: { host: new URL(url).host, ...headers } });
 
 test('sem segredo: nada muda (comportamento de hoje)', () => {
-  assert.equal(withOriginHeader(req('https://dopraxis.vercel.app/api/tasks'), ''), undefined);
-  assert.equal(withOriginHeader(req('https://dopraxis.vercel.app/api/tasks'), undefined), undefined);
-  assert.equal(withOriginHeader(req('https://dopraxis.vercel.app/api/tasks'), '   '), undefined);
+  assert.equal(withOriginHeader(req('https://praxis-abc123-jotaai.vercel.app/api/tasks'), ''), undefined);
+  assert.equal(withOriginHeader(req('https://praxis-abc123-jotaai.vercel.app/api/tasks'), undefined), undefined);
+  assert.equal(withOriginHeader(req('https://praxis-abc123-jotaai.vercel.app/api/tasks'), '   '), undefined);
 });
 
 test('com segredo: /api/* segue com o cabeçalho e os cabeçalhos originais preservados', () => {
@@ -38,9 +38,9 @@ test('sem env na Vercel, o middleware padrão não toca em /api', () => {
   const before = process.env.PRAXIS_ORIGIN_SECRET;
   delete process.env.PRAXIS_ORIGIN_SECRET;
   try {
-    assert.equal(middleware(req('https://dopraxis.vercel.app/api/tasks')), undefined);
+    assert.equal(middleware(req('https://praxis-abc123-jotaai.vercel.app/api/tasks')), undefined);
     process.env.PRAXIS_ORIGIN_SECRET = 'do-env';
-    assert.equal(middleware(req('https://dopraxis.vercel.app/api/tasks')).headers.get(`x-middleware-request-${ORIGIN_HEADER}`), 'do-env');
+    assert.equal(middleware(req('https://praxis-abc123-jotaai.vercel.app/api/tasks')).headers.get(`x-middleware-request-${ORIGIN_HEADER}`), 'do-env');
   } finally {
     if (before === undefined) delete process.env.PRAXIS_ORIGIN_SECRET; else process.env.PRAXIS_ORIGIN_SECRET = before;
   }

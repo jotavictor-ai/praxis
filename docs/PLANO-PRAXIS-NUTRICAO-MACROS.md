@@ -5,7 +5,7 @@
 **Data:** 2026-07-09  
 **Status:** plano (sem código ainda)  
 **Produto:** módulo **Nutrição** na Praxis (não app paralelo)  
-**URL canônica (quando existir):** `https://praxis-jota.vercel.app/nutricao`  
+**URL canônica (quando existir):** `https://onepraxis.app/nutricao`  
 **Inspiração:** Macros (JosmanTek) — diário calórico + macros, simples e visual  
 **Não-alvo:** clonar MyFitnessPal / barcode global / rede social / ads
 

@@ -9,7 +9,7 @@ MARKER="# praxis-health-watchdog"
 
 chmod +x "$WATCH" 2>/dev/null || true
 
-LINE="*/5 * * * * PRAXIS_BASE=\"https://dopraxis.vercel.app\" $WATCH >> $LOG 2>&1 $MARKER"
+LINE="*/5 * * * * PRAXIS_BASE=\"https://onepraxis.app\" $WATCH >> $LOG 2>&1 $MARKER"
 
 if crontab -l 2>/dev/null | grep -qF "$MARKER"; then
   echo "Cron já instalado ($MARKER)."

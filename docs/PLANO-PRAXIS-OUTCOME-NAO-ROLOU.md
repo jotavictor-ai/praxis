@@ -3,7 +3,7 @@
 **Status:** Fase 1 + Fase 2 implementadas (`feat/day-outcome-nao-rolou`)  
 **Data:** 2026-07-16  
 **Pedido João:** opção de marcar quando **não conseguiu** realizar tarefa/hábito, em vez de só deixar em branco.  
-**URL produto:** https://praxis-jota.vercel.app
+**URL produto:** https://onepraxis.app
 
 ---
 

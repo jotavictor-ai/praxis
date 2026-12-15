@@ -161,7 +161,7 @@ test('F6 memória cheia no limitador MCP (FROZEN 12.9, achado N9): conta nova se
   const prevOrigin = process.env.PRAXIS_PUBLIC_ORIGIN;
   process.env.PRAXIS_MCP = '1';
   process.env.PRAXIS_MCP_ACCOUNTS = 'all';
-  process.env.PRAXIS_PUBLIC_ORIGIN = 'https://dopraxis.vercel.app';
+  process.env.PRAXIS_PUBLIC_ORIGIN = 'https://onepraxis.app';
   t.after(() => {
     if (prevMcp === undefined) delete process.env.PRAXIS_MCP;
     else process.env.PRAXIS_MCP = prevMcp;
@@ -238,7 +238,7 @@ test('F6 memória cheia no limitador MCP (FROZEN 12.9, achado N9): conta nova se
     controlDb.close();
   });
 
-  const resource = 'https://dopraxis.vercel.app/api/mcp';
+  const resource = 'https://onepraxis.app/api/mcp';
   const tokA1 = issueTokenPair(controlDb, { userId: 'conta-a', clientId: 'c1', scope: 'routine:write', resource, now: nowMs }).access_token;
   const tokA2 = issueTokenPair(controlDb, { userId: 'conta-a', clientId: 'c2', scope: 'routine:write', resource, now: nowMs }).access_token;
   const tokNova = issueTokenPair(controlDb, { userId: 'conta-nova', clientId: 'c1', scope: 'routine:write', resource, now: nowMs }).access_token;
@@ -264,7 +264,7 @@ test('F6 memória cheia na janela de repetição (FROZEN 12.9, achado N9): conta
   const prevOrigin = process.env.PRAXIS_PUBLIC_ORIGIN;
   process.env.PRAXIS_MCP = '1';
   process.env.PRAXIS_MCP_ACCOUNTS = 'all';
-  process.env.PRAXIS_PUBLIC_ORIGIN = 'https://dopraxis.vercel.app';
+  process.env.PRAXIS_PUBLIC_ORIGIN = 'https://onepraxis.app';
   t.after(() => {
     if (prevMcp === undefined) delete process.env.PRAXIS_MCP;
     else process.env.PRAXIS_MCP = prevMcp;
@@ -389,7 +389,7 @@ test('F6 memória cheia na janela de repetição (FROZEN 12.9, achado N9): conta
     controlDb.close();
   });
 
-  const resource = 'https://dopraxis.vercel.app/api/mcp';
+  const resource = 'https://onepraxis.app/api/mcp';
   const tokA = issueTokenPair(controlDb, { userId: 'conta-a', clientId: 'c1', scope: 'routine:write', resource, now: nowMs }).access_token;
   const tokNova = issueTokenPair(controlDb, { userId: 'conta-nova', clientId: 'c1', scope: 'routine:write', resource, now: nowMs }).access_token;
   const callCapture = async (token) => {

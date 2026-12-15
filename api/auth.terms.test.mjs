@@ -104,7 +104,7 @@ test('aceite de convite por senha exige accept_terms vigente e grava a versão n
 
 test('MCP: conta com versão velha recebe 403 terms_required; com a vigente, passa', async (t) => {
   const previous = {};
-  for (const [k, v] of Object.entries({ PRAXIS_MCP: '1', PRAXIS_MCP_ACCOUNTS: 'all', PRAXIS_PUBLIC_ORIGIN: 'https://dopraxis.vercel.app' })) {
+  for (const [k, v] of Object.entries({ PRAXIS_MCP: '1', PRAXIS_MCP_ACCOUNTS: 'all', PRAXIS_PUBLIC_ORIGIN: 'https://onepraxis.app' })) {
     previous[k] = process.env[k];
     process.env[k] = v;
   }
@@ -118,7 +118,7 @@ test('MCP: conta com versão velha recebe 403 terms_required; com a vigente, pas
   app.use('/api/mcp', createMcpRouter({ controlDb, tenant: null, services: {}, handlePost: (_req, res) => res.json({ ok: true }) }));
   const server = await startTestServer(app);
   t.after(async () => { await server.close(); controlDb.close(); });
-  const { access_token: token } = issueTokenPair(controlDb, { userId: 'maria', clientId: 'https://ia.exemplo/client.json', scope: 'routine:read', resource: 'https://dopraxis.vercel.app/api/mcp' });
+  const { access_token: token } = issueTokenPair(controlDb, { userId: 'maria', clientId: 'https://ia.exemplo/client.json', scope: 'routine:read', resource: 'https://onepraxis.app/api/mcp' });
   const post = () => fetch(server.base + '/api/mcp', {
     method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),

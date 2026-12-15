@@ -1,7 +1,7 @@
 # Ligar ChatGPT, Claude e Muse na sua Praxis · passo a passo do João (5.1 e teste do Muse)
 
 Para: João. Escrito pela A.N.A. em 15/12/2026. Tempo: uns 10 minutos para os três.
-O que já está pronto no servidor: a conexão de IA por pessoa está ligada para a sua conta desde a promoção do MCP, e responde em `https://onepraxis.app/api/mcp` e em `https://dopraxis.vercel.app/api/mcp`. Ninguém além de você consegue ligar uma IA hoje (convidados continuam fora).
+O que já está pronto no servidor: a conexão de IA por pessoa está ligada para a sua conta desde a promoção do MCP, e responde em `https://onepraxis.app/api/mcp`. Ninguém além de você consegue ligar uma IA hoje (convidados continuam fora).
 
 Legenda: os caminhos de menu do ChatGPT, do Claude e do Muse são os de hoje e mudam com frequência. Se um nome não bater, procure por "conector", "connector" ou "app personalizado".
 

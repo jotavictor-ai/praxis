@@ -1,7 +1,7 @@
 # Praxis — Auditoria de design completa (2026-07-16)
 
 **Método:** Impeccable `detect` · UI/UX Pro Max design-system + UX/style · código `src/` · `docs/DESIGN.md` · auditorias 09/07 + Lotes 7–9 · frentes paralelas (Hoje · Listas/Hábitos · Módulos) · estado pós **Não rolou / nota honesta / rituais**  
-**URL:** https://praxis-jota.vercel.app  
+**URL:** https://onepraxis.app  
 **Git HEAD na auditoria:** `0a741d8` (main)  
 **Escopo:** design/UX visual, hierarquia, densidade, drift entre abas — **não** reauditoria de ondas 1–24 nem performance API.
 
@@ -170,7 +170,7 @@ O **kit visual ainda é sólido** (PageHero, quiet Lotes 7–9, nav 4+ferramenta
 - [ ] Uma superfície gold dominante no Hoje  
 - [ ] Row tarefa: ≤2 botões visíveis + menu  
 - [ ] `impeccable detect` pure-black **muito** reduzido  
-- [ ] Smoke + alias `praxis-jota`  
+- [ ] Smoke + alias `onepraxis.app`  
 
 ---
 

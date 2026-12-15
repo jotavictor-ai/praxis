@@ -90,5 +90,5 @@ Cada fase é um ship completo: código, teste, deploy, alias canônico, QA no na
 ## Execução
 - **Modelo:** Claude Code com Opus 5.5 implementa cada fase. O Gemini 4 Argon ainda não chegou na VPS (o `agy models` lista só o 3.8 Flash). Quando chegar, testamos numa fase e comparamos.
 - **QA:** a A.N.A. valida de forma independente, no navegador desktop e em 390 px, com dado real e smoke em produção.
-- **Ship:** `prepush:check`, push na `main`, `ship:api` quando a API mudar, `vercel --prod`, alias em `dopraxis.vercel.app`, `smoke:prod`.
+- **Ship:** `prepush:check`, push na `main`, `ship:api` quando a API mudar, `vercel --prod`, alias em `onepraxis.app`, `smoke:prod`.
 - **Ritmo:** uma fase por vez, começando depois do "arrocha fase N" do João.

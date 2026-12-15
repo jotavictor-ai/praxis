@@ -17,7 +17,7 @@ import { acceptTermsOver } from './test-support/terms.mjs';
 import { issueTokenPair } from './lib/oauth/tokens.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const ORIGEM = 'https://dopraxis.vercel.app';
+const ORIGEM = 'https://onepraxis.app';
 const PASS_A = `a-${Math.random().toString(36).slice(2)}-senha`;
 const PASS_B = `b-${Math.random().toString(36).slice(2)}-senha`;
 const API_KEY = `chave-${Math.random().toString(36).slice(2)}`;

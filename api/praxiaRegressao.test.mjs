@@ -11,7 +11,7 @@ import { issueTokenPair } from './lib/oauth/tokens.js';
 import { registerDcrClient } from './lib/oauth/store.js';
 import { bootServer, copyApi, httpCall } from './test-support/praxiaServer.mjs';
 
-const ORIGIN = 'https://dopraxis.vercel.app';
+const ORIGIN = 'https://onepraxis.app';
 
 test('regressão: senha do titular, chave em /api/tasks, ask e confront por regra, MCP do titular e a conversa', async (t) => {
   const copy = copyApi('praxis-f5-regressao-');

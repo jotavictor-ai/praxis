@@ -19,7 +19,7 @@ import { issueTokenPair, verifyAccessToken } from './lib/oauth/tokens.js';
 import { initFinanceSchema } from './finance.js';
 
 const CONFIRM = 'EXCLUIR';
-const MCP_RESOURCE = 'https://dopraxis.vercel.app/api/mcp';
+const MCP_RESOURCE = 'https://onepraxis.app/api/mcp';
 const STAMP = '20261213_031500';
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 
