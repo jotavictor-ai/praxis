@@ -34,6 +34,8 @@ const controlTables = new Set([
   'praxis_account_deletions',
   'praxis_pending_purges',
   'praxis_devices',
+  // Eventos de cobrança: fora da exportação da conta (ela exporta só o próprio resumo de plano).
+  'praxis_billing_events',
 ]);
 
 export function exportableName(table, column) {

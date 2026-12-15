@@ -8,6 +8,7 @@ import { signupMode, TERMS_VERSION, termsStatus } from './lib/legal.js';
 import { publicFirebaseConfig } from './lib/firebaseToken.js';
 import { createLoginLimiter } from './lib/loginLimits.js';
 import { clientKeyFromRequest } from './lib/portaLimits.js';
+import { initBillingSchema } from './lib/billing/schema.js';
 
 export const SESSION_COOKIE = 'praxis_sid';
 /** Aparelho conhecido (FROZEN 12.5): cookie aleatório, só o hash no banco, 180 dias. */
@@ -218,6 +219,8 @@ export function initAuthSchema(db) {
       queued_at TEXT NOT NULL
     );
   `);
+  // Fases 2 e 3 do Launch Foundation: plano, cobrança e preferências do onboarding (só acrescenta).
+  initBillingSchema(db);
 }
 
 /**

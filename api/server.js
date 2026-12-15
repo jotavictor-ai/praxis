@@ -93,6 +93,7 @@ import { reviewSummary } from './services/reviewSummary.js';
 import { buildGovernanceSnapshot } from './services/governance.js';
 import { installGracefulShutdown } from './lib/shutdown.js';
 import { finalErrorHandler } from './lib/finalErrorHandler.js';
+import { planExportSummary } from './lib/entitlements.js';
 
 // As pilhas de teste têm ambiente próprio e não abrem os arquivos de configuração da VPS.
 const envOnly = process.env.PRAXIS_ENV_ONLY === '1' || Boolean(process.env.NODE_TEST_CONTEXT);
@@ -426,7 +427,14 @@ const tasks = createTasksService({
 // --- Domain routes ---
 app.use('/api/search', createSearchRouter(storageRuntime.storage));
 app.use('/api/categories', createCategoriesRouter(CATEGORIES));
-registerOpsRoutes(app, { apiDir: __dirname, storage: storageRuntime.storage, firebaseMode: firebaseConfig.mode });
+const findAccountRow = controlDb.prepare('SELECT * FROM praxis_users WHERE id = ?');
+registerOpsRoutes(app, {
+  apiDir: __dirname,
+  storage: storageRuntime.storage,
+  firebaseMode: firebaseConfig.mode,
+  // A exportação leva só o resumo do plano da própria conta (FROZEN LF2/3 2.2).
+  planSummary: (req) => planExportSummary(req.praxisAuth?.user?.id ? findAccountRow.get(req.praxisAuth.user.id) : null),
+});
 app.use('/api/purchases', createPurchasesRouter({ purchases }));
 const projects = createProjectsService({ storage: storageRuntime.storage });
 app.use('/api/projects', createProjectsRouter({ projects, guidance: createGuidanceService({ storage: storageRuntime.storage }), getLocalDateString }));

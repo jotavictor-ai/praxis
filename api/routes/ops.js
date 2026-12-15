@@ -67,7 +67,11 @@ export function readBackupMeta(backupDir, { owner, now = Date.now() } = {}) {
   return { ok: true, backup_dir: backupDir, daily_snapshots: arquivos.length, last, cron_hint: CRON_HINT };
 }
 
-export function registerOpsRoutes(app, { apiDir, storage, firebaseMode = 'off' }) {
+/**
+ * planSummary(req): resumo do plano da própria conta para a exportação (FROZEN LF2/3 2.2), sem ids do Asaas.
+ * Sem a função, a exportação fica como antes.
+ */
+export function registerOpsRoutes(app, { apiDir, storage, firebaseMode = 'off', planSummary = null }) {
   app.get('/api/health', (req, res) => {
     res.json({
       status: 'ok',
@@ -94,7 +98,11 @@ export function registerOpsRoutes(app, { apiDir, storage, firebaseMode = 'off' }
     }
     const exported_at = new Date().toISOString();
     res.attachment('praxis-export-' + exported_at.slice(0, 10) + '.json');
-    res.json({ format_version: 1, exported_at, owner: req.praxisOwner, tables });
+    let plan;
+    if (typeof planSummary === 'function') {
+      try { plan = planSummary(req) ?? null; } catch { plan = null; }
+    }
+    res.json({ format_version: 1, exported_at, owner: req.praxisOwner, ...(plan !== undefined && { plan }), tables });
   }));
 
   app.get('/api/ops/backup-meta', (req, res) => {

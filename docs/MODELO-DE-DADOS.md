@@ -12,13 +12,15 @@ A sessão define a conta. O SQLite principal contém o usuário legado, seus dad
 - **Finanças e Negócios.** Finanças pessoais têm contas, saldos, lançamentos e recibos. O dinheiro dos negócios usa centavos inteiros nos campos `*_cents`. O custo se liga ao negócio pelo rateio. [Serviços financeiros](../api/services/finance/) · [Regras de Negócios](MISSION-CONTROL-AGENTES.md)
 - **CRM, Conteúdo e push.** `crm_accounts.biz_client_id` é o vínculo opcional com Negócios. No Conteúdo, o card guarda a revisão e o evento registra a mudança. No push, inscrição do aparelho, preferências do dono e recibos de entrega têm funções diferentes. [CRM](CRM.md) · [Conteúdo](CONTEUDO-AGENTES.md) · [Push](../api/services/push.js)
 
+- **Planos e cobrança (Fases 2 e 3).** O plano mora em colunas de `praxis_users` (`plan`, `plan_status`, `billing_cycle`, `trial_ends_at`, `paid_until`, `overdue_since`, `price_cents`, `asaas_customer_id`, `asaas_subscription_id`, `pending_plan`, `pending_plan_cycle`, `had_paid_plan`, `plan_changed_at`) e as preferências do onboarding em `onboarding_modules_json`, `onboarding_ai_mode` e `onboarding_goals_json`. Os direitos saem de uma função pura das datas, nunca do último evento. `praxis_billing_events` é só de controle: fica fora do banco da conta e da exportação (a exportação leva só o resumo do plano), e na exclusão da conta o `user_id` vira NULL. Além das colunas do contrato, guarda `payment_status`, `due_date`, `extended_until` (qual pagamento estendeu o período, para o estorno) e `claimed_at`. Na subida, só o titular com plano nulo recebe `interno`. [Esquema](../api/lib/billing/schema.js) · [Planos](../api/lib/plans.js) · [Direitos](../api/lib/entitlements.js) · [Como ligar a cobrança](launch-foundation/BILLING.md)
+
 Ao mudar o esquema, atualize o manifesto e a ficha da tabela. Rode `node scripts/docs-gen.mjs` e depois `npm run docs:check`. A checagem confere os campos destacados, o arquivo de quem grava, o registro dos repositórios e os testes de contrato do manifesto. [Gerador](../scripts/docs-gen.mjs) · [Contrato do manifesto](../api/contracts/schema-manifest.test.mjs)
 
 ## Tabelas do manifesto
 
 <!-- docs-gen:inicio tabelas -->
 
-O manifesto contém 95 tabelas e 986 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
+O manifesto contém 96 tabelas e 1018 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
 
 ### Rotina
 
@@ -273,6 +275,7 @@ O manifesto contém 95 tabelas e 986 colunas. O registro de storage também ofer
 | --- | --- | --- | --- | --- |
 | `praxis_access_requests` | Fila pública de pedidos de acesso com deduplicação por contato normalizado e vínculo ao convite gerado. | [Recepção pública de pedidos de acesso, gestão do titular e limpeza periódica.](../api/lib/accessRequests.js) | `id`, `name`, `contact`, `contact_key`, `interests`, `created_at`, `status`, `invite_id` | Controle SQLite |
 | `praxis_account_deletions` | Recibo de exclusão de conta sem dado pessoal: só o sha256 do id, a data e quantos arquivos e backups saíram. | [Exclusão de conta.](../api/praxisAuth.js) | `id`, `account_hash`, `deleted_at`, `backup_policy` | Controle SQLite |
+| `praxis_billing_events` | Eventos de cobrança do Asaas reivindicados pelo id antes de processar (idempotência); guardam só ids, tipo, valor em centavos, datas e estado, nunca nome, e-mail, documento ou cartão. | [Webhook de cobrança e conciliação do titular; o user_id vira NULL na exclusão da conta.](../api/lib/billing/schema.js) | `event_id`, `event_type`, `payment_id`, `subscription_id`, `user_id`, `value_cents`, `status`, `received_at` | Controle SQLite |
 | `praxis_devices` | Aparelho onde a conta já entrou com a senha certa (cookie praxis_dev, 180 dias); guarda só o hash do cookie e libera o login desse aparelho dos baldes conta e global. | [Login por senha certo; apagada na exclusão da conta.](../api/praxisAuth.js) | `id`, `user_id`, `token_hash`, `expires_at` | Controle SQLite |
 | `praxis_identities` | Identidade Firebase (Google ou e-mail) ligada a uma conta, achada só por provedor e uid; o e-mail aparece só mascarado, para exibição. | [Login e vínculo Firebase, desvínculo e exclusão de conta.](../api/praxisAuth.js) | `id`, `provider`, `subject`, `user_id`, `email_hint`, `sign_in_provider` | Controle SQLite |
 | `praxis_invites` | Convites de uso único emitidos pelo titular, armazenados apenas pelo hash SHA-256 do token. | [Gestão de convites do titular e aceite atômico de convite.](../api/lib/invites.js) | `id`, `token_hash`, `name_hint`, `expires_at`, `used_at`, `used_by`, `revoked_at`, `request_id` | Controle SQLite |
@@ -293,6 +296,7 @@ O manifesto contém 95 tabelas e 986 colunas. O registro de storage também ofer
 | --- | --- |
 | `praxis_access_requests` | `id TEXT`, `name TEXT`, `contact TEXT`, `contact_key TEXT`, `interests TEXT`, `created_at TEXT`, `status TEXT`, `invite_id TEXT` |
 | `praxis_account_deletions` | `id TEXT`, `account_hash TEXT`, `deleted_at TEXT`, `files_removed INTEGER`, `backups_removed INTEGER`, `backup_policy TEXT` |
+| `praxis_billing_events` | `event_id TEXT`, `provider TEXT`, `event_type TEXT`, `payment_id TEXT`, `subscription_id TEXT`, `customer_id TEXT`, `user_id TEXT`, `value_cents INTEGER`, `status TEXT`, `reason TEXT`, `received_at TEXT`, `processed_at TEXT`, `payment_status TEXT`, `due_date TEXT`, `extended_until TEXT`, `claimed_at TEXT` |
 | `praxis_devices` | `id TEXT`, `user_id TEXT`, `token_hash TEXT`, `created_at TEXT`, `expires_at TEXT` |
 | `praxis_identities` | `id TEXT`, `provider TEXT`, `subject TEXT`, `user_id TEXT`, `email_hint TEXT`, `email_verified INTEGER`, `sign_in_provider TEXT`, `created_at TEXT`, `last_login_at TEXT` |
 | `praxis_invites` | `id TEXT`, `token_hash TEXT`, `name_hint TEXT`, `created_by TEXT`, `created_at TEXT`, `expires_at TEXT`, `used_at TEXT`, `used_by TEXT`, `revoked_at TEXT`, `request_id TEXT` |
@@ -304,7 +308,7 @@ O manifesto contém 95 tabelas e 986 colunas. O registro de storage também ofer
 | `praxis_oauth_tokens` | `token_hash TEXT`, `kind TEXT`, `family_id TEXT`, `client_id TEXT`, `user_id TEXT`, `scope TEXT`, `resource TEXT`, `created_at TEXT`, `expires_at TEXT`, `last_used_at TEXT`, `rotated_at TEXT`, `revoked_at TEXT` |
 | `praxis_pending_purges` | `id TEXT`, `queued_at TEXT` |
 | `praxis_sessions` | `id TEXT`, `user_id TEXT`, `token TEXT`, `expires_at TEXT`, `created_date TEXT`, `token_hash TEXT` |
-| `praxis_users` | `id TEXT`, `username TEXT`, `password_hash TEXT`, `display_name TEXT`, `created_date TEXT`, `legacy_owner INTEGER`, `is_demo INTEGER`, `onboarding_status TEXT`, `onboarding_completed_at TEXT`, `first_steps_dismissed_at TEXT`, `demo_expires_at TEXT`, `terms_version TEXT`, `terms_accepted_at TEXT`, `password_login INTEGER` |
+| `praxis_users` | `id TEXT`, `username TEXT`, `password_hash TEXT`, `display_name TEXT`, `created_date TEXT`, `legacy_owner INTEGER`, `is_demo INTEGER`, `onboarding_status TEXT`, `onboarding_completed_at TEXT`, `first_steps_dismissed_at TEXT`, `demo_expires_at TEXT`, `terms_version TEXT`, `terms_accepted_at TEXT`, `password_login INTEGER`, `plan TEXT`, `plan_status TEXT`, `billing_cycle TEXT`, `trial_ends_at TEXT`, `paid_until TEXT`, `overdue_since TEXT`, `price_cents INTEGER`, `asaas_customer_id TEXT`, `asaas_subscription_id TEXT`, `pending_plan TEXT`, `pending_plan_cycle TEXT`, `had_paid_plan INTEGER`, `plan_changed_at TEXT`, `onboarding_modules_json TEXT`, `onboarding_ai_mode TEXT`, `onboarding_goals_json TEXT` |
 
 </details>
 
