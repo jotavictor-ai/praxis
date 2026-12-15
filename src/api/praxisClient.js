@@ -498,6 +498,10 @@ export const praxisApi = {
     ask: (question_id, signal) => request('/api/praxia/ask', { method: 'POST', body: JSON.stringify({ question_id }), signal }),
     confront: (body = {}) =>
       request('/api/praxia/confront', { method: 'POST', body: JSON.stringify(body) }),
+    chat: (body = {}, signal) =>
+      request('/api/praxia/chat', { method: 'POST', body: JSON.stringify(body), signal }),
+    usage: (signal) =>
+      request('/api/praxia/usage', { fresh: true, cache: 'no-store', signal }),
   },
 
   // Weekly reviews
