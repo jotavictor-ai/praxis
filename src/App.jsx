@@ -36,6 +36,7 @@ const Focus = lazy(routeLoaders['/foco']);
 const Goals = lazy(routeLoaders['/metas']);
 const History = lazy(routeLoaders['/historico']);
 const Settings = lazy(routeLoaders['/configuracoes']);
+const Subscription = lazy(routeLoaders['/assinatura']);
 const VoiceCapture = lazy(routeLoaders['/captura']);
 const ShareCapture = lazy(routeLoaders['/compartilhar']);
 const CaptureInbox = lazy(routeLoaders['/capturas']);
@@ -198,6 +199,7 @@ const AuthenticatedApp = () => {
           <Route path="/rituais" element={<Navigate to="/habitos-tarefas?tab=habits" replace />} />
           <Route path="/historico" element={<History />} />
           <Route path="/configuracoes" element={<Settings />} />
+          <Route path="/assinatura" element={<Subscription />} />
           <Route path="/captura" element={<VoiceCapture />} />
           <Route path="/compartilhar" element={<ShareCapture />} />
           <Route path="/capturas" element={<CaptureInbox />} />

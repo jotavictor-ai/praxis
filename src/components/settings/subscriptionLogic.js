@@ -1,0 +1,134 @@
+/**
+ * Regras puras de exibição e estados da tela de Assinatura (FROZEN seções 6 e 8).
+ * Sem React e só imports relativos com extensão .js para rodar direto no Node.
+ */
+import { isDemoAccess, isLegacyOwnerUser, planDisplayName } from '../../lib/planAccess.js';
+
+const FORTALEZA_DATE = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'America/Fortaleza',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
+
+const BRL_FORMAT = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+});
+
+const PLAN_RANK = Object.freeze({
+  free: 0,
+  pro: 1,
+  business: 2,
+});
+
+export const BILLING_TYPES = Object.freeze([
+  { id: 'PIX', label: 'Pix', hint: 'Confirmação mais rápida' },
+  { id: 'CREDIT_CARD', label: 'Cartão de crédito', hint: 'Renovação automática' },
+  { id: 'BOLETO', label: 'Boleto', hint: 'Compensa em até 2 dias úteis' },
+]);
+
+/** Formata data ISO ou YYYY-MM-DD em dd/MM/yyyy no fuso America/Fortaleza. */
+export function formatFortalezaDate(value) {
+  if (!value) return '';
+  const raw = String(value).trim();
+  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? `${raw}T12:00:00-03:00` : raw;
+  const date = new Date(normalized);
+  if (!Number.isFinite(date.getTime())) return '';
+  const parts = Object.fromEntries(
+    FORTALEZA_DATE.formatToParts(date)
+      .filter((p) => p.type !== 'literal')
+      .map((p) => [p.type, p.value]),
+  );
+  if (!parts.day || !parts.month || !parts.year) return '';
+  return `${parts.day}/${parts.month}/${parts.year}`;
+}
+
+/** Formata centavos inteiros em Real brasileiro. Retorna null se valor ausente. */
+export function formatBrlCents(cents) {
+  if (cents === null || cents === undefined || !Number.isFinite(Number(cents))) return null;
+  const value = Number(cents);
+  if (value === 0) return 'Grátis';
+  return BRL_FORMAT.format(value / 100);
+}
+
+/** Calcula desconto percentual do anual sobre 12 mensalidades, sem inventar preço. */
+export function yearlyDiscountPercent(prices) {
+  const monthly = Number(prices?.monthly_cents);
+  const yearly = Number(prices?.yearly_cents);
+  if (!Number.isFinite(monthly) || !Number.isFinite(yearly) || monthly <= 0 || yearly <= 0) return null;
+  const fullYear = monthly * 12;
+  if (yearly >= fullYear) return null;
+  const pct = Math.round(((fullYear - yearly) / fullYear) * 100);
+  return pct > 0 ? pct : null;
+}
+
+/** Garante que invoice_url só abra links http(s) válidos. */
+export function safeInvoiceUrl(url) {
+  const clean = typeof url === 'string' ? url.trim() : '';
+  return /^https?:\/\//i.test(clean) ? clean : null;
+}
+
+export function cycleLabel(cycle) {
+  const key = String(cycle || '').trim().toLowerCase();
+  if (key === 'yearly') return 'Anual';
+  if (key === 'monthly') return 'Mensal';
+  return '';
+}
+
+export function planRankOf(planId) {
+  return PLAN_RANK[String(planId || '').toLowerCase()] ?? 0;
+}
+
+/**
+ * Resolve o estado principal da tela de Assinatura conforme tabela da seção 8 do FROZEN:
+ * `'demo' | 'interno' | 'beta' | 'awaiting_payment' | 'past_due' | 'read_only' | 'canceled' | 'active' | 'free_billing'`
+ */
+export function deriveSubscriptionViewState({
+  user = null,
+  subscription = null,
+  plansData = null,
+  recentCheckout = null,
+} = {}) {
+  const access = subscription?.access || user?.access || null;
+
+  if (isDemoAccess(user) || isDemoAccess(access)) return 'demo';
+  if (isLegacyOwnerUser(user) || isLegacyOwnerUser(access)) return 'interno';
+
+  const billingEnabled = subscription?.billing_enabled ?? plansData?.billing_enabled ?? false;
+  if (!billingEnabled) return 'beta';
+
+  const effective = String(access?.effective_plan || access?.plan || 'free').toLowerCase();
+  const status = String(access?.status || 'active').toLowerCase();
+  const readOnly = Array.isArray(access?.read_only) ? access.read_only : [];
+
+  if (recentCheckout?.invoice_url && effective === 'free') return 'awaiting_payment';
+  if (effective === 'free' && access?.pending_plan) return 'awaiting_payment';
+
+  if (status === 'past_due' && effective !== 'free') return 'past_due';
+  if (effective === 'free' && readOnly.length > 0) return 'read_only';
+  if ((access?.cancel_at_period_end || status === 'canceled') && effective !== 'free') return 'canceled';
+  if (effective === 'pro' || effective === 'business') return 'active';
+
+  return 'free_billing';
+}
+
+/**
+ * Classifica o tipo de troca de plano (upgrade vs downgrade vs ciclo) para texto do botão.
+ */
+export function describePlanAction({ targetPlanId, currentPlanId, targetCycle, currentCycle, viewState }) {
+  const targetName = planDisplayName(targetPlanId);
+  if (viewState === 'canceled' || viewState === 'read_only') {
+    return `Reativar ${targetName}`;
+  }
+  if (viewState === 'active' || viewState === 'past_due') {
+    if (targetPlanId === currentPlanId && targetCycle === currentCycle) return 'Plano atual';
+    if (targetPlanId === currentPlanId) {
+      return targetCycle === 'yearly' ? 'Mudar para anual' : 'Mudar para mensal';
+    }
+    return planRankOf(targetPlanId) > planRankOf(currentPlanId)
+      ? `Subir para ${targetName}`
+      : `Mudar para ${targetName}`;
+  }
+  return `Assinar ${targetName}`;
+}
