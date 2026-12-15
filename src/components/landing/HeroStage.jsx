@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import PraxiaHeroCard from './PraxiaHeroCard';
+import { Check, Flame, Sparkles } from 'lucide-react';
+import { useCountUp, useReducedMotionFlag } from './motionKit';
 
 const DESKTOP_MQ = '(min-width: 1024px)';
 const HIGH_PRIORITY = { fetchpriority: 'high' };
@@ -25,27 +26,33 @@ function useIsDesktop() {
 
 export default function HeroStage() {
   const isDesktop = useIsDesktop();
+  const reduced = useReducedMotionFlag();
+  const habitsDone = useCountUp(2, { active: true, duration: 680, reduced });
+  const streakDays = useCountUp(11, { active: true, duration: 760, reduced });
 
   if (isDesktop) {
     return (
-      <div className="relative mx-auto w-full max-w-[680px] pb-24 lg:mr-0">
+      <div className="relative mx-auto w-full max-w-[680px] pb-20 pt-2 lg:mr-0">
         <div
-          className="pointer-events-none absolute -inset-6 -z-10 rounded-[2.5rem] bg-[radial-gradient(circle_at_30%_30%,hsl(var(--primary)/0.14),transparent_56%),radial-gradient(circle_at_78%_70%,hsl(var(--ai)/0.16),transparent_58%)] blur-2xl"
+          className="pointer-events-none absolute -inset-8 -z-10 rounded-[2.75rem] bg-[radial-gradient(circle_at_26%_24%,hsl(var(--primary)/0.14),transparent_56%),radial-gradient(circle_at_82%_76%,hsl(var(--ai)/0.14),transparent_58%)]"
           aria-hidden
         />
 
-        {/* Tela Hoje real no navegador (desktop) */}
+        {/* Tela Hoje real no navegador (desktop) com fio de luz e sombra em 3 niveis */}
         <div className="landing-browser-frame">
-          <div className="flex items-center justify-between border-b border-white/[0.06] bg-background/70 px-4 py-2.5">
+          <div className="flex items-center justify-between border-b border-white/[0.06] bg-background/80 px-4 py-2.5">
             <div className="flex items-center gap-1.5" aria-hidden>
               <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
               <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
               <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
             </div>
-            <span className="rounded-full border border-white/[0.07] bg-white/[0.03] px-3 py-0.5 text-[11px] font-medium text-muted-foreground">
-              dopraxis.vercel.app
+            <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-0.5 font-mono text-[11px] font-medium text-muted-foreground">
+              onepraxis.app
             </span>
-            <span className="w-10" aria-hidden />
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-ai-foreground">
+              <span className="landing-ai-pulse-dot h-1.5 w-1.5 rounded-full bg-ai" aria-hidden />
+              praxIA
+            </span>
           </div>
           <picture>
             <source
@@ -66,8 +73,8 @@ export default function HeroStage() {
           </picture>
         </div>
 
-        {/* Celular real sobreposto embaixo e a frente */}
-        <div className="landing-phone-frame absolute -bottom-2 right-3 z-20 w-[184px] p-1.5 xl:right-5 xl:w-[198px]">
+        {/* Celular real sobreposto embaixo a direita */}
+        <div className="landing-phone-frame absolute -bottom-3 right-3 z-20 w-[184px] p-1.5 xl:right-5 xl:w-[196px]">
           <div className="overflow-hidden rounded-[1.55rem] bg-background">
             <picture>
               <img
@@ -84,18 +91,73 @@ export default function HeroStage() {
           </div>
         </div>
 
-        {/* Cartao animado da praxIA flutuando entre a tela de desktop e o celular */}
-        <div className="absolute -bottom-6 left-2 z-30 w-[320px] xl:-left-4 xl:w-[340px]">
-          <PraxiaHeroCard />
+        {/* Selos flutuantes discretos com numeros reais da conta de exemplo da tela */}
+        <div
+          className="landing-float-badge absolute -left-3 -top-3 z-30 flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5"
+          aria-label="Sequência de 11 dias na conta de exemplo"
+        >
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-primary/35 bg-primary/14">
+            <Flame className="h-4 w-4 text-primary" aria-hidden />
+          </span>
+          <div className="leading-tight">
+            <p className="font-display text-base font-bold tabular-nums text-foreground" data-testid="hero-stat-streak">
+              {streakDays} dias
+            </p>
+            <p className="text-[11px] text-muted-foreground">sequência no exemplo</p>
+          </div>
+        </div>
+
+        <div
+          className="landing-float-badge landing-float-badge-alt absolute -bottom-4 left-4 z-30 flex items-center gap-3 rounded-2xl px-4 py-3 xl:left-2"
+          aria-label="Hábitos e passos resolvidos na conta de exemplo"
+        >
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-success/35 bg-success/14">
+            <Check className="h-4 w-4 text-success-foreground" aria-hidden />
+          </span>
+          <div className="leading-tight">
+            <div className="flex items-baseline gap-2">
+              <span className="font-display text-base font-bold tabular-nums text-foreground" data-testid="hero-stat-habits">
+                {habitsDone}/5
+              </span>
+              <span className="text-xs font-medium text-success-foreground">hábitos hoje</span>
+            </div>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              4 de 11 passos resolvidos · exemplo
+            </p>
+          </div>
         </div>
       </div>
     );
   }
 
-  /* Celular: nunca monta nem baixa imagem de desktop; mostra o celular real com o cartao da praxIA */
+  /* Celular: nunca monta nem baixa imagem de desktop; preserva h1 como LCP em 390 */
   return (
-    <div className="relative mx-auto flex w-full max-w-[344px] flex-col items-center gap-4">
-      <PraxiaHeroCard className="w-full" />
+    <div className="relative mx-auto flex w-full max-w-[336px] flex-col items-center gap-4">
+      <div className="grid w-full grid-cols-2 gap-2.5">
+        <div className="landing-float-badge flex items-center gap-2.5 rounded-2xl px-3 py-2.5">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-success/30 bg-success/12">
+            <Check className="h-3.5 w-3.5 text-success-foreground" aria-hidden />
+          </span>
+          <div className="min-w-0 leading-tight">
+            <p className="font-display text-sm font-bold tabular-nums text-foreground" data-testid="hero-stat-habits">
+              {habitsDone}/5
+            </p>
+            <p className="truncate text-[11px] text-muted-foreground">hábitos hoje</p>
+          </div>
+        </div>
+
+        <div className="landing-float-badge landing-float-badge-alt flex items-center gap-2.5 rounded-2xl px-3 py-2.5">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-primary/30 bg-primary/12">
+            <Flame className="h-3.5 w-3.5 text-primary" aria-hidden />
+          </span>
+          <div className="min-w-0 leading-tight">
+            <p className="font-display text-sm font-bold tabular-nums text-foreground" data-testid="hero-stat-streak">
+              {streakDays} dias
+            </p>
+            <p className="truncate text-[11px] text-muted-foreground">sequência</p>
+          </div>
+        </div>
+      </div>
 
       <div className="landing-phone-frame w-full max-w-[276px] p-2">
         <div className="overflow-hidden rounded-[1.55rem] bg-background">
@@ -112,6 +174,11 @@ export default function HeroStage() {
           </picture>
         </div>
       </div>
+
+      <p className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+        <Sparkles className="h-3 w-3 text-ai-foreground" aria-hidden />
+        Tela Hoje da conta de exemplo · 4 de 11 resolvidos
+      </p>
     </div>
   );
 }

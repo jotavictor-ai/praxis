@@ -1,21 +1,181 @@
-/* Estilos exclusivos da Landing (Frente B · Vitrine).
-   Somente transform e opacity em animacoes, com hover apenas em ponteiro fino
-   e estado final estatico em prefers-reduced-motion: reduce. */
+/* Estilos exclusivos da Landing (Fase 4 · Vitrine no padrao DFIT r2).
+   Identidade Praxis: obsidian (preto quente), dourado (--primary / --gold) nas acoes e enfases,
+   roxo (--ai) SOMENTE para o que e praxIA.
+   Apenas transform e opacity nas animacoes (excecoes: stroke-dashoffset e grid-template-rows em acordeao).
+   Hover elevado somente em ponteiro fino e estado final pronto em prefers-reduced-motion: reduce. */
 
 .landing-page {
+  position: relative;
   overflow-x: clip;
   --landing-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --praxia-cycle: 9s;
+  --landing-ease-spring: cubic-bezier(0.22, 1.08, 0.36, 1);
+  --landing-dur-press: 120ms;
+  --landing-dur-ui: 220ms;
+  --landing-dur-scene: 740ms;
 }
 
-/* Mantem color nao transparente para o navegador contabilizar as duas linhas do h1 no LCP,
-   enquanto o preenchimento gradiente dourado para ametista segue identico. */
+/* Grao sutil de superficie escura sem requisicao externa */
+.landing-grain {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.032;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+}
+
+/* Grade arquitetonica discreta nas aberturas */
+.landing-grid {
+  background-image:
+    linear-gradient(to right, hsl(0 0% 100% / 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, hsl(0 0% 100% / 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 35%, black 22%, transparent 80%);
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 35%, black 22%, transparent 80%);
+}
+
+/* Aurora controlada em obsidian e ouro (sem vidro fosco generico) */
+.landing-aurora-hero {
+  background-image:
+    radial-gradient(ellipse 58% 44% at 24% 8%, hsl(var(--primary) / 0.13), transparent 64%),
+    radial-gradient(ellipse 46% 40% at 84% 22%, hsl(var(--ai) / 0.11), transparent 66%);
+}
+
+.landing-aurora-closing {
+  background-image:
+    radial-gradient(ellipse 70% 56% at 50% -12%, hsl(var(--primary) / 0.18), transparent 62%),
+    radial-gradient(ellipse 44% 48% at 92% 100%, hsl(var(--ai) / 0.1), transparent 64%),
+    linear-gradient(155deg, hsl(240 9% 11%), hsl(240 10% 8%));
+}
+
+/* Barra de progresso de rolagem no rodape do cabecalho fixo.
+   Longhands e animation-timeline em seletores separados para o minificador nao fundir. */
+.landing-scroll-progress {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 2px;
+  transform-origin: left center;
+  transform: scaleX(0);
+  pointer-events: none;
+  background-image: linear-gradient(90deg, hsl(var(--primary)), hsl(var(--gold-soft)) 68%, hsl(var(--ai-foreground)));
+}
+
+@keyframes landing-scroll-scale {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@supports (animation-timeline: scroll()) {
+  .landing-scroll-progress {
+    animation-name: landing-scroll-scale;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-duration: auto;
+  }
+  .landing-header > .landing-scroll-progress {
+    animation-timeline: scroll(root);
+    animation-range: 0% 100%;
+  }
+}
+
+/* Superficies com profundidade (fio de luz superior + sombra em 3 niveis) */
+.landing-surface {
+  position: relative;
+  border: 1px solid hsl(0 0% 100% / 0.085);
+  background-color: hsl(var(--card));
+  background-image: linear-gradient(180deg, hsl(0 0% 100% / 0.036), transparent 46%);
+  box-shadow: var(--elev-1);
+}
+
+.landing-surface::before {
+  content: '';
+  position: absolute;
+  inset: 0 12% auto 12%;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, hsl(0 0% 100% / 0.22), transparent);
+}
+
+.landing-surface-gold {
+  position: relative;
+  border: 1px solid hsl(var(--primary) / 0.44);
+  background-color: hsl(240 9% 10.5%);
+  background-image:
+    radial-gradient(ellipse 90% 56% at 50% 0%, hsl(var(--primary) / 0.14), transparent 64%),
+    linear-gradient(180deg, hsl(var(--primary) / 0.06), transparent 48%);
+  box-shadow: var(--glow-gold), var(--elev-2);
+}
+
+.landing-surface-gold::before {
+  content: '';
+  position: absolute;
+  inset: 0 10% auto 10%;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, hsl(var(--gold-soft) / 0.72), transparent);
+}
+
+.landing-surface-ai {
+  position: relative;
+  border: 1px solid hsl(var(--ai) / 0.36);
+  background-color: hsl(240 9% 9.5%);
+  background-image:
+    radial-gradient(ellipse 72% 62% at 10% 0%, hsl(var(--ai) / 0.16), transparent 62%),
+    radial-gradient(ellipse 56% 48% at 96% 100%, hsl(var(--primary) / 0.08), transparent 60%),
+    linear-gradient(180deg, hsl(0 0% 100% / 0.03), transparent 46%);
+  box-shadow: var(--glow-ai), var(--elev-2);
+}
+
+.landing-surface-ai::before {
+  content: '';
+  position: absolute;
+  inset: 0 10% auto 10%;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, hsl(var(--ai-foreground) / 0.58), transparent);
+}
+
+/* Topo: titulo sobe linha a linha com opacity 1 desde o frame 0 (LCP intacto) */
+.landing-hero-line-mask {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.06em;
+}
+
+@keyframes landing-line-rise {
+  from {
+    transform: translate3d(0, 102%, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.landing-hero-line {
+  display: block;
+  animation-name: landing-line-rise;
+  animation-duration: 680ms;
+  animation-timing-function: var(--landing-ease-out);
+  animation-fill-mode: both;
+}
+
+.landing-hero-line-1 {
+  animation-delay: 20ms;
+}
+
+.landing-hero-line-2 {
+  animation-delay: 95ms;
+}
+
+/* Mantem color nao transparente para o navegador contabilizar as duas linhas do h1 no LCP */
 .landing-hero-gradient {
   color: hsl(var(--primary));
   background-image: linear-gradient(
     100deg,
     hsl(var(--primary)),
-    hsl(var(--gold-soft)),
+    hsl(var(--gold-soft)) 48%,
     hsl(var(--ai-foreground))
   );
   -webkit-background-clip: text;
@@ -23,175 +183,534 @@
   -webkit-text-fill-color: transparent;
 }
 
+/* Traco de acento desenhado sob a segunda linha do titulo */
+@keyframes landing-stroke-draw {
+  from {
+    stroke-dashoffset: 320;
+    opacity: 0.3;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+.landing-hero-stroke-path {
+  stroke-dasharray: 320;
+  stroke-dashoffset: 0;
+  animation-name: landing-stroke-draw;
+  animation-duration: 780ms;
+  animation-timing-function: var(--landing-ease-out);
+  animation-delay: 220ms;
+  animation-fill-mode: both;
+}
+
+/* Botao principal com brilho que passa e puxada magnetica discreta */
+.landing-cta-primary {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0);
+  transition:
+    transform var(--landing-dur-press) var(--landing-ease-out),
+    background-color 180ms ease-out,
+    box-shadow 200ms ease-out;
+  box-shadow:
+    inset 0 1px 0 hsl(0 0% 100% / 0.42),
+    0 14px 36px -14px hsl(var(--primary) / 0.44);
+}
+
+.landing-cta-primary:active {
+  transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0) scale(0.97);
+}
+
+@keyframes landing-btn-sheen {
+  0%, 58% {
+    transform: translate3d(-150%, 0, 0) skewX(-20deg);
+    opacity: 0;
+  }
+  64% {
+    opacity: 0.65;
+  }
+  84% {
+    transform: translate3d(260%, 0, 0) skewX(-20deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(260%, 0, 0) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+.landing-cta-sheen {
+  position: absolute;
+  inset: -40% auto -40% -25%;
+  width: 38%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, hsl(0 0% 100% / 0.52), transparent);
+  animation-name: landing-btn-sheen;
+  animation-duration: 4.2s;
+  animation-timing-function: var(--landing-ease-out);
+  animation-iteration-count: infinite;
+}
+
+/* Microinteracao tatil em todo elemento clicavel da Landing */
+.landing-pressable {
+  transition:
+    transform var(--landing-dur-press) var(--landing-ease-out),
+    border-color 180ms ease-out,
+    background-color 180ms ease-out,
+    color 160ms ease-out,
+    box-shadow 200ms ease-out;
+}
+
+.landing-pressable:active {
+  transform: scale(0.97);
+}
+
+.landing-card-interactive {
+  transition:
+    transform 200ms var(--landing-ease-out),
+    border-color 180ms ease-out,
+    background-color 180ms ease-out,
+    box-shadow 220ms ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .landing-cta-primary:hover {
+    box-shadow:
+      inset 0 1px 0 hsl(0 0% 100% / 0.55),
+      0 18px 44px -12px hsl(var(--primary) / 0.56);
+  }
+  .landing-card-interactive:hover {
+    transform: translate3d(0, -3px, 0);
+    border-color: hsl(0 0% 100% / 0.16);
+    box-shadow: var(--elev-2);
+  }
+  .landing-surface-gold.landing-card-interactive:hover {
+    border-color: hsl(var(--primary) / 0.62);
+    box-shadow: var(--glow-gold), var(--elev-3);
+  }
+}
+
+/* Molduras das telas reais (fio de luz superior + sombra em 3 niveis) */
 .landing-browser-frame {
+  position: relative;
   border-radius: 1.5rem;
-  border: 1px solid hsl(0 0% 100% / 0.1);
-  background-color: hsl(var(--card) / 0.96);
-  background-image: var(--surface-sheen);
-  box-shadow: var(--elev-3), 0 0 0 1px hsl(0 0% 0% / 0.45);
+  border: 1px solid hsl(0 0% 100% / 0.11);
+  background-color: hsl(var(--card));
+  background-image: linear-gradient(180deg, hsl(0 0% 100% / 0.04), transparent 36%);
+  box-shadow:
+    inset 0 1px 0 hsl(0 0% 100% / 0.14),
+    0 4px 12px hsl(0 0% 0% / 0.36),
+    0 22px 48px -18px hsl(0 0% 0% / 0.72),
+    0 44px 86px -34px hsl(0 0% 0% / 0.82);
   overflow: hidden;
 }
 
+.landing-browser-frame::before {
+  content: '';
+  position: absolute;
+  inset: 0 14% auto 14%;
+  height: 1px;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, hsl(var(--gold-soft) / 0.58), transparent);
+}
+
 .landing-phone-frame {
+  position: relative;
   border-radius: 2rem;
   border: 1px solid hsl(0 0% 100% / 0.14);
   background-color: hsl(240 10% 7%);
   box-shadow:
-    var(--elev-3),
-    inset 0 1px 0 hsl(0 0% 100% / 0.12),
-    0 24px 60px -18px hsl(0 0% 0% / 0.85);
+    inset 0 1px 0 hsl(0 0% 100% / 0.16),
+    0 6px 14px hsl(0 0% 0% / 0.38),
+    0 24px 56px -18px hsl(0 0% 0% / 0.84);
   overflow: hidden;
 }
 
-.landing-praxia-card {
-  border-radius: 1.25rem;
-  border: 1px solid hsl(var(--ai) / 0.34);
-  background-color: hsl(240 9% 9% / 0.96);
-  background-image:
-    radial-gradient(ellipse 90% 70% at 100% 0%, hsl(var(--ai) / 0.14), transparent 62%),
-    radial-gradient(ellipse 65% 50% at 0% 100%, hsl(var(--primary) / 0.08), transparent 60%),
-    var(--surface-sheen);
-  box-shadow: var(--glow-ai), var(--elev-3);
+.landing-phone-frame::before {
+  content: '';
+  position: absolute;
+  inset: 0 18% auto 18%;
+  height: 1px;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, hsl(0 0% 100% / 0.34), transparent);
 }
 
-/* Ciclo de 9s do cartao animado da praxIA:
-   0% a 32%: frase aparece digitada (6 trechos em sequencia)
-   35% a 64%: tres itens surgem um por vez
-   64% a 92%: selo muda para "Pronto" e pausa para leitura
-   93% a 100%: limpeza suave para recomecar */
-
-@keyframes landing-praxia-chunk-0 {
-  0%, 91% { opacity: 1; transform: translateY(0); }
-  94%, 99% { opacity: 0.25; transform: translateY(2px); }
-  100% { opacity: 1; transform: translateY(0); }
-}
-@keyframes landing-praxia-chunk-1 {
-  0%, 4% { opacity: 0; transform: translateY(3px); }
-  9%, 91% { opacity: 1; transform: translateY(0); }
-  95%, 100% { opacity: 0; transform: translateY(3px); }
-}
-@keyframes landing-praxia-chunk-2 {
-  0%, 10% { opacity: 0; transform: translateY(3px); }
-  15%, 91% { opacity: 1; transform: translateY(0); }
-  95%, 100% { opacity: 0; transform: translateY(3px); }
-}
-@keyframes landing-praxia-chunk-3 {
-  0%, 16% { opacity: 0; transform: translateY(3px); }
-  21%, 91% { opacity: 1; transform: translateY(0); }
-  95%, 100% { opacity: 0; transform: translateY(3px); }
-}
-@keyframes landing-praxia-chunk-4 {
-  0%, 22% { opacity: 0; transform: translateY(3px); }
-  27%, 91% { opacity: 1; transform: translateY(0); }
-  95%, 100% { opacity: 0; transform: translateY(3px); }
-}
-@keyframes landing-praxia-chunk-5 {
-  0%, 28% { opacity: 0; transform: translateY(3px); }
-  33%, 91% { opacity: 1; transform: translateY(0); }
-  95%, 100% { opacity: 0; transform: translateY(3px); }
+/* Selos flutuantes discretos no Topo (movimento imediato na abertura) */
+@keyframes landing-float-y {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
 }
 
-.landing-praxia-chunk {
-  display: inline-block;
-  animation-duration: var(--praxia-cycle);
+.landing-float-badge {
+  position: relative;
+  border: 1px solid hsl(0 0% 100% / 0.12);
+  background-color: hsl(240 10% 9.5% / 0.96);
+  box-shadow:
+    inset 0 1px 0 hsl(0 0% 100% / 0.1),
+    0 8px 24px -10px hsl(0 0% 0% / 0.72),
+    0 18px 40px -18px hsl(0 0% 0% / 0.82);
+  animation-name: landing-float-y;
+  animation-duration: 3.8s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.landing-float-badge-alt {
+  animation-duration: 4.4s;
+  animation-delay: -1.9s;
+}
+
+@keyframes landing-ai-pulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.14);
+  }
+}
+
+.landing-ai-pulse-dot {
+  animation-name: landing-ai-pulse;
+  animation-duration: 2.2s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+/* Faixa Fale. Organize. Execute. com feixe suave */
+@keyframes landing-rhythm-glide {
+  0% {
+    transform: translate3d(-120%, 0, 0);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.9;
+  }
+  70% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(220%, 0, 0);
+    opacity: 0;
+  }
+}
+
+.landing-rhythm-beam {
+  position: relative;
+  overflow: hidden;
+  height: 2px;
+  width: 3rem;
+  border-radius: 999px;
+  background-color: hsl(0 0% 100% / 0.1);
+}
+
+.landing-rhythm-beam::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 55%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, hsl(var(--primary)), hsl(var(--ai-foreground)));
+  animation-name: landing-rhythm-glide;
+  animation-duration: 2.6s;
   animation-timing-function: var(--landing-ease-out);
   animation-iteration-count: infinite;
 }
-.landing-praxia-chunk-0 { animation-name: landing-praxia-chunk-0; }
-.landing-praxia-chunk-1 { animation-name: landing-praxia-chunk-1; }
-.landing-praxia-chunk-2 { animation-name: landing-praxia-chunk-2; }
-.landing-praxia-chunk-3 { animation-name: landing-praxia-chunk-3; }
-.landing-praxia-chunk-4 { animation-name: landing-praxia-chunk-4; }
-.landing-praxia-chunk-5 { animation-name: landing-praxia-chunk-5; }
 
-@keyframes landing-praxia-caret {
-  0%, 8%, 16%, 24%, 32% { opacity: 1; }
-  4%, 12%, 20%, 28% { opacity: 0.15; }
-  36%, 96% { opacity: 0; }
-  100% { opacity: 1; }
-}
-.landing-praxia-caret {
-  animation: landing-praxia-caret var(--praxia-cycle) linear infinite;
+.landing-rhythm-beam-2::after {
+  animation-delay: 0.85s;
 }
 
-@keyframes landing-praxia-item-0 {
-  0%, 34% { opacity: 0; transform: translateY(6px); }
-  40%, 91% { opacity: 1; transform: translateY(0); }
-  95%, 100% { opacity: 0; transform: translateY(4px); }
-}
-@keyframes landing-praxia-item-1 {
-  0%, 45% { opacity: 0; transform: translateY(6px); }
-  51%, 91% { opacity: 1; transform: translateY(0); }
-  95%, 100% { opacity: 0; transform: translateY(4px); }
-}
-@keyframes landing-praxia-item-2 {
-  0%, 56% { opacity: 0; transform: translateY(6px); }
-  62%, 91% { opacity: 1; transform: translateY(0); }
-  95%, 100% { opacity: 0; transform: translateY(4px); }
+/* =========================================================================
+   Momento-chave roteirizado da praxIA (o ponto alto da pagina)
+   ========================================================================= */
+
+@keyframes landing-km-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
 }
 
-.landing-praxia-item {
-  animation-duration: var(--praxia-cycle);
-  animation-timing-function: var(--landing-ease-out);
+.landing-km-caret {
+  animation-name: landing-km-blink;
+  animation-duration: 720ms;
+  animation-timing-function: steps(2);
   animation-iteration-count: infinite;
 }
-.landing-praxia-item-0 { animation-name: landing-praxia-item-0; }
-.landing-praxia-item-1 { animation-name: landing-praxia-item-1; }
-.landing-praxia-item-2 { animation-name: landing-praxia-item-2; }
 
-@keyframes landing-praxia-status-busy {
-  0%, 60% { opacity: 1; transform: translateY(0); }
-  64%, 94% { opacity: 0; transform: translateY(-3px); }
-  98%, 100% { opacity: 1; transform: translateY(0); }
-}
-@keyframes landing-praxia-status-ready {
-  0%, 60% { opacity: 0; transform: translateY(3px); }
-  64%, 91% { opacity: 1; transform: translateY(0); }
-  95%, 100% { opacity: 0; transform: translateY(-2px); }
-}
-.landing-praxia-status-busy {
-  animation: landing-praxia-status-busy var(--praxia-cycle) var(--landing-ease-out) infinite;
-}
-.landing-praxia-status-ready {
-  animation: landing-praxia-status-ready var(--praxia-cycle) var(--landing-ease-out) infinite;
+@keyframes landing-km-wave {
+  0%, 100% {
+    transform: scaleY(0.32);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
 }
 
-/* Troca curta da imagem no painel "O app por dentro" */
-@keyframes landing-panel-in {
+.landing-km-wave-bar {
+  transform-origin: center;
+  transform: scaleY(0.38);
+  opacity: 0.5;
+}
+
+.landing-km-wave-bar[data-active='true'] {
+  animation-name: landing-km-wave;
+  animation-duration: 920ms;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-delay: var(--wave-delay, 0ms);
+}
+
+@keyframes landing-km-chunk-in {
   from {
-    opacity: 0.4;
-    transform: translateY(4px);
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 }
-.landing-panel-enter {
-  animation: landing-panel-in 190ms var(--landing-ease-out) both;
+
+.landing-km-chunk {
+  display: inline-block;
+  animation-name: landing-km-chunk-in;
+  animation-duration: 210ms;
+  animation-timing-function: var(--landing-ease-out);
+  animation-fill-mode: both;
 }
 
-/* Microinteracoes de hover apenas em ponteiro fino (mouse/trackpad) */
-.landing-card-interactive {
+/* Chips saindo do cartao da praxIA para voar ate o Hoje */
+.landing-km-source-chip {
   transition:
-    transform 190ms var(--landing-ease-out),
-    border-color 180ms ease-out,
-    background-color 180ms ease-out;
+    transform 360ms var(--landing-ease-out),
+    opacity 300ms ease-out,
+    border-color 220ms ease-out;
 }
-@media (hover: hover) and (pointer: fine) {
-  .landing-card-interactive:hover {
-    transform: translateY(-2px);
+
+.landing-km-source-chip[data-state='waiting'] {
+  opacity: 0.22;
+  transform: translate3d(0, 4px, 0) scale(0.97);
+}
+
+.landing-km-source-chip[data-state='launching'] {
+  opacity: 1;
+  transform: translate3d(10px, -2px, 0) scale(1.02);
+  border-color: hsl(var(--ai) / 0.65);
+}
+
+.landing-km-source-chip[data-state='docked'] {
+  opacity: 0.72;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+@keyframes landing-km-beam-flow {
+  from {
+    transform: translate3d(-100%, 0, 0);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    transform: translate3d(120%, 0, 0);
+    opacity: 0;
   }
 }
 
-.landing-faq-chevron {
-  transition: transform 200ms var(--landing-ease-out);
+.landing-km-conduit {
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+  background: hsl(0 0% 100% / 0.08);
 }
+
+.landing-km-conduit[data-active='true']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, hsl(var(--ai-foreground)), hsl(var(--primary)), transparent);
+  animation-name: landing-km-beam-flow;
+  animation-duration: 820ms;
+  animation-timing-function: var(--landing-ease-out);
+  animation-iteration-count: infinite;
+}
+
+/* Entrada voada e encaixe no Hoje */
+@keyframes landing-km-dock-mobile {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -28px, 0) scale(0.95);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(0, 2px, 0) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes landing-km-dock-desktop {
+  0% {
+    opacity: 0;
+    transform: translate3d(-44px, -10px, 0) scale(0.94);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(3px, 0, 0) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.landing-km-slot[data-docked='true'] {
+  animation-name: landing-km-dock-mobile;
+  animation-duration: 540ms;
+  animation-timing-function: var(--landing-ease-out);
+  animation-fill-mode: both;
+}
+
+@media (min-width: 1024px) {
+  .landing-km-slot[data-docked='true'] {
+    animation-name: landing-km-dock-desktop;
+  }
+}
+
+@keyframes landing-km-flash {
+  from {
+    transform: translate3d(-110%, 0, 0);
+    opacity: 0.75;
+  }
+  to {
+    transform: translate3d(130%, 0, 0);
+    opacity: 0;
+  }
+}
+
+.landing-km-slot-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, hsl(var(--primary) / 0.24), transparent);
+  animation-name: landing-km-flash;
+  animation-duration: 620ms;
+  animation-timing-function: var(--landing-ease-out);
+  animation-fill-mode: forwards;
+}
+
+/* Check e microcelebracao da primeira tarefa */
+@keyframes landing-km-check-pop {
+  0% { transform: scale(0.86); }
+  55% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+.landing-km-check-ring[data-checked='true'] {
+  animation-name: landing-km-check-pop;
+  animation-duration: 320ms;
+  animation-timing-function: var(--landing-ease-spring);
+  animation-fill-mode: both;
+}
+
+@keyframes landing-km-check-draw {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+
+.landing-km-check-path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 0;
+  animation-name: landing-km-check-draw;
+  animation-duration: 280ms;
+  animation-timing-function: var(--landing-ease-out);
+  animation-fill-mode: both;
+}
+
+@keyframes landing-km-spark-burst {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(0.8);
+  }
+  65% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--sx, 0px), var(--sy, 0px), 0) scale(0.25);
+  }
+}
+
+.landing-km-spark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  margin-top: -2.5px;
+  border-radius: 999px;
+  pointer-events: none;
+  animation-name: landing-km-spark-burst;
+  animation-duration: 560ms;
+  animation-timing-function: var(--landing-ease-out);
+  animation-fill-mode: forwards;
+}
+
+.landing-km-strike {
+  position: relative;
+  display: inline-block;
+}
+
+.landing-km-strike::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 52%;
+  height: 1.5px;
+  background-color: hsl(var(--success-foreground) / 0.72);
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 260ms var(--landing-ease-out);
+}
+
+.landing-km-strike[data-done='true']::after {
+  transform: scaleX(1);
+}
+
+.landing-km-progress-fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(var(--km-progress, 0));
+  transition: transform 360ms var(--landing-ease-out);
+}
+
+/* =========================================================================
+   O app por dentro: pilula ativa deslizante + transicao direcional de tela
+   ========================================================================= */
 
 .landing-tabs-strip {
-  -webkit-mask-image: linear-gradient(to right, black 0%, black 90%, transparent 100%);
-  mask-image: linear-gradient(to right, black 0%, black 90%, transparent 100%);
+  position: relative;
+  -webkit-mask-image: linear-gradient(to right, black 0%, black 91%, transparent 100%);
+  mask-image: linear-gradient(to right, black 0%, black 91%, transparent 100%);
 }
+
 @media (min-width: 1024px) {
   .landing-tabs-strip {
     -webkit-mask-image: none;
@@ -199,32 +718,164 @@
   }
 }
 
-/* Movimento reduzido: exibe direto o estado final do cartao, parado */
+.landing-tab-pill-glide {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  border-radius: 999px;
+  transform-origin: top left;
+  transition:
+    transform 260ms var(--landing-ease-out),
+    background-color 200ms ease-out,
+    opacity 180ms ease-out;
+}
+
+@keyframes landing-tab-slide-forward {
+  from {
+    opacity: 0;
+    transform: translate3d(26px, 0, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes landing-tab-slide-backward {
+  from {
+    opacity: 0;
+    transform: translate3d(-26px, 0, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.landing-panel-enter {
+  animation-duration: 260ms;
+  animation-timing-function: var(--landing-ease-out);
+  animation-fill-mode: both;
+}
+
+.landing-panel-enter[data-direction='forward'] {
+  animation-name: landing-tab-slide-forward;
+}
+
+.landing-panel-enter[data-direction='backward'] {
+  animation-name: landing-tab-slide-backward;
+}
+
+/* Acordeao de perguntas (excecao grid-template-rows do padrao DFIT r2) */
+.landing-faq-chevron {
+  transition: transform 220ms var(--landing-ease-out), color 180ms ease-out;
+}
+
+.landing-faq-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 240ms var(--landing-ease-out);
+}
+
+.landing-faq-body[data-open='true'] {
+  grid-template-rows: 1fr;
+}
+
+.landing-faq-inner {
+  overflow: hidden;
+  visibility: hidden;
+  opacity: 0;
+  transform: translate3d(0, -4px, 0);
+  transition:
+    opacity 200ms ease-out,
+    transform 220ms var(--landing-ease-out),
+    visibility 0s linear 240ms;
+}
+
+.landing-faq-body[data-open='true'] > .landing-faq-inner {
+  visibility: visible;
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition:
+    opacity 220ms ease-out 40ms,
+    transform 220ms var(--landing-ease-out) 40ms,
+    visibility 0s linear 0s;
+}
+
+/* Revelacao progressiva abaixo da dobra: so sob html.js e sem opacity 0 */
+html.js [data-landing-reveal='armed'] {
+  clip-path: inset(0 0 12% 0);
+  transform: translate3d(0, 18px, 0);
+}
+
+html.js [data-landing-reveal='shown'] {
+  clip-path: inset(0 0 0% 0);
+  transform: translate3d(0, 0, 0);
+  transition:
+    transform 580ms var(--landing-ease-out) var(--reveal-delay, 0ms),
+    clip-path 580ms var(--landing-ease-out) var(--reveal-delay, 0ms);
+}
+
+/* Orcamento de desempenho para secoes abaixo da dobra */
+.landing-section-deferred {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 760px;
+}
+
+/* Movimento reduzido: tudo pronto e parado, zero animacao infinita */
 @media (prefers-reduced-motion: reduce) {
-  .landing-praxia-chunk,
-  .landing-praxia-item,
+  .landing-scroll-progress,
+  .landing-hero-line,
+  .landing-hero-stroke-path,
+  .landing-cta-sheen,
+  .landing-float-badge,
+  .landing-float-badge-alt,
+  .landing-ai-pulse-dot,
+  .landing-rhythm-beam::after,
+  .landing-km-caret,
+  .landing-km-wave-bar,
+  .landing-km-chunk,
+  .landing-km-conduit::after,
+  .landing-km-slot,
+  .landing-km-slot-flash,
+  .landing-km-check-ring,
+  .landing-km-check-path,
+  .landing-km-spark,
   .landing-panel-enter {
     animation: none !important;
-    opacity: 1 !important;
-    transform: none !important;
+    animation-iteration-count: 1 !important;
   }
-  .landing-praxia-status-busy {
-    animation: none !important;
-    opacity: 0 !important;
-    transform: none !important;
+
+  .landing-cta-sheen,
+  .landing-km-caret,
+  .landing-km-spark,
+  .landing-km-slot-flash,
+  .landing-rhythm-beam::after {
+    display: none !important;
   }
-  .landing-praxia-status-ready {
-    animation: none !important;
-    opacity: 1 !important;
-    transform: none !important;
-  }
-  .landing-praxia-caret {
-    animation: none !important;
-    opacity: 0 !important;
-  }
+
+  .landing-hero-line,
+  .landing-float-badge,
+  .landing-km-slot,
+  .landing-km-source-chip,
+  .landing-panel-enter,
   .landing-card-interactive,
-  .landing-faq-chevron {
-    transition: none !important;
+  .landing-cta-primary,
+  .landing-pressable,
+  html.js [data-landing-reveal='armed'],
+  html.js [data-landing-reveal='shown'] {
     transform: none !important;
+    clip-path: none !important;
+    transition: none !important;
+  }
+
+  .landing-faq-body,
+  .landing-faq-inner,
+  .landing-faq-chevron,
+  .landing-tab-pill-glide,
+  .landing-km-strike::after,
+  .landing-km-progress-fill {
+    transition: none !important;
   }
 }
