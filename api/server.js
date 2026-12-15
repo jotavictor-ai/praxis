@@ -95,6 +95,7 @@ import { installGracefulShutdown } from './lib/shutdown.js';
 import { finalErrorHandler } from './lib/finalErrorHandler.js';
 import { planExportSummary } from './lib/entitlements.js';
 import { createPlanGate } from './lib/planGate.js';
+import { createBillingRouter } from './routes/billing.js';
 
 // As pilhas de teste têm ambiente próprio e não abrem os arquivos de configuração da VPS.
 const envOnly = process.env.PRAXIS_ENV_ONLY === '1' || Boolean(process.env.NODE_TEST_CONTEXT);
@@ -388,6 +389,8 @@ const { requireEntitlement } = planGate;
 app.use(planGate.attach);
 registerAccountRoutes(app, { controlDb, firebase, secureCookie: COOKIE_SECURE, deletion: deletionDeps });
 app.use('/api/access', createAccessRouter({ controlDb }));
+// Cobrança (FROZEN LF2/3 seção 6): sem PRAXIS_BILLING=1 e as duas chaves do Asaas, as compras dão 503 e nada sai para a rede.
+app.use('/api/billing', createBillingRouter({ controlDb }));
 // Consentimento de IA de conta que não é titular: barrado na decisão que aprova (o GET /authorize é público).
 app.post('/api/oauth/requests/:id/decision', requireEntitlement('mcp', { when: (req) => req.body?.approve === true }));
 app.use('/api/oauth', createOAuthRouter({ controlDb, now: () => Date.now() }));
