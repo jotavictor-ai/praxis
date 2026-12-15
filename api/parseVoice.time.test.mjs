@@ -19,7 +19,7 @@ test('parser heurístico preserva duração e quantidade e separa apenas horári
   registerParseVoiceRoutes(app, {
     getLocalDateString: () => '2026-12-06',
     addDaysLocal: () => '2026-12-07',
-    openaiApiKey: null,
+    geminiApiKey: null,
     isDemoScope: () => false,
   });
   const server = app.listen(0, '127.0.0.1');

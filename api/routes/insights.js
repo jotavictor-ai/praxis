@@ -82,11 +82,11 @@ export function requireDemoScope(isDemoScope, registrar) {
 }
 
 export function registerPraxiaRoutes(app, {
-  insights, getLocalDateString, geminiApiKey, openaiApiKey, requestModel = fetch,
+  insights, getLocalDateString, geminiApiKey, requestModel = fetch,
   isDemoScope, demoAiLive = demoAiLiveFromEnv,
 }) {
   requireDemoScope(isDemoScope, 'registerPraxiaRoutes');
-  const apiKey = geminiApiKey || openaiApiKey;
+  const apiKey = geminiApiKey;
   // Conta demo: por padrão nada sai para o modelo; ligada por PRAXIS_DEMO_AI=live, passa pela cota.
   const demoBlocked = (req) => isDemoScope(req) && !demoAiLive();
   app.post('/api/praxia/ask', asyncRoute(async (req, res) => {
