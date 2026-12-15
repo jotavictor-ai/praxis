@@ -19,19 +19,19 @@ import {
 const ITEM_STYLE = {
   gold: {
     icon: CheckCircle2,
-    badge: 'border-primary/35 bg-primary/14 text-primary',
+    badge: 'border-primary/35 bg-primary/[.14] text-primary',
     iconColor: 'text-primary',
     rail: 'bg-primary',
   },
   warning: {
     icon: CalendarClock,
-    badge: 'border-warning/35 bg-warning/14 text-warning-foreground',
+    badge: 'border-warning/35 bg-warning/[.14] text-warning-foreground',
     iconColor: 'text-warning-foreground',
     rail: 'bg-warning',
   },
   success: {
     icon: Repeat,
-    badge: 'border-success/35 bg-success/14 text-success-foreground',
+    badge: 'border-success/35 bg-success/[.14] text-success-foreground',
     iconColor: 'text-success-foreground',
     rail: 'bg-success',
   },
@@ -191,7 +191,7 @@ export default function PraxiaKeyMoment() {
             type="button"
             onClick={handleReplay}
             data-testid="key-moment-replay"
-            className="landing-pressable inline-flex min-h-11 shrink-0 items-center justify-center gap-2 self-start rounded-full border border-white/14 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-foreground hover:border-primary/45 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:self-auto"
+            className="landing-pressable inline-flex min-h-11 shrink-0 items-center justify-center gap-2 self-start rounded-full border border-white/[.14] bg-white/[0.04] px-4 py-2 text-xs font-semibold text-foreground hover:border-primary/45 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:self-auto"
           >
             <RotateCcw className="h-3.5 w-3.5 text-primary" aria-hidden />
             Ver de novo
@@ -210,7 +210,7 @@ export default function PraxiaKeyMoment() {
                     className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                       status === 'ready'
                         ? 'border-success/40 bg-success/15 text-success-foreground'
-                        : 'border-ai/40 bg-ai/16 text-ai-foreground'
+                        : 'border-ai/40 bg-ai/[.16] text-ai-foreground'
                     }`}
                   >
                     {status === 'ready' ? (
@@ -327,7 +327,7 @@ export default function PraxiaKeyMoment() {
 
                 <div
                   data-testid="key-moment-counter"
-                  className="inline-flex items-baseline gap-1.5 rounded-full border border-primary/35 bg-primary/12 px-3 py-1"
+                  className="inline-flex items-baseline gap-1.5 rounded-full border border-primary/35 bg-primary/[.12] px-3 py-1"
                 >
                   <span className="font-display text-sm font-bold tabular-nums text-primary" data-testid="key-moment-count-number">
                     {dockedCount}

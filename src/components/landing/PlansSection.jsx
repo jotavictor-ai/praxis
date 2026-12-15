@@ -50,7 +50,7 @@ export default function PlansSection() {
                       {plan.name}
                     </h3>
                     {isPro ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/45 bg-primary/16 px-3 py-1 text-[11px] font-semibold text-primary">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/45 bg-primary/[.16] px-3 py-1 text-[11px] font-semibold text-primary">
                         <Sparkles className="h-3 w-3" aria-hidden />
                         Em destaque
                       </span>
@@ -71,10 +71,10 @@ export default function PlansSection() {
                           <span
                             className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
                               isPraxiaLine
-                                ? 'border-ai/35 bg-ai/14 text-ai-foreground'
+                                ? 'border-ai/35 bg-ai/[.14] text-ai-foreground'
                                 : isPro
-                                  ? 'border-primary/40 bg-primary/14 text-primary'
-                                  : 'border-success/30 bg-success/12 text-success-foreground'
+                                  ? 'border-primary/40 bg-primary/[.14] text-primary'
+                                  : 'border-success/30 bg-success/[.12] text-success-foreground'
                             }`}
                           >
                             {isPraxiaLine ? (
@@ -96,7 +96,7 @@ export default function PlansSection() {
                     className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
                       isPro
                         ? 'landing-cta-primary bg-primary text-primary-foreground hover:bg-primary/90'
-                        : 'landing-pressable border border-white/14 bg-white/[0.03] text-foreground hover:border-primary/40 hover:bg-white/[0.07]'
+                        : 'landing-pressable border border-white/[.14] bg-white/[0.03] text-foreground hover:border-primary/40 hover:bg-white/[0.07]'
                     }`}
                   >
                     {isPro ? <span className="landing-cta-sheen" aria-hidden /> : null}

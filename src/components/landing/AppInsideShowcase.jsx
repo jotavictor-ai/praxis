@@ -12,11 +12,11 @@ import {
 } from './motionKit';
 
 const ACTIVE_TAB_CLASS = {
-  gold: 'border-primary/50 bg-primary/14 text-primary lg:border-primary/40 lg:bg-primary/[0.08] lg:text-foreground',
-  success: 'border-success/50 bg-success/14 text-success-foreground lg:border-success/40 lg:bg-success/[0.08] lg:text-foreground',
-  warning: 'border-warning/50 bg-warning/14 text-warning-foreground lg:border-warning/40 lg:bg-warning/[0.08] lg:text-foreground',
-  info: 'border-info/50 bg-info/14 text-info-foreground lg:border-info/40 lg:bg-info/[0.08] lg:text-foreground',
-  ai: 'border-ai/55 bg-ai/16 text-ai-foreground lg:border-ai/45 lg:bg-ai/[0.11] lg:text-foreground',
+  gold: 'border-primary/50 bg-primary/[.14] text-primary lg:border-primary/40 lg:bg-primary/[0.08] lg:text-foreground',
+  success: 'border-success/50 bg-success/[.14] text-success-foreground lg:border-success/40 lg:bg-success/[0.08] lg:text-foreground',
+  warning: 'border-warning/50 bg-warning/[.14] text-warning-foreground lg:border-warning/40 lg:bg-warning/[0.08] lg:text-foreground',
+  info: 'border-info/50 bg-info/[.14] text-info-foreground lg:border-info/40 lg:bg-info/[0.08] lg:text-foreground',
+  ai: 'border-ai/55 bg-ai/[.16] text-ai-foreground lg:border-ai/45 lg:bg-ai/[0.11] lg:text-foreground',
 };
 
 const INDICATOR_TONE = {

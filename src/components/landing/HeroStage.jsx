@@ -96,7 +96,7 @@ export default function HeroStage() {
           className="landing-float-badge absolute -left-3 -top-3 z-30 flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5"
           aria-label="Sequência de 11 dias na conta de exemplo"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-primary/35 bg-primary/14">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-primary/35 bg-primary/[.14]">
             <Flame className="h-4 w-4 text-primary" aria-hidden />
           </span>
           <div className="leading-tight">
@@ -111,7 +111,7 @@ export default function HeroStage() {
           className="landing-float-badge landing-float-badge-alt absolute -bottom-4 left-4 z-30 flex items-center gap-3 rounded-2xl px-4 py-3 xl:left-2"
           aria-label="Hábitos e passos resolvidos na conta de exemplo"
         >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-success/35 bg-success/14">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-success/35 bg-success/[.14]">
             <Check className="h-4 w-4 text-success-foreground" aria-hidden />
           </span>
           <div className="leading-tight">
@@ -135,7 +135,7 @@ export default function HeroStage() {
     <div className="relative mx-auto flex w-full max-w-[336px] flex-col items-center gap-4">
       <div className="grid w-full grid-cols-2 gap-2.5">
         <div className="landing-float-badge relative flex items-center gap-2.5 rounded-2xl px-3 py-2.5">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-success/30 bg-success/12">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-success/30 bg-success/[.12]">
             <Check className="h-3.5 w-3.5 text-success-foreground" aria-hidden />
           </span>
           <div className="min-w-0 leading-tight">
@@ -147,7 +147,7 @@ export default function HeroStage() {
         </div>
 
         <div className="landing-float-badge landing-float-badge-alt relative flex items-center gap-2.5 rounded-2xl px-3 py-2.5">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-primary/30 bg-primary/12">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-primary/30 bg-primary/[.12]">
             <Flame className="h-3.5 w-3.5 text-primary" aria-hidden />
           </span>
           <div className="min-w-0 leading-tight">

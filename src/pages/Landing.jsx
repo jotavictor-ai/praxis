@@ -43,7 +43,7 @@ const STEP_STYLE = {
   ai: {
     icon: BrainCircuit,
     accent: 'text-ai-foreground',
-    shell: 'border-ai/30 bg-ai/12',
+    shell: 'border-ai/30 bg-ai/[.12]',
   },
   zap: {
     icon: Zap,
@@ -112,7 +112,7 @@ export default function Landing() {
     <div className="landing-page min-h-screen bg-background text-foreground selection:bg-primary/30 selection:text-white">
       <div className="landing-grain" aria-hidden />
 
-      <header className="landing-header fixed inset-x-0 top-0 z-50 border-b border-white/[0.07] bg-background/92 backdrop-blur-xl">
+      <header className="landing-header fixed inset-x-0 top-0 z-50 border-b border-white/[0.07] bg-background/[.92] backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
           <a
             href="#topo"
@@ -188,7 +188,7 @@ export default function Landing() {
 
           <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-10 xl:gap-14">
             <div className="relative z-10 min-w-0 max-w-2xl">
-              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary/28 bg-primary/[0.09] px-3.5 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-primary sm:mb-6">
+              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary/[.28] bg-primary/[0.09] px-3.5 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-primary sm:mb-6">
                 <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />
                 Tarefas, hábitos, foco e dinheiro
               </div>
@@ -290,7 +290,7 @@ export default function Landing() {
               <div className="mt-7 flex flex-wrap gap-x-5 gap-y-2.5 text-xs text-muted-foreground sm:mt-8">
                 {HERO_TRUST_BADGES.map((item) => (
                   <span key={item} className="flex items-center gap-2">
-                    <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-success/35 bg-success/12">
+                    <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-success/35 bg-success/[.12]">
                       <Check className="h-2.5 w-2.5 text-success-foreground" aria-hidden />
                     </span>
                     {item}
@@ -427,7 +427,7 @@ export default function Landing() {
                       onClick={() => toggleModule(mod)}
                       className={`landing-pressable inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                         isOn
-                          ? 'border-white/16 bg-card text-foreground hover:border-primary/40'
+                          ? 'border-white/[.16] bg-card text-foreground hover:border-primary/40'
                           : 'border-white/[0.07] bg-background/60 text-muted-foreground line-through decoration-white/30 hover:border-white/15 hover:text-foreground/80'
                       }`}
                     >
@@ -502,7 +502,7 @@ export default function Landing() {
                   style={{ '--reveal-delay': '70ms' }}
                   className="landing-surface-gold landing-card-interactive rounded-3xl p-6 sm:p-7"
                 >
-                  <div className="mb-5 flex h-10 w-10 items-center justify-center rounded-xl border border-primary/35 bg-primary/14">
+                  <div className="mb-5 flex h-10 w-10 items-center justify-center rounded-xl border border-primary/35 bg-primary/[.14]">
                     <ShieldCheck className="h-5 w-5 text-primary" aria-hidden />
                   </div>
                   <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-primary">
@@ -549,7 +549,7 @@ export default function Landing() {
           <div className="landing-aurora-closing landing-surface-gold relative mx-auto max-w-7xl overflow-hidden rounded-[2.25rem] px-6 py-14 text-center sm:px-10 sm:py-20 lg:px-16">
             <div className="landing-grid absolute inset-0 opacity-20" aria-hidden />
             <div className="relative mx-auto max-w-3xl">
-              <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/35 bg-primary/14">
+              <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/35 bg-primary/[.14]">
                 <Leaf className="h-6 w-6 text-primary" aria-hidden />
               </div>
               <h2 className="praxis-title text-3xl font-bold sm:text-5xl lg:text-6xl">
