@@ -60,6 +60,22 @@ test('catálogo de módulos da API é o mesmo do front (src/lib/modules.js) e os
   assert.deepEqual([...GOAL_IDS], OBJETIVOS);
 });
 
+test('I4 (7.2) Frentes e Jota Fit nunca entram pelo onboarding: ignorados na gravação e na leitura', async (t) => {
+  const { db, salvar, call } = await montar(t);
+  const res = await salvar('u-nova', { modules: { 'jota-fit': true, frentes: true, foco: true }, ai_mode: 'own', goals: [] });
+  assert.equal(res.status, 200, JSON.stringify(res.json));
+  assert.deepEqual(res.json.onboarding.preferences.modules, { hoje: true, 'habitos-tarefas': true, foco: true, configuracoes: true });
+  // Valor que não é booleano nesses dois também é só ignorado.
+  assert.equal((await salvar('u-nova', { modules: { 'jota-fit': 'sim', frentes: 1 }, ai_mode: 'own', goals: [] })).status, 200);
+  const gravado = JSON.parse(db.prepare('SELECT onboarding_modules_json FROM praxis_users WHERE id = ?').pluck().get('u-nova'));
+  assert.equal(Object.hasOwn(gravado, 'jota-fit'), false);
+  assert.equal(Object.hasOwn(gravado, 'frentes'), false);
+  // Coluna antiga com os dois: o /me não devolve.
+  db.prepare(`UPDATE praxis_users SET onboarding_modules_json = '{"hoje":true,"jota-fit":true,"frentes":true,"foco":true}' WHERE id = 'u-nova'`).run();
+  const me = await call('u-nova', 'GET', '/api/auth/me');
+  assert.deepEqual(me.json.user.onboarding.preferences.modules, { hoje: true, foco: true });
+});
+
 test('save_preferences grava as 3 colunas, core sempre ligado, desconhecido ignorado, objetivo sem repetição', async (t) => {
   const { db, salvar, call } = await montar(t);
   const res = await salvar('u-nova', {
