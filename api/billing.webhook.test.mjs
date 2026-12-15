@@ -247,6 +247,28 @@ test('12.5 (F23-5) upgrade pago e estornado volta para Pro com o paid_until ante
   assert.equal(resolveAccess(row, { now: NOW, enforcement: true }).effective_plan, 'pro');
 });
 
+test('I1 conta com plano: pagamento confirmado só estende se o valor pagar o plano (preço travado vale)', async (t) => {
+  const ctx = await montarCobranca(t);
+  const { sub, pay } = await assinar(ctx);
+  await pagar(ctx, pay);
+  const ate = ctx.conta('u-bia').paid_until;
+  const barato = ctx.fake.addPayment(sub, '2027-04-10', { value: 10 });
+  const { id } = await pagar(ctx, barato, 'PAYMENT_RECEIVED', 'RECEIVED');
+  assert.equal(ctx.evento(id).reason, 'value_below_price');
+  assert.equal(ctx.conta('u-bia').paid_until, ate);
+  assert.equal(ctx.conta('u-bia').plan, 'pro');
+  // Business pago com o valor do Pro: não estende.
+  ctx.db.prepare("UPDATE praxis_users SET plan = 'business' WHERE id = 'u-bia'").run();
+  const doPro = ctx.fake.addPayment(sub, '2027-04-10', { value: 29.9 });
+  assert.equal(ctx.evento((await pagar(ctx, doPro, 'PAYMENT_RECEIVED', 'RECEIVED')).id).reason, 'value_below_price');
+  assert.equal(ctx.conta('u-bia').paid_until, ate);
+  // Preço travado da conta (price_cents, Founders) menor que o de tabela: paga o plano.
+  ctx.db.prepare("UPDATE praxis_users SET plan = 'pro', price_cents = 1990 WHERE id = 'u-bia'").run();
+  const travado = ctx.fake.addPayment(sub, '2027-04-10', { value: 19.9 });
+  assert.equal(ctx.evento((await pagar(ctx, travado, 'PAYMENT_RECEIVED', 'RECEIVED')).id).reason, 'extended');
+  assert.equal(ctx.conta('u-bia').paid_until, fimDoDia('2027-05-10'));
+});
+
 test('A234-1 (W7) estorno do único pagamento com a assinatura ativa: o pagamento seguinte da mesma assinatura promove de novo', async (t) => {
   const ctx = await montarCobranca(t);
   const { sub, pay } = await assinar(ctx);

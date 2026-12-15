@@ -245,6 +245,13 @@ export function createAsaasWebhook({
         }
       }
       if (!plan) return finish(eventId, 'ignored', 'value_below_price', fields);
+      // I1 (reforço): sem promoção, o pagamento só estende se pagar o plano atual no ciclo atual; o preço travado da
+      // conta (price_cents) vale como no checkout.
+      if (!promoted) {
+        const lockedPrice = Number.isInteger(row.price_cents) && row.price_cents > 0 ? row.price_cents : null;
+        const planPrice = lockedPrice ?? priceFor(plan, currentCycle);
+        if (!Number.isInteger(planPrice) || valueCents < planPrice) return finish(eventId, 'ignored', 'value_below_price', fields);
+      }
       // 12.4: período pelo ciclo da assinatura rebuscada, e 1 ano só se o valor pagar o anual.
       const yearlyPrice = priceFor(plan, 'yearly');
       const yearly = subscription?.cycle === 'YEARLY' && Number.isInteger(yearlyPrice) && valueCents >= yearlyPrice;
