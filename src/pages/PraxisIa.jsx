@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
 import { useAuth } from '@/lib/AuthContext';
+import { isDemoUser } from '@/lib/demoUser';
 import PraxiaAvatar, { praxiaStateLabel } from '@/components/praxia/PraxiaAvatar';
 import PraxiaChatMessage from '@/components/praxia/PraxiaChatMessage';
 import PraxiaThinking from '@/components/praxia/PraxiaThinking';
@@ -37,6 +38,7 @@ function nextMessageId(prefix = 'msg') {
 
 export default function PraxisIa() {
   const { user } = useAuth();
+  const isDemo = isDemoUser(user);
   const queryClient = useQueryClient();
   const reduced = Boolean(useReducedMotion());
   const accountKey = useMemo(() => String(user?.id || user?.username || ''), [user?.id, user?.username]);
@@ -320,7 +322,7 @@ export default function PraxisIa() {
   const canSend = draft.trim().length > 0 && !isSending;
 
   return (
-    <div className="praxis-page flex min-h-[calc(100dvh-11.5rem)] max-w-4xl flex-col gap-4 lg:min-h-[calc(100dvh-8rem)]">
+    <div className="praxis-page flex min-h-[calc(100dvh-11.5rem)] max-w-4xl flex-col gap-4 space-y-0 lg:min-h-[calc(100dvh-8rem)]">
       {/* Cabeçalho compacto da praxIA */}
       <header className="praxis-ai-panel min-w-0 rounded-2xl p-3.5 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
@@ -382,10 +384,13 @@ export default function PraxisIa() {
         aria-live="polite"
         aria-relevant="additions text"
         aria-busy={isSending}
-        className="flex min-w-0 flex-1 flex-col gap-4 pb-2"
+        className={cn(
+          'flex min-w-0 flex-1 flex-col gap-4',
+          isDemo && messages.length === 0 && !isSending ? 'pb-40 lg:pb-2' : 'pb-2',
+        )}
       >
         {messages.length === 0 && !isSending ? (
-          <div className="my-auto flex flex-col items-center rounded-2xl border border-ai/20 bg-card/65 px-4 py-5 text-center sm:px-8 sm:py-9">
+          <div className="flex flex-col items-center rounded-2xl border border-ai/20 bg-card/65 px-4 py-5 text-center sm:my-auto sm:px-8 sm:py-9">
             <div className="praxis-empty-medal mb-3 h-11 w-11 sm:mb-4 sm:h-14 sm:w-14" data-tone="ai">
               <Sparkles className="h-5 w-5 text-ai-foreground sm:h-6 sm:w-6" aria-hidden="true" />
             </div>
