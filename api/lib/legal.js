@@ -2,7 +2,7 @@
  * Termos de uso e política de privacidade: a versão vigente mora no servidor (FROZEN 3, 5.6 e 12.10).
  * Trocar TERMS_VERSION obriga todo mundo (menos titular e demo) a aceitar de novo antes de usar a API.
  */
-export const TERMS_VERSION = '2026-12-14-rascunho';
+export const TERMS_VERSION = '2026-12-15-rascunho';
 
 /** O titular (conta legada) e a demonstração não passam pelo aceite. */
 export function termsExempt(user) {

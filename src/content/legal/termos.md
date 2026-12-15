@@ -1,9 +1,9 @@
 ---
 title: Termos de uso
-version: 2026-12-14-rascunho
-updated_at: 14/12/2026
+version: 2026-12-15-rascunho
+updated_at: 15/12/2026
 status: Rascunho
-controller: Pendente: definição do responsável pelos dados
+controller: J V S GONCALVES REPRESENTANTE COMERCIAL (Jota Victor), CNPJ 62.294.817/0001-77
 ---
 
 Rascunho em revisão. Este texto ainda passará por advogado antes da versão final.
@@ -18,13 +18,13 @@ Rascunho em revisão. Este texto ainda passará por advogado antes da versão fi
 
 ## 2. Quem oferece a Praxis
 
-A Praxis é oferecida por [PENDENTE: definição do responsável pelos dados, decisão do João], inscrito sob o documento [PENDENTE: definição do responsável pelos dados, decisão do João], com endereço em [PENDENTE: definição do responsável pelos dados, decisão do João].
+A Praxis é oferecida por J V S GONCALVES REPRESENTANTE COMERCIAL, conhecida como Jota Victor, empresário individual inscrito no CNPJ sob o número 62.294.817/0001-77, com sede em Natal/RN [PENDENTE: endereço para os termos, decisão do João].
 
-Contato: [PENDENTE: definição do responsável pelos dados, decisão do João].
+Contato: [PENDENTE: e-mail de contato, decisão do João].
 
 Neste texto, "nós" significa quem oferece a Praxis, e "você" significa a pessoa que usa a conta.
 
-O endereço atual da Praxis é dopraxis.vercel.app. Se o endereço mudar, avisaremos dentro do próprio aplicativo.
+O endereço da Praxis é onepraxis.app. Até a virada para esse endereço, ela também funciona em dopraxis.vercel.app. Se o endereço mudar, avisaremos dentro do próprio aplicativo.
 
 ## 3. Como você aceita estes termos
 
@@ -34,8 +34,9 @@ Se mudarmos estes termos de forma relevante, mostraremos a nova versão dentro d
 
 ## 4. Quem pode usar
 
-- Pessoas com 18 anos ou mais. [SUGESTÃO: idade mínima de 18 anos; decisão final do João]
-- Que tenham recebido um convite válido, enquanto a Praxis estiver em teste fechado.
+- Quem tiver recebido um convite válido, enquanto a Praxis estiver em teste fechado.
+- Quem tem menos de 18 anos usa a Praxis com a ciência e o acompanhamento do pai, da mãe ou do responsável legal.
+- Crianças (menores de 12 anos) só podem usar com o consentimento específico de pelo menos um dos pais ou do responsável legal, como explica a Política de Privacidade.
 - Cada conta é de uma pessoa só. Não compartilhe seu acesso.
 - Você deve informar dados verdadeiros no cadastro.
 
@@ -58,7 +59,7 @@ A Praxis ainda está sendo construída. Por isso:
 - podem acontecer falhas, lentidão ou períodos fora do ar;
 - recomendamos exportar seus dados de tempos em tempos (Configurações).
 
-Se decidirmos encerrar o teste ou o serviço, avisaremos com antecedência, com tempo para você exportar seus dados. [SUGESTÃO: aviso de pelo menos 30 dias; decisão final do João]
+Se decidirmos encerrar o teste ou o serviço, avisaremos com antecedência, com tempo para você exportar seus dados. [PENDENTE DE CONFIRMAÇÃO DO JOÃO: aviso de pelo menos 30 dias]
 
 ## 7. Preço
 
@@ -80,7 +81,9 @@ Se você guardar na Praxis dados de outras pessoas (por exemplo, contatos de cli
 
 ## 9. praxIA e transcrição de voz
 
-A praxIA, assistente dentro do aplicativo, e a transcrição de áudio usam a inteligência artificial do Google (Gemini). Quando você usa essas funções, o texto ou o áudio enviado vai ao Google para ser processado e a resposta volta para a sua conta.
+A praxIA, assistente dentro do aplicativo, e a transcrição de áudio usam a inteligência artificial do Google (Gemini), contratada na versão paga, cujas condições não permitem ao Google usar o que você envia para treinar modelos. Quando você usa essas funções, o texto ou o áudio enviado vai ao Google para ser processado e a resposta volta para a sua conta.
+
+A praxIA está disponível para todas as contas. Vale para todos:
 
 - As respostas são geradas automaticamente e podem estar erradas, incompletas ou desatualizadas. Confira antes de agir.
 - A praxIA não substitui orientação de profissional (médico, nutricionista, psicólogo, contador, advogado, consultor financeiro ou outro).
@@ -113,7 +116,13 @@ Não é permitido usar a Praxis para:
 
 ## 13. Suspensão e encerramento da conta
 
-Você pode apagar a sua conta quando quiser, em Configurações. Nesta fase a exclusão é definitiva: apagamos a conta, o banco de dados da conta, os áudios, as sessões abertas, as conexões de IA e os backups da conta. Os registros de auditoria do sistema ficam sem nada que identifique você, e os dados de cadastro podem permanecer por até 12 meses nas cópias de segurança do banco principal, até o rodízio apagá-las. Exporte antes o que quiser guardar. Mais detalhes na Política de Privacidade.
+Você pode apagar a sua conta quando quiser, em Configurações. A exclusão é definitiva:
+
+- Na hora, apagamos a conta, o banco de dados da conta, os áudios, as sessões, os aparelhos reconhecidos, as conexões de IA e todas as cópias de backup do banco da sua conta (diárias, semanais e mensais). Se uma cópia estiver sendo feita naquele exato momento, ela é apagada logo depois, em minutos, por uma fila que continua funcionando mesmo se o servidor reiniciar.
+- Fica só um cadastro mínimo (nome de usuário, nome, e-mail mascarado e versão dos termos aceitos) dentro das cópias de segurança do banco principal do sistema. Essas cópias só servem para recuperar o sistema em caso de falha e somem pelo rodízio em até 12 meses. Nada do conteúdo da sua conta fica nelas.
+- Os registros de auditoria do sistema continuam, mas sem nada que identifique você.
+
+Exporte antes o que quiser guardar. Mais detalhes na Política de Privacidade.
 
 Podemos suspender ou encerrar uma conta que descumpra estes termos ou coloque em risco a segurança do serviço ou de outras pessoas. Quando for possível e seguro, avisaremos antes e daremos a chance de corrigir e de exportar os dados.
 
@@ -137,8 +146,8 @@ Podemos atualizar estes termos. Cada versão tem número e data no topo. Mudanç
 
 Estes termos seguem a lei brasileira.
 
-Foro: [PENDENTE: definição do responsável pelos dados, decisão do João]
+Foro: Natal/RN. [A CONFIRMAR] Se você usa a Praxis como consumidor, pode sempre entrar com uma ação na Justiça da cidade onde mora, como garante o Código de Defesa do Consumidor.
 
 ## 18. Contato
 
-Dúvidas sobre estes termos: [PENDENTE: definição do responsável pelos dados, decisão do João]
+Dúvidas sobre estes termos: [PENDENTE: e-mail de contato, decisão do João]

@@ -5,7 +5,7 @@
 
 const daysAgo = (d) => new Date(Date.now() - d * 86400_000).toISOString();
 
-export const TERMS_VERSION = '2026-12-14-rascunho';
+export const TERMS_VERSION = '2026-12-15-rascunho';
 
 export const CONTA = {
   configOn: {

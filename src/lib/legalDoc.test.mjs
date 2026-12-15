@@ -20,12 +20,12 @@ test('parseLegalMarkdown extrai cabeçalho opcional e aceita texto puro sem cabe
   assert.equal(plain.body, '# Privacidade\n\nTexto direto.');
 });
 
-test('documentos provisórios em src/content/legal trazem marcação de Rascunho e controlador pendente', () => {
+test('documentos provisórios em src/content/legal trazem marcação de Rascunho e o controlador (CNPJ do João)', () => {
   for (const name of ['termos.md', 'privacidade.md']) {
     const raw = fs.readFileSync(new URL(`../content/legal/${name}`, import.meta.url), 'utf8');
     const parsed = parseLegalMarkdown(raw);
     assert.equal(parsed.meta.status, 'Rascunho', name);
-    assert.ok(raw.includes(LEGAL_CONTROLLER_PLACEHOLDER), `${name} inclui controlador pendente`);
+    assert.ok(raw.includes(LEGAL_CONTROLLER_PLACEHOLDER), `${name} traz o controlador`);
     assert.ok(parsed.body.length > 80, `${name} tem corpo legível`);
   }
 });

@@ -21,7 +21,7 @@ const setTerms = (app, userId, version) => app.controlDb.prepare('UPDATE praxis_
   .run(version, version ? '2026-01-01T00:00:00.000Z' : null, userId);
 
 test('termsStatus: titular e demo isentos; conta normal precisa da versão vigente', () => {
-  assert.equal(TERMS_VERSION, '2026-12-14-rascunho');
+  assert.equal(TERMS_VERSION, '2026-12-15-rascunho');
   assert.deepEqual(termsStatus({ legacy_owner: true }), { required_version: TERMS_VERSION, accepted_version: null, accepted_at: null, needs_acceptance: false });
   assert.equal(termsStatus({ is_demo: true }).needs_acceptance, false);
   assert.equal(termsStatus({ terms_version: 'velha', terms_accepted_at: 'x' }).needs_acceptance, true);

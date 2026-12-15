@@ -72,9 +72,9 @@ for (const vp of [
     await expect(page).toHaveURL(/\/termos$/);
     await expect(page.getByRole('heading', { name: 'Termos de uso', level: 1 })).toBeVisible();
     await expect(page.getByTestId('legal-version')).toHaveText(TERMS_VERSION);
-    await expect(page.getByTestId('legal-updated-at')).toContainText('14/12/2026');
+    await expect(page.getByTestId('legal-updated-at')).toContainText('15/12/2026');
     await expect(page.getByText('Rascunho', { exact: true }).first()).toBeVisible();
-    await expect(page.getByText('Pendente: definição do responsável pelos dados').first()).toBeVisible();
+    await expect(page.getByText('CNPJ 62.294.817/0001-77').first()).toBeVisible();
     await expectNoOverflow(page, `/termos ${vp.name}`);
 
     mkdirSync('.agent-context/prints', { recursive: true });
@@ -85,8 +85,8 @@ for (const vp of [
     await expect(page).toHaveURL(/\/privacidade$/);
     await expect(page.getByRole('heading', { name: 'Política de privacidade', level: 1 })).toBeVisible();
     await expect(page.getByTestId('legal-version')).toHaveText(TERMS_VERSION);
-    await expect(page.getByText('Pendente: definição do responsável pelos dados').first()).toBeVisible();
-    await expect(page.getByText(/12 meses/)).toBeVisible();
+    await expect(page.getByText('CNPJ 62.294.817/0001-77').first()).toBeVisible();
+    await expect(page.getByText(/12 meses/).first()).toBeVisible();
     await expectNoOverflow(page, `/privacidade ${vp.name}`);
 
     expect(pageErrors).toEqual([]);
