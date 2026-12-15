@@ -127,28 +127,32 @@ test('convite real: titular gera o link, convidado cria acesso, passa o onboardi
     await guest.getByRole('checkbox').click();
     await guest.getByRole('button', { name: 'Criar meu acesso' }).click();
 
-    // 3. Onboarding de 3 passos, criando dado de verdade.
+    // 3. Onboarding em 5 etapas com a praxIA, criando dado de verdade.
     const gate = guest.getByTestId('onboarding-gate');
-    await expect(gate.getByRole('heading', { name: 'O que você quer organizar?' })).toBeVisible({ timeout: 30_000 });
-    await expect(gate).toContainText('Oi, Maria.');
+    await expect(gate).toContainText('Oi, Maria.', { timeout: 30_000 });
     const meBefore = await (await guest.request.get('/api/auth/me')).json();
-    expect(meBefore.user.onboarding).toEqual({ status: 'pending', first_steps: 'hidden' });
+    expect(meBefore.user.onboarding?.status).toBe('pending');
     expect(meBefore.user.username).toBe(username);
-    await gate.getByRole('button', { name: /Finanças/ }).click();
-    await gate.getByRole('button', { name: 'Continuar', exact: true }).click();
+    await gate.getByRole('button', { name: 'Começar' }).click();
 
-    await expect(gate.getByRole('heading', { name: 'Escolha até 3 hábitos para começar' })).toBeVisible();
-    await gate.getByRole('button', { name: 'Beber 2 litros de água', exact: true }).click();
-    await gate.getByRole('button', { name: 'Ler 10 minutos', exact: true }).click();
-    await gate.getByRole('button', { name: 'Criar hábitos', exact: true }).click();
+    await expect(gate.getByRole('heading', { name: 'O que você quer organizar?' })).toBeVisible();
+    await gate.getByRole('button', { name: /Meu dinheiro/ }).click();
+    await gate.getByRole('button', { name: 'Continuar' }).click();
 
-    await expect(gate.getByRole('heading', { name: 'O que precisa sair hoje?' })).toBeVisible();
-    await gate.getByRole('textbox').first().fill('responder o orçamento, pagar a luz, ligar para o dentista às 15h');
-    await gate.getByRole('button', { name: 'Organizar', exact: true }).click();
-    await expect(gate.getByText('Ficou assim. Desmarque o que não for para hoje.')).toBeVisible({ timeout: 20_000 });
-    await gate.getByRole('button', { name: 'Salvar no meu dia', exact: true }).click();
-    await expect(gate.getByRole('heading', { name: 'Pronto. Seu dia começa aqui.' })).toBeVisible();
-    await gate.getByRole('button', { name: 'Abrir o Hoje', exact: true }).click();
+    await expect(gate.getByRole('heading', { name: 'Como você quer usar IA?' })).toBeVisible();
+    await gate.getByRole('radio', { name: /Com a praxIA/ }).click();
+    await gate.getByRole('button', { name: 'Continuar' }).click();
+
+    await expect(gate.getByRole('heading', { name: 'Sua primeira conquista' })).toBeVisible();
+    await gate.getByLabel('O que você quer fazer hoje?').fill('responder o orçamento, pagar a luz, ligar para o dentista às 15h');
+    await gate.getByRole('button', { name: 'Criar para hoje' }).click();
+    await expect(gate.getByTestId('onboarding-created-items')).toBeVisible({ timeout: 15_000 });
+    await gate.getByTestId('onboarding-created-items').getByRole('button').first().click();
+    await expect(gate.getByTestId('onboarding-xp-reward')).toBeVisible({ timeout: 15_000 });
+    await gate.getByRole('button', { name: 'Continuar' }).click();
+
+    await expect(gate.getByRole('heading', { name: 'Sua Praxis está pronta' })).toBeVisible();
+    await gate.getByRole('button', { name: 'Abrir minha Praxis' }).click();
     await expect(gate).toHaveCount(0);
 
     // 4. O Hoje mostra o que foi criado, a saudação com o nome dela e os primeiros passos.
@@ -156,13 +160,10 @@ test('convite real: titular gera o link, convidado cria acesso, passa o onboardi
     await expect(guest.getByText(/Últimas atualizações ·/)).toHaveCount(0);
     await expect(guest.locator('main')).toContainText('Maria');
     await expect(guest.locator('main')).not.toContainText('João Victor');
-    await expect(guest.getByTestId('habits-glance')).toContainText('Beber 2 litros de água');
     await noSideways(guest, 'Hoje da conta nova');
 
     const me = await (await guest.request.get('/api/auth/me')).json();
-    expect(me.user.onboarding).toEqual({ status: 'done', first_steps: 'show' });
-    const habits = await (await guest.request.get('/api/habits')).json();
-    expect(habits.map((h) => h.title).sort()).toEqual(['Beber 2 litros de água', 'Ler 10 minutos']);
+    expect(me.user.onboarding?.status).toBe('done');
     const tasks = (await (await guest.request.get('/api/tasks?limit=200')).json());
     expect(tasks.length, 'só as 3 tarefas dela, nada do titular').toBe(3);
     for (const t of tasks) expect(t.date, t.title).toBe(fortalezaToday());

@@ -405,7 +405,7 @@ function DeleteAccountDialog({
             <DialogHeader>
               <DialogTitle>Quer exportar seus dados antes?</DialogTitle>
               <DialogDescription>
-                Baixe uma cópia em JSON se quiser guardar seus registros. Depois da exclusão, não é possível recuperar a conta.
+                Baixe uma cópia dos seus dados se quiser guardar seus registros. Depois da exclusão, não é possível recuperar a conta.
               </DialogDescription>
             </DialogHeader>
 
@@ -426,7 +426,7 @@ function DeleteAccountDialog({
                 ) : (
                   <>
                     <Download className="h-4 w-4" aria-hidden="true" />
-                    <span>Baixar cópia em JSON</span>
+                    <span>Baixar cópia dos dados</span>
                   </>
                 )}
               </Button>

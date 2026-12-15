@@ -30,6 +30,7 @@ import ModulesCard from '@/components/settings/ModulesCard';
 import AgentsGovernanceCard from '@/components/settings/AgentsGovernanceCard';
 import AiConnectionsCard from '@/components/settings/AiConnectionsCard';
 import AccountSection from '@/components/settings/AccountSection';
+import SubscriptionCard from '@/components/settings/SubscriptionCard';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/AuthContext';
@@ -49,6 +50,7 @@ const SETTINGS_SECTIONS = [
   { id: 'notificacoes', label: 'Notificações' },
   { id: 'privacidade', label: 'Privacidade e Dados' },
   { id: 'conta', label: 'Conta', nonDemoOnly: true },
+  { id: 'assinatura', label: 'Assinatura', nonDemoOnly: true },
   { id: 'convites', label: 'Convites', ownerOnly: true },
 ];
 
@@ -478,6 +480,13 @@ export default function Settings() {
 
       {/* 5b. Conta (formas de entrar, exportar e exclusão; escondida na demo) */}
       {!isDemo ? <AccountSection /> : null}
+
+      {/* 5b2. Assinatura e planos (FROZEN seção 8) */}
+      {!isDemo ? (
+        <section id="settings-assinatura" className="scroll-mt-20 space-y-4">
+          <SubscriptionCard />
+        </section>
+      ) : null}
 
       {/* 5c. Conexões de IA (OAuth/MCP) */}
       <AiConnectionsCard />

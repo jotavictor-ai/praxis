@@ -72,6 +72,28 @@ async function stubSettingsApis(page, { fullName = 'Maria Souza' } = {}) {
         body: JSON.stringify({ format_version: 1, exported_at: '2026-12-14T14:00:00.000Z', owner: 'stub', tables: {} }),
       });
     }
+    if (url.includes('/api/billing/plans')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ plans: [], prices_visible: false, billing_enabled: false }),
+      });
+    }
+    if (url.includes('/api/billing/subscription')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          access: { plan: 'free', effective_plan: 'free', status: 'active', enforced: false, entitlements: ['core'], read_only: [] },
+          billing_enabled: false,
+          cycle: null,
+          next_due_date: null,
+          invoice_url: null,
+          can_cancel: false,
+          can_change: false,
+        }),
+      });
+    }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
   });
 }
@@ -265,7 +287,7 @@ test('Exclusão em 5 etapas: oferta exportar, texto honesto (12 meses), 403 reau
   const dialog = page.getByTestId('delete-account-dialog');
   // Etapa 1: oferta de exportar
   await expect(dialog.getByText('Quer exportar seus dados antes?')).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Baixar cópia em JSON' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Baixar cópia dos dados' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Continuar' }).click();
 
   // Etapa 2: o que some e o que fica (12 meses nas cópias do banco principal)

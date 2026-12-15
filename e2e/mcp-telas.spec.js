@@ -768,7 +768,7 @@ for (const size of VIEWPORTS) {
       const section = page.locator('#settings-conexoes-ia');
       await expect(section.getByRole('heading', { name: 'Conexões de IA' })).toBeVisible({ timeout: 30_000 });
       await expect(
-        section.getByText('Ligue o ChatGPT, o Claude ou outra IA que use MCP na sua conta. Ela só enxerga o que você permitir.', { exact: true }),
+        section.getByText('Ligue o ChatGPT, o Claude ou outra IA compatível na sua conta. Ela só enxerga o que você permitir.', { exact: true }),
       ).toBeVisible();
 
       // Endereço e cópia
@@ -781,7 +781,7 @@ for (const size of VIEWPORTS) {
 
       // Passos
       await expect(section.getByRole('heading', { name: 'Como conectar' })).toBeVisible();
-      await expect(section.getByText('Na sua IA, adicione um conector MCP personalizado.', { exact: true })).toBeVisible();
+      await expect(section.getByText('Na sua IA, adicione um conector personalizado.', { exact: true })).toBeVisible();
       await expect(section.getByText('Cole o endereço acima.', { exact: true })).toBeVisible();
       await expect(section.getByText('Quando ela pedir, entre no Praxis e toque em Permitir acesso.', { exact: true })).toBeVisible();
 

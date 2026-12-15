@@ -24,6 +24,7 @@ export const routeLoaders = {
   '/metas': () => import('@/pages/Goals'),
   '/historico': () => import('@/pages/History'),
   '/configuracoes': () => import('@/pages/Settings'),
+  '/assinatura': () => import('@/pages/Subscription'),
   '/captura': () => import('@/pages/VoiceCapture'),
   '/compartilhar': () => import('@/pages/ShareCapture'),
   '/capturas': () => import('@/pages/CaptureInbox'),

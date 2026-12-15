@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
-import { filterMobileNav, mobileNavItems } from "@/lib/praxisNav";
+import { useAuth } from "@/lib/AuthContext";
+import { mobileNavItems } from "@/lib/praxisNav";
 import { readEnabledModules, subscribeEnabledModules } from "@/lib/modules";
+import { resolveNavItemsWithAccess, resolvePreferredModules } from "@/lib/planAccess";
 import { prefetchHandlers } from "@/lib/routePrefetch";
 
 const linkClass = ({ isActive }) =>
@@ -23,13 +25,15 @@ function legacyDestination(location) {
 
 export default function MobileBottomNav() {
   const location = useLocation();
+  const { user } = useAuth();
   const legacy = legacyDestination(location);
-  const [enabledModules, setEnabledModules] = useState(() => readEnabledModules());
+  const [localModules, setLocalModules] = useState(() => readEnabledModules());
   useEffect(() => {
-    setEnabledModules(readEnabledModules());
-    return subscribeEnabledModules(setEnabledModules);
-  }, []);
-  const items = filterMobileNav(mobileNavItems, enabledModules);
+    setLocalModules(readEnabledModules());
+    return subscribeEnabledModules(setLocalModules);
+  }, [user]);
+  const enabledModules = resolvePreferredModules({ user, localModules });
+  const items = resolveNavItemsWithAccess(mobileNavItems, { enabledModules, user });
 
   return (
     <>
@@ -44,13 +48,20 @@ export default function MobileBottomNav() {
         <div className="praxis-nav-island pointer-events-auto mx-auto flex h-16 max-w-md items-stretch gap-1 rounded-[22px] p-1.5">
           {items.map((item) => {
             const Icon = item.icon;
-            const isActive = location.pathname === item.path || (!item.end && location.pathname.startsWith(`${item.path}/`)) || legacy === item.path;
+            const destination = item.targetPath || item.path;
+            const isActive = !item.isPlanLocked && (
+              location.pathname === item.path
+              || (!item.end && location.pathname.startsWith(`${item.path}/`))
+              || legacy === item.path
+            );
             return (
               <Link
                 key={item.path}
-                to={item.path}
+                to={destination}
                 aria-current={isActive ? 'page' : undefined}
-                {...prefetchHandlers(item.path)}
+                data-module-id={item.moduleId || undefined}
+                data-plan-locked={item.isPlanLocked ? item.planState?.requiredPlan : undefined}
+                {...prefetchHandlers(item.isPlanLocked ? '/assinatura' : item.path)}
                 className={linkClass({ isActive })}
               >
                 <Icon className="h-5 w-5 shrink-0" aria-hidden />

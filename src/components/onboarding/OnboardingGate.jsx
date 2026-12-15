@@ -2,61 +2,45 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'framer-motion';
-import {
-  Briefcase,
-  Check,
-  Flame,
-  Lightbulb,
-  ListTodo,
-  Plus,
-  ShoppingBag,
-  Target,
-  Timer,
-  Wallet,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
 import { useAuth } from '@/lib/AuthContext';
 import { useFortalezaToday } from '@/hooks/useFortalezaToday';
+import { useTaskStatus } from '@/hooks/useTaskStatus';
 import { latestRelease } from '@/data/changelog';
 import { markReleaseSeen } from '@/lib/whatsNew';
 import { writeEnabledModules } from '@/lib/modules';
 import { motionTransition } from '@/lib/motion';
+import { sparkFromElement } from '@/lib/celebration';
+import { failureMessage } from '@/lib/apiFailure';
 import {
-  DEFAULT_SELECTED_MODULE_IDS,
-  MAX_HABIT_TITLE_LENGTH,
-  MAX_ONBOARDING_HABITS,
-  ONBOARDING_MODULE_CARDS,
-  PARSE_VOICE_TIMEOUT_MS,
-  SUGGESTED_HABITS,
-  addCustomOnboardingHabit,
-  buildDefaultOnboardingModulesMap,
   buildOnboardingHabitPayload,
-  buildOnboardingModulesMap,
   buildOnboardingTaskPayload,
   createPendingOnboardingItems,
   firstNameOf,
-  parseTasksWithTimeout,
-  toggleOnboardingHabit,
+  splitFallbackTasks,
 } from '@/lib/onboarding';
+import {
+  effectiveGoalIds,
+  goalIdsToModulesMap,
+} from '@/lib/onboardingGoals';
+import {
+  clearOnboardingDraft,
+  readOnboardingDraft,
+  writeOnboardingDraft,
+} from '@/components/onboarding/onboardingDraft';
+import {
+  StepAiMode,
+  StepFirstConquest,
+  StepGoals,
+  StepReady,
+  StepWelcome,
+} from '@/components/onboarding/OnboardingSteps';
 import { WEEK_QUERY_KEY } from '@/components/dashboard/WeekPanel';
-import PraxiaAvatar from '@/components/praxia/PraxiaAvatar';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 
-const MODULE_ICONS = {
-  'tarefas-sempre': ListTodo,
-  'habitos-sempre': Flame,
-  foco: Timer,
-  financas: Wallet,
-  metas: Target,
-  ideias: Lightbulb,
-  compras: ShoppingBag,
-  negocios: Briefcase,
-};
+const TOTAL_STEPS = 5;
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -75,60 +59,61 @@ function getFocusableElements(container) {
   });
 }
 
-function habitNormalizedKey(title) {
-  return String(title || '').trim().toLocaleLowerCase('pt-BR');
-}
-
 export default function OnboardingGate() {
   const { user, updateOnboarding } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const today = useFortalezaToday();
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = Boolean(useReducedMotion());
+  const { setStatus: setTaskStatus } = useTaskStatus();
 
   const titleId = useId();
-  const customHabitInputId = useId();
   const tasksTextareaId = useId();
 
   const dialogRef = useRef(null);
   const stepFocusRef = useRef(null);
-  const customInputRef = useRef(null);
-  const listHeadingRef = useRef(null);
+  const primaryActionRef = useRef(null);
   const busyRef = useRef(false);
-  const parseSeqRef = useRef(0);
   const mountedRef = useRef(true);
-  const createdHabitsRef = useRef(new Set());
-  const createdTasksRef = useRef(new Set());
+  const createdKeysRef = useRef(new Set());
+  const preferencesSavedRef = useRef(false);
 
-  // 1 | 2 | 3 | 'done'
-  const [step, setStep] = useState(1);
-  const [selectedModules, setSelectedModules] = useState(() => [...DEFAULT_SELECTED_MODULE_IDS]);
+  const initialDraft = useMemo(() => readOnboardingDraft(user), [user]);
 
-  // Passo 2 · Hábitos
-  const [selectedHabits, setSelectedHabits] = useState([]);
-  const [customHabits, setCustomHabits] = useState([]);
-  const [customOpen, setCustomOpen] = useState(false);
-  const [customDraft, setCustomDraft] = useState('');
-  const [customHint, setCustomHint] = useState('');
-  const [savingHabits, setSavingHabits] = useState(false);
-  const [habitsError, setHabitsError] = useState('');
+  const [step, setStep] = useState(() => initialDraft?.step || 1);
+  const [selectedGoals, setSelectedGoals] = useState(() => initialDraft?.selectedGoals || []);
+  const [aiMode, setAiMode] = useState(() => initialDraft?.aiMode || 'praxia');
+  const [tasksText, setTasksText] = useState(() => initialDraft?.tasksText || '');
+  const [asHabit, setAsHabit] = useState(() => Boolean(initialDraft?.asHabit));
+  const [createdItems, setCreatedItems] = useState(() => initialDraft?.createdItems || []);
+  const [conqueredIds, setConqueredIds] = useState(() => initialDraft?.conqueredIds || []);
+  const [awardedXp, setAwardedXp] = useState(() => initialDraft?.awardedXp || 0);
 
-  // Passo 3 · Tarefas de hoje
-  const [tasksText, setTasksText] = useState('');
-  const [organizing, setOrganizing] = useState(false);
-  const [draftTasks, setDraftTasks] = useState(null);
-  const [usedFallback, setUsedFallback] = useState(false);
-  const [savingTasks, setSavingTasks] = useState(false);
-  const [tasksError, setTasksError] = useState('');
-
-  // Fechamento / Pular tudo
+  const [savingItems, setSavingItems] = useState(false);
+  const [completingItemId, setCompletingItemId] = useState(null);
+  const [step4Error, setStep4Error] = useState('');
   const [skippingAll, setSkippingAll] = useState(false);
   const [completing, setCompleting] = useState(false);
   const [globalError, setGlobalError] = useState('');
 
-  const busy = savingHabits || organizing || savingTasks || skippingAll || completing;
+  const busy = savingItems || Boolean(completingItemId) || skippingAll || completing;
   const firstName = useMemo(() => firstNameOf(user), [user]);
-  const numericStep = step === 'done' ? 3 : step;
+  const finalGoals = useMemo(() => effectiveGoalIds(selectedGoals), [selectedGoals]);
+  const modulesMap = useMemo(() => goalIdsToModulesMap(finalGoals), [finalGoals]);
+
+  // Persiste o rascunho na sessionStorage da conta para voltar à etapa certa ao recarregar.
+  useEffect(() => {
+    writeOnboardingDraft(user, {
+      step,
+      selectedGoals,
+      aiMode,
+      tasksText,
+      asHabit,
+      createdItems,
+      conqueredIds,
+      awardedXp,
+    });
+  }, [user, step, selectedGoals, aiMode, tasksText, asHabit, createdItems, conqueredIds, awardedXp]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -140,7 +125,7 @@ export default function OnboardingGate() {
     };
   }, []);
 
-  // Esc nunca fecha o onboarding; Tab fica preso dentro do diálogo.
+  // Esc nunca fecha o onboarding; Tab permanece preso dentro do diálogo.
   useEffect(() => {
     const onWindowKeyDown = (event) => {
       if (event.key === 'Escape') {
@@ -152,7 +137,7 @@ export default function OnboardingGate() {
       const dialog = dialogRef.current;
       if (!dialog || dialog.contains(event.target)) return;
       const focusables = getFocusableElements(dialog);
-      (stepFocusRef.current || focusables[0])?.focus?.({ preventScroll: true });
+      (stepFocusRef.current || primaryActionRef.current || focusables[0])?.focus?.({ preventScroll: true });
     };
     window.addEventListener('keydown', onWindowKeyDown, true);
     document.addEventListener('focusin', onFocusIn);
@@ -162,24 +147,14 @@ export default function OnboardingGate() {
     };
   }, []);
 
-  // Foco no primeiro controle a cada mudança de passo.
+  // Move o foco para o controle principal ao trocar de etapa ou listar itens criados.
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
-      const target = stepFocusRef.current || getFocusableElements(dialogRef.current)[0];
+      const target = stepFocusRef.current || primaryActionRef.current || getFocusableElements(dialogRef.current)[0];
       target?.focus?.({ preventScroll: true });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [step]);
-
-  useEffect(() => {
-    if (customOpen) {
-      const frame = window.requestAnimationFrame(() => {
-        customInputRef.current?.focus?.({ preventScroll: true });
-      });
-      return () => window.cancelAnimationFrame(frame);
-    }
-    return undefined;
-  }, [customOpen]);
+  }, [step, createdItems.length]);
 
   const handleDialogKeyDown = (event) => {
     if (event.key === 'Escape') {
@@ -226,35 +201,34 @@ export default function OnboardingGate() {
     queryClient.invalidateQueries({ queryKey: ['gamification'] });
   }, [queryClient]);
 
-  const toggleModule = (moduleId) => {
+  const handleToggleGoal = (goalId) => {
     if (busy) return;
-    setSelectedModules((current) =>
-      current.includes(moduleId)
-        ? current.filter((id) => id !== moduleId)
-        : [...current, moduleId],
+    preferencesSavedRef.current = false;
+    setSelectedGoals((current) =>
+      current.includes(goalId)
+        ? current.filter((id) => id !== goalId)
+        : [...current, goalId],
     );
   };
 
-  const handleContinueStep1 = () => {
-    if (busyRef.current) return;
-    setGlobalError('');
-    writeEnabledModules(buildOnboardingModulesMap(selectedModules));
-    setStep(2);
+  const handleSelectAiMode = (mode) => {
+    if (busy) return;
+    preferencesSavedRef.current = false;
+    setAiMode(mode);
   };
 
-  const handleSkipCurrentStep = () => {
-    if (busyRef.current) return;
+  const handleBack = () => {
+    if (busy || step <= 1) return;
     setGlobalError('');
-    if (step === 1) {
-      writeEnabledModules(buildDefaultOnboardingModulesMap());
-      setStep(2);
-    } else if (step === 2) {
-      setHabitsError('');
-      setStep(3);
-    } else if (step === 3) {
-      setTasksError('');
-      setStep('done');
-    }
+    setStep4Error('');
+    setStep((current) => Math.max(1, current - 1));
+  };
+
+  const handleSkipStep = () => {
+    if (busy || step >= TOTAL_STEPS) return;
+    setGlobalError('');
+    setStep4Error('');
+    setStep((current) => Math.min(TOTAL_STEPS, current + 1));
   };
 
   const handleSkipAll = async () => {
@@ -263,14 +237,16 @@ export default function OnboardingGate() {
     setSkippingAll(true);
     setGlobalError('');
     try {
-      writeEnabledModules(buildDefaultOnboardingModulesMap());
+      const defaultMap = goalIdsToModulesMap([]);
+      writeEnabledModules(defaultMap);
       if (latestRelease?.id) markReleaseSeen(latestRelease.id);
-      await updateOnboarding('skip');
+      await updateOnboarding({ action: 'skip' });
+      clearOnboardingDraft(user);
       invalidateTodayQueries();
       navigate('/', { replace: true });
-    } catch {
+    } catch (err) {
       if (mountedRef.current) {
-        setGlobalError('Não deu para pular agora. Tente de novo.');
+        setGlobalError(failureMessage(err, 'Não deu para pular agora. Tente de novo.'));
       }
     } finally {
       busyRef.current = false;
@@ -278,173 +254,142 @@ export default function OnboardingGate() {
     }
   };
 
-  const handleToggleHabit = (title) => {
-    if (busy) return;
-    setHabitsError('');
-    setCustomHint('');
-    setSelectedHabits((current) => toggleOnboardingHabit(current, title, MAX_ONBOARDING_HABITS));
-  };
-
-  const handleAddCustomHabit = (event) => {
-    event?.preventDefault();
-    if (busy) return;
-    const result = addCustomOnboardingHabit(selectedHabits, customDraft, MAX_ONBOARDING_HABITS);
-    if (!result.ok) {
-      if (result.reason === 'empty') setCustomHint('Digite um nome para o hábito.');
-      else if (result.reason === 'duplicate') setCustomHint('Esse hábito já está marcado.');
-      else if (result.reason === 'limit') setCustomHint('Escolha no máximo 3 hábitos.');
-      return;
-    }
-    setCustomHint('');
-    setHabitsError('');
-    setSelectedHabits(result.list);
-    setCustomHabits((current) => {
-      const exists = current.some((item) => habitNormalizedKey(item) === habitNormalizedKey(result.title));
-      return exists ? current : [...current, result.title];
-    });
-    setCustomDraft('');
-    setCustomOpen(false);
-  };
-
-  const handleStep2Submit = async () => {
+  const handleCreateFirstItems = async () => {
     if (busyRef.current) return;
-    setHabitsError('');
-    setGlobalError('');
-    if (selectedHabits.length === 0) {
-      setStep(3);
+    const parsed = splitFallbackTasks(tasksText, 3);
+    if (parsed.length === 0) {
+      setStep4Error('Escreva pelo menos uma ação para hoje.');
       return;
     }
+
     busyRef.current = true;
-    setSavingHabits(true);
+    setSavingItems(true);
+    setStep4Error('');
+    setGlobalError('');
+
+    const created = [...createdItems];
     try {
       const result = await createPendingOnboardingItems(
-        selectedHabits,
-        createdHabitsRef.current,
-        async (title) => {
-          const payload = buildOnboardingHabitPayload(title);
-          if (!payload) return;
-          await praxisApi.habits.create(payload);
+        parsed,
+        createdKeysRef.current,
+        async (item, index) => {
+          if (asHabit) {
+            const payload = buildOnboardingHabitPayload(item.title);
+            if (!payload) return;
+            const res = await praxisApi.habits.create(payload);
+            const id = res?.id ?? res?.habit?.id ?? `habit-${Date.now()}-${index}`;
+            created.push({
+              id,
+              kind: 'habit',
+              title: res?.title || payload.title,
+              time: null,
+            });
+          } else {
+            const payload = buildOnboardingTaskPayload(item, { today });
+            if (!payload) return;
+            const res = await praxisApi.tasks.create(payload);
+            const taskObj = res?.task || res || {};
+            const id = taskObj.id ?? `task-${Date.now()}-${index}`;
+            created.push({
+              ...payload,
+              ...taskObj,
+              id,
+              kind: 'task',
+              title: taskObj.title || payload.title,
+              time: taskObj.time ?? payload.time ?? null,
+              status: taskObj.status || 'pending',
+            });
+          }
         },
-        (title) => habitNormalizedKey(title),
+        (item, idx) => `${asHabit ? 'habit' : 'task'}:${idx}:${item.title.toLocaleLowerCase('pt-BR')}`,
       );
-      createdHabitsRef.current = result.createdKeys;
+      createdKeysRef.current = result.createdKeys;
+
       if (!result.ok) {
         if (mountedRef.current) {
-          setHabitsError('Não deu para criar os hábitos agora. Tente de novo ou pule este passo.');
+          setCreatedItems(created);
+          setStep4Error('Não deu para salvar agora. Tente de novo ou pule esta etapa.');
         }
         return;
       }
-      invalidateTodayQueries();
-      if (mountedRef.current) setStep(3);
-    } finally {
-      busyRef.current = false;
-      if (mountedRef.current) setSavingHabits(false);
-    }
-  };
 
-  const handleOrganizeTasks = async () => {
-    if (busyRef.current || !tasksText.trim()) return;
-    busyRef.current = true;
-    const seq = ++parseSeqRef.current;
-    setOrganizing(true);
-    setTasksError('');
-    setGlobalError('');
-    try {
-      const { items, usedFallback: fellBack } = await parseTasksWithTimeout(
-        tasksText,
-        (text) => praxisApi.parseVoice(text),
-        { timeoutMs: PARSE_VOICE_TIMEOUT_MS },
-      );
-      if (!mountedRef.current || seq !== parseSeqRef.current) return;
-      createdTasksRef.current = new Set();
-      if (items.length === 0) {
-        setUsedFallback(false);
-        setDraftTasks(null);
-        setTasksError('Escreva pelo menos uma ação para organizar.');
-        return;
+      if (mountedRef.current) {
+        setCreatedItems(created);
+        invalidateTodayQueries();
       }
-      setUsedFallback(fellBack);
-      setDraftTasks(
-        items.map((item, idx) => ({
-          uid: `task-${seq}-${idx}`,
-          selected: true,
-          title: item.title,
-          date: item.date,
-          time: item.time,
-          priority: item.priority,
-        })),
-      );
-      window.requestAnimationFrame(() => {
-        listHeadingRef.current?.focus?.({ preventScroll: true });
-      });
     } finally {
       busyRef.current = false;
-      if (mountedRef.current && seq === parseSeqRef.current) setOrganizing(false);
+      if (mountedRef.current) setSavingItems(false);
     }
   };
 
-  const handleToggleDraftTask = (uid, checked) => {
-    setDraftTasks((current) =>
-      (current || []).map((item) => (item.uid === uid ? { ...item, selected: Boolean(checked) } : item)),
-    );
-  };
-
-  const handleEditDraftTaskTitle = (uid, title) => {
-    setDraftTasks((current) =>
-      (current || []).map((item) => (item.uid === uid ? { ...item, title } : item)),
-    );
-  };
-
-  const selectedDraftTasks = useMemo(
-    () => (draftTasks || []).filter((item) => item.selected && item.title.trim().length > 0),
-    [draftTasks],
-  );
-
-  const handleSaveTasks = async () => {
-    if (busyRef.current || selectedDraftTasks.length === 0) return;
+  const handleConquerItem = async (item, buttonEl) => {
+    if (busyRef.current || conqueredIds.includes(String(item.id))) return;
     busyRef.current = true;
-    setSavingTasks(true);
-    setTasksError('');
-    setGlobalError('');
+    setCompletingItemId(String(item.id));
+    setStep4Error('');
+
     try {
-      const result = await createPendingOnboardingItems(
-        selectedDraftTasks,
-        createdTasksRef.current,
-        async (item) => {
-          const payload = buildOnboardingTaskPayload(item, { today });
-          if (!payload) return;
-          await praxisApi.tasks.create(payload);
-        },
-        (item) => item.uid,
-      );
-      createdTasksRef.current = result.createdKeys;
-      if (!result.ok) {
-        if (mountedRef.current) {
-          setTasksError('Não deu para salvar as tarefas agora. Tente de novo ou pule este passo.');
+      let gained = 0;
+      if (item.kind === 'habit') {
+        const res = await praxisApi.habitLogs.create({
+          habit_id: item.id,
+          date: today,
+          completed: 1,
+          outcome: 'done',
+        });
+        gained = Number(res?.xp_sync?.awarded) > 0 ? Number(res.xp_sync.awarded) : 15;
+      } else {
+        const outcome = await setTaskStatus(item, 'completed');
+        if (!outcome?.ok) {
+          if (mountedRef.current) {
+            setStep4Error('Não deu para marcar agora. Toque de novo ou continue.');
+          }
+          return;
         }
-        return;
+        gained = Number(outcome?.task?.xp_sync?.awarded) > 0 ? Number(outcome.task.xp_sync.awarded) : 15;
       }
-      invalidateTodayQueries();
-      if (mountedRef.current) setStep('done');
+
+      if (mountedRef.current) {
+        setConqueredIds((prev) => (prev.includes(String(item.id)) ? prev : [...prev, String(item.id)]));
+        setAwardedXp((prev) => prev + gained);
+        invalidateTodayQueries();
+        sparkFromElement(buttonEl, 'gold');
+      }
+    } catch (err) {
+      if (mountedRef.current) {
+        setStep4Error(failureMessage(err, 'Não deu para concluir agora. Tente de novo.'));
+      }
     } finally {
       busyRef.current = false;
-      if (mountedRef.current) setSavingTasks(false);
+      if (mountedRef.current) setCompletingItemId(null);
     }
   };
 
-  const handleComplete = async () => {
+  const handleFinish = async () => {
     if (busyRef.current) return;
     busyRef.current = true;
     setCompleting(true);
     setGlobalError('');
     try {
+      if (!preferencesSavedRef.current) {
+        await updateOnboarding({
+          action: 'save_preferences',
+          modules: modulesMap,
+          ai_mode: aiMode,
+          goals: finalGoals,
+        });
+        preferencesSavedRef.current = true;
+      }
+      await updateOnboarding({ action: 'complete' });
+      writeEnabledModules(modulesMap);
       if (latestRelease?.id) markReleaseSeen(latestRelease.id);
-      await updateOnboarding('complete');
+      clearOnboardingDraft(user);
       invalidateTodayQueries();
       navigate('/', { replace: true });
-    } catch {
+    } catch (err) {
       if (mountedRef.current) {
-        setGlobalError('Não deu para abrir o Hoje agora. Tente de novo.');
+        setGlobalError(failureMessage(err, 'Não deu para abrir sua Praxis agora. Tente de novo.'));
       }
     } finally {
       busyRef.current = false;
@@ -452,19 +397,11 @@ export default function OnboardingGate() {
     }
   };
 
-  const habitChips = useMemo(() => {
-    const seen = new Set(SUGGESTED_HABITS.map(habitNormalizedKey));
-    const extras = customHabits.filter((item) => !seen.has(habitNormalizedKey(item)));
-    return [...SUGGESTED_HABITS, ...extras];
-  }, [customHabits]);
-
-  const atHabitLimit = selectedHabits.length >= MAX_ONBOARDING_HABITS;
-  const praxiaState = organizing ? 'pensando' : usedFallback ? 'atencao' : draftTasks ? 'concluido' : 'disponivel';
-  const stepMotion = motionTransition('feedback', Boolean(prefersReducedMotion));
+  const stepMotion = motionTransition('feedback', prefersReducedMotion);
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-stretch justify-center overflow-hidden overscroll-contain bg-background/85 backdrop-blur-md sm:items-center sm:p-6"
+      className="fixed inset-0 z-50 flex items-stretch justify-center overflow-hidden overscroll-contain bg-background/88 backdrop-blur-md sm:items-center sm:p-6"
       data-testid="onboarding-backdrop"
     >
       <div
@@ -473,25 +410,31 @@ export default function OnboardingGate() {
         aria-modal="true"
         aria-labelledby={titleId}
         data-testid="onboarding-gate"
+        data-step={step}
         onKeyDown={handleDialogKeyDown}
         className="flex h-[100dvh] w-full min-w-0 flex-col overflow-x-hidden bg-card text-card-foreground sm:h-auto sm:max-h-[calc(100dvh-3rem)] sm:max-w-2xl sm:rounded-2xl sm:border sm:border-border sm:shadow-elev-3"
       >
-        {/* Topo fixo: progresso e saídas de pular */}
+        {/* Topo fixo: progresso de 1 a 5 e saída discreta */}
         <header className="shrink-0 border-b border-border/80 bg-card/95 px-4 pb-3 pt-3 sm:px-6 sm:pt-4">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-medium tabular-nums text-muted-foreground">
-              {step === 'done' ? 'Passo 3 de 3' : `Passo ${numericStep} de 3`}
+            <p
+              data-testid="onboarding-step-label"
+              className="text-xs font-medium tabular-nums text-muted-foreground"
+            >
+              Etapa {step} de {TOTAL_STEPS}
             </p>
-            {step !== 'done' ? (
-              <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1">
+              {step > 1 && step < TOTAL_STEPS ? (
                 <button
                   type="button"
-                  onClick={handleSkipCurrentStep}
+                  onClick={handleSkipStep}
                   disabled={busy}
                   className="inline-flex min-h-11 items-center rounded-full px-3 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:bg-white/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
                 >
                   Pular
                 </button>
+              ) : null}
+              {step < TOTAL_STEPS ? (
                 <button
                   type="button"
                   onClick={handleSkipAll}
@@ -500,29 +443,30 @@ export default function OnboardingGate() {
                 >
                   {skippingAll ? 'Pulando…' : 'Pular tudo'}
                 </button>
-              </div>
-            ) : null}
+              ) : null}
+            </div>
           </div>
+
           <div
             role="progressbar"
             aria-label="Progresso da configuração inicial"
             aria-valuemin={1}
-            aria-valuemax={3}
-            aria-valuenow={numericStep}
+            aria-valuemax={TOTAL_STEPS}
+            aria-valuenow={step}
             className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-secondary"
           >
             <div
               className={cn(
                 'h-full w-full origin-left rounded-full transition-transform duration-200 ease-out motion-reduce:transition-none',
-                step === 'done' ? 'bg-success' : 'bg-primary',
+                step === TOTAL_STEPS ? 'bg-success' : 'bg-primary',
               )}
-              style={{ transform: `scaleX(${numericStep / 3})` }}
+              style={{ transform: `scaleX(${step / TOTAL_STEPS})` }}
             />
           </div>
         </header>
 
         {/* Miolo rolável */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-5 sm:px-6 sm:py-6">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-6 sm:py-6">
           {globalError ? (
             <div
               role="alert"
@@ -532,478 +476,227 @@ export default function OnboardingGate() {
             </div>
           ) : null}
 
-          {step === 1 ? (
-              <motion.div
-                key="step-1"
-                initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={stepMotion}
-                className="space-y-5"
-              >
-                <p className="text-sm leading-relaxed text-primary/95">
-                  {firstName
-                    ? `Oi, ${firstName}. Vamos deixar o Praxis com a sua cara. Leva menos de um minuto.`
-                    : 'Oi. Vamos deixar o Praxis com a sua cara. Leva menos de um minuto.'}
-                </p>
-
-                <div className="space-y-1.5">
-                  <h2 id={titleId} className="praxis-title text-2xl font-bold leading-tight text-foreground text-balance">
-                    O que você quer organizar?
-                  </h2>
-                  <p className="text-sm leading-relaxed text-muted-foreground text-pretty">
-                    Escolha o que aparece no seu menu. Dá para mudar depois em Configurações.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {ONBOARDING_MODULE_CARDS.map((card) => {
-                    const Icon = MODULE_ICONS[card.id] || ListTodo;
-                    if (card.alwaysOn) {
-                      return (
-                        <div
-                          key={card.id}
-                          className="flex min-w-0 items-start gap-3 rounded-xl border border-border/80 bg-background/45 p-3.5"
-                        >
-                          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-primary">
-                            <Icon className="h-4 w-4" aria-hidden="true" />
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-sm font-semibold text-foreground">{card.title}</span>
-                              <Badge variant="secondary" className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                                Sempre
-                              </Badge>
-                            </div>
-                            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                              {card.description}
-                            </p>
-                          </div>
-                        </div>
-                      );
-                    }
-
-                    const selected = selectedModules.includes(card.moduleId);
-                    const isFocus = card.moduleId === 'foco';
-                    const isFirstSelectable = card.moduleId === 'foco';
-
-                    return (
-                      <button
-                        key={card.id}
-                        ref={isFirstSelectable ? stepFocusRef : undefined}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() => toggleModule(card.moduleId)}
-                        disabled={busy}
-                        className={cn(
-                          'flex min-h-[68px] w-full min-w-0 items-start gap-3 rounded-xl border p-3.5 text-left transition-[border-color,background-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card motion-reduce:transition-none',
-                          selected
-                            ? isFocus
-                              ? 'border-ai/55 bg-ai/12'
-                              : 'border-primary/55 bg-primary/10'
-                            : 'border-border bg-background/35 hover:border-white/20 hover:bg-white/[0.04]',
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            'mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border',
-                            selected
-                              ? isFocus
-                                ? 'border-ai/40 bg-ai/20 text-ai-foreground'
-                                : 'border-primary/40 bg-primary/15 text-primary'
-                              : 'border-border bg-card text-muted-foreground',
-                          )}
-                        >
-                          <Icon className="h-4 w-4" aria-hidden="true" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="flex items-center justify-between gap-2">
-                            <span className="text-sm font-semibold text-foreground">{card.title}</span>
-                            <span
-                              aria-hidden="true"
-                              className={cn(
-                                'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors duration-150 motion-reduce:transition-none',
-                                selected
-                                  ? isFocus
-                                    ? 'border-ai bg-ai text-background'
-                                    : 'border-primary bg-primary text-primary-foreground'
-                                  : 'border-border bg-transparent',
-                              )}
-                            >
-                              {selected ? <Check className="h-3 w-3 stroke-[2.5]" /> : null}
-                            </span>
-                          </span>
-                          <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
-                            {card.description}
-                          </span>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </motion.div>
+          <motion.div
+            key={`step-${step}`}
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={stepMotion}
+            className="flex min-w-0 flex-1 flex-col"
+          >
+            {step === 1 ? (
+              <StepWelcome
+                firstName={firstName}
+                titleId={titleId}
+                reduced={prefersReducedMotion}
+              />
             ) : null}
 
             {step === 2 ? (
-              <motion.div
-                key="step-2"
-                initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={stepMotion}
-                className="space-y-5"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 space-y-1.5">
-                    <h2 id={titleId} className="praxis-title text-2xl font-bold leading-tight text-foreground text-balance">
-                      Escolha até 3 hábitos para começar
-                    </h2>
-                    <p className="text-sm leading-relaxed text-muted-foreground text-pretty">
-                      Comece pequeno. Dá para mudar tudo depois.
-                    </p>
-                  </div>
-                  <span
-                    aria-live="polite"
-                    data-testid="onboarding-habits-counter"
-                    className="shrink-0 rounded-full border border-border bg-background/60 px-3 py-1 text-xs font-semibold tabular-nums text-foreground"
-                  >
-                    {selectedHabits.length} de {MAX_ONBOARDING_HABITS}
-                  </span>
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  {habitChips.map((title, index) => {
-                    const selected = selectedHabits.some(
-                      (item) => habitNormalizedKey(item) === habitNormalizedKey(title),
-                    );
-                    const disabled = busy || (!selected && atHabitLimit);
-                    return (
-                      <button
-                        key={title}
-                        ref={index === 0 ? stepFocusRef : undefined}
-                        type="button"
-                        aria-pressed={selected}
-                        disabled={disabled}
-                        onClick={() => handleToggleHabit(title)}
-                        className={cn(
-                          'inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border px-4 py-2 text-left text-sm font-medium transition-[border-color,background-color,color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:pointer-events-none disabled:opacity-45 motion-reduce:transition-none',
-                          selected
-                            ? 'border-primary/60 bg-primary/15 text-foreground'
-                            : 'border-border bg-background/45 text-foreground/90 hover:border-white/25 hover:bg-white/[0.06]',
-                        )}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border',
-                            selected
-                              ? 'border-primary bg-primary text-primary-foreground'
-                              : 'border-muted-foreground/50',
-                          )}
-                        >
-                          {selected ? <Check className="h-3 w-3 stroke-[2.5]" /> : null}
-                        </span>
-                        <span className="break-words">{title}</span>
-                      </button>
-                    );
-                  })}
-
-                  <button
-                    type="button"
-                    aria-expanded={customOpen}
-                    disabled={busy || (!customOpen && atHabitLimit)}
-                    onClick={() => {
-                      setCustomHint('');
-                      setCustomOpen((open) => !open);
-                    }}
-                    className={cn(
-                      'inline-flex min-h-11 items-center gap-1.5 rounded-full border border-dashed px-4 py-2 text-sm font-medium transition-[border-color,background-color,color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:pointer-events-none disabled:opacity-45 motion-reduce:transition-none',
-                      customOpen
-                        ? 'border-primary/60 bg-primary/10 text-foreground'
-                        : 'border-border bg-transparent text-muted-foreground hover:border-white/25 hover:text-foreground',
-                    )}
-                  >
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                    <span>Outro…</span>
-                  </button>
-                </div>
-
-                {customOpen ? (
-                  <form
-                    onSubmit={handleAddCustomHabit}
-                    className="space-y-2 rounded-xl border border-border bg-background/50 p-3.5"
-                  >
-                    <label htmlFor={customHabitInputId} className="block text-xs font-medium text-muted-foreground">
-                      Nome do hábito
-                    </label>
-                    <div className="flex flex-col gap-2 sm:flex-row">
-                      <Input
-                        ref={customInputRef}
-                        id={customHabitInputId}
-                        value={customDraft}
-                        onChange={(event) => {
-                          setCustomDraft(event.target.value);
-                          if (customHint) setCustomHint('');
-                        }}
-                        maxLength={MAX_HABIT_TITLE_LENGTH}
-                        placeholder="Ex.: Meditar 5 minutos"
-                        className="h-11 min-w-0 flex-1 bg-card text-base sm:text-sm"
-                        disabled={busy}
-                      />
-                      <Button
-                        type="submit"
-                        variant="secondary"
-                        shape="pill"
-                        disabled={busy || !customDraft.trim() || atHabitLimit}
-                        className="shrink-0"
-                      >
-                        Adicionar hábito
-                      </Button>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className={customHint ? 'text-destructive' : 'text-muted-foreground'}>
-                        {customHint || 'Até 60 caracteres.'}
-                      </span>
-                      <span className="tabular-nums text-muted-foreground">
-                        {customDraft.length}/{MAX_HABIT_TITLE_LENGTH}
-                      </span>
-                    </div>
-                  </form>
-                ) : null}
-
-                {habitsError ? (
-                  <div
-                    role="alert"
-                    className="rounded-xl border border-destructive/35 bg-destructive/10 px-3.5 py-2.5 text-sm text-foreground"
-                  >
-                    {habitsError}
-                  </div>
-                ) : null}
-              </motion.div>
+              <StepGoals
+                titleId={titleId}
+                selectedGoals={selectedGoals}
+                onToggleGoal={handleToggleGoal}
+                user={user}
+                busy={busy}
+                firstFocusRef={stepFocusRef}
+                reduced={prefersReducedMotion}
+              />
             ) : null}
 
             {step === 3 ? (
-              <motion.div
-                key="step-3"
-                initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={stepMotion}
-                className="space-y-4"
-              >
-                <div className="flex items-start gap-3.5">
-                  <PraxiaAvatar state={praxiaState} size="md" className="mt-0.5" />
-                  <div className="min-w-0 space-y-1">
-                    <h2 id={titleId} className="praxis-title text-2xl font-bold leading-tight text-foreground text-balance">
-                      O que precisa sair hoje?
-                    </h2>
-                    <p className="text-sm leading-relaxed text-muted-foreground text-pretty">
-                      Escreva do seu jeito, um por linha ou tudo junto. A praxIA separa para você.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="space-y-2.5">
-                  <label htmlFor={tasksTextareaId} className="sr-only">
-                    O que precisa sair hoje
-                  </label>
-                  <Textarea
-                    ref={stepFocusRef}
-                    id={tasksTextareaId}
-                    value={tasksText}
-                    onChange={(event) => setTasksText(event.target.value)}
-                    rows={3}
-                    disabled={busy}
-                    placeholder="Ex.: responder o orçamento, pagar a luz, ligar para o dentista às 15h"
-                    className="min-h-[100px] w-full resize-none rounded-xl border-border bg-background/60 p-3.5 text-base leading-relaxed text-foreground placeholder:text-muted-foreground focus-visible:ring-ai sm:text-sm"
-                  />
-
-                  {draftTasks !== null ? (
-                    <div className="flex justify-end">
-                      <Button
-                        type="button"
-                        variant="ai"
-                        shape="pill"
-                        size="sm"
-                        disabled={busy || !tasksText.trim()}
-                        onClick={handleOrganizeTasks}
-                      >
-                        {organizing ? 'Organizando…' : 'Organizar de novo'}
-                      </Button>
-                    </div>
-                  ) : null}
-                </div>
-
-                {usedFallback ? (
-                  <p
-                    role="status"
-                    className="rounded-xl border border-warning/35 bg-warning/10 px-3.5 py-2.5 text-sm text-foreground"
-                  >
-                    Não consegui separar agora. Cada linha virou uma tarefa, confira.
-                  </p>
-                ) : null}
-
-                {draftTasks !== null ? (
-                  <div className="space-y-2.5 rounded-xl border border-border bg-background/40 p-3.5">
-                    <p
-                      ref={listHeadingRef}
-                      tabIndex={-1}
-                      className="text-sm font-medium text-foreground focus:outline-none"
-                    >
-                      Ficou assim. Desmarque o que não for para hoje.
-                    </p>
-                    <ul className="space-y-2">
-                      {draftTasks.map((item, index) => (
-                        <li
-                          key={item.uid}
-                          className="flex min-w-0 items-center gap-2 rounded-lg border border-border/70 bg-card/80 p-1.5"
-                        >
-                          <label className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-white/[0.04]">
-                            <Checkbox
-                              checked={item.selected}
-                              disabled={busy}
-                              onCheckedChange={(checked) => handleToggleDraftTask(item.uid, checked)}
-                              aria-label={`Incluir tarefa: ${item.title || `item ${index + 1}`}`}
-                            />
-                          </label>
-                          <Input
-                            value={item.title}
-                            disabled={busy}
-                            maxLength={180}
-                            aria-label={`Título da tarefa ${index + 1}`}
-                            onChange={(event) => handleEditDraftTaskTitle(item.uid, event.target.value)}
-                            className={cn(
-                              'h-11 min-w-0 flex-1 border-transparent bg-transparent px-2 text-base shadow-none focus-visible:border-input focus-visible:bg-background/70 sm:text-sm',
-                              !item.selected && 'text-muted-foreground line-through',
-                            )}
-                          />
-                          {item.time ? (
-                            <span className="mr-1.5 shrink-0 rounded-full border border-ai/30 bg-ai/12 px-2.5 py-1 font-mono text-xs tabular-nums text-ai-foreground">
-                              {item.time}
-                            </span>
-                          ) : null}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-
-                {tasksError ? (
-                  <div
-                    role="alert"
-                    className="rounded-xl border border-destructive/35 bg-destructive/10 px-3.5 py-2.5 text-sm text-foreground"
-                  >
-                    {tasksError}
-                  </div>
-                ) : null}
-              </motion.div>
+              <StepAiMode
+                titleId={titleId}
+                aiMode={aiMode}
+                onSelectAiMode={handleSelectAiMode}
+                busy={busy}
+                firstFocusRef={stepFocusRef}
+                reduced={prefersReducedMotion}
+              />
             ) : null}
 
-            {step === 'done' ? (
-              <motion.div
-                key="step-done"
-                initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={stepMotion}
-                className="my-auto flex flex-col items-start gap-4 py-6 sm:py-10"
-              >
-                <div className="praxis-empty-medal" data-tone="gold" aria-hidden="true">
-                  <Check className="h-6 w-6 text-primary" />
-                </div>
-                <div className="space-y-2">
-                  <h2 id={titleId} className="praxis-title text-2xl font-bold leading-tight text-foreground sm:text-3xl">
-                    Pronto. Seu dia começa aqui.
-                  </h2>
-                  <p className="text-base leading-relaxed text-muted-foreground">
-                    O que você criou já está no Hoje.
-                  </p>
-                </div>
-              </motion.div>
+            {step === 4 ? (
+              <StepFirstConquest
+                titleId={titleId}
+                tasksTextareaId={tasksTextareaId}
+                tasksText={tasksText}
+                onChangeText={(value) => {
+                  setTasksText(value);
+                  if (step4Error) setStep4Error('');
+                }}
+                asHabit={asHabit}
+                onToggleAsHabit={setAsHabit}
+                createdItems={createdItems}
+                conqueredIds={conqueredIds}
+                awardedXp={awardedXp}
+                completingItemId={completingItemId}
+                onConquerItem={handleConquerItem}
+                error={step4Error}
+                busy={busy}
+                firstFocusRef={stepFocusRef}
+                reduced={prefersReducedMotion}
+              />
             ) : null}
+
+            {step === 5 ? (
+              <StepReady
+                titleId={titleId}
+                modulesMap={modulesMap}
+                aiMode={aiMode}
+                createdItems={createdItems}
+                conqueredIds={conqueredIds}
+                awardedXp={awardedXp}
+                user={user}
+                reduced={prefersReducedMotion}
+              />
+            ) : null}
+          </motion.div>
         </div>
 
-        {/* Rodapé fixo: botão principal sempre visível no celular */}
+        {/* Rodapé fixo: uma ação dominante por etapa + Voltar */}
         <footer className="shrink-0 border-t border-border/80 bg-card/95 px-4 py-3.5 praxis-safe-bottom sm:px-6 sm:py-4">
           {step === 1 ? (
-            <div className="flex justify-end">
+            <div className="flex justify-center sm:justify-end">
               <Button
+                ref={primaryActionRef}
                 type="button"
                 variant="default"
                 shape="pill"
                 disabled={busy}
-                onClick={handleContinueStep1}
-                className="w-full sm:w-auto sm:min-w-40"
+                onClick={() => setStep(2)}
+                className="w-full px-6 font-semibold sm:w-auto sm:min-w-44"
               >
-                Continuar
+                <span>Começar</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Button>
             </div>
           ) : null}
 
           {step === 2 ? (
-            <div className="flex justify-end">
+            <div className="flex items-center justify-between gap-2">
               <Button
+                type="button"
+                variant="ghost"
+                shape="pill"
+                disabled={busy}
+                onClick={handleBack}
+                className="px-4 text-muted-foreground hover:text-foreground"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                <span>Voltar</span>
+              </Button>
+              <Button
+                ref={primaryActionRef}
                 type="button"
                 variant="default"
                 shape="pill"
                 disabled={busy}
-                onClick={handleStep2Submit}
-                className="w-full sm:w-auto sm:min-w-44"
+                onClick={() => setStep(3)}
+                className="min-w-36 px-6 font-semibold sm:min-w-44"
               >
-                {savingHabits
-                  ? 'Criando hábitos…'
-                  : selectedHabits.length > 0
-                    ? 'Criar hábitos'
-                    : 'Continuar sem hábitos'}
+                <span>Continuar</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Button>
             </div>
           ) : null}
 
           {step === 3 ? (
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <button
+            <div className="flex items-center justify-between gap-2">
+              <Button
                 type="button"
+                variant="ghost"
+                shape="pill"
                 disabled={busy}
-                onClick={handleSkipCurrentStep}
-                className="inline-flex min-h-11 items-center justify-center rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-white/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
+                onClick={handleBack}
+                className="px-4 text-muted-foreground hover:text-foreground"
               >
-                Pular este passo
-              </button>
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                <span>Voltar</span>
+              </Button>
+              <Button
+                ref={primaryActionRef}
+                type="button"
+                variant="default"
+                shape="pill"
+                disabled={busy}
+                onClick={() => setStep(4)}
+                className="min-w-36 px-6 font-semibold sm:min-w-44"
+              >
+                <span>Continuar</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </div>
+          ) : null}
 
-              {draftTasks === null ? (
+          {step === 4 ? (
+            <div className="flex items-center justify-between gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                shape="pill"
+                disabled={busy}
+                onClick={handleBack}
+                className="px-4 text-muted-foreground hover:text-foreground"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                <span>Voltar</span>
+              </Button>
+
+              {createdItems.length === 0 ? (
                 <Button
-                  type="button"
-                  variant="ai"
-                  shape="pill"
-                  disabled={busy || !tasksText.trim()}
-                  onClick={handleOrganizeTasks}
-                  className="w-full sm:w-auto sm:min-w-40"
-                >
-                  {organizing ? 'Organizando…' : 'Organizar'}
-                </Button>
-              ) : (
-                <Button
+                  ref={primaryActionRef}
                   type="button"
                   variant="default"
                   shape="pill"
-                  disabled={busy || selectedDraftTasks.length === 0}
-                  onClick={handleSaveTasks}
-                  className="w-full sm:w-auto sm:min-w-48"
+                  disabled={busy || !tasksText.trim()}
+                  onClick={handleCreateFirstItems}
+                  className="min-w-40 px-6 font-semibold sm:min-w-48"
                 >
-                  {savingTasks ? 'Salvando…' : 'Salvar no meu dia'}
+                  {savingItems
+                    ? 'Criando…'
+                    : asHabit
+                      ? 'Criar hábitos'
+                      : 'Criar para hoje'}
+                </Button>
+              ) : (
+                <Button
+                  ref={primaryActionRef}
+                  type="button"
+                  variant="default"
+                  shape="pill"
+                  disabled={busy}
+                  onClick={() => setStep(5)}
+                  className="min-w-36 px-6 font-semibold sm:min-w-44"
+                >
+                  <span>Continuar</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Button>
               )}
             </div>
           ) : null}
 
-          {step === 'done' ? (
-            <div className="flex justify-end">
+          {step === 5 ? (
+            <div className="flex items-center justify-between gap-2">
               <Button
-                ref={stepFocusRef}
+                type="button"
+                variant="ghost"
+                shape="pill"
+                disabled={busy}
+                onClick={handleBack}
+                className="px-4 text-muted-foreground hover:text-foreground"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                <span>Voltar</span>
+              </Button>
+              <Button
+                ref={primaryActionRef}
                 type="button"
                 variant="default"
                 shape="pill"
                 disabled={busy}
-                onClick={handleComplete}
-                className="w-full sm:w-auto sm:min-w-44"
+                onClick={handleFinish}
+                className="min-w-44 px-6 font-semibold sm:min-w-52"
               >
-                {completing ? 'Abrindo…' : 'Abrir o Hoje'}
+                {completing ? 'Abrindo…' : 'Abrir minha Praxis'}
               </Button>
             </div>
           ) : null}

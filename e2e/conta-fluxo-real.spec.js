@@ -484,7 +484,7 @@ test('6. Excluir conta da jornada 1: todas as etapas, aviso na Landing, bloqueio
 
     // Etapa 1: oferta de exportar
     await expect(dialog.getByText('Quer exportar seus dados antes?')).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Baixar cópia em JSON' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Baixar cópia dos dados' })).toBeVisible();
     await dialog.getByRole('button', { name: 'Continuar' }).click();
 
     // Etapa 2: o que some e o que fica

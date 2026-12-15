@@ -260,7 +260,12 @@ export const praxisApi = {
     accessRequest: (payload) => request('/api/auth/access-request', { method: 'POST', body: JSON.stringify(payload || {}) }),
     checkInvite: (token) => request(`/api/auth/invite/${encodeURIComponent(token)}`, { fresh: true }),
     acceptInvite: (token, payload) => request(`/api/auth/invite/${encodeURIComponent(token)}/accept`, { method: 'POST', body: JSON.stringify(payload || {}) }),
-    onboarding: (action) => request('/api/auth/onboarding', { method: 'POST', body: JSON.stringify({ action }) }),
+    onboarding: (actionOrPayload) => {
+      const payload = typeof actionOrPayload === 'string'
+        ? { action: actionOrPayload }
+        : (actionOrPayload || {});
+      return request('/api/auth/onboarding', { method: 'POST', body: JSON.stringify(payload) });
+    },
     // Launch Foundation Fase 1 (FROZEN seções 5 e 12): login externo, identidades, termos e exclusão.
     firebase: (body) => request('/api/auth/firebase', { method: 'POST', body: JSON.stringify(body || {}) }),
     identities: () => request('/api/auth/identities', { fresh: true }),
@@ -276,6 +281,15 @@ export const praxisApi = {
     },
     acceptTerms: (version) => request('/api/auth/terms', { method: 'POST', body: JSON.stringify({ version }) }),
     deleteAccount: (body) => request('/api/auth/account', { method: 'DELETE', body: JSON.stringify(body || {}) }),
+  },
+
+  // Planos e assinatura (Launch Foundation Fase 3, FROZEN seção 6).
+  billing: {
+    plans: () => request('/api/billing/plans', { fresh: true, cache: 'no-store' }),
+    subscription: () => request('/api/billing/subscription', { fresh: true, cache: 'no-store' }),
+    checkout: (payload) => request('/api/billing/checkout', { method: 'POST', body: JSON.stringify(payload || {}) }),
+    change: (payload) => request('/api/billing/change', { method: 'POST', body: JSON.stringify(payload || {}) }),
+    cancel: () => request('/api/billing/cancel', { method: 'POST', body: '{}' }),
   },
 
   // Convites e pedidos de acesso: só a sessão web do titular (chave de agente recebe 403 needs_session).

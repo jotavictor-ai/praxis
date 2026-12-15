@@ -16,6 +16,7 @@ import BusinessSheet from '@/components/business/BusinessSheet';
 import { useInfraOverview, useNow } from '@/components/business/infra/InfraBits';
 import { useHideMoney } from '@/hooks/useHideMoney';
 import { buildSectionRead, isReadable } from '@/lib/readState';
+import { isPlanRequiredError } from '@/lib/planAccess';
 import {
   DEFAULT_BUSINESS_TAB,
   OPPORTUNITY_STAGES,
@@ -279,6 +280,7 @@ export default function Negocios() {
   const newOpportunity = (stage = 'potencial') => newDeal({ stage });
 
   const readDependent = tab === 'visao' || tab === 'portfolio' || tab === 'oportunidades';
+  const planBlocked = read.status === 'error' && isPlanRequiredError(read.error);
 
   let content = null;
   if (tab === 'dinheiro') {
@@ -413,7 +415,7 @@ export default function Negocios() {
         className="rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
       >
         <Suspense fallback={<PanelSkeleton />}>{content}</Suspense>
-        {tab === 'visao' && (!readable || empty) && <div className="mt-6">
+        {tab === 'visao' && !planBlocked && (!readable || empty) && <div className="mt-6">
           <OverviewReadings hidden={hide.hidden} onGoTab={goTab} onOpenDeal={openDeal} />
         </div>}
       </div>

@@ -7,13 +7,13 @@ import { fortalezaDateKey } from '../../lib/dates.js';
 export const CONNECTIONS_COPY = Object.freeze({
   title: 'Conexões de IA',
   description:
-    'Ligue o ChatGPT, o Claude ou outra IA que use MCP na sua conta. Ela só enxerga o que você permitir.',
+    'Ligue o ChatGPT, o Claude ou outra IA compatível na sua conta. Ela só enxerga o que você permitir.',
   endpointLabel: 'Endereço do Praxis para a sua IA',
   copyButton: 'Copiar endereço',
   copiedNotice: 'Endereço copiado.',
   stepsTitle: 'Como conectar',
   steps: Object.freeze([
-    'Na sua IA, adicione um conector MCP personalizado.',
+    'Na sua IA, adicione um conector personalizado.',
     'Cole o endereço acima.',
     'Quando ela pedir, entre no Praxis e toque em Permitir acesso.',
   ]),

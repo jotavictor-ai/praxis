@@ -17,6 +17,8 @@ import CrmDialog from '@/components/crm/CrmDialog';
 import { fortalezaDateKey } from '@/lib/dates';
 import { crmLastImportLabel } from '@/lib/crmLastImport';
 import { isDemoUser } from '@/lib/demoUser';
+import { isPlanRequiredError } from '@/lib/planAccess';
+import PlanRequiredCard from '@/components/shared/PlanRequiredCard';
 import { CrmSkeleton } from '@/components/layout/PageSkeletons';
 
 const baseTabs = [
@@ -161,6 +163,17 @@ export default function Crm() {
   const go = (value) => navigate({ aba: value, conta: null, campanha: null });
   const newLead = () => setDialog({ type: 'novo' });
   if (summary.isPending) return <CrmSkeleton />;
+  if (isPlanRequiredError(summary.error)) {
+    return (
+      <div className="praxis-page space-y-6">
+        <PageHero
+          title="CRM"
+          description="Sua carteira e seus leads, com quem esfriou e o que fazer hoje."
+        />
+        <PlanRequiredCard error={summary.error} />
+      </div>
+    );
+  }
   return (
     <div className="praxis-page space-y-6">
       <PageHero

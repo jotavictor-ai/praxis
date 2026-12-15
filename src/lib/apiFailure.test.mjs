@@ -33,3 +33,33 @@ test('falha de servidor mostra a referência curta do pedido', () => {
   assert.match(failureMessage({ status: 500, requestId: 'abcdef1234567890' }), /\(ref\. abcdef12\)$/);
   assert.doesNotMatch(failureMessage({ status: 403, requestId: 'abcdef1234567890' }), /ref\./);
 });
+
+test('códigos de plano e cobrança devolvem texto humano em português sem termo técnico', () => {
+  assert.equal(kindFromStatus(402), 'plan_required');
+  assert.equal(
+    failureMessage({ status: 402, body: { code: 'plan_required', required_plan: 'business' } }),
+    'Este recurso faz parte do plano Business.',
+  );
+  assert.match(
+    failureMessage({ status: 402, body: { code: 'plan_required', required_plan: 'pro', read_only: true } }),
+    /reativar o plano Pro/,
+  );
+
+  const codes = [
+    'billing_disabled',
+    'invalid_document',
+    'already_subscribed',
+    'no_subscription',
+    'internal_plan',
+    'demo_account',
+  ];
+  for (const code of codes) {
+    const msg = failureMessage({ status: 400, body: { code } }, 'GENÉRICO');
+    assert.notEqual(msg, 'GENÉRICO', `código ${code} precisa de texto próprio`);
+    assert.equal(
+      /\b(mcp|api|token|endpoint|webhook|preset|firebase|asaas|json|oauth|402|entitlement)\b/i.test(msg),
+      false,
+      `sem termo técnico em ${code}: "${msg}"`,
+    );
+  }
+});

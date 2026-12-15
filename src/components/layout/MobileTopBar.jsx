@@ -26,6 +26,7 @@ const ROUTE_TITLES = [
   { prefix: '/revisao-semanal', title: 'Revisão' },
   { prefix: '/historico', title: 'Histórico' },
   { prefix: '/configuracoes', title: 'Configurações' },
+  { prefix: '/assinatura', title: 'Assinatura' },
   { prefix: '/login', title: 'Entrar' },
 ];
 
