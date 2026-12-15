@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { latestRelease } from '../src/data/changelog.js';
 import { stubF23 } from './f23-stubs.js';
+import { F5_USAGE, makeChatResponses, stubF5 } from './f5-stubs.js';
 
 const BASE = process.env.PRAXIS_E2E_BASE || '';
 test.skip(!BASE || /dopraxis\.(vercel\.app|app)|onepraxis\.app/i.test(BASE), 'Defina PRAXIS_E2E_BASE local (nunca produção).');
@@ -134,5 +135,48 @@ for (const vp of [
     await page.goto('/crm');
     await expect(page.getByTestId('plan-required-card')).toBeVisible();
     await assertNoTechnicalTerms(page, `Rota 402 CRM (${vp.name})`);
+
+    // 6. praxIA em conversa aberta (/praxis-ia)
+    await page.unroute('**/api/**');
+    const f5Responses = makeChatResponses(F5_USAGE.default);
+    await stubF5(page, {
+      legacyOwner: true,
+      usage: F5_USAGE.default,
+      chatHandler: async (entry) => {
+        const msg = String(entry.body?.message || '');
+        if (msg.includes('limite')) return { status: 200, body: f5Responses.limitWithLink };
+        if (msg.includes('conclui')) return { status: 200, body: f5Responses.chatPending('act_termos_1') };
+        return { status: 200, body: f5Responses.localHoje };
+      },
+    });
+    await page.goto('/praxis-ia');
+    await expect(page.getByRole('heading', { name: 'Praxis IA', level: 1 })).toBeVisible();
+    await assertNoTechnicalTerms(page, `Praxis IA vazio (${vp.name})`);
+
+    await page.locator('#praxia-chat-input').fill('conclui tarefa');
+    await page.locator('#praxia-chat-input').press('Enter');
+    await expect(page.getByTestId('praxia-action-pending')).toBeVisible();
+    await assertNoTechnicalTerms(page, `Praxis IA pending (${vp.name})`);
+
+    await page.locator('#praxia-chat-input').fill('limite');
+    await page.locator('#praxia-chat-input').press('Enter');
+    await expect(page.getByTestId('praxia-limit-card')).toBeVisible();
+    await assertNoTechnicalTerms(page, `Praxis IA limite (${vp.name})`);
+
+    // 7. Central de conexões (/conexoes) habilitada e com trava de plano
+    await page.goto('/conexoes');
+    await expect(page.getByRole('heading', { name: 'Conexões de IA', level: 1 })).toBeVisible();
+    await assertNoTechnicalTerms(page, `Conexões titular (${vp.name})`);
+
+    await page.unroute('**/api/**');
+    await stubF5(page, {
+      legacyOwner: false,
+      mcpEnabled: false,
+      enforced: true,
+      plan: 'free',
+    });
+    await page.goto('/conexoes');
+    await expect(page.getByTestId('conexoes-plan-gate')).toBeVisible();
+    await assertNoTechnicalTerms(page, `Conexões sem direito Pro (${vp.name})`);
   });
 }

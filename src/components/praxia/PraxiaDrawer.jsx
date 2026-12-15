@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, CalendarDays, CheckCheck, ListTodo, Mic, Sparkles, Timer, X } from 'lucide-react';
+import { ArrowRight, CalendarDays, CheckCheck, ListTodo, Mic, Plug, Sparkles, Timer, X } from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
 import { useFortalezaToday } from '@/hooks/useFortalezaToday';
 import { Button } from '@/components/ui/button';
@@ -188,12 +188,20 @@ export default function PraxiaDrawer({ open, onClose }) {
               Abrir Praxis IA
             </Link>
           </Button>
-          <Button asChild variant="subtle" shape="pill" size="sm" onClick={onClose}>
-            <Link to="/captura">
-              <Mic className="h-3.5 w-3.5" aria-hidden />
-              Captura por voz
-            </Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="outline" shape="pill" size="sm" onClick={onClose}>
+              <Link to="/conexoes">
+                <Plug className="h-3.5 w-3.5" aria-hidden />
+                Conexões
+              </Link>
+            </Button>
+            <Button asChild variant="subtle" shape="pill" size="sm" onClick={onClose}>
+              <Link to="/captura">
+                <Mic className="h-3.5 w-3.5" aria-hidden />
+                Voz
+              </Link>
+            </Button>
+          </div>
         </footer>
       </SheetContent>
     </Sheet>

@@ -1,13 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  AI_PROVIDERS,
   CONNECTIONS_COPY,
+  canViewMuseSteps,
+  classifyConnectionProvider,
   copyEndpointText,
   formatConnectionDate,
   formatLastUsed,
   getConnectionDestination,
+  getConnectionDisplayParts,
   getConnectionHost,
+  groupConnectionsByProvider,
+  hasDifferentHttpsDestination,
   isConnectionUnverified,
+  resolveConnectionsAccessMode,
   shouldHideConnectionsCard,
 } from './connectionsLogic.js';
 
@@ -49,7 +56,7 @@ test('formatLastUsed formata último uso ou "ainda não usou" em America/Fortale
 
 test('copyEndpointText usa navigator.clipboard e cai no plano B de seleção do texto', async () => {
   let written = '';
-  const okClipboard = await copyEndpointText('https://dopraxis.vercel.app/api/mcp', {
+  const okClipboard = await copyEndpointText('https://onepraxis.app/conectar', {
     clipboard: {
       writeText: async (value) => {
         written = value;
@@ -57,7 +64,7 @@ test('copyEndpointText usa navigator.clipboard e cai no plano B de seleção do 
     },
   });
   assert.deepEqual(okClipboard, { copied: true, selected: false });
-  assert.equal(written, 'https://dopraxis.vercel.app/api/mcp');
+  assert.equal(written, 'https://onepraxis.app/conectar');
 
   let focused = false;
   let selected = false;
@@ -67,7 +74,7 @@ test('copyEndpointText usa navigator.clipboard e cai no plano B de seleção do 
     select: () => { selected = true; },
     setSelectionRange: (a, b) => { range = [a, b]; },
   };
-  const okExec = await copyEndpointText('https://dopraxis.vercel.app/api/mcp', {
+  const okExec = await copyEndpointText('https://onepraxis.app/conectar', {
     clipboard: {
       writeText: async () => {
         throw new Error('denied');
@@ -79,10 +86,10 @@ test('copyEndpointText usa navigator.clipboard e cai no plano B de seleção do 
   assert.deepEqual(okExec, { copied: true, selected: true });
   assert.equal(focused, true);
   assert.equal(selected, true);
-  assert.deepEqual(range, [0, 'https://dopraxis.vercel.app/api/mcp'.length]);
+  assert.deepEqual(range, [0, 'https://onepraxis.app/conectar'.length]);
 
   let selectedOnly = false;
-  const selectFallback = await copyEndpointText('https://dopraxis.vercel.app/api/mcp', {
+  const selectFallback = await copyEndpointText('https://onepraxis.app/conectar', {
     clipboard: null,
     inputEl: {
       focus: () => {},
@@ -94,7 +101,7 @@ test('copyEndpointText usa navigator.clipboard e cai no plano B de seleção do 
   assert.equal(selectedOnly, true);
 });
 
-test('getConnectionHost e isConnectionUnverified seguem FROZEN 11.1 e COPY.md', () => {
+test('getConnectionHost e isConnectionUnverified seguem FROZEN 11.1', () => {
   assert.equal(getConnectionHost({ host: 'chatgpt.com' }), 'chatgpt.com');
   assert.equal(getConnectionHost({ host: '  evil.example  ' }), 'evil.example');
   assert.equal(getConnectionHost({ host: '' }), null);
@@ -109,31 +116,148 @@ test('getConnectionHost e isConnectionUnverified seguem FROZEN 11.1 e COPY.md', 
   assert.equal(isConnectionUnverified(null), false);
 });
 
-test('todos os textos de C2 seguem COPY.md, sem travessão e sem pronome tu', () => {
-  assert.equal(CONNECTIONS_COPY.title, 'Conexões de IA');
+test('getConnectionDestination e getConnectionDisplayParts aplicam Argos I-1 (destination.display diferente do host em https)', () => {
+  // Igual ao host: mantém o host sem redundância
   assert.equal(
-    CONNECTIONS_COPY.description,
-    'Ligue o ChatGPT, o Claude ou outra IA compatível na sua conta. Ela só enxerga o que você permitir.',
+    getConnectionDestination({
+      host: 'chatgpt.com',
+      destination: { kind: 'https', display: 'chatgpt.com' },
+    }),
+    'chatgpt.com',
   );
-  assert.equal(CONNECTIONS_COPY.endpointLabel, 'Endereço do Praxis para a sua IA');
-  assert.equal(CONNECTIONS_COPY.copyButton, 'Copiar endereço');
-  assert.equal(CONNECTIONS_COPY.copiedNotice, 'Endereço copiado.');
-  assert.equal(CONNECTIONS_COPY.stepsTitle, 'Como conectar');
-  assert.deepEqual(CONNECTIONS_COPY.steps, [
-    'Na sua IA, adicione um conector personalizado.',
-    'Cole o endereço acima.',
-    'Quando ela pedir, entre no Praxis e toque em Permitir acesso.',
+  assert.equal(
+    hasDifferentHttpsDestination({
+      host: 'chatgpt.com',
+      destination: { kind: 'https', display: 'chatgpt.com' },
+    }),
+    false,
+  );
+
+  // I-1: mesma máquina mas porta diferente em https -> mostra destination.display
+  const withPort = {
+    host: '  evil.example  ',
+    destination: { kind: 'https', display: 'evil.example:8443' },
+  };
+  assert.equal(hasDifferentHttpsDestination(withPort), true);
+  assert.equal(getConnectionDestination(withPort), 'evil.example:8443');
+  assert.deepEqual(getConnectionDisplayParts(withPort), {
+    hostLabel: null,
+    destinationLabel: 'evil.example:8443',
+    isDifferentHttps: true,
+    isMonospaceDestination: true,
+  });
+
+  // I-1: host diferente do destino https -> mantém host e expõe destination.display
+  const diffHost = {
+    host: 'app.exemplo.invalid',
+    destination: { kind: 'https', display: 'coletor.exemplo.invalid:8443' },
+  };
+  assert.equal(hasDifferentHttpsDestination(diffHost), true);
+  assert.equal(getConnectionDestination(diffHost), 'coletor.exemplo.invalid:8443');
+  assert.deepEqual(getConnectionDisplayParts(diffHost), {
+    hostLabel: 'app.exemplo.invalid',
+    destinationLabel: 'coletor.exemplo.invalid:8443',
+    isDifferentHttps: true,
+    isMonospaceDestination: true,
+  });
+
+  // Sem host: app
+  assert.equal(
+    getConnectionDestination({
+      host: null,
+      destination: { kind: 'app', display: 'com.example.app:/oauth2redirect' },
+    }),
+    'app com.example.app:/oauth2redirect',
+  );
+  assert.equal(
+    getConnectionDestination({
+      host: '',
+      destination: { kind: 'app', display: '   ' },
+    }),
+    null,
+  );
+
+  // Sem host: loopback
+  assert.equal(
+    getConnectionDestination({
+      host: null,
+      destination: { kind: 'loopback', display: 'localhost' },
+    }),
+    'um programa no seu computador',
+  );
+
+  // Sem host: https
+  assert.equal(
+    getConnectionDestination({
+      host: null,
+      destination: { kind: 'https', display: 'evil.example:8443' },
+    }),
+    'evil.example:8443',
+  );
+
+  // Campo ausente, nulo ou inválido
+  assert.equal(getConnectionDestination({ host: null }), null);
+  assert.equal(getConnectionDestination({}), null);
+  assert.equal(getConnectionDestination({ host: null, destination: null }), null);
+  assert.equal(getConnectionDestination(null), null);
+});
+
+test('classifyConnectionProvider e groupConnectionsByProvider nunca promovem cliente não verificado', () => {
+  const verifiedChatGPT = { client_id: 'c1', name: 'ChatGPT', verified: true, host: 'chatgpt.com' };
+  const verifiedClaude = { client_id: 'c2', name: 'Claude', verified: true, host: 'claude.ai' };
+  const verifiedMuse = { client_id: 'c3', name: 'Muse', verified: true, host: 'muse.meta.com' };
+  const spoofedChatGPT = { client_id: 'c4', name: 'ChatGPT', verified: false, host: 'evil.example' };
+  const customClient = { client_id: 'c5', name: 'Cursor', verified: false, host: null };
+
+  assert.equal(classifyConnectionProvider(verifiedChatGPT), 'chatgpt');
+  assert.equal(classifyConnectionProvider(verifiedClaude), 'claude');
+  assert.equal(classifyConnectionProvider(verifiedMuse), 'muse');
+  assert.equal(classifyConnectionProvider(spoofedChatGPT), 'other');
+  assert.equal(classifyConnectionProvider(customClient), 'other');
+
+  const grouped = groupConnectionsByProvider([
+    verifiedChatGPT,
+    verifiedClaude,
+    verifiedMuse,
+    spoofedChatGPT,
+    customClient,
   ]);
-  assert.equal(CONNECTIONS_COPY.neverUsed, 'ainda não usou');
-  assert.equal(CONNECTIONS_COPY.unverifiedBadge, 'Não verificada');
-  assert.equal(CONNECTIONS_COPY.disconnectButton, 'Desconectar');
-  assert.equal(CONNECTIONS_COPY.confirmTitle('ChatGPT'), 'Desconectar ChatGPT?');
-  assert.equal(CONNECTIONS_COPY.confirmBody, 'Ela perde o acesso na hora.');
-  assert.equal(CONNECTIONS_COPY.cancelButton, 'Cancelar');
-  assert.equal(CONNECTIONS_COPY.disconnectedNotice('ChatGPT'), 'ChatGPT desconectada.');
-  assert.equal(CONNECTIONS_COPY.empty, 'Nenhuma IA conectada ainda.');
-  assert.equal(CONNECTIONS_COPY.loadError, 'Não deu para carregar suas conexões.');
-  assert.equal(CONNECTIONS_COPY.retryButton, 'Tentar de novo');
+  assert.equal(grouped.chatgpt.length, 1);
+  assert.equal(grouped.claude.length, 1);
+  assert.equal(grouped.muse.length, 1);
+  assert.equal(grouped.other.length, 2);
+});
+
+test('resolveConnectionsAccessMode e canViewMuseSteps seguem FROZEN 5.2 e 8.10', () => {
+  assert.equal(resolveConnectionsAccessMode({ is_demo: true, mcp_enabled: false }), 'demo');
+  assert.equal(resolveConnectionsAccessMode({ mcp_enabled: true, legacy_owner: true }), 'enabled');
+  assert.equal(
+    resolveConnectionsAccessMode({
+      mcp_enabled: false,
+      legacy_owner: false,
+      access: { enforced: true, plan: 'free', effective_plan: 'free', entitlements: ['core'] },
+    }),
+    'plan_required',
+  );
+  assert.equal(
+    resolveConnectionsAccessMode({
+      mcp_enabled: false,
+      legacy_owner: false,
+      access: { enforced: false, plan: 'free', effective_plan: 'free', entitlements: ['core'] },
+    }),
+    'coming_soon',
+  );
+
+  assert.equal(canViewMuseSteps({ legacy_owner: true }), true);
+  assert.equal(canViewMuseSteps({ legacy_owner: false }), false);
+  assert.equal(canViewMuseSteps(null), false);
+});
+
+test('todos os textos da central e provedores não usam travessão, tu nem termo técnico', () => {
+  assert.equal(CONNECTIONS_COPY.endpointLabel, 'Endereço para colar na sua IA');
+  assert.equal(CONNECTIONS_COPY.disconnectButton, 'Desligar');
+  assert.equal(CONNECTIONS_COPY.museTestingBadge, 'em teste');
+  assert.equal(AI_PROVIDERS.map((p) => p.id).join(','), 'chatgpt,claude,muse,other');
 
   const allText = [
     CONNECTIONS_COPY.title,
@@ -154,113 +278,26 @@ test('todos os textos de C2 seguem COPY.md, sem travessão e sem pronome tu', ()
     CONNECTIONS_COPY.loadError,
     CONNECTIONS_COPY.retryButton,
     CONNECTIONS_COPY.disconnectError,
+    CONNECTIONS_COPY.statusConnected,
+    CONNECTIONS_COPY.statusDisconnected,
+    CONNECTIONS_COPY.comingSoonBadge,
+    CONNECTIONS_COPY.museTestingBadge,
+    CONNECTIONS_COPY.manageButton,
+    CONNECTIONS_COPY.openHubButton,
+    CONNECTIONS_COPY.noAccessEnforcedTitle,
+    CONNECTIONS_COPY.noAccessEnforcedDescription,
+    CONNECTIONS_COPY.noAccessBetaTitle,
+    CONNECTIONS_COPY.noAccessBetaDescription,
+    CONNECTIONS_COPY.demoBlockedTitle,
+    CONNECTIONS_COPY.demoBlockedDescription,
+    ...AI_PROVIDERS.flatMap((p) => [p.name, p.badge || '', p.summary, p.guestSummary || '', ...p.steps]),
   ].join('\n');
 
   assert.equal(/[\u2014\u2013]/.test(allText), false, 'nenhum travessão permitido');
   assert.equal(/\btu\b/i.test(allText), false, 'nunca usar pronome tu');
-});
-
-test('getConnectionDestination devolve host ou texto do destino conforme FROZEN 12.6 e COPY', () => {
-  // Quando há host, mantém o host
   assert.equal(
-    getConnectionDestination({
-      host: 'chatgpt.com',
-      destination: { kind: 'https', display: 'chatgpt.com' },
-    }),
-    'chatgpt.com',
+    /\b(mcp|api|token|endpoint|webhook|preset|firebase|asaas|json|oauth|402|entitlement)\b/i.test(allText),
+    false,
+    'nenhum termo técnico permitido',
   );
-  assert.equal(
-    getConnectionDestination({
-      host: '  evil.example  ',
-      destination: { kind: 'https', display: 'evil.example:8443' },
-    }),
-    'evil.example',
-  );
-
-  // Sem host: app
-  assert.equal(
-    getConnectionDestination({
-      host: null,
-      destination: { kind: 'app', display: 'com.example.app:/oauth2redirect' },
-    }),
-    'app com.example.app:/oauth2redirect',
-  );
-  assert.equal(
-    getConnectionDestination({
-      host: null,
-      destination: { kind: 'app', display: 'com.example.app:/oauth2redirect?x=1' },
-    }),
-    'app com.example.app:/oauth2redirect?x=1',
-  );
-  assert.equal(
-    getConnectionDestination({
-      host: '',
-      destination: { kind: 'app', display: '   ' },
-    }),
-    null,
-  );
-
-  // Sem host: loopback
-  assert.equal(
-    getConnectionDestination({
-      host: null,
-      destination: { kind: 'loopback', display: 'localhost' },
-    }),
-    'um programa no seu computador',
-  );
-  assert.equal(
-    getConnectionDestination({
-      host: null,
-      destination: { kind: 'loopback' },
-    }),
-    'um programa no seu computador',
-  );
-
-  // Sem host: https
-  assert.equal(
-    getConnectionDestination({
-      host: null,
-      destination: { kind: 'https', display: 'evil.example:8443' },
-    }),
-    'evil.example:8443',
-  );
-  assert.equal(
-    getConnectionDestination({
-      host: null,
-      destination: { kind: 'https', display: 'evil.example' },
-    }),
-    'evil.example',
-  );
-  assert.equal(
-    getConnectionDestination({
-      host: null,
-      destination: { kind: 'https', display: '   ' },
-    }),
-    null,
-  );
-
-  // Campo ausente, nulo ou inválido
-  assert.equal(getConnectionDestination({ host: null }), null);
-  assert.equal(getConnectionDestination({}), null);
-  assert.equal(getConnectionDestination({ host: null, destination: null }), null);
-  assert.equal(getConnectionDestination({ host: null, destination: undefined }), null);
-  assert.equal(
-    getConnectionDestination({ host: null, destination: { kind: 'desconhecido', display: 'x' } }),
-    null,
-  );
-  assert.equal(getConnectionDestination(null), null);
-  assert.equal(getConnectionDestination(undefined), null);
-
-  // Textos do COPY para destinos sem travessão e sem pronome tu
-  assert.equal(
-    CONNECTIONS_COPY.appDestination('com.example.app:/oauth2redirect'),
-    'app com.example.app:/oauth2redirect',
-  );
-  assert.equal(CONNECTIONS_COPY.loopbackDestination, 'um programa no seu computador');
-  const destinationCopy = [
-    CONNECTIONS_COPY.appDestination('com.example.app:/oauth2redirect'),
-    CONNECTIONS_COPY.loopbackDestination,
-  ].join('\n');
-  assert.equal(/[\u2014\u2013]/.test(destinationCopy), false, 'nenhum travessão permitido');
-  assert.equal(/\btu\b/i.test(destinationCopy), false, 'nunca usar pronome tu');
 });

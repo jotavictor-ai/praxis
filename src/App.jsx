@@ -25,6 +25,7 @@ const AppLayout = lazy(routeLoaders.layout);
 const Dashboard = lazy(routeLoaders['/']);
 const HabitsTasks = lazy(routeLoaders['/habitos-tarefas']);
 const PraxisIa = lazy(routeLoaders['/praxis-ia']);
+const Conexoes = lazy(routeLoaders['/conexoes']);
 const Ideas = lazy(routeLoaders['/ideias']);
 const Compras = lazy(routeLoaders['/compras']);
 const Financas = lazy(routeLoaders['/financas']);
@@ -183,6 +184,7 @@ const AuthenticatedApp = () => {
           <Route path="/habitos" element={<HabitsTasks key="habitos" destination="habits" />} />
           <Route path="/tarefas" element={<HabitsTasks key="tarefas" destination="tasks" />} />
           <Route path="/praxis-ia" element={<PraxisIa />} />
+          <Route path="/conexoes" element={<Conexoes />} />
           <Route path="/ideias" element={<Ideas />} />
           <Route path="/compras" element={<Compras />} />
           <Route path="/financas" element={<Financas />} />

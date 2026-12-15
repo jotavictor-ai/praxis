@@ -1,14 +1,15 @@
 /**
- * Regras puras e textos do cartão "Conexões de IA" em Configurações.
+ * Regras puras e textos da central de conexões de IA (/conexoes) e do resumo em Configurações.
  * Sem React e só imports relativos com extensão .js para rodar direto no Node.
  */
 import { fortalezaDateKey } from '../../lib/dates.js';
+import { isDemoAccess, isLegacyOwnerUser, isPlanEnforced } from '../../lib/planAccess.js';
 
 export const CONNECTIONS_COPY = Object.freeze({
   title: 'Conexões de IA',
   description:
     'Ligue o ChatGPT, o Claude ou outra IA compatível na sua conta. Ela só enxerga o que você permitir.',
-  endpointLabel: 'Endereço do Praxis para a sua IA',
+  endpointLabel: 'Endereço para colar na sua IA',
   copyButton: 'Copiar endereço',
   copiedNotice: 'Endereço copiado.',
   stepsTitle: 'Como conectar',
@@ -21,16 +22,82 @@ export const CONNECTIONS_COPY = Object.freeze({
   unverifiedBadge: 'Não verificada',
   appDestination: (display) => `app ${display}`,
   loopbackDestination: 'um programa no seu computador',
-  disconnectButton: 'Desconectar',
-  confirmTitle: (name) => `Desconectar ${name}?`,
+  disconnectButton: 'Desligar',
+  confirmTitle: (name) => `Desligar ${name}?`,
   confirmBody: 'Ela perde o acesso na hora.',
   cancelButton: 'Cancelar',
-  disconnectedNotice: (name) => `${name} desconectada.`,
+  disconnectedNotice: (name) => `${name} desligada.`,
   empty: 'Nenhuma IA conectada ainda.',
   loadError: 'Não deu para carregar suas conexões.',
   retryButton: 'Tentar de novo',
   disconnectError: 'Não deu para concluir agora. Tente de novo em instantes.',
+  statusConnected: 'Ligada',
+  statusDisconnected: 'Desligada',
+  comingSoonBadge: 'Em breve',
+  museTestingBadge: 'em teste',
+  manageButton: 'Gerenciar conexões',
+  openHubButton: 'Abrir conexões',
+  noAccessEnforcedBadge: 'Disponível no Pro',
+  noAccessEnforcedTitle: 'Disponível no Pro',
+  noAccessEnforcedDescription:
+    'Ligue o ChatGPT, o Claude ou outra IA compatível à sua conta para consultar e organizar sua rotina de lá.',
+  noAccessBetaTitle: 'Em breve para a sua conta',
+  noAccessBetaDescription:
+    'Em breve você poderá ligar o ChatGPT, o Claude ou outra IA compatível direto ao seu Praxis.',
+  demoBlockedTitle: 'A conta de exemplo não conecta IA externa.',
+  demoBlockedDescription:
+    'Peça seu convite para ligar o ChatGPT, o Claude ou outra IA compatível na sua própria conta.',
 });
+
+export const AI_PROVIDERS = Object.freeze([
+  Object.freeze({
+    id: 'chatgpt',
+    name: 'ChatGPT',
+    avatarName: 'ChatGPT',
+    summary: 'Consulte seu dia, anote tarefas e marque hábitos direto numa conversa do ChatGPT.',
+    steps: Object.freeze([
+      'Copie o endereço para colar na sua IA acima.',
+      'No ChatGPT, abra Configurações, vá em Conectores e adicione um conector personalizado.',
+      'Cole o endereço e entre no Praxis quando ele pedir para permitir o acesso.',
+    ]),
+  }),
+  Object.freeze({
+    id: 'claude',
+    name: 'Claude',
+    avatarName: 'Claude',
+    summary: 'Leia suas tarefas, hábitos e finanças e registre novidades direto no Claude.',
+    steps: Object.freeze([
+      'Copie o endereço para colar na sua IA acima.',
+      'No Claude, abra Configurações, vá em Conectores e toque em Adicionar conector personalizado.',
+      'Cole o endereço e toque em Permitir acesso quando o Praxis abrir.',
+    ]),
+  }),
+  Object.freeze({
+    id: 'muse',
+    name: 'Muse (Meta)',
+    avatarName: 'Muse',
+    badge: 'em teste',
+    ownerOnlySteps: true,
+    summary: 'Use sua rotina do Praxis dentro do Muse da Meta enquanto validamos a integração.',
+    guestSummary: 'A integração com o Muse da Meta está em testes e chega em breve para a sua conta.',
+    steps: Object.freeze([
+      'Copie o endereço para colar na sua IA acima.',
+      'No Muse, abra a área de integrações personalizadas da sua conta.',
+      'Cole o endereço e confirme a autorização quando o Praxis abrir.',
+    ]),
+  }),
+  Object.freeze({
+    id: 'other',
+    name: 'Outra IA',
+    avatarName: 'IA',
+    summary: 'Conecte qualquer assistente compatível que aceite conectores personalizados.',
+    steps: Object.freeze([
+      'Copie o endereço para colar na sua IA acima.',
+      'Na sua IA, abra a opção de adicionar um conector personalizado.',
+      'Cole o endereço e conclua a autorização na tela do Praxis.',
+    ]),
+  }),
+]);
 
 const FORTALEZA_FULL_DATE = new Intl.DateTimeFormat('pt-BR', {
   timeZone: 'America/Fortaleza',
@@ -46,21 +113,39 @@ export function getConnectionHost(connection) {
 }
 
 /**
- * Devolve o texto exibido no lugar do domínio na linha de Configurações (FROZEN 12.6 + COPY):
- * - quando há host, mantém o host;
- * - sem host, usa destination (app -> "app {display}", loopback -> "um programa no seu computador",
- *   https -> "{display}");
- * - sem host e sem destination válido, devolve null.
+ * Indica quando `destination` em `https` tem `display` diferente de `host` (Argos I-1, FROZEN 5.2).
+ */
+export function hasDifferentHttpsDestination(connection) {
+  const host = getConnectionHost(connection);
+  const destination = connection?.destination;
+  if (!destination || typeof destination !== 'object' || destination.kind !== 'https') {
+    return false;
+  }
+  const display = typeof destination.display === 'string' ? destination.display.trim() : '';
+  if (!display || !host) return false;
+  return display.toLowerCase() !== host.toLowerCase();
+}
+
+/**
+ * Devolve o destino exibido na linha da conexão (FROZEN 12.6 + Argos I-1 / FROZEN 5.2):
+ * - quando `destination.kind === 'https'` e `destination.display` difere do `host`, mostra `destination.display` (I-1);
+ * - quando há `host` e não há divergência em `https`, mantém o `host`;
+ * - sem `host`, usa `destination` (`app` -> "app {display}", `loopback` -> "um programa no seu computador", `https` -> "{display}");
+ * - sem `host` e sem `destination` válido, devolve null.
  */
 export function getConnectionDestination(connection) {
   const host = getConnectionHost(connection);
-  if (host) return host;
-
   const destination = connection?.destination;
-  if (!destination || typeof destination !== 'object') return null;
+  const kind = destination && typeof destination === 'object' ? destination.kind : null;
+  const display = destination && typeof destination === 'object' && typeof destination.display === 'string'
+    ? destination.display.trim()
+    : '';
 
-  const kind = destination.kind;
-  const display = typeof destination.display === 'string' ? destination.display.trim() : '';
+  if (kind === 'https' && display && (!host || display.toLowerCase() !== host.toLowerCase())) {
+    return display;
+  }
+
+  if (host) return host;
 
   if (kind === 'loopback') {
     return CONNECTIONS_COPY.loopbackDestination;
@@ -74,12 +159,102 @@ export function getConnectionDestination(connection) {
   return null;
 }
 
+/**
+ * Devolve as partes visíveis da origem/destino para renderização sem perder o `host` nem esconder
+ * um `destination.display` divergente em `https` (Argos I-1).
+ */
+export function getConnectionDisplayParts(connection) {
+  const host = getConnectionHost(connection);
+  const destinationText = getConnectionDestination(connection);
+  const httpsDiff = hasDifferentHttpsDestination(connection);
+
+  if (httpsDiff) {
+    // Se display já começa com "host:" (ex.: evil.example:8443), mostra só o display para evitar repetição.
+    const sameHostWithPort = destinationText.toLowerCase().startsWith(`${host.toLowerCase()}:`);
+    return {
+      hostLabel: sameHostWithPort ? null : host,
+      destinationLabel: destinationText,
+      isDifferentHttps: true,
+      isMonospaceDestination: true,
+    };
+  }
+
+  if (host) {
+    return {
+      hostLabel: host,
+      destinationLabel: null,
+      isDifferentHttps: false,
+      isMonospaceDestination: true,
+    };
+  }
+
+  return {
+    hostLabel: null,
+    destinationLabel: destinationText,
+    isDifferentHttps: false,
+    isMonospaceDestination: connection?.destination?.kind !== 'loopback',
+  };
+}
+
 /** Indica quando o cartão deve mostrar o selo "Não verificada" (verified === false). */
 export function isConnectionUnverified(connection) {
   return connection?.verified === false;
 }
 
-/** O cartão some quando PRAXIS_MCP está desligado (404) ou a conta não está liberada/é demo (403). */
+/**
+ * Classifica uma conexão da API em um dos 4 cartões da central (`chatgpt`, `claude`, `muse`, `other`).
+ * Segurança: cliente não verificado (`verified !== true`) nunca ocupa o cartão oficial de ChatGPT, Claude ou Muse.
+ */
+export function classifyConnectionProvider(connection) {
+  if (!connection || typeof connection !== 'object') return 'other';
+  if (connection.verified !== true) return 'other';
+
+  const host = (getConnectionHost(connection) || '').toLowerCase();
+  const name = String(connection.name || '').trim().toLowerCase();
+
+  if (/(^|\.)(chatgpt\.com|openai\.com)$/.test(host) || (!host && name.includes('chatgpt'))) {
+    return 'chatgpt';
+  }
+  if (/(^|\.)(claude\.ai|anthropic\.com)$/.test(host) || (!host && name.includes('claude'))) {
+    return 'claude';
+  }
+  if (/(^|\.)(meta\.ai|meta\.com|muse\.meta\.com)$/.test(host) || (!host && /\bmuse\b/.test(name))) {
+    return 'muse';
+  }
+  return 'other';
+}
+
+/** Agrupa as conexões retornadas por GET /api/oauth/connections pelos 4 provedores. */
+export function groupConnectionsByProvider(connections) {
+  const grouped = { chatgpt: [], claude: [], muse: [], other: [] };
+  if (!Array.isArray(connections)) return grouped;
+  for (const conn of connections) {
+    const providerId = classifyConnectionProvider(conn);
+    grouped[providerId].push(conn);
+  }
+  return grouped;
+}
+
+/**
+ * Decide o modo de acesso da central de conexões (FROZEN 5.2 e 8.10):
+ * - `'demo'`: conta de exemplo;
+ * - `'enabled'`: conta com `mcp_enabled` verdadeiro;
+ * - `'plan_required'`: sem direito com `enforced` ligado -> "Disponível no Pro" + link `/assinatura`;
+ * - `'coming_soon'`: sem direito e sem `enforced` -> "Em breve para a sua conta".
+ */
+export function resolveConnectionsAccessMode(user) {
+  if (isDemoAccess(user)) return 'demo';
+  if (user?.mcp_enabled === true) return 'enabled';
+  if (isPlanEnforced(user)) return 'plan_required';
+  return 'coming_soon';
+}
+
+/** Indica se a conta atual pode ver o passo a passo do Muse (FROZEN 8.10: só o titular). */
+export function canViewMuseSteps(user) {
+  return isLegacyOwnerUser(user);
+}
+
+/** O cartão some em Configurações quando a conexão externa está desligada (404) ou não liberada/demo (403/401). */
 export function shouldHideConnectionsCard(error) {
   if (!error) return false;
   const status = error.status;
