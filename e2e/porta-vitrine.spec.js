@@ -2,13 +2,17 @@
 import { test, expect } from '@playwright/test';
 import { errorBody, PORTA, stubPorta } from './porta-stubs.js';
 
-test.skip(process.env.PRAXIS_E2E_LOCAL_STACK !== '1', 'Requer a pilha local descartável.');
+const IS_LOCAL_BASE = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?/.test(process.env.PRAXIS_E2E_BASE || '');
+test.skip(
+  process.env.PRAXIS_E2E_LOCAL_STACK !== '1' && !IS_LOCAL_BASE,
+  'Requer base local (PRAXIS_E2E_BASE=http://127.0.0.1:4273 ou pilha local). Nunca contra produção.',
+);
 
 async function assertNoHorizontalOverflow(page, label) {
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
-  expect(overflow, `${label}: rolagem horizontal`).toBeLessThanOrEqual(2);
+  expect(overflow, `${label}: rolagem horizontal`).toBeLessThanOrEqual(0);
 }
 
 test.describe('Frente B · Vitrine · Landing (B1)', () => {
@@ -16,7 +20,7 @@ test.describe('Frente B · Vitrine · Landing (B1)', () => {
     { name: '390', width: 390, height: 844 },
     { name: '1440', width: 1440, height: 900 },
   ]) {
-    test(`Landing em ${vp.name}: h1, sem overflow, scrollY 0 apos 3s, abas, teclado, imagens e perguntas`, async ({ page }) => {
+    test(`Landing em ${vp.name}: h1, sem overflow, scrollY 0 apos 3s, abas, planos, teclado, imagens e perguntas`, async ({ page }) => {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await page.addInitScript(() => {
         window.__lcpEntries = [];
@@ -47,6 +51,13 @@ test.describe('Frente B · Vitrine · Landing (B1)', () => {
       await expect(h1).toContainText('Seu dia organizado.');
       await expect(h1).toContainText('Pela sua IA ou por você.');
       await expect(h1).toHaveCSS('opacity', '1');
+
+      // Botao principal leva a /pedir-acesso; Experimentar agora segue como segundo botao
+      const primaryInvite = page.locator('#topo').getByRole('link', { name: 'Pedir convite' });
+      await expect(primaryInvite).toBeVisible();
+      await expect(primaryInvite).toHaveAttribute('data-primary', 'true');
+      await expect(primaryInvite).toHaveAttribute('href', '/pedir-acesso');
+      await expect(page.locator('#topo').getByRole('button', { name: 'Experimentar agora' })).toBeVisible();
 
       await assertNoHorizontalOverflow(page, `Landing ${vp.name}`);
 
@@ -92,19 +103,23 @@ test.describe('Frente B · Vitrine · Landing (B1)', () => {
       expect(highPriorityImgs[0].inHero).toBe(true);
       expect(highPriorityImgs[0].naturalWidth).toBeGreaterThan(0);
 
-      // Animacao CSS ativa no cartao da praxIA (no-preference)
+      // Animacoes CSS ativas no Topo em no-preference (pelo menos 3 nos)
       const motion = await page.evaluate(() => {
-        const chunk = document.querySelector('.landing-praxia-chunk-1');
-        const item = document.querySelector('.landing-praxia-item-0');
-        return {
-          chunkAnim: chunk ? getComputedStyle(chunk).animationName : 'none',
-          itemAnim: item ? getComputedStyle(item).animationName : 'none',
-        };
+        const selectors = [
+          '.landing-hero-line-1',
+          '.landing-hero-stroke-path',
+          '.landing-float-badge',
+          '.landing-cta-sheen',
+        ];
+        return selectors.map((sel) => {
+          const el = document.querySelector(sel);
+          return { sel, anim: el ? getComputedStyle(el).animationName : 'none' };
+        });
       });
-      expect(motion.chunkAnim).not.toBe('none');
-      expect(motion.itemAnim).not.toBe('none');
+      const activeCount = motion.filter((m) => m.anim && m.anim !== 'none').length;
+      expect(activeCount, `nos animados ativos: ${JSON.stringify(motion)}`).toBeGreaterThanOrEqual(3);
 
-      // Troca de aba muda aria-selected e imagem; no celular rola so o conteiner horizontal
+      // Troca de aba muda aria-selected, direcao e imagem; no celular rola so o conteiner horizontal
       const tabHoje = page.locator('#tab-hoje');
       const tabFinancas = page.locator('#tab-financas');
       const tabPraxia = page.locator('#tab-praxia');
@@ -126,7 +141,6 @@ test.describe('Frente B · Vitrine · Landing (B1)', () => {
       await expect(page.locator('#tab-negocios')).toHaveAttribute('aria-selected', 'true');
 
       if (vp.width === 390) {
-        // Centraliza a faixa de abas no viewport e dispara o toque no fim da faixa sem scrollIntoView da pagina.
         await page.locator('#por-dentro [role="tablist"]').evaluate((el) => {
           const top = el.getBoundingClientRect().top + window.scrollY - 120;
           window.scrollTo({ top, behavior: 'instant' });
@@ -143,7 +157,16 @@ test.describe('Frente B · Vitrine · Landing (B1)', () => {
         expect(scrollState.stripLeft, 'faixa horizontal rolou no celular').toBeGreaterThan(0);
       }
 
-      // Perguntas: acordeao abre e fecha
+      // Secao Planos sem preco, com Free, Pro (destaque) e Business
+      const planos = page.locator('#planos');
+      await expect(planos.locator('[data-plan-id="free"]')).toBeVisible();
+      await expect(planos.locator('[data-plan-id="pro"]')).toBeVisible();
+      await expect(planos.locator('[data-plan-id="business"]')).toBeVisible();
+      await expect(planos.getByTestId('plans-footnote')).toHaveText(
+        'Os preços saem quando os planos pagos abrirem. No beta, quem tem convite usa tudo.',
+      );
+
+      // Perguntas: acordeao abre, fecha e traz as 2 perguntas novas
       const firstQuestion = page.getByRole('button', { name: 'Preciso criar conta para testar?' });
       await expect(firstQuestion).toHaveAttribute('aria-expanded', 'false');
       await firstQuestion.click();
@@ -154,6 +177,19 @@ test.describe('Frente B · Vitrine · Landing (B1)', () => {
       await firstQuestion.click();
       await expect(firstQuestion).toHaveAttribute('aria-expanded', 'false');
 
+      const priceQuestion = page.getByRole('button', { name: 'Quanto vai custar?' });
+      await priceQuestion.click();
+      await expect(page.getByText('O Free continua de graça. Pro e Business terão mensalidade')).toBeVisible();
+
+      const deleteQuestion = page.getByRole('button', { name: 'Posso apagar minha conta?' });
+      await deleteQuestion.click();
+      await expect(page.locator('#perguntas a[href="/termos"]')).toBeVisible();
+      await expect(page.locator('#perguntas a[href="/privacidade"]')).toBeVisible();
+
+      // Nenhum texto com R$ na pagina inteira
+      const hasPrice = await page.evaluate(() => /R\$/.test(document.body.innerText));
+      expect(hasPrice, 'nenhum texto com R$ na Landing').toBe(false);
+
       if (vp.width === 390) {
         await page.setViewportSize({ width: 360, height: 800 });
         await assertNoHorizontalOverflow(page, 'Landing 360');
@@ -161,27 +197,29 @@ test.describe('Frente B · Vitrine · Landing (B1)', () => {
     });
   }
 
-  test('cartao da praxIA mostra estado final parado com prefers-reduced-motion: reduce', async ({ page }) => {
+  test('momento-chave e contadores mostram estado final parado com prefers-reduced-motion: reduce', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await stubPorta(page);
     await page.goto('/');
 
-    const state = await page.evaluate(() => {
-      const ready = document.querySelector('.landing-praxia-status-ready');
-      const busy = document.querySelector('.landing-praxia-status-busy');
-      const items = [...document.querySelectorAll('.landing-praxia-item')];
-      return {
-        readyOpacity: ready ? getComputedStyle(ready).opacity : null,
-        busyOpacity: busy ? getComputedStyle(busy).opacity : null,
-        itemsOpacity: items.map((el) => getComputedStyle(el).opacity),
-        itemsAnim: items.map((el) => getComputedStyle(el).animationName),
-      };
+    await expect(page.getByTestId('key-moment-status')).toHaveText('Pronto');
+    await expect(page.getByTestId('key-moment-count-number')).toHaveText('3');
+    await expect(page.getByTestId('km-timeline-item-carla')).toHaveAttribute('data-checked', 'true');
+    await expect(page.getByTestId('hero-stat-habits')).toHaveText('2/5');
+    await expect(page.getByTestId('hero-stat-streak')).toHaveText('11 dias');
+
+    const infiniteAnims = await page.evaluate(() => {
+      const offenders = [];
+      for (const el of document.querySelectorAll('*')) {
+        const cs = getComputedStyle(el);
+        if (cs.animationName !== 'none' && cs.animationIterationCount === 'infinite') {
+          offenders.push(`${el.tagName}.${el.className}: ${cs.animationName}`);
+        }
+      }
+      return offenders;
     });
-    expect(state.readyOpacity).toBe('1');
-    expect(state.busyOpacity).toBe('0');
-    expect(state.itemsOpacity).toEqual(['1', '1', '1']);
-    expect(state.itemsAnim).toEqual(['none', 'none', 'none']);
+    expect(infiniteAnims, 'nenhuma animacao infinita com reduced-motion').toEqual([]);
   });
 
   test('Experimentar faz um unico POST /api/auth/demo, mostra estado de espera e vai para /', async ({ page }) => {
@@ -236,7 +274,7 @@ test.describe('Frente B · Vitrine · Landing (B1)', () => {
     await expect(cta).toContainText('Experimentar agora');
   });
 
-  test('Experimentar com 403 demo_disabled esconde Experimentar e promove Pedir convite', async ({ page }) => {
+  test('Experimentar com 403 demo_disabled esconde Experimentar e mantem Pedir convite principal', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await stubPorta(page, {
       demo: { status: 403, body: errorBody('demo_disabled', 'Desativada') },
@@ -247,7 +285,7 @@ test.describe('Frente B · Vitrine · Landing (B1)', () => {
     await expect(page.locator('#topo').getByRole('link', { name: 'Pedir convite' })).toHaveAttribute('data-primary', 'true');
   });
 
-  test('publicDemo falso esconde Experimentar e promove Pedir convite', async ({ page }) => {
+  test('publicDemo falso esconde Experimentar e mantem Pedir convite principal', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await stubPorta(page, {
       config: { status: 200, body: { ...PORTA.config, publicDemo: false } },
@@ -275,7 +313,6 @@ test.describe('Frente B · Vitrine · Páginas públicas e /entrar (B2)', () => 
     await assertNoHorizontalOverflow(page, '/pedir-acesso 1440');
     await page.setViewportSize({ width: 390, height: 844 });
 
-    // Armadilha website escondida de verdade
     const honeypot = await page.evaluate(() => {
       const input = document.querySelector('input[name="website"]');
       const wrapper = input?.parentElement;
@@ -296,13 +333,11 @@ test.describe('Frente B · Vitrine · Páginas públicas e /entrar (B2)', () => 
       offscreen: true,
     });
 
-    // Validacao no navegador sem chamar a API
     await page.getByRole('button', { name: 'Pedir convite' }).click();
     await expect(page.getByText('Escreva seu nome, com 2 letras ou mais.')).toBeVisible();
     await expect(page.getByText('Deixe um e-mail ou WhatsApp para a gente responder.')).toBeVisible();
     expect(calls.filter((c) => c.key === 'accessRequest')).toEqual([]);
 
-    // Envio valido com interests e website vazio
     await page.getByLabel('Seu nome').fill('Maria Souza');
     await page.getByLabel('E-mail ou WhatsApp').fill('maria@exemplo.com');
     await page.getByRole('button', { name: 'Rotina' }).click();
@@ -321,7 +356,6 @@ test.describe('Frente B · Vitrine · Páginas públicas e /entrar (B2)', () => 
       website: '',
     });
 
-    // 503 requests_full
     await stubPorta(page, {
       accessRequest: { status: 503, body: errorBody('requests_full', 'Fila cheia') },
     });
@@ -363,21 +397,18 @@ test.describe('Frente B · Vitrine · Páginas públicas e /entrar (B2)', () => 
     await expect(userInput).toHaveValue('maria');
     await expect(page.getByText('O convite vale até 18/12.')).toBeVisible();
 
-    // Sugestao automatica acompanha o nome ate a pessoa editar o usuario manualmente
     await nameInput.fill('João Victor');
     await expect(userInput).toHaveValue('joao.victor');
     await userInput.fill('jota.custom');
     await nameInput.fill('Maria Clara');
     await expect(userInput).toHaveValue('jota.custom');
 
-    // Mostrar e esconder senha
     const togglePass = page.getByRole('button', { name: 'Mostrar senha' });
     await togglePass.click();
     await expect(passInput).toHaveAttribute('type', 'text');
     await page.getByRole('button', { name: 'Esconder senha' }).click();
     await expect(passInput).toHaveAttribute('type', 'password');
 
-    // Mensagem de weak_password vinda do servidor (aceite de termos obrigatório libera o botão)
     await passInput.fill('1234567890');
     await expect(page.getByRole('button', { name: 'Criar meu acesso' })).toBeDisabled();
     await page.getByRole('checkbox').click();
@@ -385,7 +416,6 @@ test.describe('Frente B · Vitrine · Páginas públicas e /entrar (B2)', () => 
     expect(calls.filter((c) => c.key === 'acceptInvite')).toHaveLength(1);
     await expect(page.getByText('A senha precisa de pelo menos 10 caracteres.')).toBeVisible();
 
-    // 404 invite_invalid
     await stubPorta(page, {
       checkInvite: { status: 404, body: errorBody('invite_invalid', 'Inválido') },
     });
@@ -419,7 +449,7 @@ test.describe('Frente B · Vitrine · Páginas públicas e /entrar (B2)', () => 
 });
 
 test.describe('Frente B · Vitrine · Head, SEO e busca (B3)', () => {
-  test('head, Open Graph, Twitter, canonical, JSON-LD, noscript, robots.txt e sitemap.xml sem violacao CSP', async ({ page }) => {
+  test('head, Open Graph, Twitter, canonical, JSON-LD, noscript, robots.txt e sitemap.xml em onepraxis.app sem violacao CSP', async ({ page }) => {
     await page.addInitScript(() => {
       window.__cspViolations = [];
       document.addEventListener('securitypolicyviolation', (event) => {
@@ -450,6 +480,7 @@ test.describe('Frente B · Vitrine · Head, SEO e busca (B3)', () => {
         ogType: getMeta('meta[property="og:type"]'),
         ogLocale: getMeta('meta[property="og:locale"]'),
         twitterCard: getMeta('meta[name="twitter:card"]'),
+        twitterImage: getMeta('meta[name="twitter:image"]'),
         jsonLdRaw: ldScript?.textContent || '',
         noscriptHtml: noscript?.innerHTML || '',
         cspViolations: window.__cspViolations || [],
@@ -457,14 +488,15 @@ test.describe('Frente B · Vitrine · Head, SEO e busca (B3)', () => {
     });
 
     expect(meta.description).toBe(description);
-    expect(meta.canonical).toBe('https://dopraxis.vercel.app/');
+    expect(meta.canonical).toBe('https://onepraxis.app/');
     expect(meta.ogTitle).toBe(title);
     expect(meta.ogDescription).toBe(description);
-    expect(meta.ogImage).toBe('https://dopraxis.vercel.app/landing/og.png');
-    expect(meta.ogUrl).toBe('https://dopraxis.vercel.app/');
+    expect(meta.ogImage).toBe('https://onepraxis.app/landing/og.png');
+    expect(meta.ogUrl).toBe('https://onepraxis.app/');
     expect(meta.ogType).toBe('website');
     expect(meta.ogLocale).toBe('pt_BR');
     expect(meta.twitterCard).toBe('summary_large_image');
+    expect(meta.twitterImage).toBe('https://onepraxis.app/landing/og.png');
 
     const ld = JSON.parse(meta.jsonLdRaw);
     expect(ld['@type']).toBe('SoftwareApplication');
@@ -472,12 +504,15 @@ test.describe('Frente B · Vitrine · Head, SEO e busca (B3)', () => {
     expect(ld.applicationCategory).toBe('ProductivityApplication');
     expect(ld.operatingSystem).toBe('Web');
     expect(ld.inLanguage).toBe('pt-BR');
+    expect(ld.url).toBe('https://onepraxis.app/');
     expect(ld.description).toBe(description);
     expect(ld.offers).toBeUndefined();
     expect(ld.aggregateRating).toBeUndefined();
 
     expect(meta.noscriptHtml).toContain('Seu dia organizado.');
     expect(meta.noscriptHtml).toContain('Fale o que está na cabeça e a praxIA monta o seu dia');
+    expect(meta.noscriptHtml).toContain('Quanto vai custar?');
+    expect(meta.noscriptHtml).toContain('Posso apagar minha conta?');
     expect(meta.cspViolations).toEqual([]);
 
     const robotsRes = await page.request.get('/robots.txt');
@@ -485,12 +520,14 @@ test.describe('Frente B · Vitrine · Head, SEO e busca (B3)', () => {
     const robotsTxt = await robotsRes.text();
     expect(robotsTxt).toContain('User-agent: *');
     expect(robotsTxt).toContain('Allow: /');
-    expect(robotsTxt).toContain('Sitemap: https://dopraxis.vercel.app/sitemap.xml');
+    expect(robotsTxt).toContain('Sitemap: https://onepraxis.app/sitemap.xml');
 
     const sitemapRes = await page.request.get('/sitemap.xml');
     expect(sitemapRes.status()).toBe(200);
     const sitemapXml = await sitemapRes.text();
-    expect(sitemapXml).toContain('<loc>https://dopraxis.vercel.app/</loc>');
-    expect(sitemapXml).toContain('<loc>https://dopraxis.vercel.app/pedir-acesso</loc>');
+    expect(sitemapXml).toContain('<loc>https://onepraxis.app/</loc>');
+    expect(sitemapXml).toContain('<loc>https://onepraxis.app/pedir-acesso</loc>');
+    expect(sitemapXml).toContain('<loc>https://onepraxis.app/termos</loc>');
+    expect(sitemapXml).toContain('<loc>https://onepraxis.app/privacidade</loc>');
   });
 });

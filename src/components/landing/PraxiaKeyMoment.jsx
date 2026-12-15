@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  CalendarClock,
   Check,
   CheckCircle2,
   Clock3,
   Mic,
-  Receipt,
   Repeat,
   RotateCcw,
   Sparkles,
@@ -24,7 +24,7 @@ const ITEM_STYLE = {
     rail: 'bg-primary',
   },
   warning: {
-    icon: Receipt,
+    icon: CalendarClock,
     badge: 'border-warning/35 bg-warning/14 text-warning-foreground',
     iconColor: 'text-warning-foreground',
     rail: 'bg-warning',
@@ -281,18 +281,18 @@ export default function PraxiaKeyMoment() {
                     <div
                       key={item.id}
                       data-state={state}
-                      className="landing-km-source-chip flex items-center justify-between gap-2 rounded-xl border border-white/[0.07] bg-white/[0.025] px-3 py-2"
+                      className="landing-km-source-chip flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-xl border border-white/[0.07] bg-white/[0.025] px-2.5 py-2 sm:flex-nowrap sm:px-3"
                     >
-                      <div className="flex min-w-0 items-center gap-2">
+                      <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
                         <Icon className={`h-3.5 w-3.5 shrink-0 ${style.iconColor}`} aria-hidden />
-                        <span className={`inline-flex shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold leading-none ${style.badge}`}>
+                        <span className={`inline-flex shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold leading-none sm:px-2 ${style.badge}`}>
                           {item.kind}
                         </span>
-                        <span className="truncate text-xs font-medium text-foreground">
+                        <span className="text-xs font-medium text-foreground">
                           {item.title}
                         </span>
                       </div>
-                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+                      <span className="shrink-0 pl-5 font-mono text-[11px] tabular-nums text-muted-foreground sm:pl-0">
                         {item.meta}
                       </span>
                     </div>

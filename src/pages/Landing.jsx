@@ -195,17 +195,13 @@ export default function Landing() {
 
               <h1
                 aria-label="Seu dia organizado. Pela sua IA ou por você."
-                className="praxis-title text-[clamp(3.2rem,12.6vw,3.85rem)] font-extrabold leading-[1.03] tracking-[-0.04em] lg:text-[3.15rem] xl:text-[3.6rem]"
+                className="praxis-title text-[clamp(3.25rem,12.8vw,3.85rem)] font-extrabold leading-[1.04] tracking-[-0.04em] lg:text-[3.15rem] xl:text-[3.6rem]"
               >
-                <span className="landing-hero-line-mask">
-                  <span className="landing-hero-line landing-hero-line-1">
-                    Seu dia organizado.
-                  </span>
+                <span className="landing-hero-line landing-hero-line-1">
+                  Seu dia organizado.
                 </span>
-                <span className="landing-hero-line-mask mt-1.5">
-                  <span className="landing-hero-line landing-hero-line-2 landing-hero-gradient">
-                    Pela sua IA ou por você.
-                  </span>
+                <span className="landing-hero-line landing-hero-line-2 landing-hero-gradient mt-1.5">
+                  Pela sua IA ou por você.
                 </span>
               </h1>
 
@@ -375,7 +371,8 @@ export default function Landing() {
         {/* 4. O app por dentro */}
         <section
           id="por-dentro"
-          className="landing-section-deferred scroll-mt-24 border-y border-white/[0.06] bg-white/[0.014] px-4 py-20 sm:px-6 sm:py-28 lg:px-8"
+          style={{ overflowAnchor: 'none' }}
+          className="scroll-mt-24 border-y border-white/[0.06] bg-white/[0.014] px-4 py-20 sm:px-6 sm:py-28 lg:px-8"
         >
           <div className="mx-auto max-w-7xl">
             <div className="max-w-2xl">

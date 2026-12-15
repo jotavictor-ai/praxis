@@ -137,16 +137,10 @@
   background: linear-gradient(90deg, transparent, hsl(var(--ai-foreground) / 0.58), transparent);
 }
 
-/* Topo: titulo sobe linha a linha com opacity 1 desde o frame 0 (LCP intacto) */
-.landing-hero-line-mask {
-  display: block;
-  overflow: hidden;
-  padding-bottom: 0.06em;
-}
-
+/* Topo: titulo sobe linha a linha com opacity 1 e retangulo visivel no frame 0 (LCP intacto) */
 @keyframes landing-line-rise {
   from {
-    transform: translate3d(0, 102%, 0);
+    transform: translate3d(0, 20px, 0);
   }
   to {
     transform: translate3d(0, 0, 0);
@@ -156,17 +150,17 @@
 .landing-hero-line {
   display: block;
   animation-name: landing-line-rise;
-  animation-duration: 680ms;
+  animation-duration: 640ms;
   animation-timing-function: var(--landing-ease-out);
   animation-fill-mode: both;
 }
 
 .landing-hero-line-1 {
-  animation-delay: 20ms;
+  animation-delay: 0ms;
 }
 
 .landing-hero-line-2 {
-  animation-delay: 95ms;
+  animation-delay: 90ms;
 }
 
 /* Mantem color nao transparente para o navegador contabilizar as duas linhas do h1 no LCP */
@@ -319,7 +313,6 @@
 }
 
 .landing-phone-frame {
-  position: relative;
   border-radius: 2rem;
   border: 1px solid hsl(0 0% 100% / 0.14);
   background-color: hsl(240 10% 7%);
@@ -351,7 +344,6 @@
 }
 
 .landing-float-badge {
-  position: relative;
   border: 1px solid hsl(0 0% 100% / 0.12);
   background-color: hsl(240 10% 9.5% / 0.96);
   box-shadow:
@@ -817,10 +809,9 @@ html.js [data-landing-reveal='shown'] {
     clip-path 580ms var(--landing-ease-out) var(--reveal-delay, 0ms);
 }
 
-/* Orcamento de desempenho para secoes abaixo da dobra */
+/* Secoes abaixo da dobra mantem pintura previsivel para ancoras e capturas */
 .landing-section-deferred {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 760px;
+  contain: layout style;
 }
 
 /* Movimento reduzido: tudo pronto e parado, zero animacao infinita */

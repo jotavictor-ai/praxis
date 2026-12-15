@@ -65,8 +65,12 @@ export default function AppInsideShowcase() {
   const [indicator, setIndicator] = useState({ ready: false, vertical: false, x: 0, y: 0, sx: 0.4, sy: 1 });
   const listRef = useRef(null);
   const tabRefs = useRef([]);
-  const statsRef = useRef(null);
-  const statsInView = useInViewOnce(statsRef, { threshold: 0.2, disabled: reduced });
+  const showcaseRef = useRef(null);
+  const statsInView = useInViewOnce(showcaseRef, {
+    threshold: 0.05,
+    rootMargin: '120px 0px 120px 0px',
+    disabled: reduced,
+  });
   const activeTab = APP_INSIDE_TABS[activeIndex];
 
   const updateIndicator = useCallback((index) => {
@@ -162,7 +166,7 @@ export default function AppInsideShowcase() {
       };
 
   return (
-    <div className="mt-12 space-y-10">
+    <div ref={showcaseRef} className="mt-12 space-y-10">
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,390px)_minmax(0,1fr)] lg:gap-10">
         <div
           ref={listRef}
@@ -229,12 +233,13 @@ export default function AppInsideShowcase() {
           id={`panel-${activeTab.slug}`}
           aria-labelledby={`tab-${activeTab.slug}`}
           tabIndex={0}
+          style={{ overflowAnchor: 'none' }}
           className="min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:rounded-3xl"
         >
           <div
             key={`caption-${activeTab.slug}`}
             data-direction={direction}
-            className="landing-panel-enter mb-5 lg:hidden"
+            className="landing-panel-enter mb-5 min-h-[132px] lg:hidden"
           >
             <p className="font-mono text-[11px] font-medium text-primary">
               {activeTab.metric}
@@ -253,7 +258,7 @@ export default function AppInsideShowcase() {
             data-testid="app-inside-panel"
             className="landing-panel-enter mx-auto max-w-[300px] lg:max-w-none"
           >
-            <div className="landing-phone-frame p-2 lg:rounded-[1.5rem] lg:border-white/[0.11] lg:bg-card lg:p-0">
+            <div className="landing-phone-frame relative p-2 lg:rounded-[1.5rem] lg:border-white/[0.11] lg:bg-card lg:p-0">
               <div className="hidden items-center justify-between border-b border-white/[0.06] bg-background/80 px-4 py-2.5 lg:flex">
                 <div className="flex items-center gap-1.5" aria-hidden>
                   <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
@@ -294,7 +299,7 @@ export default function AppInsideShowcase() {
       </div>
 
       {/* Numeros que contam (exclusivamente os numeros reais da conta de exemplo das telas) */}
-      <div ref={statsRef} className="pt-2">
+      <div className="pt-2">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
             Números da conta de exemplo acima

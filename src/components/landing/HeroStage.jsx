@@ -32,9 +32,9 @@ export default function HeroStage() {
 
   if (isDesktop) {
     return (
-      <div className="relative mx-auto w-full max-w-[680px] pb-20 pt-2 lg:mr-0">
+      <div className="relative mx-auto w-full max-w-[680px] pb-20 pt-4 lg:mr-0">
         <div
-          className="pointer-events-none absolute -inset-8 -z-10 rounded-[2.75rem] bg-[radial-gradient(circle_at_26%_24%,hsl(var(--primary)/0.14),transparent_56%),radial-gradient(circle_at_82%_76%,hsl(var(--ai)/0.14),transparent_58%)]"
+          className="pointer-events-none absolute -inset-16 -z-10 bg-[radial-gradient(ellipse_55%_48%_at_34%_28%,hsl(var(--primary)/0.14),transparent_68%),radial-gradient(ellipse_48%_44%_at_76%_72%,hsl(var(--ai)/0.13),transparent_70%)]"
           aria-hidden
         />
 
@@ -134,7 +134,7 @@ export default function HeroStage() {
   return (
     <div className="relative mx-auto flex w-full max-w-[336px] flex-col items-center gap-4">
       <div className="grid w-full grid-cols-2 gap-2.5">
-        <div className="landing-float-badge flex items-center gap-2.5 rounded-2xl px-3 py-2.5">
+        <div className="landing-float-badge relative flex items-center gap-2.5 rounded-2xl px-3 py-2.5">
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-success/30 bg-success/12">
             <Check className="h-3.5 w-3.5 text-success-foreground" aria-hidden />
           </span>
@@ -146,7 +146,7 @@ export default function HeroStage() {
           </div>
         </div>
 
-        <div className="landing-float-badge landing-float-badge-alt flex items-center gap-2.5 rounded-2xl px-3 py-2.5">
+        <div className="landing-float-badge landing-float-badge-alt relative flex items-center gap-2.5 rounded-2xl px-3 py-2.5">
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-primary/30 bg-primary/12">
             <Flame className="h-3.5 w-3.5 text-primary" aria-hidden />
           </span>
@@ -159,7 +159,7 @@ export default function HeroStage() {
         </div>
       </div>
 
-      <div className="landing-phone-frame w-full max-w-[276px] p-2">
+      <div className="landing-phone-frame relative w-full max-w-[276px] p-2">
         <div className="overflow-hidden rounded-[1.55rem] bg-background">
           <picture>
             <img
