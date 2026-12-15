@@ -23,6 +23,11 @@ export const ONBOARDING_MODULES = Object.freeze([
   { id: 'configuracoes', core: true },
 ].map((m) => Object.freeze(m)));
 
+/** 7.2: Frentes e Jota Fit nunca entram pelo onboarding (I4). Ficam no catálogo por paridade com o front, mas o pedido
+ * que os traz é ignorado nesses dois ids, e a leitura também os tira. */
+export const NEVER_BY_ONBOARDING = Object.freeze(['jota-fit', 'frentes']);
+const NEVER = new Set(NEVER_BY_ONBOARDING);
+
 export const GOAL_IDS = Object.freeze(['rotina', 'tarefas', 'estudos', 'metas', 'dinheiro', 'ideias', 'trabalho', 'conteudo']);
 export const AI_MODES = Object.freeze(['own', 'praxia', 'manual']);
 const MAX_GOALS = 8;
@@ -33,7 +38,7 @@ const isPlainObject = (value) => value !== null && typeof value === 'object' && 
 
 /**
  * Valida e monta { modules, ai_mode, goals } a partir do corpo. Devolve { ok: true, preferences } ou { ok: false }.
- * modules: só ids do catálogo (desconhecido ignorado), valor booleano, core sempre true.
+ * modules: só ids do catálogo (desconhecido, Frentes e Jota Fit ignorados), valor booleano, core sempre true.
  * ai_mode: own | praxia | manual. goals: só ids da 7.2, no máximo 8, sem repetição.
  */
 export function buildPreferences(body) {
@@ -47,7 +52,7 @@ export function buildPreferences(body) {
       modules[mod.id] = true;
       continue;
     }
-    if (!Object.hasOwn(modulesIn, mod.id)) continue;
+    if (NEVER.has(mod.id) || !Object.hasOwn(modulesIn, mod.id)) continue;
     const value = modulesIn[mod.id];
     if (typeof value !== 'boolean') return { ok: false };
     modules[mod.id] = value;
@@ -73,7 +78,7 @@ export function readPreferences(row) {
   let goals = [];
   try {
     const parsed = row?.onboarding_modules_json ? JSON.parse(row.onboarding_modules_json) : null;
-    if (isPlainObject(parsed)) modules = parsed;
+    if (isPlainObject(parsed)) modules = Object.fromEntries(Object.entries(parsed).filter(([id]) => !NEVER.has(id)));
   } catch { /* coluna inválida */ }
   try {
     const parsed = row?.onboarding_goals_json ? JSON.parse(row.onboarding_goals_json) : [];

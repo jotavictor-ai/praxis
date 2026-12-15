@@ -247,6 +247,116 @@ test('12.5 (F23-5) upgrade pago e estornado volta para Pro com o paid_until ante
   assert.equal(resolveAccess(row, { now: NOW, enforcement: true }).effective_plan, 'pro');
 });
 
+test('I1 conta com plano: pagamento confirmado só estende se o valor pagar o plano (preço travado vale)', async (t) => {
+  const ctx = await montarCobranca(t);
+  const { sub, pay } = await assinar(ctx);
+  await pagar(ctx, pay);
+  const ate = ctx.conta('u-bia').paid_until;
+  const barato = ctx.fake.addPayment(sub, '2027-04-10', { value: 10 });
+  const { id } = await pagar(ctx, barato, 'PAYMENT_RECEIVED', 'RECEIVED');
+  assert.equal(ctx.evento(id).reason, 'value_below_price');
+  assert.equal(ctx.conta('u-bia').paid_until, ate);
+  assert.equal(ctx.conta('u-bia').plan, 'pro');
+  // Business pago com o valor do Pro: não estende.
+  ctx.db.prepare("UPDATE praxis_users SET plan = 'business' WHERE id = 'u-bia'").run();
+  const doPro = ctx.fake.addPayment(sub, '2027-04-10', { value: 29.9 });
+  assert.equal(ctx.evento((await pagar(ctx, doPro, 'PAYMENT_RECEIVED', 'RECEIVED')).id).reason, 'value_below_price');
+  assert.equal(ctx.conta('u-bia').paid_until, ate);
+  // Preço travado da conta (price_cents, Founders) menor que o de tabela: paga o plano.
+  ctx.db.prepare("UPDATE praxis_users SET plan = 'pro', price_cents = 1990 WHERE id = 'u-bia'").run();
+  const travado = ctx.fake.addPayment(sub, '2027-04-10', { value: 19.9 });
+  assert.equal(ctx.evento((await pagar(ctx, travado, 'PAYMENT_RECEIVED', 'RECEIVED')).id).reason, 'extended');
+  assert.equal(ctx.conta('u-bia').paid_until, fimDoDia('2027-05-10'));
+});
+
+test('A234-1 (W7) estorno do único pagamento com a assinatura ativa: o pagamento seguinte da mesma assinatura promove de novo', async (t) => {
+  const ctx = await montarCobranca(t);
+  const { sub, pay } = await assinar(ctx);
+  await pagar(ctx, pay);
+  ctx.fake.setPayment(pay.id, { status: 'REFUNDED' });
+  await ctx.webhookCall(corpo('PAYMENT_REFUNDED', pay));
+  const meio = ctx.conta('u-bia');
+  assert.equal(meio.plan, null);
+  assert.equal(meio.plan_status, 'refunded');
+  assert.equal(meio.asaas_subscription_id, sub);
+  assert.equal(meio.pending_plan, 'pro');
+  assert.equal(meio.pending_plan_cycle, 'monthly');
+  const seguinte = ctx.fake.addPayment(sub, '2027-04-10');
+  const { id } = await pagar(ctx, seguinte, 'PAYMENT_RECEIVED', 'RECEIVED');
+  const row = ctx.conta('u-bia');
+  assert.equal(row.plan, 'pro', `pagou o mês seguinte e ficou sem plano (${ctx.evento(id).reason})`);
+  assert.equal(row.plan_status, 'active');
+  assert.equal(row.paid_until, fimDoDia('2027-05-10'));
+  assert.equal(row.pending_plan, null);
+});
+
+test('A234-1 (W8) disputa em aberto ou ganha pela loja não tira o plano; RECEIVED depois mantém Pro', async (t) => {
+  const ctx = await montarCobranca(t);
+  const { pay } = await assinar(ctx);
+  await pagar(ctx, pay);
+  const ate = ctx.conta('u-bia').paid_until;
+  for (const status of ['CHARGEBACK_DISPUTE', 'AWAITING_CHARGEBACK_REVERSAL']) {
+    ctx.fake.setPayment(pay.id, { status });
+    const body = corpo(`PAYMENT_${status}`, pay);
+    await ctx.webhookCall(body);
+    assert.equal(ctx.evento(body.id).reason, 'no_effect', status);
+    assert.equal(ctx.conta('u-bia').plan, 'pro', status);
+    assert.equal(ctx.conta('u-bia').paid_until, ate, status);
+  }
+  await pagar(ctx, pay, 'PAYMENT_RECEIVED', 'RECEIVED');
+  const row = ctx.conta('u-bia');
+  assert.equal(row.plan, 'pro');
+  assert.equal(row.plan_status, 'active');
+  assert.equal(row.paid_until, ate);
+});
+
+test('A234-1 chargeback pedido e depois revertido: volta ao período; novo estorno do mesmo pagamento desfaz de novo', async (t) => {
+  const ctx = await montarCobranca(t);
+  const { pay } = await assinar(ctx);
+  await pagar(ctx, pay);
+  const ate = ctx.conta('u-bia').paid_until;
+  ctx.fake.setPayment(pay.id, { status: 'CHARGEBACK_REQUESTED' });
+  await ctx.webhookCall(corpo('PAYMENT_CHARGEBACK_REQUESTED', pay));
+  assert.equal(ctx.conta('u-bia').plan, null);
+  assert.equal(ctx.conta('u-bia').plan_status, 'refunded');
+  // A loja ganhou a disputa: o mesmo pagamento volta a RECEIVED.
+  await pagar(ctx, pay, 'PAYMENT_RECEIVED', 'RECEIVED');
+  let row = ctx.conta('u-bia');
+  assert.equal(row.plan, 'pro');
+  assert.equal(row.plan_status, 'active');
+  assert.equal(row.paid_until, ate);
+  const conc = await ctx.call('chave', 'GET', '/api/billing/reconciliation');
+  assert.equal(conc.status, 200, conc.text);
+  assert.equal(conc.json.totals.refunded_cents, 0, JSON.stringify(conc.json.totals));
+  assert.equal(conc.json.totals.confirmed_cents, 2990);
+  // Estorno de verdade depois: desfaz outra vez (não fica preso no "já desfeito" da primeira vez).
+  ctx.fake.setPayment(pay.id, { status: 'REFUNDED' });
+  const body = corpo('PAYMENT_REFUNDED', pay);
+  await ctx.webhookCall(body);
+  assert.equal(ctx.evento(body.id).reason, 'refund_undone');
+  row = ctx.conta('u-bia');
+  assert.equal(row.plan, null);
+  assert.equal(row.paid_until, null);
+});
+
+test('A234-1 estorno depois de cancelar: desfaz o período e não agenda nova promoção', async (t) => {
+  const ctx = await montarCobranca(t);
+  const { pay } = await assinar(ctx, 'u-bia', 'pro', 'yearly');
+  await pagar(ctx, pay);
+  assert.equal((await ctx.call('u-bia', 'POST', '/api/billing/cancel')).status, 200);
+  assert.equal(ctx.conta('u-bia').asaas_subscription_id, null);
+  ctx.fake.setPayment(pay.id, { status: 'REFUNDED' });
+  const body = corpo('PAYMENT_REFUNDED', pay);
+  await ctx.webhookCall(body);
+  assert.equal(ctx.evento(body.id).reason, 'refund_undone');
+  const row = ctx.conta('u-bia');
+  assert.equal(row.plan, null);
+  assert.equal(row.paid_until, null);
+  assert.equal(row.plan_status, 'refunded');
+  assert.equal(row.pending_plan, null);
+  assert.equal(resolveAccess(row, { now: NOW, enforcement: true }).effective_plan, 'free');
+});
+
 test('assinatura apagada no Asaas: canceled, mantém paid_until', async (t) => {
   const ctx = await montarCobranca(t);
   const { pay, sub, cus } = await assinar(ctx);

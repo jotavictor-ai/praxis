@@ -61,9 +61,9 @@ export async function startSandboxApi({ apiKey, password, prefix = 'praxis-sandb
     PRAXIS_API_VERSION: 'teste-sandbox',
     FORJA_TRANSCRIBE_PYTHON: '/bin/false',
     PRAXIS_DATA_DIR: path.join(apiDir, 'data'),
-    // Trava explícita: a cópia nunca lê arquivos de segredo da VPS.
-    PRAXIS_ENV_ONLY: '1',
     ...extraEnv,
+    // Trava explícita: a cópia nunca lê arquivos de segredo da VPS (depois do extraEnv, para nada sobrescrever).
+    PRAXIS_ENV_ONLY: '1',
   };
   for (const [key, value] of Object.entries(env)) if (value === undefined) delete env[key];
   const server = spawn(process.execPath, ['server.js'], { cwd: apiDir, stdio: ['ignore', 'pipe', 'pipe'], env });

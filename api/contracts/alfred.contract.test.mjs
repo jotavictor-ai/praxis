@@ -150,6 +150,7 @@ test('contraprova no modo completo: catálogo sem o campo clear de Negócios é 
 function businessRoutes() {
   const text=fs.readFileSync(path.join(ROOT,'api/routes/business.js'),'utf8');
   const server=fs.readFileSync(path.join(ROOT,'api/server.js'),'utf8');
+  // O portão de plano (12.2) fica no mesmo app.use, antes do roteador; a montagem continua em /api/business.
   assert.match(server,/app\.use\('\/api\/business', (?:requireEntitlement\('business'\), )?createBusinessRouter\(/);
   const normalize=(route)=>route.replace(/\{[^}]+\}|:[\w]+/g,'{}').replace(/\/$/,'');
   return { normalize, routes:[...text.matchAll(/router\.(get|post|put|patch|delete)\(\s*['"]([^'"]+)/g)].map(([,m,r])=>`${m.toUpperCase()} ${normalize('/api/business'+r)}`) };

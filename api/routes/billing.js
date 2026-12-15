@@ -12,6 +12,7 @@ import { createAsaasClient, AsaasError, reaisFromCents } from '../lib/billing/as
 import { billingConfig, planEnforcementEnabled } from '../lib/billing/config.js';
 import { isValidDocument, onlyDigits } from '../lib/billing/documents.js';
 import { dateInFortaleza, isYmd, todayInFortaleza } from '../lib/billing/dates.js';
+import { REFUND_STATUSES } from '../lib/billing/webhook.js';
 import { resolveAccess } from '../lib/entitlements.js';
 import { PLAN_CATALOG, PURCHASABLE_PLANS, planName, planRank, priceFor } from '../lib/plans.js';
 import { createKeyedRateLimiter } from '../lib/keyedLimiter.js';
@@ -21,9 +22,9 @@ const BILLING_TYPES = new Set(['PIX', 'BOLETO', 'CREDIT_CARD', 'UNDEFINED']);
 const SHOWN_PLANS = ['free', 'pro', 'business'];
 const PAID = new Set(PURCHASABLE_PLANS);
 const CONFIRMED_STATUSES = new Set(['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH']);
-const REFUND_STATUSES = new Set(['REFUNDED', 'CHARGEBACK_REQUESTED', 'CHARGEBACK_DISPUTE', 'AWAITING_CHARGEBACK_REVERSAL']);
 const OPEN_PAYMENT = new Set(['PENDING', 'OVERDUE']);
 const HOUR_MS = 60 * 60 * 1000;
+const SUBSCRIPTION_CACHE_MS = 60 * 1000;
 
 const isOwner = (user) => user?.legacy_owner === true || Number(user?.legacy_owner) === 1;
 const isDemo = (user) => user?.is_demo === true || Number(user?.is_demo) === 1;
@@ -117,6 +118,25 @@ export function createBillingRouter({
     }
   }
 
+  // A234-3: a leitura da fatura em aberto no GET /subscription fica 60 s por conta (a promessa, então pedidos
+  // simultâneos viram uma leitura). A chave inclui a assinatura e o estado gravado: quando o webhook ou uma compra muda a
+  // conta, a próxima leitura é nova. Falha também fica o minuto, para não gastar o limite da conta no Asaas.
+  const subscriptionCache = new Map();
+  function cachedOpenPayment(row) {
+    const at = now();
+    const key = [row.asaas_subscription_id, row.paid_until, row.plan, row.plan_status, row.pending_plan,
+      row.pending_plan_cycle, row.billing_cycle].join('|');
+    const hit = subscriptionCache.get(row.id);
+    if (hit && hit.key === key && at - hit.at < SUBSCRIPTION_CACHE_MS) return hit.promise;
+    if (subscriptionCache.size >= 1000) {
+      for (const [id, entry] of subscriptionCache) if (at - entry.at >= SUBSCRIPTION_CACHE_MS) subscriptionCache.delete(id);
+      if (subscriptionCache.size >= 1000) subscriptionCache.clear();
+    }
+    const promise = safeOpenPayment(row.asaas_subscription_id, 'assinatura');
+    subscriptionCache.set(row.id, { key, at, promise });
+    return promise;
+  }
+
   // 6.1
   router.get('/plans', (req, res) => {
     if (!sessionAccount(req, res)) return undefined;
@@ -148,7 +168,7 @@ export function createBillingRouter({
     let nextDue = null;
     let invoiceUrl = null;
     if (!owner && cfg.enabled && row.asaas_subscription_id) {
-      const payment = await safeOpenPayment(row.asaas_subscription_id, 'assinatura');
+      const payment = await cachedOpenPayment(row);
       nextDue = typeof payment?.dueDate === 'string' ? payment.dueDate : null;
       invoiceUrl = typeof payment?.invoiceUrl === 'string' ? payment.invoiceUrl : null;
     } else if (!owner) {
@@ -323,7 +343,8 @@ export function createBillingRouter({
     const refunded = new Map();
     for (const row of rows) {
       if (row.status !== 'processed' || !row.payment_id) continue;
-      if (CONFIRMED_STATUSES.has(row.payment_status)) confirmed.set(row.payment_id, row.value_cents ?? 0);
+      // Em ordem: confirmado de novo depois do estorno (chargeback revertido) volta a valer como recebido (A234-1).
+      if (CONFIRMED_STATUSES.has(row.payment_status)) { confirmed.set(row.payment_id, row.value_cents ?? 0); refunded.delete(row.payment_id); }
       if (REFUND_STATUSES.has(row.payment_status)) refunded.set(row.payment_id, row.value_cents ?? 0);
     }
     const sum = (map) => [...map.values()].reduce((total, value) => total + value, 0);

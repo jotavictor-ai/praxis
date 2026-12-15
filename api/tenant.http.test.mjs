@@ -72,6 +72,8 @@ test.before(async () => {
       PRAXIS_API_VERSION: 'teste-contas',
       FORJA_TRANSCRIBE_PYTHON: '/bin/false', // transcrição falha na hora: o teste não chama nenhum serviço de fala
       PRAXIS_DATA_DIR: path.join(apiDir, 'data'),
+      // I5: a cópia nunca lê os arquivos de segredo da VPS, nem fora do `node --test`.
+      PRAXIS_ENV_ONLY: '1',
     },
   });
   server.stdout.on('data', (chunk) => { log += chunk; });
