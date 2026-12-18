@@ -27,7 +27,7 @@ import {
   validateFeaturedAchievements,
 } from '../../lib/gamification.js';
 import { GAMIFICATION_PROFILE_DEFAULT, GAMIFICATION_PROFILE_ID } from '../../lib/gamificationSchema.js';
-import { DEFAULT_EQUIPPED, SHOP_ITEMS, coinsForNetXp, getShopItem } from '../../lib/shopCatalog.js';
+import { DEFAULT_EQUIPPED, SHOP_ITEMS, coinBaseXp, coinsForNetXp, getShopItem } from '../../lib/shopCatalog.js';
 import { fortalezaDay } from '../../lib/dayStreak.js';
 import { resolveCommunityUrl } from '../../lib/community.js';
 import { earnedXpOnDay, resolveXpDailyCap } from '../../lib/xpRules.js';
@@ -129,7 +129,7 @@ export function createGamificationService({ storage, getLocalDateString, now = (
     const featured_achievements = featuredIds.map((id) => byId.get(id)).filter(Boolean);
 
     const ledger = summarizeCoinLedger(coinRows);
-    const pendingCoinDelta = coinsForNetXp(xpTotal) - ledger.earned;
+    const pendingCoinDelta = coinsForNetXp(coinBaseXp(xpTotal, events)) - ledger.earned;
     const coinsRaw = ledger.rawBalance + pendingCoinDelta;
     const coins_balance = Math.max(0, coinsRaw);
     const owned_item_ids = ownedIdsFrom(inventoryRows);
@@ -190,7 +190,8 @@ export function createGamificationService({ storage, getLocalDateString, now = (
       const profile = normalizeProfile(await tx.gamificationProfile.get());
       const xpTotal = clampTotal(rawXp);
       const stamp = sqlStamp(now());
-      const coins = await syncCoinsForXp(tx, { coinRows, xpTotal, stamp, newId });
+      const events = await tx.xpEvents.list();
+      const coins = await syncCoinsForXp(tx, { coinRows, xpTotal: coinBaseXp(xpTotal, events), stamp, newId });
       const ownedSet = new Set(ownedIdsFrom(inventoryRows));
       const equipped = equippedFrom(profile);
       const items = SHOP_ITEMS.map((item) => ({
@@ -222,8 +223,9 @@ export function createGamificationService({ storage, getLocalDateString, now = (
       const profile = normalizeProfile(await tx.gamificationProfile.get());
       const xpTotal = clampTotal(rawXp);
       const stamp = sqlStamp(now());
+      const events = await tx.xpEvents.list();
 
-      const coins = await syncCoinsForXp(tx, { coinRows, xpTotal, stamp, newId });
+      const coins = await syncCoinsForXp(tx, { coinRows, xpTotal: coinBaseXp(xpTotal, events), stamp, newId });
       const ownedSet = new Set(ownedIdsFrom(inventoryRows));
 
       if (item.default || existingOwned) {

@@ -234,6 +234,20 @@ export function isValidShopCategory(category) {
   return SHOP_CATEGORIES.includes(category);
 }
 
+/**
+ * XP que gera moeda: o total menos o XP manual ativo (PCE-3 do Argos). XP manual (add-xp) muda nível,
+ * mas não compra item nem pontua ranking, porque não é atividade.
+ */
+export function manualXpOf(events) {
+  if (!Array.isArray(events)) return 0;
+  return events.reduce((sum, row) => (row && row.source_type === 'manual' && (row.reversed_date === null || row.reversed_date === undefined)
+    ? sum + (Number(row.amount) || 0) : sum), 0);
+}
+
+export function coinBaseXp(xpTotal, events) {
+  return Math.max(0, (Number(xpTotal) || 0) - manualXpOf(events));
+}
+
 /** 1 moeda a cada 10 XP líquido. */
 export function coinsForNetXp(netXp) {
   return Math.floor(Math.max(0, Number(netXp) || 0) / 10);

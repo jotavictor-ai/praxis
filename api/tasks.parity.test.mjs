@@ -330,7 +330,7 @@ test('tarefas: criações e conclusões simultâneas não repetem posição nem 
   }
 });
 
-test('tarefas: datas anteriores a 2 dias ou inválidas concluem e geram recorrência, mas não pontuam XP (Fase E)', async (t) => {
+test('tarefas: atrasada ou com data inválida conclui, gera recorrência e pontua no dia da conclusão (Fase E)', async (t) => {
   t.mock.method(console, 'error', () => {});
   const steps = [
     J('/tasks', { title: 'Série mensal antiga', status: 'done', recurrence: 'monthly', date: '2026-01-31' }),
@@ -345,8 +345,10 @@ test('tarefas: datas anteriores a 2 dias ou inválidas concluem e geram recorrê
     assert.equal(out[0].status, 201, kind);
     const created = JSON.parse(out[0].body);
     assert.equal(created.next_occurrence?.date, '2026-02-28', kind);
-    assert.equal(created.xp_sync, null, `${kind}: tarefa antiga não pontua XP`);
-    assert.equal(JSON.parse(out[1].body).xp_sync, null, `${kind}: r-month antiga não pontua XP`);
-    assert.equal(JSON.parse(out[2].body).xp_sync, null, `${kind}: r-lixo com data inválida não pontua XP`);
+    // "Tarefa atrasada limpa hoje" vale XP: o teto diário conta pelo dia da conclusão, a data da tarefa não dá vantagem.
+    assert.equal(created.xp_sync?.awarded, 10, `${kind}: tarefa atrasada concluída hoje pontua`);
+    assert.equal(created.xp_sync?.reason, 'Tarefa atrasada limpa hoje', kind);
+    assert.equal(JSON.parse(out[1].body).xp_sync?.awarded, 10, `${kind}: r-month atrasada pontua`);
+    assert.equal(JSON.parse(out[2].body).xp_sync?.awarded, 10, `${kind}: r-lixo pontua uma vez`);
   }
 });

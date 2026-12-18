@@ -16,6 +16,7 @@ import { createStorage } from './storage/index.js';
 import { createSqliteDriver } from './storage/sqlite/driver.js';
 import { createGamificationRouter } from './routes/gamification.js';
 import { createGamificationService } from './services/routine/gamification.js';
+import { awardXp } from './services/routine/xp.js';
 import { createTestDb, fixedDate, startTestServer } from './test-support/helpers.mjs';
 
 const TODAY = '2026-12-18';
@@ -81,12 +82,22 @@ async function setupMultiTenant(t, { today = TODAY, now = NOW } = {}) {
     body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
   }).then(async (res) => ({ status: res.status, body: await res.json() }));
 
+  // XP de atividade (tarefa) gravado no registro da conta; XP manual não pontua ranking (PCE-3 do Argos).
+  let seq = 0;
+  const seedXp = (owner, amount) => scope.run(String(owner), async () => {
+    seq += 1;
+    await storage.transaction((tx) => awardXp(tx, { sourceType: 'task', sourceId: `seed-${seq}`, amount, reason: 'Tarefa concluída' },
+      { now: nowFn, getLocalDateString, dailyCap: 1000 }));
+    await ranking.syncIfOptedIn(String(owner));
+  });
+
   return {
     controlDb,
     dbs,
     open,
     ranking,
     asOwner,
+    seedXp,
     setClock: (nextToday, nextNow) => {
       currentToday = nextToday;
       currentNow = nextNow;
@@ -121,7 +132,7 @@ test('XP da temporada respeita mês de Fortaleza, exclui baseline e aplica teto 
 });
 
 test('ranking é estritamente opt-in, apelido único, sair apaga participação e só expõe apelido/nível/moldura/XP da temporada', async (t) => {
-  const { open, asOwner, setClock } = await setupMultiTenant(t);
+  const { open, asOwner, setClock, seedXp } = await setupMultiTenant(t);
 
   // Conta do João (legacy) tem 3465 XP mas NÃO entrou no ranking -> não aparece em lugar nenhum!
   open('legacy').prepare(`
@@ -132,7 +143,7 @@ test('ranking é estritamente opt-in, apelido único, sair apaga participação 
 
   // Conta A tem dados privados (e-mail/nome real/tarefas) e 120 XP no mês; NÃO entrou ainda
   open(ACC_A).prepare("UPDATE user_settings SET full_name = 'Alice Real Privada', avatar_url = 'data:image/jpeg;base64,SEGREDO' WHERE id = 'default'").run();
-  await asOwner(ACC_A, '/api/gamification/add-xp', { method: 'POST', body: { amount: 120, reason: 'rotina' } });
+  await seedXp(ACC_A, 120);
 
   // Conta B vê ranking vazio — nem João nem Conta A aparecem antes do opt-in!
   const emptyBoard = await asOwner(ACC_B, '/api/gamification/ranking');
@@ -160,12 +171,12 @@ test('ranking é estritamente opt-in, apelido único, sair apaga participação 
   assert.equal(emailB.status, 400);
 
   // Conta B ganha 200 XP no mês antes de entrar — continua invisível até optar por entrar!
-  await asOwner(ACC_B, '/api/gamification/add-xp', { method: 'POST', body: { amount: 200, reason: 'foco' } });
+  await seedXp(ACC_B, 200);
   const beforeJoinB = await asOwner(ACC_C, '/api/gamification/ranking');
   assert.equal(beforeJoinB.body.total_participants, 1, 'ganhar XP sem opt-in nunca inscreve no ranking');
 
   // Conta A (já inscrita) ganha +30 XP -> placar reflete ao vivo sem precisar reabrir pela Conta A
-  await asOwner(ACC_A, '/api/gamification/add-xp', { method: 'POST', body: { amount: 30, reason: 'hábito' } });
+  await seedXp(ACC_A, 30);
   const afterLiveSyncA = await asOwner(ACC_C, '/api/gamification/ranking');
   assert.equal(afterLiveSyncA.body.top[0].season_xp, 150);
 
@@ -217,13 +228,13 @@ test('ranking é estritamente opt-in, apelido único, sair apaga participação 
 });
 
 test('top 20 + posição real da pessoa acima de 20; exclusão de conta e limpeza de demo apagam participação no ranking', async (t) => {
-  const { controlDb, asOwner, ranking } = await setupMultiTenant(t);
+  const { controlDb, asOwner, ranking, seedXp } = await setupMultiTenant(t);
 
   // Cria 22 participantes no ranking
   for (let i = 1; i <= 22; i += 1) {
     const id = String(i).padStart(32, '0');
     const xp = (23 - i) * 10;
-    await asOwner(id, '/api/gamification/add-xp', { method: 'POST', body: { amount: xp, reason: 'seed' } });
+    await seedXp(id, xp);
     const joined = await asOwner(id, '/api/gamification/ranking/join', { method: 'POST', body: { nickname: `Pessoa ${String(i).padStart(2, '0')}` } });
     assert.equal(joined.status, 200);
   }

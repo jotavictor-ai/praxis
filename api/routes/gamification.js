@@ -107,6 +107,10 @@ export function createGamificationRouter({ gamification, ranking = null }) {
   router.post('/ranking/join', asyncRoute(async (req, res) => {
     res.set('Cache-Control', 'private, no-store');
     if (!ranking) return res.status(503).json({ error: 'Ranking indisponível no momento.' });
+    // PCE-2 (Argos): visita de demonstração não entra no ranking das contas reais.
+    if (req.praxisAuth?.user?.is_demo) {
+      return res.status(403).json({ error: 'A demonstração não entra no ranking.', code: 'demo_not_allowed' });
+    }
     try {
       const out = await ranking.join(ownerOf(req), req.body?.nickname);
       res.status(out.status).json(out.body);

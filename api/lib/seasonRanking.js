@@ -18,7 +18,15 @@ const MONTHS_PT = [
 
 const NICKNAME_MIN = 3;
 const NICKNAME_MAX = 20;
-const NICKNAME_ALLOWED = /^[\p{L}\p{N} ._'-]+$/u;
+// PCE-1 (Argos): só letras latinas (com acento), 0-9, espaço e . _ ' -. Bloqueia caracteres invisíveis
+// (U+3164 e afins) e letras de outros alfabetos que imitam as latinas (o cirílico).
+const NICKNAME_ALLOWED = /^[\p{Script=Latin}0-9 ._'-]+$/u;
+const INVISIBLE = /[\p{Cf}\p{Zl}\p{Zp}\u115F\u1160\u3164\uFFA0\u2800]/u;
+
+/** Forma de comparação: sem acento e sem diferença de maiúscula ("João" = "joao"). */
+export function nicknameNorm(clean) {
+  return clean.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
+}
 const TOP_LIMIT = 20;
 
 export function seasonKeyOf(localYmd) {
@@ -61,7 +69,8 @@ export function seasonXpFromEvents(events, seasonKey, dailyCap = resolveXpDailyC
   const byDay = new Map();
   for (const row of events) {
     if (!row || (row.reversed_date !== null && row.reversed_date !== undefined)) continue;
-    if (row.source_type === 'baseline') continue;
+    // PCE-3 (Argos): XP manual não vale ponto de ranking (não é atividade).
+    if (row.source_type === 'baseline' || row.source_type === 'manual') continue;
     if (typeof row.created_date !== 'string') continue;
     if (row.created_date < start || row.created_date >= end) continue;
     const parsed = new Date(`${row.created_date.replace(' ', 'T')}Z`);
@@ -80,7 +89,10 @@ export function validateRankingNickname(raw) {
   if (typeof raw !== 'string') {
     return { ok: false, code: 'nickname_invalid', error: 'Escolha um apelido entre 3 e 20 caracteres.' };
   }
-  const clean = raw.trim().replace(/\s+/g, ' ');
+  if (INVISIBLE.test(raw)) {
+    return { ok: false, code: 'nickname_invalid_chars', error: 'Use apenas letras, números, espaços ou hífen no apelido.' };
+  }
+  const clean = raw.normalize('NFKC').trim().replace(/\s+/g, ' ');
   if (clean.includes('@')) {
     return { ok: false, code: 'nickname_email_forbidden', error: 'Não use e-mail como apelido no ranking.' };
   }
@@ -93,7 +105,10 @@ export function validateRankingNickname(raw) {
   if (!NICKNAME_ALLOWED.test(clean)) {
     return { ok: false, code: 'nickname_invalid_chars', error: 'Use apenas letras, números, espaços ou hífen no apelido.' };
   }
-  return { ok: true, nickname: clean, norm: clean.toLocaleLowerCase('pt-BR') };
+  if (!/\p{Script=Latin}/u.test(clean)) {
+    return { ok: false, code: 'nickname_invalid_chars', error: 'O apelido precisa ter pelo menos uma letra.' };
+  }
+  return { ok: true, nickname: clean, norm: nicknameNorm(clean) };
 }
 
 export function initRankingSchema(controlDb) {

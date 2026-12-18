@@ -18,6 +18,7 @@ import { applyDailyCap, dayBoundsUtc, earnedXpOnDay, isXpEventDateEligible, reso
 import { GAMIFICATION_ID } from '../../storage/domains/phase3.js';
 import { unsupported, sqlStamp } from './affinity.js';
 import { syncCoinsForXp } from './coins.js';
+import { manualXpOf } from '../../lib/shopCatalog.js';
 
 /** `getXpTotal` da antiga: nunca negativo, nunca NaN. */
 export const clampTotal = (raw) => Math.max(0, Number(raw) || 0);
@@ -58,6 +59,7 @@ export async function applyXp(tx, plan, { now = () => new Date(), newId = random
   const oldLevel = getLevel(clampTotal(plan.raw)).level;
   let raw = Number(plan.raw) || 0;
   let earnedToday = earnedXpOnDay(plan.allEvents || [], capDay);
+  let manualNet = manualXpOf(plan.allEvents || []);
   const results = [];
 
   for (const { kind, spec, existing } of plan.items) {
@@ -85,6 +87,7 @@ export async function applyXp(tx, plan, { now = () => new Date(), newId = random
         reason: spec.reason ?? null, created_date: stamp, reversed_date: null,
       });
       raw += granted;
+      if (spec.sourceType === 'manual') manualNet += granted;
       if (granted > 0 && spec.sourceType !== 'baseline') earnedToday += granted;
       results.push({ awarded: granted, ...(capped ? { capped: true } : {}) });
     } else if (!existing) {
@@ -92,6 +95,7 @@ export async function applyXp(tx, plan, { now = () => new Date(), newId = random
     } else {
       await tx.xpEvents.reverseActive(existing.id, existing.source_type, existing.source_id, stamp);
       raw -= existing.amount;
+      if (existing.source_type === 'manual') manualNet -= Number(existing.amount) || 0;
       if (existing.source_type !== 'baseline' && typeof existing.created_date === 'string' && existing.created_date >= capStart && existing.created_date < capEnd) {
         earnedToday = Math.max(0, earnedToday - (Number(existing.amount) || 0));
       }
@@ -102,7 +106,7 @@ export async function applyXp(tx, plan, { now = () => new Date(), newId = random
   const level = getLevel(xp_total).level;
   if (plan.mirror) await tx.gamification.patch(GAMIFICATION_ID, { xp_total, level, updated_date: stamp });
   if (plan.coinRows !== null && plan.coinRows !== undefined) {
-    await syncCoinsForXp(tx, { coinRows: plan.coinRows, xpTotal: xp_total, stamp, newId });
+    await syncCoinsForXp(tx, { coinRows: plan.coinRows, xpTotal: Math.max(0, xp_total - manualNet), stamp, newId });
   }
   return { results, xp_total, level, leveled_up: level > oldLevel };
 }
