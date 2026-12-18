@@ -76,6 +76,11 @@ export function populateDemoDatabase(db, today = localToday()) {
       SET full_name = ?, pomodoro_focus = 25, pomodoro_break = 5, notif_habits = 1, notif_goals = 1
       WHERE id = 'default'
     `).run(VISITOR_DEMO_DISPLAY_NAME);
+    // Meta do mês em Negócios (Fase C): a demonstração mostra a função com progresso real (R$ 8.000).
+    const settingsCols = db.prepare('PRAGMA table_info(user_settings)').all().map((c) => c.name);
+    if (settingsCols.includes('business_monthly_goal_cents')) {
+      db.prepare("UPDATE user_settings SET business_monthly_goal_cents = 800000 WHERE id = 'default'").run();
+    }
 
     // 1. Metas (3 metas coerentes)
     const insertGoal = db.prepare(`
