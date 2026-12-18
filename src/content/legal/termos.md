@@ -1,7 +1,7 @@
 ---
 title: Termos de uso
 version: 2026-12-15-rascunho
-updated_at: 15/12/2026
+updated_at: 18/12/2026
 status: Rascunho
 controller: J V S GONCALVES REPRESENTANTE COMERCIAL (Jota Victor), CNPJ 62.294.817/0001-77
 ---
@@ -20,7 +20,7 @@ Rascunho em revisão. Este texto ainda passará por advogado antes da versão fi
 
 A Praxis é oferecida por J V S GONCALVES REPRESENTANTE COMERCIAL, conhecida como Jota Victor, empresário individual inscrito no CNPJ sob o número 62.294.817/0001-77, com sede em Natal/RN [PENDENTE: endereço para os termos, decisão do João].
 
-Contato: [PENDENTE: e-mail de contato, decisão do João].
+Contato: suporte@onepraxis.app.
 
 Neste texto, "nós" significa quem oferece a Praxis, e "você" significa a pessoa que usa a conta.
 
@@ -150,4 +150,4 @@ Foro: Natal/RN. [A CONFIRMAR] Se você usa a Praxis como consumidor, pode sempre
 
 ## 18. Contato
 
-Dúvidas sobre estes termos: [PENDENTE: e-mail de contato, decisão do João]
+Dúvidas sobre estes termos: suporte@onepraxis.app

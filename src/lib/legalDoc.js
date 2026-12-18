@@ -1,7 +1,7 @@
 // Metadados padrão e leitor simples de cabeçalho para os documentos legais em src/content/legal/.
 
 export const LEGAL_TERMS_VERSION = '2026-12-15-rascunho';
-export const LEGAL_UPDATED_AT = '15/12/2026';
+export const LEGAL_UPDATED_AT = '18/12/2026';
 /** Controlador (decisão do João, 14/12/2026). O nome antigo da constante ficou para não mexer nas telas. */
 export const LEGAL_CONTROLLER_PLACEHOLDER = 'J V S GONCALVES REPRESENTANTE COMERCIAL (Jota Victor), CNPJ 62.294.817/0001-77';
 

@@ -1,7 +1,7 @@
 ---
 title: Política de privacidade
 version: 2026-12-15-rascunho
-updated_at: 15/12/2026
+updated_at: 18/12/2026
 status: Rascunho
 controller: J V S GONCALVES REPRESENTANTE COMERCIAL (Jota Victor), CNPJ 62.294.817/0001-77
 ---
@@ -26,11 +26,11 @@ CNPJ: 62.294.817/0001-77
 
 Sede: Natal/RN [PENDENTE: endereço para os termos, decisão do João]
 
-E-mail: [PENDENTE: e-mail de contato, decisão do João]
+E-mail: suporte@onepraxis.app
 
 Encarregado pelo tratamento de dados (a pessoa que atende você sobre privacidade): João Victor, titular da empresa [A CONFIRMAR: João como encarregado]
 
-Canal de privacidade (e-mail do encarregado): [PENDENTE: e-mail de contato, decisão do João]
+Canal de privacidade (e-mail do encarregado): suporte@onepraxis.app
 
 ## 3. Quais dados usamos
 
@@ -154,4 +154,4 @@ Podemos atualizar esta política. Cada versão tem número e data no topo. Mudan
 
 ## 13. Contato
 
-Privacidade e pedidos sobre seus dados: [PENDENTE: e-mail de contato, decisão do João]
+Privacidade e pedidos sobre seus dados: suporte@onepraxis.app

@@ -74,6 +74,7 @@ Todas as rotas novas respondem com `Cache-Control: no-store`. Tokens de convite,
 | `PRAXIS_DEMO_TTL_MINUTES` | `180` | Validade em minutos de cada demonstração por visitante e de sua sessão. |
 | `PRAXIS_DEMO_MAX_ACTIVE` | `40` | Máximo de demonstrações por visitante ativas ao mesmo tempo; acima disso responde `429 demo_busy`. |
 | `PRAXIS_ACCESS_REQUESTS` | ativo (`!= "0"`) | Quando `"0"`, `accessRequests` vira `false` e `POST /api/auth/access-request` responde `403 requests_disabled`. |
+| `PRAXIS_SUPPORT_EMAIL` | vazio (sem e-mail) | E-mail de contato mostrado em `/ajuda` como link `mailto:` (validado em `api/lib/support.js`; inválido conta como vazio). Produção: `suporte@onepraxis.app`, que entrega na caixa do João. |
 | `PRAXIS_FIREBASE_PROJECT_ID` | ausente | Ausente = login Firebase desligado (`firebase: null` no config, rotas Firebase `503 firebase_disabled`). |
 | `PRAXIS_FIREBASE_API_KEY` | ausente | Chave web pública do Firebase, só repassada ao front em `/api/auth/config`. |
 | `PRAXIS_FIREBASE_AUTH_DOMAIN` | `<projeto>.firebaseapp.com` | Repassada ao front. |
