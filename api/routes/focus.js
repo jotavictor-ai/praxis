@@ -25,6 +25,11 @@ export function createFocusRouter({ focus }) {
     }
   }));
 
+  router.delete('/:id', asyncRoute(async (req, res) => {
+    const out = await focus.remove(req.params.id);
+    res.status(out.status).json(out.body);
+  }));
+
   router.get('/daily', asyncRoute(async (req, res) => {
     const { date } = req.query;
     if (date !== undefined && !isDateKey(date)) {

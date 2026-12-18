@@ -20,6 +20,9 @@ import { bindPositional, applyAffinity } from '../../storage/sqliteSemantics.js'
 import { bindRow, unsupported, sqliteError, sqlStamp } from './affinity.js';
 import { fortalezaDay, isDateKey, shiftDay } from '../../lib/dayStreak.js';
 import { MAX_DAY_SECONDS, MAX_SESSION_SECONDS } from '../../lib/focusLimits.js';
+import { focusXpForDuration } from '../../lib/xpRules.js';
+import { recordId } from '../../storage/contract.js';
+import { planXp, applyXp } from './xp.js';
 
 function invalidFocus(message) { return Object.assign(new Error(message), { status: 400 }); }
 
@@ -35,8 +38,12 @@ function dateFilter(date) {
   return bound;
 }
 
-export function createFocusService({ storage, now = () => new Date(), newId = randomUUID }) {
+export function createFocusService({ storage, getLocalDateString, now = () => new Date(), newId = randomUUID, dailyCap }) {
   if (!storage?.focusSessions) throw new TypeError('focus service requires storage');
+  const todayOf = () => (typeof getLocalDateString === 'function' ? getLocalDateString() : fortalezaDay(now()));
+  const xpDeps = { now, newId, getLocalDateString: todayOf, dailyCap };
+  const hasXpStorage = Boolean(storage?.xpEvents && storage?.gamification);
+  const validId = (id) => { try { recordId(id); return true; } catch { return false; } };
   return Object.freeze({
     list: ({ date } = {}) => storage.focusSessions.list({ date: dateFilter(date), limit: 50 }),
     daily: (date) => date == null
@@ -51,6 +58,7 @@ export function createFocusService({ storage, now = () => new Date(), newId = ra
       const day = date ?? fortalezaDay(instant);
       if (!isDateKey(day)) throw invalidFocus('Informe a data da sessão no formato AAAA-MM-DD.');
       const row = bindRow(FOCUS_INSERT, [newId(), task_id || null, task_title || null, day, duration_seconds]);
+      const xpAmount = focusXpForDuration(duration_seconds);
       return storage.transaction(async tx => {
         const total = await tx.insightsRead.focusTotals(day, day);
         const available = Math.floor(MAX_DAY_SECONDS - total.total_seconds);
@@ -58,7 +66,37 @@ export function createFocusService({ storage, now = () => new Date(), newId = ra
           const balance = available === 1 ? '1 segundo disponível' : `${available.toLocaleString('pt-BR')} segundos disponíveis`;
           throw invalidFocus(`O limite é de 24 h de foco por dia. Você tem ${balance} nessa data.`);
         }
-        return tx.focusSessions.create({ ...row, created_date: sqlStamp(instant) });
+        const xpPlan = hasXpStorage && xpAmount > 0
+          ? await planXp(tx, {
+            awards: [{ sourceType: 'focus', sourceId: row.id, amount: xpAmount, reason: 'Sessão de foco concluída', eventDate: day, allowFuture: false }],
+          }, { today: todayOf(), dailyCap })
+          : null;
+        const created = await tx.focusSessions.create({ ...row, created_date: sqlStamp(instant) });
+        let xpSync = null;
+        if (xpPlan) {
+          const out = await applyXp(tx, xpPlan, xpDeps);
+          const awarded = out.results[0].awarded;
+          if (awarded > 0) xpSync = { awarded, reason: 'Sessão de foco concluída', xp_total: out.xp_total, level: out.level, leveled_up: out.leveled_up };
+        }
+        return { ...created, ...(xpSync ? { xp_sync: xpSync } : {}) };
+      });
+    },
+    async remove(id) {
+      if (!validId(id)) return { status: 404, body: { error: 'Sessão de foco não encontrada.' } };
+      return storage.transaction(async (tx) => {
+        const existing = await tx.focusSessions.get(id);
+        if (!existing) return { status: 404, body: { error: 'Sessão de foco não encontrada.' } };
+        const xpPlan = hasXpStorage
+          ? await planXp(tx, { reverses: [{ sourceType: 'focus', sourceId: id }] }, { today: todayOf(), dailyCap })
+          : null;
+        await tx.focusSessions.remove(id);
+        let xpSync = null;
+        if (xpPlan) {
+          const out = await applyXp(tx, xpPlan, xpDeps);
+          const reversed = out.results[0].reversed;
+          if (reversed > 0) xpSync = { awarded: -reversed, reason: 'Sessão de foco removida', xp_total: out.xp_total, level: out.level };
+        }
+        return { status: 200, body: { success: true, ...(xpSync ? { xp_sync: xpSync } : {}) } };
       });
     },
     async stats(daysParam) {

@@ -1,68 +1,98 @@
 /**
- * Registro de XP por origem sobre a camada assíncrona: as mesmas contas de lib/xpEvents.js (oráculo em
- * test-support/oracles/xpEvents.bcbadad.js), em duas fases porque o Firestore exige ler tudo antes de
- * gravar e a transação recusa leitura depois de escrita:
+ * Registro de XP por origem sobre a camada assíncrona: mesmas contas de lib/xpEvents.js, em duas
+ * fases porque o Firestore exige ler tudo antes de gravar:
  *
- *   plan  = leituras (soma ativa, linha 'main', evento ativo de cada origem);
- *   apply = escritas (eventos novos, estorno, espelho xp_total/level em `gamification`).
+ *   plan  = leituras (soma ativa, eventos para teto diário e origens ativas, linha 'main');
+ *   apply = escritas puras (eventos novos, estorno com reverseActive, espelho em `gamification`).
  *
- * Quem junta XP com outra gravação (tarefa concluída, conquista) faz TODAS as leituras, depois chama
- * `apply*`. O total e o nível SEMPRE saem da soma dos eventos ativos; `gamification.xp_total` é espelho.
- *
- * Diferença intencional: valor que não é inteiro seguro depois de `Math.trunc` (texto, 1e300) vira
- * `sqlite_coercion_unsupported`; a antiga gravaria NULL/REAL. A tela e o Alfred mandam inteiro.
+ * Travas anti-trapaça (Fase E):
+ * - Teto diário por conta (`PRAXIS_XP_DAILY_CAP`, padrão 300 XP/dia em America/Fortaleza);
+ *   o excedente vira 0 sem erro.
+ * - Janela real de data: eventos com data anterior a 2 dias não pontuam, sem erro.
+ * - Origem única ativa por (source_type, source_id) + estorno exato ao desmarcar/excluir.
  */
 import { randomUUID } from 'node:crypto';
 import { getLevel } from '../../lib/gamification.js';
+import { fortalezaDay } from '../../lib/dayStreak.js';
+import { applyDailyCap, dayBoundsUtc, earnedXpOnDay, isXpEventDateEligible, resolveXpDailyCap } from '../../lib/xpRules.js';
 import { GAMIFICATION_ID } from '../../storage/domains/phase3.js';
 import { unsupported, sqlStamp } from './affinity.js';
 
 /** `getXpTotal` da antiga: nunca negativo, nunca NaN. */
 export const clampTotal = (raw) => Math.max(0, Number(raw) || 0);
 
-/** Leituras de um lote de prêmios (`awards`: { sourceType, sourceId, amount, reason }) e/ou estornos. */
-export async function planXp(tx, { awards = [], reverses = [] } = {}) {
+/** Leituras de um lote de prêmios (`awards`: { sourceType, sourceId, amount, reason, eventDate?, allowFuture? }) e/ou estornos. */
+export async function planXp(tx, { awards = [], reverses = [] } = {}, { today, dailyCap } = {}) {
   const raw = await tx.xpEvents.activeTotal();
+  const allEvents = await tx.xpEvents.list();
   const mirror = await tx.gamification.get(GAMIFICATION_ID);
   const seen = new Set();
   const key = ({ sourceType, sourceId }) => JSON.stringify([sourceType, String(sourceId)]);
-  const active = async (spec) => {
+  const active = (spec) => {
     if (seen.has(key(spec))) throw new TypeError('planXp: origem repetida no mesmo lote');
     seen.add(key(spec));
-    return tx.xpEvents.findActive(spec.sourceType, String(spec.sourceId));
+    return allEvents.find((row) => row.source_type === spec.sourceType && row.source_id === String(spec.sourceId) && row.reversed_date === null) ?? null;
   };
   const items = [];
-  for (const spec of awards) items.push({ kind: 'award', spec, existing: await active(spec) });
-  for (const spec of reverses) items.push({ kind: 'reverse', spec, existing: await active(spec) });
-  return { raw, mirror, items };
+  for (const spec of awards) items.push({ kind: 'award', spec, existing: active(spec) });
+  for (const spec of reverses) items.push({ kind: 'reverse', spec, existing: active(spec) });
+  return { raw, allEvents, mirror, items, today, dailyCap };
 }
 
 /**
- * Grava o plano e devolve o resultado de cada item na mesma ordem, mais o total e o nível finais.
- * award: { awarded, leveled_up? } ; reverse: { reversed }.
+ * Grava o plano (somente escritas puras) e devolve o resultado de cada item na mesma ordem,
+ * mais o total e o nível finais.
+ * award: { awarded, capped?, ineligible_date? } ; reverse: { reversed }.
  */
-export async function applyXp(tx, plan, { now = () => new Date(), newId = randomUUID } = {}) {
-  const stamp = sqlStamp(now());
+export async function applyXp(tx, plan, { now = () => new Date(), newId = randomUUID, getLocalDateString, dailyCap } = {}) {
+  const instant = now();
+  const stamp = sqlStamp(instant);
+  const capDay = fortalezaDay(instant);
+  const { start: capStart, end: capEnd } = dayBoundsUtc(capDay);
+  const effectiveToday = plan.today ?? (typeof getLocalDateString === 'function' ? getLocalDateString(instant) : capDay);
+  const configuredCap = plan.dailyCap !== undefined ? plan.dailyCap : dailyCap;
+  const cap = Number.isInteger(configuredCap) && configuredCap >= 0 ? configuredCap : resolveXpDailyCap();
+
   const oldLevel = getLevel(clampTotal(plan.raw)).level;
   let raw = Number(plan.raw) || 0;
+  let earnedToday = earnedXpOnDay(plan.allEvents || [], capDay);
   const results = [];
+
   for (const { kind, spec, existing } of plan.items) {
     if (kind === 'award') {
-      // Origem já ativa ou valor vazio: nada a gravar (a antiga só recalculava o espelho).
       if (existing || !spec.amount) { results.push({ awarded: 0 }); continue; }
-      const amount = Math.trunc(spec.amount);
-      if (!Number.isSafeInteger(amount)) throw unsupported(`XP ${typeof spec.amount} ${spec.amount} não vira inteiro`);
+      const requested = Math.trunc(spec.amount);
+      if (!Number.isSafeInteger(requested)) throw unsupported(`XP ${typeof spec.amount} ${spec.amount} não vira inteiro`);
+      if (spec.eventDate !== undefined && !isXpEventDateEligible(spec.eventDate, effectiveToday, { allowFuture: Boolean(spec.allowFuture) })) {
+        results.push({ awarded: 0, ineligible_date: true });
+        continue;
+      }
+      let granted = requested;
+      let capped = false;
+      if (requested > 0 && spec.sourceType !== 'baseline') {
+        const res = applyDailyCap(requested, earnedToday, cap);
+        granted = res.granted;
+        capped = res.capped;
+        if (granted <= 0) {
+          results.push({ awarded: 0, capped: true });
+          continue;
+        }
+      }
       await tx.xpEvents.create({
-        id: newId(), source_type: spec.sourceType, source_id: String(spec.sourceId), amount,
+        id: newId(), source_type: spec.sourceType, source_id: String(spec.sourceId), amount: granted,
         reason: spec.reason ?? null, created_date: stamp, reversed_date: null,
       });
-      raw += amount;
-      results.push({ awarded: amount });
+      raw += granted;
+      if (granted > 0 && spec.sourceType !== 'baseline') earnedToday += granted;
+      results.push({ awarded: granted, ...(capped ? { capped: true } : {}) });
     } else if (!existing) {
       results.push({ reversed: 0 });
     } else {
-      await tx.xpEvents.reverse(existing.id, stamp);
+      await tx.xpEvents.reverseActive(existing.id, existing.source_type, existing.source_id, stamp);
       raw -= existing.amount;
+      if (existing.source_type !== 'baseline' && typeof existing.created_date === 'string' && existing.created_date >= capStart && existing.created_date < capEnd) {
+        earnedToday = Math.max(0, earnedToday - (Number(existing.amount) || 0));
+      }
       results.push({ reversed: existing.amount });
     }
   }
@@ -74,15 +104,23 @@ export async function applyXp(tx, plan, { now = () => new Date(), newId = random
 
 /** `awardXp` da antiga: { awarded, xp_total, level, leveled_up }. */
 export async function awardXp(tx, spec, deps) {
-  const plan = await planXp(tx, { awards: [spec] });
+  const plan = await planXp(tx, { awards: [spec] }, { today: deps?.today, dailyCap: deps?.dailyCap });
   const out = await applyXp(tx, plan, deps);
-  const awarded = out.results[0].awarded;
-  return { awarded, xp_total: out.xp_total, level: out.level, leveled_up: awarded ? out.leveled_up : false };
+  const item = out.results[0];
+  const awarded = item.awarded;
+  return {
+    awarded,
+    xp_total: out.xp_total,
+    level: out.level,
+    leveled_up: awarded ? out.leveled_up : false,
+    ...(item.capped ? { capped: true } : {}),
+    ...(item.ineligible_date ? { ineligible_date: true } : {}),
+  };
 }
 
 /** `reverseXp` da antiga: { reversed, xp_total, level }. */
 export async function reverseXp(tx, spec, deps) {
-  const plan = await planXp(tx, { reverses: [spec] });
+  const plan = await planXp(tx, { reverses: [spec] }, { today: deps?.today, dailyCap: deps?.dailyCap });
   const out = await applyXp(tx, plan, deps);
   return { reversed: out.results[0].reversed, xp_total: out.xp_total, level: out.level };
 }

@@ -21,5 +21,6 @@ export function sqliteFocusSessions(db) {
       db.prepare(`INSERT INTO focus_sessions (${columns()}) VALUES (${FOCUS_FIELDS.map(() => '?').join(', ')})`).run(...FOCUS_FIELDS.map((field) => row[field]));
       return structuredClone(row);
     },
+    async remove(id) { db.prepare('DELETE FROM focus_sessions WHERE id = ?').run(id); },
   };
 }

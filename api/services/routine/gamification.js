@@ -31,10 +31,10 @@ export function weekStartUtc(todayYmd) {
   return `${date.toISOString().slice(0, 10)} 03:00:00`;
 }
 
-export function createGamificationService({ storage, getLocalDateString, now = () => new Date(), newId = randomUUID }) {
+export function createGamificationService({ storage, getLocalDateString, now = () => new Date(), newId = randomUUID, dailyCap }) {
   if (!storage?.xpEvents || !storage?.achievementFacts || typeof storage.transaction !== 'function') throw new TypeError('gamification service requires storage');
   if (typeof getLocalDateString !== 'function') throw new TypeError('gamification service requires getLocalDateString');
-  const deps = { now, newId };
+  const deps = { now, newId, getLocalDateString, dailyCap };
 
   /** Avalia e desbloqueia dentro da transação; devolve as linhas novas, por id. Só LÊ antes de gravar. */
   async function readUnlocks(tx) {
@@ -76,10 +76,14 @@ export function createGamificationService({ storage, getLocalDateString, now = (
   }
 
   /** `amount` e `reason` já validados pela rota (400). */
-  async function addXp({ amount, reason }) {
+  async function addXp({ amount, reason, eventDate }) {
     const award = await storage.transaction((tx) => awardXp(tx, {
-      sourceType: 'manual', sourceId: newId(), amount, reason: typeof reason === 'string' ? reason : null,
-    }, deps));
+      sourceType: 'manual',
+      sourceId: newId(),
+      amount,
+      reason: typeof reason === 'string' ? reason : null,
+      ...(eventDate !== undefined ? { eventDate } : {}),
+    }, { ...deps, today: getLocalDateString() }));
     const newLevelInfo = getLevel(award.xp_total);
     const new_achievements = await storage.transaction(async (tx) => {
       const unlocks = await readUnlocks(tx);
@@ -101,7 +105,7 @@ export function createGamificationService({ storage, getLocalDateString, now = (
       const awards = [...unlocks.fresh].sort((a, b) => compareSqlite(a.id, b.id)).map((a) => ({
         sourceType: 'achievement', sourceId: a.id, amount: a.xp_reward || 0, reason: `Conquista: ${a.name}`,
       }));
-      const plan = await planXp(tx, { awards });
+      const plan = await planXp(tx, { awards }, { today: getLocalDateString(), dailyCap });
       const new_achievements = await writeUnlocks(tx, unlocks);
       const out = await applyXp(tx, plan, deps);
       return { new_achievements, bonus_xp: out.results.reduce((sum, r) => sum + r.awarded, 0) };

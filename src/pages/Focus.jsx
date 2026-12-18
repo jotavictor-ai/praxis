@@ -39,6 +39,7 @@ import { toast } from 'sonner';
 import { useTaskStatus } from '@/hooks/useTaskStatus';
 import { useTaskBusy } from '@/lib/taskBusy';
 import { reportTaskWriteFailure } from '@/lib/taskStatus';
+import { dispatchPraxisLevelUpFromResponse } from '@/lib/praxisLevelUp';
 
 const PRESETS = [
   { label: 'Pomodoro clássico', shortLabel: 'Clássico', focus: 25, brk: 5, Icon: Timer },
@@ -324,9 +325,11 @@ export default function Focus() {
 
   const saveSessionMutation = useMutation({
     mutationFn: (data) => praxisApi.focus.create(data),
-    onSuccess: () => {
+    onSuccess: (data) => {
+      dispatchPraxisLevelUpFromResponse(data);
       queryClient.invalidateQueries({ queryKey: ['focusStats'] });
       queryClient.invalidateQueries({ queryKey: ['weeklyInsights'] });
+      queryClient.invalidateQueries({ queryKey: ['gamification'] });
     },
   });
 

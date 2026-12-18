@@ -27,6 +27,7 @@ export function sqliteXpEvents(db) {
     },
     async create(row) { return insert(db, 'xp_events', XP_EVENT_FIELDS, row); },
     async reverse(id, stamp) { patch(db, 'xp_events', id, { reversed_date: stamp }); },
+    async reverseActive(id, _type, _sourceId, stamp) { patch(db, 'xp_events', id, { reversed_date: stamp }); },
   };
 }
 

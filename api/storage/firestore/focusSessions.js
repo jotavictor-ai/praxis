@@ -12,6 +12,7 @@ export function firestoreFocusSessions(userDoc, transaction, client) {
   return {
     get: base.get,
     create: base.create,
+    remove: base.remove,
     // ORDER BY created_date DESC: NULL por último; empate na ordem de inserção (ordenação estável).
     async list({ date, limit }) {
       const rows = (await base.all()).filter(({ row }) => date === null || row.date === date);

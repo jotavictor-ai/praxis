@@ -296,12 +296,12 @@ const storageRuntime = createStorageRuntime({
 const weeklyReviews = createWeeklyReviewsService({ storage: storageRuntime.storage });
 const push = createPushService({ storage: storageRuntime.storage, config: vapid });
 const purchases = createPurchasesService({ storage: storageRuntime.storage });
-const focus = createFocusService({ storage: storageRuntime.storage });
+const focus = createFocusService({ storage: storageRuntime.storage, getLocalDateString });
 const wellness = createWellnessService({ storage: storageRuntime.storage });
 const goals = createGoalsService({ storage: storageRuntime.storage, getLocalDateString });
 const gamification = createGamificationService({ storage: storageRuntime.storage, getLocalDateString });
 const habits = createHabitsService({ storage: storageRuntime.storage, getLocalDateString, stripPriorityPrefix });
-const habitLogs = createHabitLogsService({ storage: storageRuntime.storage, HABIT_OUTCOMES, SKIP_REASONS });
+const habitLogs = createHabitLogsService({ storage: storageRuntime.storage, getLocalDateString, HABIT_OUTCOMES, SKIP_REASONS });
 
 /** Trabalho de relógio (sem requisição): roda uma vez para cada dono, um de cada vez, no banco dele. */
 async function forEachOwnerAsync(label, fn) {

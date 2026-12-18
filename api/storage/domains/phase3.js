@@ -248,6 +248,7 @@ export const DOMAINS = [
       stats: ['read', (query) => [statsQuery(query)]],
       // Firestore lê a sequência (ordem de inserção) antes de gravar: mesma regra nos dois motores.
       create: ['readwrite', (row) => [focusRows.row(row)]],
+      remove: ['write', (id) => [recordId(id)]],
     }),
     sqlite: sqliteFocusSessions,
     firestore: (userDoc, transaction, client) => firestoreFocusSessions(userDoc, transaction, client),
@@ -313,6 +314,8 @@ export const DOMAINS = [
       create: ['write', (row) => [xpEventRows.row(row)]],
       // Estorno: `reversed_date = carimbo` no evento (e, no Firestore, apaga a sentinela do ativo).
       reverse: ['readwrite', (id, stamp) => [recordId(id), textKey(stamp)]],
+      // Estorno puro de escrita quando o chamador já leu o evento ativo na fase de leitura (`planXp`).
+      reverseActive: ['write', (id, type, sourceId, stamp) => [recordId(id), ...sourceKey(type, sourceId), textKey(stamp)]],
     }),
     sqlite: sqliteXpEvents,
     firestore: (userDoc, transaction, client) => firestoreXpEvents(userDoc, transaction, client),

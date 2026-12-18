@@ -240,6 +240,7 @@ Nas integrações financeiras, `POST /api/finance/ingest/pluggy` aceita a sessã
 | PATCH | `/api/finance/transactions/:id` | Sessão ou chave de agente | [api/routes/finance.js](../api/routes/finance.js) |
 | GET | `/api/focus` | Sessão ou chave de agente | [api/routes/focus.js](../api/routes/focus.js) |
 | POST | `/api/focus` | Sessão ou chave de agente | [api/routes/focus.js](../api/routes/focus.js) |
+| DELETE | `/api/focus/:id` | Sessão ou chave de agente | [api/routes/focus.js](../api/routes/focus.js) |
 | GET | `/api/focus/daily` | Sessão ou chave de agente | [api/routes/focus.js](../api/routes/focus.js) |
 | GET | `/api/focus/stats` | Sessão ou chave de agente | [api/routes/focus.js](../api/routes/focus.js) |
 | GET | `/api/gamification` | Sessão ou chave de agente | [api/routes/gamification.js](../api/routes/gamification.js) |

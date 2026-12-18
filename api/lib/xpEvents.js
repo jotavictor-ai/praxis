@@ -1,5 +1,7 @@
 import { randomUUID } from 'crypto';
 import { getLevel } from './gamification.js';
+import { fortalezaDay } from './dayStreak.js';
+import { applyDailyCap, dayBoundsUtc, isXpEventDateEligible, resolveXpDailyCap } from './xpRules.js';
 
 /**
  * Registro de XP por origem. O total e o nível da gamification SEMPRE saem da soma
@@ -63,18 +65,50 @@ const findActiveStmt = (db) => db.prepare(
   'SELECT * FROM xp_events WHERE source_type = ? AND source_id = ? AND reversed_date IS NULL',
 );
 
-/** Premia uma origem uma única vez enquanto o evento estiver ativo. */
-export function awardXp(db, { sourceType, sourceId, amount, reason = null }) {
+/** Premia uma origem uma única vez enquanto o evento estiver ativo, respeitando janela de data e teto diário. */
+export function awardXp(db, {
+  sourceType,
+  sourceId,
+  amount,
+  reason = null,
+  eventDate,
+  allowFuture = false,
+  today,
+  dailyCap,
+  now = () => new Date(),
+}) {
   return db.transaction(() => {
     const oldLevel = getLevel(getXpTotal(db)).level;
     const active = findActiveStmt(db).get(sourceType, String(sourceId));
     if (active || !amount) {
       return { awarded: 0, ...recomputeXp(db), leveled_up: false };
     }
+    const instant = now();
+    const effectiveToday = today || fortalezaDay(instant);
+    if (eventDate !== undefined && !isXpEventDateEligible(eventDate, effectiveToday, { allowFuture })) {
+      return { awarded: 0, ...recomputeXp(db), leveled_up: false, ineligible_date: true };
+    }
+    let granted = Math.trunc(amount);
+    let capped = false;
+    if (granted > 0 && sourceType !== 'baseline') {
+      const capDay = fortalezaDay(instant);
+      const { start, end } = dayBoundsUtc(capDay);
+      const dayRow = db.prepare(`
+        SELECT COALESCE(SUM(amount), 0) AS total FROM xp_events
+        WHERE reversed_date IS NULL AND source_type != 'baseline' AND created_date >= ? AND created_date < ?
+      `).get(start, end);
+      const cap = Number.isInteger(dailyCap) && dailyCap >= 0 ? dailyCap : resolveXpDailyCap();
+      const result = applyDailyCap(granted, Math.max(0, Number(dayRow?.total) || 0), cap);
+      granted = result.granted;
+      capped = result.capped;
+      if (granted <= 0) {
+        return { awarded: 0, ...recomputeXp(db), leveled_up: false, capped: true };
+      }
+    }
     db.prepare('INSERT INTO xp_events (id, source_type, source_id, amount, reason) VALUES (?, ?, ?, ?, ?)')
-      .run(randomUUID(), sourceType, String(sourceId), Math.trunc(amount), reason);
+      .run(randomUUID(), sourceType, String(sourceId), granted, reason);
     const totals = recomputeXp(db);
-    return { awarded: Math.trunc(amount), ...totals, leveled_up: totals.level > oldLevel };
+    return { awarded: granted, ...totals, leveled_up: totals.level > oldLevel, ...(capped ? { capped: true } : {}) };
   })();
 }
 

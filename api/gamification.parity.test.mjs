@@ -127,7 +127,8 @@ const clock = testClock();
 const baseSetup = (scenario) => ({
   mount: '/api/gamification',
   oracle: (db) => createOracleGamification(buildRouteCtx(db, { getLocalDateString: () => TODAY })),
-  build: (storage, c) => createGamificationRouter({ gamification: createGamificationService({ storage, getLocalDateString: () => TODAY, now: c.now }) }),
+  // Paridade com o oráculo legado sem o teto diário da Fase E; o teto diário tem prova própria em xp-anticheat.test.mjs.
+  build: (storage, c) => createGamificationRouter({ gamification: createGamificationService({ storage, getLocalDateString: () => TODAY, now: c.now, dailyCap: 100_000 }) }),
   seed: scenario.seed,
   mirror: [{ table: 'gamification', domain: 'gamification' }, { table: 'achievements', domain: 'achievements' }],
   clock,
@@ -228,7 +229,7 @@ for (const order of ['checks-first', 'manual-first', 'mixed']) {
     for (const kind of parityEngines()) {
       const app = await makeParityApp(kind, baseSetup({ seed: everything })); t.after(app.dispose);
       clock.reset();
-      const service = createGamificationService({ storage: app.storage, getLocalDateString: () => TODAY, now: clock.now });
+      const service = createGamificationService({ storage: app.storage, getLocalDateString: () => TODAY, now: clock.now, dailyCap: 100_000 });
       const checks = [], adds = [];
       const check = async () => { const r = await service.checkAchievements(); checks.push(r); };
       const add = async (i) => { const r = await service.addXp({ amount: 10 + i, reason: `corrida ${i}` }); adds.push(r); };
