@@ -40,7 +40,7 @@ function contextForPath(pathname) {
 }
 
 /**
- * Folha contextual da praxIA acessível em qualquer aba, sobre o Sheet (diálogo do Radix): move o foco
+ * Folha contextual da PraxIA acessível em qualquer aba, sobre o Sheet (diálogo do Radix): move o foco
  * para dentro, prende o Tab, fecha com Esc e devolve o foco a quem abriu.
  * Usa exclusivamente fatos reais da conta via POST /api/praxia/ask e não inventa números nem ações.
  */
@@ -97,7 +97,7 @@ export default function PraxiaDrawer({ open, onClose }) {
           <PraxiaAvatar state={avatarState} size="md" showStatusDot />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <SheetTitle className="praxis-title text-base font-semibold text-foreground">praxIA</SheetTitle>
+              <SheetTitle className="praxis-title text-base font-semibold text-foreground">PraxIA</SheetTitle>
               <StatusBadge tone="ai">{ctx.area}</StatusBadge>
             </div>
             <SheetDescription className="mt-0.5 text-xs text-muted-foreground">{praxiaStateLabel(avatarState)} · leitura real dos seus registros</SheetDescription>

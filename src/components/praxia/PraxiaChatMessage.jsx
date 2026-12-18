@@ -81,7 +81,7 @@ function LocalFactsStrip({ facts }) {
 }
 
 /**
- * Bolha de mensagem da conversa aberta da praxIA.
+ * Bolha de mensagem da conversa aberta da PraxIA.
  * Segurança (FROZEN 8.2 e 8.3): `message.text` é SEMPRE renderizado como texto puro.
  * Nada de markdown, HTML, link automático ou imagem dentro da resposta.
  */
@@ -127,7 +127,7 @@ export default function PraxiaChatMessage({
     return (
       <motion.article
         data-testid="praxia-msg-assistant"
-        aria-label="Aviso de limite da praxIA"
+        aria-label="Aviso de limite da PraxIA"
         initial={reduced ? false : { opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={transition}
@@ -194,7 +194,7 @@ export default function PraxiaChatMessage({
     <motion.article
       data-testid="praxia-msg-assistant"
       data-route={message.route || undefined}
-      aria-label="Resposta da praxIA"
+      aria-label="Resposta da PraxIA"
       initial={reduced ? false : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={transition}

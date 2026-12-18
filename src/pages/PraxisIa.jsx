@@ -329,7 +329,7 @@ export default function PraxisIa() {
 
   return (
     <div className="praxis-page flex min-h-[calc(100dvh-11.5rem)] max-w-4xl flex-col gap-4 space-y-0 lg:min-h-[calc(100dvh-8rem)]">
-      {/* Cabeçalho compacto da praxIA */}
+      {/* Cabeçalho compacto da PraxIA */}
       <header className="praxis-ai-panel min-w-0 rounded-2xl p-3.5 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
           <div className="flex min-w-0 items-center gap-3">
@@ -337,7 +337,7 @@ export default function PraxisIa() {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="praxis-kicker text-ai-foreground">
-                  praxIA · {praxiaStateLabel(avatarState)}
+                  PraxIA · {praxiaStateLabel(avatarState)}
                 </p>
                 {usageText ? (
                   <StatusBadge
@@ -386,7 +386,7 @@ export default function PraxisIa() {
 
       {/* Área principal da conversa */}
       <section
-        aria-label="Conversa com a praxIA"
+        aria-label="Conversa com a PraxIA"
         aria-live="polite"
         aria-relevant="additions text"
         aria-busy={isSending}
@@ -477,7 +477,7 @@ export default function PraxisIa() {
 
         <form onSubmit={handleSubmit} className="flex items-end gap-2">
           <label htmlFor="praxia-chat-input" className="sr-only">
-            Mensagem para a praxIA
+            Mensagem para a PraxIA
           </label>
           <textarea
             id="praxia-chat-input"
