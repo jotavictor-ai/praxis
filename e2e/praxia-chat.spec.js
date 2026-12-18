@@ -113,15 +113,15 @@ for (const vp of [
     await expect(page.getByRole('link', { name: 'Conexões' })).toHaveAttribute('href', '/conexoes');
     await expect(page.getByRole('link', { name: 'Captura por voz' })).toHaveAttribute('href', '/captura');
 
-    // As 4 perguntas prontas e os atalhos estão acessíveis
+    // Os chips de pergunta sobre os dados estão acessíveis (4 a 6 chips conforme módulos da conta)
     const shortcuts = page.locator('[data-tour="praxia-perguntas"]');
     for (const label of [
+      'Como estão meus hábitos esta semana?',
       'O que tenho hoje?',
-      'Como foi minha semana?',
-      'O que estou adiando?',
-      'Anota uma tarefa',
-      'Qual hábito priorizar hoje?',
-      'Como está meu foco?',
+      'Qual tarefa está atrasada?',
+      'Como foi meu foco?',
+      'Quanto posso gastar?',
+      'Como estão meus negócios?',
     ]) {
       await expect(shortcuts.getByRole('button', { name: label, exact: true })).toBeVisible();
     }
@@ -146,26 +146,21 @@ for (const vp of [
       animations: 'disabled',
     });
 
-    // Atalho "Anota uma tarefa" preenche o campo sem enviar prematuramente
-    await shortcuts.getByRole('button', { name: 'Anota uma tarefa', exact: true }).click();
     const input = page.locator('#praxia-chat-input');
-    await expect(input).toHaveValue('Anota uma tarefa: ');
-    expect(calls.filter((c) => c.key === 'praxiaChat')).toHaveLength(0);
-    await input.fill('');
 
-    // 1. Local instantâneo via atalho
+    // 1. Local instantâneo via chip de pergunta
     await shortcuts.getByRole('button', { name: 'O que tenho hoje?', exact: true }).click();
     await expect(page.getByText(responses.localHoje.reply, { exact: true })).toBeVisible();
     await expect(page.getByTestId('praxia-evidence')).toBeVisible();
     await expect(page.getByTestId('fact-habits')).toContainText('2 de 4 hábitos previstos');
 
-    // 2. Conversa com indicador "praxIA pensando" (três pontos roxos) + done com link
+    // 2. Conversa com indicador "PraxIA pensando" (três pontos roxos) + done com link
     await input.fill('Anota comprar café especial');
     await input.press('Enter');
 
     const thinking = page.getByTestId('praxia-thinking');
     await expect(thinking).toBeVisible();
-    await expect(thinking).toContainText('praxIA pensando');
+    await expect(thinking).toContainText('PraxIA pensando');
     await expect(thinking.getByTestId('praxia-thinking-dots').locator('span')).toHaveCount(3);
 
     releaseThinking?.();

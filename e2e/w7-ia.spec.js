@@ -14,7 +14,7 @@ test('Praxis IA mostra conversa aberta, atalhos, evidência local e links de voz
   await expect(page.getByRole('link', { name: /captura por voz/i })).toHaveAttribute('href', '/captura');
   await expect(page.getByRole('link', { name: /conexões/i })).toHaveAttribute('href', '/conexoes');
 
-  await page.getByRole('button', { name: 'Como foi minha semana?', exact: true }).click();
+  await page.getByRole('button', { name: 'Como estão meus hábitos esta semana?', exact: true }).click();
   await expect(page.getByTestId('praxia-evidence')).toBeVisible();
   await expect(page.getByTestId('praxia-period')).toContainText('Período:');
   await expect(page.getByTestId('fact-habits')).toContainText('hábitos previstos');
