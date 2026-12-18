@@ -240,12 +240,12 @@ test('server.js real com enforcement: descida Business → Pro → Free preserva
   });
   assert.equal(bizDeal.status, 201, bizDeal.text);
 
-  // CRM
+  // CRM é só da conta do João desde a Fase C: conta cliente recebe 404 em qualquer plano.
   const crmAcc = await req('POST', '/api/crm/accounts', {
     cookie,
     body: { name: 'Farmácia Guardada', kind: 'lead', in_portfolio: true },
   });
-  assert.equal(crmAcc.status, 201, crmAcc.text);
+  assert.equal(crmAcc.status, 404, crmAcc.text);
 
   // Conteúdo: semeia uma peça já salva na conta da Bia (o fluxo editorial de criação é restrito ao titular,
   // mas a leitura e o bloqueio de escrita por plano precisam preservar o conteúdo salvo na descida).
@@ -308,13 +308,8 @@ test('server.js real com enforcement: descida Business → Pro → Free preserva
   assert.equal(bizWritePro.json.required_plan, 'business');
   assert.equal(bizWritePro.json.read_only, true);
 
-  // CRM continua 200 na leitura com conta guardada; escrita dá 402 com read_only.
-  const crmListPro = await req('GET', '/api/crm/accounts', { cookie });
-  assert.equal(crmListPro.status, 200, crmListPro.text);
-  assert.ok(crmListPro.json.some((a) => a.name === 'Farmácia Guardada'), 'conta CRM guardada precisa continuar visível');
-  const crmWritePro = await req('POST', '/api/crm/accounts', { cookie, body: { name: 'Lead bloqueado' } });
-  assert.equal(crmWritePro.status, 402);
-  assert.equal(crmWritePro.json.read_only, true);
+  // CRM segue fora do alcance da conta cliente (Fase C), sem depender do plano.
+  assert.equal((await req('GET', '/api/crm/accounts', { cookie })).status, 404);
 
   // Conteúdo continua 200 com peça guardada e can_create: false + read_only: true.
   const contentListPro = await req('GET', '/api/content/cards', { cookie });
@@ -357,7 +352,7 @@ test('server.js real com enforcement: descida Business → Pro → Free preserva
 
   // Negócios, CRM e Conteúdo continuam em 200 só leitura mesmo no Free!
   assert.equal((await req('GET', '/api/business/deals', { cookie })).status, 200);
-  assert.equal((await req('GET', '/api/crm/accounts', { cookie })).status, 200);
+  assert.equal((await req('GET', '/api/crm/accounts', { cookie })).status, 404);
   const contentFree = await req('GET', '/api/content/cards', { cookie });
   assert.equal(contentFree.status, 200);
   assert.equal(contentFree.json.can_create, false);
