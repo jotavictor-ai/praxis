@@ -8,6 +8,7 @@ import { newAccount } from './services/crm/fields.js';
 import { createStorage } from './storage/index.js';
 import { createSqliteDriver } from './storage/sqlite/driver.js';
 import { createSearchRouter } from './routes/search.js';
+import { LEGACY_OWNER } from './praxisAuth.js';
 import { itemHref } from '../src/lib/urlDeepLinks.js';
 
 test('busca contas CRM e peças do dono com links diretos, sem resultados de outra conta', async t => {
@@ -34,7 +35,11 @@ test('busca contas CRM e peças do dono com links diretos, sem resultados de out
   await seed('conta-a', 'Alfa');
   await seed('conta-b', 'Segredo');
   const app = express();
-  app.use((req, _res, next) => scope.run(req.get('x-test-owner') || 'conta-a', next));
+  // A busca só inclui CRM na conta do João (Fase C); sem dono resolvido, não inclui (I2 do Argos).
+  app.use((req, _res, next) => {
+    if (!req.get('x-sem-dono')) req.praxisOwner = LEGACY_OWNER;
+    scope.run(req.get('x-test-owner') || 'conta-a', next);
+  });
   app.use('/api/search', createSearchRouter(storage));
   const server = await startTestServer(app); t.after(server.close);
   const search = async (owner, q) => (await (await fetch(`${server.base}/api/search?q=${encodeURIComponent(q)}`, { headers: { 'x-test-owner': owner } })).json()).results;
@@ -43,5 +48,7 @@ test('busca contas CRM e peças do dono com links diretos, sem resultados de out
   assert.deepEqual(found.map(row => row.type).sort(), ['content_card', 'crm_account']);
   assert.deepEqual(found.map(itemHref).sort(), ['/conteudo?peca=card-conta-a', '/crm?conta=crm-conta-a']);
   assert.deepEqual(await search('conta-a', 'Segredo'), []);
+  const semDono = (await (await fetch(`${server.base}/api/search?q=Alfa`, { headers: { 'x-test-owner': 'conta-a', 'x-sem-dono': '1' } })).json()).results;
+  assert.deepEqual(semDono.map(row => row.target), ['content_card'], 'sem dono resolvido, a busca não inclui CRM');
   assert.equal((await search('conta-b', 'Segredo')).length, 2);
 });

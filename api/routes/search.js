@@ -8,7 +8,8 @@ export function createSearchRouter(storage) {
   router.get('/', asyncRoute(async (req, res) => {
     const { q } = req.query;
     if (!validSearch(q)) return res.status(400).json({ error: 'Digite pelo menos 2 caracteres para buscar.' });
-    const includeCrm = !req.praxisOwner || isLegacyOwnerRequest(req);
+    // Sem dono resolvido, não inclui CRM (I2 do Argos, Fase C): só a conta do João vê o CRM.
+    const includeCrm = Boolean(req.praxisOwner) && isLegacyOwnerRequest(req);
     const results = await storage.transaction(async tx => {
       const [tasks, habits, projects, accounts, cards] = await Promise.all([
         tx.tasks.all(),
