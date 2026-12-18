@@ -280,7 +280,7 @@ test('B4: actor.js, permissions.js e governance.js definem MCP_ACTOR="ia" fora d
   const iaActor = snap.actors.find((a) => a.id === 'ia');
   assert.ok(iaActor, 'ia deve aparecer na matriz de atores da governança');
   assert.equal(iaActor.label, 'IA conectada');
-  assert.deepEqual(iaActor.domains, ['negocios']);
+  assert.deepEqual(iaActor.domains, ['negocios', 'conteudo']);
 });
 
 test('B4: tasks.create recusa status, grava source="mcp" e transforma 409 duplicado em sucesso com duplicate: true', async (t) => {

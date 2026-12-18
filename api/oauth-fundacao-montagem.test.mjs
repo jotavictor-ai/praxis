@@ -22,6 +22,8 @@ const EXPECTED_SERVICES_KEYS = [
   'enqueueTextCapture',
   'getLocalDateString',
   'isDemoScope',
+  'content',
+  'financeLedger',
 ].sort();
 
 async function startRealServer(t, { mcpEnabled = false } = {}) {

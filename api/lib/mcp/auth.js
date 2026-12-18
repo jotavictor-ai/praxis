@@ -10,10 +10,21 @@ import { createPlanGate, PLAN_CHECK_UNAVAILABLE } from '../planGate.js';
 
 export const MCP_WRITE_TOOLS = Object.freeze(new Set([
   'praxis.tasks.create',
+  'praxis.tasks.update',
   'praxis.tasks.set_status',
+  'praxis.tasks.archive',
+  'praxis.habits.create',
   'praxis.habits.log',
+  'praxis.focus.log',
+  'praxis.goals.create',
+  'praxis.goals.update',
+  'praxis.ideas.add',
   'praxis.captures.add_text',
   'praxis.purchases.add',
+  'praxis.purchases.mark_bought',
+  'praxis.finance.transactions.create',
+  'praxis.content.create',
+  'praxis.content.move',
   'praxis.business.events.create',
 ]));
 

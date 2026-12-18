@@ -7,6 +7,7 @@ export const SCOPE_ORDER = Object.freeze([
   'routine:read',
   'routine:write',
   'finance:read',
+  'finance:write',
   'business:read',
   'business:write',
   'crm:read',
@@ -15,11 +16,12 @@ export const SCOPE_ORDER = Object.freeze([
 ]);
 
 export const SCOPE_COPY = Object.freeze({
-  'routine:read': 'Ver suas tarefas, hábitos, metas, frentes e revisão',
-  'routine:write': 'Criar tarefas, concluir ou reabrir, marcar hábitos, anotar capturas e itens de compra',
-  'finance:read': 'Ver o resumo das suas finanças',
-  'business:read': 'Ver a visão geral dos seus negócios',
-  'business:write': 'Registrar notas, entregas e decisões nos seus negócios',
+  'routine:read': 'Ver suas tarefas, hábitos, agenda, foco, metas, ideias, compras e revisão',
+  'routine:write': 'Criar e editar tarefas, hábitos, foco, metas, ideias, capturas e compras',
+  'finance:read': 'Ver o resumo e os lançamentos das suas finanças',
+  'finance:write': 'Lançar entradas e saídas manuais nas suas finanças',
+  'business:read': 'Ver a visão geral dos seus negócios, clientes e quadro de conteúdo',
+  'business:write': 'Criar e preparar conteúdo e registrar notas nos seus negócios',
   'crm:read': 'Ver contas esfriando e metas do CRM',
   'governance:read': 'Ver aprovações pendentes e atividade recente',
   offline_access: 'Continuar conectada sem pedir para você entrar de novo',
@@ -92,12 +94,12 @@ export function computeGrantedScopes({ enabledModules = {}, isOwner = false, req
   for (const scope of SCOPE_ORDER) {
     if (scope === 'routine:read' || scope === 'routine:write' || scope === 'offline_access') {
       eligible.push(scope);
-    } else if (scope === 'finance:read') {
+    } else if (scope === 'finance:read' || scope === 'finance:write') {
       if (Boolean(modules.financas)) eligible.push(scope);
     } else if (scope === 'business:read' || scope === 'business:write') {
       if (Boolean(modules.negocios)) eligible.push(scope);
     } else if (scope === 'crm:read') {
-      if (Boolean(modules.crm)) eligible.push(scope);
+      if (Boolean(isOwner) && Boolean(modules.crm)) eligible.push(scope);
     } else if (scope === 'governance:read') {
       if (Boolean(isOwner)) eligible.push(scope);
     }

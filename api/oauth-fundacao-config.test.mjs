@@ -61,7 +61,7 @@ test('publicOrigin e mcpResource usam padrão, removem barra final e leem o ambi
   assert.equal(publicOrigin(), 'https://onepraxis.app');
 });
 
-test('SCOPES_SUPPORTED mantém exatamente os 8 escopos na ordem da FROZEN seção 6', () => {
+test('SCOPES_SUPPORTED mantém os 9 escopos esperados (incluindo finance:write)', () => {
   assert.deepEqual([...SCOPES_SUPPORTED], [
     'routine:read',
     'routine:write',
@@ -71,6 +71,7 @@ test('SCOPES_SUPPORTED mantém exatamente os 8 escopos na ordem da FROZEN seçã
     'business:write',
     'crm:read',
     'governance:read',
+    'finance:write',
   ]);
   assert.equal(Object.isFrozen(SCOPES_SUPPORTED), true);
 });

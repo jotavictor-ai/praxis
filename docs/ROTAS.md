@@ -155,11 +155,11 @@ Nas integrações financeiras, `POST /api/finance/ingest/pluggy` aceita a sessã
 | POST | `/api/captures/text` | Sessão ou chave de agente | [api/routes/captures.js](../api/routes/captures.js) |
 | GET | `/api/categories` | Sessão ou chave de agente | [api/routes/ops.js](../api/routes/ops.js) |
 | GET | `/api/content/cards` | Sessão ou chave de agente | [api/routes/content.js](../api/routes/content.js) |
-| POST | `/api/content/cards` | Sessão do titular ou chave de agente (iris, athena, ana) | [api/routes/content.js](../api/routes/content.js) |
+| POST | `/api/content/cards` | Sessão do titular ou chave de agente (iris, athena, ana, ia) | [api/routes/content.js](../api/routes/content.js) |
 | GET | `/api/content/cards/:id` | Sessão ou chave de agente | [api/routes/content.js](../api/routes/content.js) |
-| PATCH | `/api/content/cards/:id` | Sessão do titular ou chave de agente (iris, athena, ana) | [api/routes/content.js](../api/routes/content.js) |
+| PATCH | `/api/content/cards/:id` | Sessão do titular ou chave de agente (iris, athena, ana, ia) | [api/routes/content.js](../api/routes/content.js) |
 | POST | `/api/content/cards/:id/approve` | Sessão do titular | [api/routes/content.js](../api/routes/content.js) |
-| POST | `/api/content/cards/:id/move` | Sessão do titular ou chave de agente (iris, athena, ana). `produzido` exige chave de agente (athena). `publicado` exige sessão do titular ou chave de agente (iris, athena) | [api/routes/content.js](../api/routes/content.js) |
+| POST | `/api/content/cards/:id/move` | Sessão do titular ou chave de agente (iris, athena, ana, ia). `produzido` exige chave de agente (athena). `publicado` exige sessão do titular ou chave de agente (iris, athena) | [api/routes/content.js](../api/routes/content.js) |
 | POST | `/api/content/cards/:id/reject` | Sessão do titular | [api/routes/content.js](../api/routes/content.js) |
 | POST | `/api/content/cards/:id/remind` | Sessão do titular | [api/routes/content.js](../api/routes/content.js) |
 | POST | `/api/content/cards/:id/request-adjustment` | Sessão do titular | [api/routes/content.js](../api/routes/content.js) |

@@ -10,8 +10,13 @@ import { BusinessError } from '../../services/business/rules.js';
 export const FORBIDDEN_ACTION_LINKS = Object.freeze({
   'content.review': { path: '/conteudo', label: 'Aprovação de conteúdo exige decisão humana no app.' },
   'crm.dispatch.real': { path: '/crm', label: 'Disparo real de campanha no CRM exige confirmação humana no app.' },
+  'whatsapp.send': { path: '/crm', label: 'Disparo real no WhatsApp exige confirmação humana no app.' },
+  'crm.whatsapp.send': { path: '/crm', label: 'Disparo real no WhatsApp exige confirmação humana no app.' },
   'business.deal.confirm': { path: '/negocios', label: 'Confirmação de valores de negócio exige ação humana no app.' },
+  'business.money.confirm': { path: '/negocios', label: 'Confirmação de dinheiro exige ação humana no app.' },
+  'account.delete': { path: '/configuracoes', label: 'Exclusão de conta exige confirmação humana no app.' },
   'ops.export': { path: '/configuracoes', label: 'Exportação de dados da conta deve ser feita diretamente no app.' },
+  'account.export': { path: '/configuracoes', label: 'Exportação de dados da conta deve ser feita diretamente no app.' },
   'finance.budgets.remove': { path: '/financas', label: 'Remoção de orçamento financeiro exige confirmação humana no app.' },
 });
 
@@ -157,8 +162,9 @@ export function translateSdkErrorMessage(rawMessage) {
       const forbidden = FORBIDDEN_ACTION_LINKS[rawName];
       if (forbidden) {
         return {
-          code: 'human_approval_required',
+          code: 'needs_human',
           message: forbidden.label,
+          link: forbidden.path,
           action_url: `${publicOrigin()}${forbidden.path}`,
           retryable: false,
         };
@@ -184,6 +190,9 @@ export function toToolErrorResult(normalizedError) {
     message: normalizedError.message,
     retryable: Boolean(normalizedError.retryable),
   };
+  if (typeof normalizedError.link === 'string' && normalizedError.link) {
+    errorPayload.link = normalizedError.link;
+  }
   if (typeof normalizedError.action_url === 'string' && normalizedError.action_url) {
     errorPayload.action_url = normalizedError.action_url;
   }

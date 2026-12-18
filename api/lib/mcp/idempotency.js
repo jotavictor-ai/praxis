@@ -18,6 +18,12 @@ export const IDEMPOTENT_TOOL_NAMES = Object.freeze(new Set([
   'praxis.purchases.add',
   'praxis.business.events.create',
   'praxis.tasks.create',
+  'praxis.habits.create',
+  'praxis.focus.log',
+  'praxis.goals.create',
+  'praxis.ideas.add',
+  'praxis.finance.transactions.create',
+  'praxis.content.create',
 ]));
 
 export function canonicalizeValue(value) {

@@ -14,6 +14,7 @@ export const SCOPES_SUPPORTED = Object.freeze([
   'business:write',
   'crm:read',
   'governance:read',
+  'finance:write',
 ]);
 
 export function mcpEnabled() {

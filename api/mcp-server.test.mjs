@@ -132,7 +132,7 @@ test('B2: initialize + tools/list sem sessão retorna JSON filtrado pelos escopo
   const ownerRoutineOnly = issue('owner-1', 'routine:read');
   const ownerAll = issue(
     'owner-1',
-    'routine:read routine:write finance:read business:read business:write crm:read governance:read',
+    'routine:read routine:write finance:read finance:write business:read business:write crm:read governance:read',
   );
   const memberWithGov = issue('user-2', 'routine:read governance:read');
 
@@ -153,25 +153,29 @@ test('B2: initialize + tools/list sem sessão retorna JSON filtrado pelos escopo
   assert.equal(initRes.headers.get('cache-control'), 'no-store');
   assert.equal(initRes.json?.result?.serverInfo?.name, 'praxis');
 
-  // tools/list com apenas routine:read -> exatamente as 6 leituras de rotina
+  // tools/list com apenas routine:read -> exatamente as 10 leituras de rotina
   const listRoutine = await rpc(ownerRoutineOnly, { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
   assert.equal(listRoutine.status, 200, listRoutine.text);
   assert.deepEqual(
     listRoutine.json.result.tools.map((tool) => tool.name).sort(),
     [
+      'praxis.agenda.read',
+      'praxis.focus.summary',
       'praxis.goals.list',
       'praxis.habits.list',
+      'praxis.ideas.list',
       'praxis.projects.list',
+      'praxis.purchases.list',
       'praxis.review.summary',
       'praxis.tasks.list',
       'praxis.today.summary',
     ],
   );
 
-  // tools/list do titular com todos os escopos -> todas as 16 ferramentas
+  // tools/list do titular com todos os escopos -> todas as 35 ferramentas
   const listAll = await rpc(ownerAll, { jsonrpc: '2.0', id: 3, method: 'tools/list', params: {} });
   assert.equal(listAll.status, 200, listAll.text);
-  assert.equal(listAll.json.result.tools.length, 16);
+  assert.equal(listAll.json.result.tools.length, 35);
   assert.ok(listAll.json.result.tools.some((tool) => tool.name === 'praxis.governance.status'));
 
   // conta não titular NÃO vê praxis.governance.status mesmo se o token trouxesse governance:read

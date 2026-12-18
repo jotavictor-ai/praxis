@@ -246,7 +246,7 @@ test('B6: conta demo, conta fora de PRAXIS_MCP_ACCOUNTS e token revogado no meio
   // 3. Titular funciona antes da revogação
   const beforeRevoke = await postRawRpc(srv.base, ownerPair.access_token, { jsonrpc: '2.0', id: 3, method: 'tools/list', params: {} });
   assert.equal(beforeRevoke.status, 200);
-  assert.equal(beforeRevoke.json.result.tools.length, 16);
+  assert.equal(beforeRevoke.json.result.tools.length, 35);
 
   // 4. Revogar no meio do uso -> chamada seguinte dá 401 na hora
   const db = new Database(srv.dbPath);
@@ -291,7 +291,8 @@ test('B6: nenhuma das 16 executa as cinco ações proibidas; pedidos proibidos s
     assert.equal(res.status, 200, `${name}: ${res.text}`);
     assert.equal(res.json?.result?.isError, true, `${name} deve falhar`);
     const payload = JSON.parse(res.json.result.content[0].text);
-    assert.equal(payload.error.code, 'human_approval_required', `${name}: ${JSON.stringify(payload)}`);
+    assert.equal(payload.error.code, 'needs_human', `${name}: ${JSON.stringify(payload)}`);
+    assert.equal(payload.error.link, expectedPath, `${name}: link interno esperado`);
     assert.equal(payload.error.action_url, `${srv.base}${expectedPath}`, `${name}: link esperado`);
     assert.equal(payload.error.retryable, false);
   }
@@ -364,25 +365,44 @@ test('B6: ponta a ponta no servidor real com PRAXIS_MCP=1 usando SDK Client (ini
     await client.close().catch(() => {});
   });
 
-  // 1. tools/list devolve exatamente as 16 ferramentas da FROZEN §8
+  // 1. tools/list devolve exatamente as 35 ferramentas do catálogo
   const listed = await client.listTools();
   const names = listed.tools.map((tool) => tool.name).sort();
   assert.deepEqual(names, [
+    'praxis.agenda.read',
+    'praxis.business.clients.list',
+    'praxis.business.deals.list',
     'praxis.business.events.create',
     'praxis.business.overview',
     'praxis.captures.add_text',
+    'praxis.content.create',
+    'praxis.content.list',
+    'praxis.content.move',
     'praxis.crm.radar',
+    'praxis.finance.month',
     'praxis.finance.overview',
+    'praxis.finance.transactions.create',
+    'praxis.focus.log',
+    'praxis.focus.summary',
+    'praxis.goals.create',
     'praxis.goals.list',
+    'praxis.goals.update',
     'praxis.governance.status',
+    'praxis.habits.create',
     'praxis.habits.list',
     'praxis.habits.log',
+    'praxis.ideas.add',
+    'praxis.ideas.list',
     'praxis.projects.list',
     'praxis.purchases.add',
+    'praxis.purchases.list',
+    'praxis.purchases.mark_bought',
     'praxis.review.summary',
+    'praxis.tasks.archive',
     'praxis.tasks.create',
     'praxis.tasks.list',
     'praxis.tasks.set_status',
+    'praxis.tasks.update',
     'praxis.today.summary',
   ]);
 

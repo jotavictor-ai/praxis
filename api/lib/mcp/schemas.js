@@ -11,6 +11,10 @@ export const dateKeySchema = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use data no formato AAAA-MM-DD')
   .refine((val) => isDateKey(val), 'Data de calendário inválida');
 
+export const monthKeySchema = z
+  .string()
+  .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use mês no formato AAAA-MM');
+
 export const timeHmSchema = z
   .string()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use horário no formato HH:MM');

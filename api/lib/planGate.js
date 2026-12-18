@@ -36,12 +36,17 @@ export const PLAN_GATE_MAP = Object.freeze([
   ['/api/mcp', 'mcp'],
 ].map((row) => Object.freeze(row)));
 
-/** 12.1: direito de domínio de cada ferramenta do MCP, além de `mcp`. As de rotina e finance.overview são livres. */
+/** 12.1: direito de domínio de cada ferramenta do MCP, além de `mcp`. As de rotina e finanças manuais são livres no Pro. */
 export const MCP_TOOL_ENTITLEMENTS = Object.freeze({
   'praxis.crm.radar': 'crm',
   'praxis.business.overview': 'business',
   'praxis.business.events.create': 'business',
   'praxis.governance.status': 'governance',
+  'praxis.business.clients.list': 'business',
+  'praxis.business.deals.list': 'business',
+  'praxis.content.list': 'content',
+  'praxis.content.create': 'content',
+  'praxis.content.move': 'content',
 });
 
 /** Direitos que um corpo JSON-RPC do MCP exige: sempre `mcp`, mais o de cada tools/call (lote incluído). */

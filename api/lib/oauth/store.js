@@ -1004,7 +1004,7 @@ function validateDecisionScopes(scopes, requestedScopeStr, isOwner) {
     if (requestedSet && !requestedSet.has(scope)) {
       throw new OAuthStoreError(400, 'invalid_scope', 'Os escopos informados não são válidos para esta conta.');
     }
-    if (scope === 'governance:read' && !isOwner) {
+    if ((scope === 'governance:read' || scope === 'crm:read') && !isOwner) {
       throw new OAuthStoreError(400, 'invalid_scope', 'Os escopos informados não são válidos para esta conta.');
     }
     if (!seen.has(scope)) {

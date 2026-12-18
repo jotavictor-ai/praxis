@@ -7,7 +7,7 @@ import { z } from 'zod';
 const EMPTY_STRICT_SCHEMA = z.object({}).strict();
 
 export const TOOL_DEFINITIONS = Object.freeze([
-  // 10 leituras
+  // 18 leituras
   {
     name: 'praxis.today.summary',
     description: 'Mostra o dia: tarefas de hoje e atrasadas, hábitos que ainda faltam e o foco do dia.',
@@ -26,7 +26,7 @@ export const TOOL_DEFINITIONS = Object.freeze([
   },
   {
     name: 'praxis.habits.list',
-    description: 'Lista os hábitos com sequência, situação do dia e passos das rotinas.',
+    description: 'Lista os hábitos com sequência, situação do dia, passos das rotinas e a grade da semana.',
     scope: 'routine:read',
     kind: 'read',
     ownerOnly: false,
@@ -57,8 +57,48 @@ export const TOOL_DEFINITIONS = Object.freeze([
     idempotent: false,
   },
   {
+    name: 'praxis.agenda.read',
+    description: 'Lê a agenda da própria conta para hoje ou para a semana (tarefas, hábitos previstos e foco), sem integrar calendário externo.',
+    scope: 'routine:read',
+    kind: 'read',
+    ownerOnly: false,
+    idempotent: false,
+  },
+  {
+    name: 'praxis.focus.summary',
+    description: 'Resume as sessões de foco de um período: total de minutos, dias, distribuição por tarefa e sessões recentes.',
+    scope: 'routine:read',
+    kind: 'read',
+    ownerOnly: false,
+    idempotent: false,
+  },
+  {
+    name: 'praxis.ideas.list',
+    description: 'Lista as ideias guardadas na conta para organizar ou transformar em tarefa depois.',
+    scope: 'routine:read',
+    kind: 'read',
+    ownerOnly: false,
+    idempotent: false,
+  },
+  {
+    name: 'praxis.purchases.list',
+    description: 'Lista os itens da lista de compras por situação ou prazo.',
+    scope: 'routine:read',
+    kind: 'read',
+    ownerOnly: false,
+    idempotent: false,
+  },
+  {
     name: 'praxis.finance.overview',
     description: 'Mostra o retrato financeiro: caixa, quanto dá para gastar até o salário, faturas, dívidas e se os dados do banco estão em dia.',
+    scope: 'finance:read',
+    kind: 'read',
+    ownerOnly: false,
+    idempotent: false,
+  },
+  {
+    name: 'praxis.finance.month',
+    description: 'Mostra o resumo financeiro de um mês por categoria e os lançamentos daquele período.',
     scope: 'finance:read',
     kind: 'read',
     ownerOnly: false,
@@ -73,11 +113,35 @@ export const TOOL_DEFINITIONS = Object.freeze([
     idempotent: false,
   },
   {
+    name: 'praxis.business.clients.list',
+    description: 'Lista os clientes cadastrados nos seus negócios, com filtro opcional por situação.',
+    scope: 'business:read',
+    kind: 'read',
+    ownerOnly: false,
+    idempotent: false,
+  },
+  {
+    name: 'praxis.business.deals.list',
+    description: 'Lista os negócios e projetos cadastrados, com filtro opcional por estágio, tipo ou cliente.',
+    scope: 'business:read',
+    kind: 'read',
+    ownerOnly: false,
+    idempotent: false,
+  },
+  {
+    name: 'praxis.content.list',
+    description: 'Lista as peças do quadro de conteúdo por perfil, formato, responsável ou etapa.',
+    scope: 'business:read',
+    kind: 'read',
+    ownerOnly: false,
+    idempotent: false,
+  },
+  {
     name: 'praxis.crm.radar',
     description: 'Mostra as contas da carteira que esfriaram, o que está em jogo e as metas do mês.',
     scope: 'crm:read',
     kind: 'read',
-    ownerOnly: false,
+    ownerOnly: true,
     idempotent: false,
   },
   {
@@ -89,7 +153,7 @@ export const TOOL_DEFINITIONS = Object.freeze([
     idempotent: false,
   },
 
-  // 6 escritas
+  // 17 escritas
   {
     name: 'praxis.tasks.create',
     description: 'Cria uma tarefa, com data, hora e prioridade opcionais. Tarefa aberta repetida no mesmo dia devolve a que já existe.',
@@ -97,6 +161,14 @@ export const TOOL_DEFINITIONS = Object.freeze([
     kind: 'write',
     ownerOnly: false,
     idempotent: true,
+  },
+  {
+    name: 'praxis.tasks.update',
+    description: 'Edita título, descrição, data, hora, prioridade, categoria, duração, recorrência ou meta de uma tarefa existente.',
+    scope: 'routine:write',
+    kind: 'write',
+    ownerOnly: false,
+    idempotent: false,
   },
   {
     name: 'praxis.tasks.set_status',
@@ -107,12 +179,60 @@ export const TOOL_DEFINITIONS = Object.freeze([
     idempotent: false,
   },
   {
+    name: 'praxis.tasks.archive',
+    description: 'Arquiva (cancela) uma tarefa que não vai mais ser feita, sem apagar o histórico.',
+    scope: 'routine:write',
+    kind: 'write',
+    ownerOnly: false,
+    idempotent: false,
+  },
+  {
+    name: 'praxis.habits.create',
+    description: 'Cria um hábito novo seguindo a mesma regra de duplicado da API.',
+    scope: 'routine:write',
+    kind: 'write',
+    ownerOnly: false,
+    idempotent: true,
+  },
+  {
     name: 'praxis.habits.log',
     description: 'Marca um hábito como feito ou "não rolou" num dia, com quantidade e motivo opcionais. Rotina com passos (kind compound) se marca passo a passo, pelo id de cada item em children. Hábito do tipo since conta dias e não aceita marcação diária.',
     scope: 'routine:write',
     kind: 'write',
     ownerOnly: false,
     idempotent: false,
+  },
+  {
+    name: 'praxis.focus.log',
+    description: 'Registra uma sessão de foco concluída (até 12 h por sessão e 24 h por dia).',
+    scope: 'routine:write',
+    kind: 'write',
+    ownerOnly: false,
+    idempotent: true,
+  },
+  {
+    name: 'praxis.goals.create',
+    description: 'Cria uma nova meta com prazo, horizonte, categoria e progresso inicial opcionais.',
+    scope: 'routine:write',
+    kind: 'write',
+    ownerOnly: false,
+    idempotent: true,
+  },
+  {
+    name: 'praxis.goals.update',
+    description: 'Atualiza dados ou o andamento manual (0 a 100) de uma meta existente.',
+    scope: 'routine:write',
+    kind: 'write',
+    ownerOnly: false,
+    idempotent: false,
+  },
+  {
+    name: 'praxis.ideas.add',
+    description: 'Adiciona uma ideia na lista de ideias da conta.',
+    scope: 'routine:write',
+    kind: 'write',
+    ownerOnly: false,
+    idempotent: true,
   },
   {
     name: 'praxis.captures.add_text',
@@ -129,6 +249,38 @@ export const TOOL_DEFINITIONS = Object.freeze([
     kind: 'write',
     ownerOnly: false,
     idempotent: true,
+  },
+  {
+    name: 'praxis.purchases.mark_bought',
+    description: 'Marca um item da lista de compras como comprado (ou altera para want/paused).',
+    scope: 'routine:write',
+    kind: 'write',
+    ownerOnly: false,
+    idempotent: false,
+  },
+  {
+    name: 'praxis.finance.transactions.create',
+    description: 'Registra um lançamento financeiro manual (saída ou entrada) no mês.',
+    scope: 'finance:write',
+    kind: 'write',
+    ownerOnly: false,
+    idempotent: true,
+  },
+  {
+    name: 'praxis.content.create',
+    description: 'Cria uma peça nova no quadro de conteúdo na etapa de ideia.',
+    scope: 'business:write',
+    kind: 'write',
+    ownerOnly: false,
+    idempotent: true,
+  },
+  {
+    name: 'praxis.content.move',
+    description: 'Move uma peça de conteúdo nas etapas de preparo até aprovação (ideia, pauta, roteiro, aprovacao). Aprovar e publicar ficam só com você no app.',
+    scope: 'business:write',
+    kind: 'write',
+    ownerOnly: false,
+    idempotent: false,
   },
   {
     name: 'praxis.business.events.create',

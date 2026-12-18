@@ -115,6 +115,7 @@ test('computeGrantedScopes segue FROZEN seção 6 nos quatro cenários de módul
       'routine:read',
       'routine:write',
       'finance:read',
+      'finance:write',
       'business:read',
       'business:write',
       'crm:read',
@@ -123,7 +124,7 @@ test('computeGrantedScopes segue FROZEN seção 6 nos quatro cenários de módul
     ],
   );
 
-  // Padrão do catálogo para conta não titular: sem governance:read
+  // Padrão do catálogo para conta não titular: sem crm:read nem governance:read (só legacy)
   assert.deepEqual(
     computeGrantedScopes({
       enabledModules: DEFAULT_ENABLED_MODULES,
@@ -134,9 +135,9 @@ test('computeGrantedScopes segue FROZEN seção 6 nos quatro cenários de módul
       'routine:read',
       'routine:write',
       'finance:read',
+      'finance:write',
       'business:read',
       'business:write',
-      'crm:read',
       'offline_access',
     ],
   );
@@ -158,7 +159,7 @@ test('computeGrantedScopes segue FROZEN seção 6 nos quatro cenários de módul
       isOwner: false,
       requestedScopes: null,
     }),
-    ['routine:read', 'routine:write', 'finance:read', 'offline_access'],
+    ['routine:read', 'routine:write', 'finance:read', 'finance:write', 'offline_access'],
   );
 
   // 3. Só o núcleo (hoje, habitos-tarefas, configuracoes)
@@ -383,6 +384,7 @@ test('todos os textos de C1 seguem COPY.md, sem travessão e sem pronome tu', ()
     'routine:read',
     'routine:write',
     'finance:read',
+    'finance:write',
     'business:read',
     'business:write',
     'crm:read',

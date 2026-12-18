@@ -1,9 +1,9 @@
-import { AGENT_ACTORS, resolveActor } from '../business/actor.js';
+import { AGENT_ACTORS, MCP_ACTOR, resolveActor } from '../business/actor.js';
 import { BusinessError } from '../business/rules.js';
 import { LEGACY_OWNER } from '../../praxisAuth.js';
 
 const agents = Object.freeze([...AGENT_ACTORS, 'iris']);
-const editors = Object.freeze(['iris', 'athena', 'ana', 'joao']);
+const editors = Object.freeze(['iris', 'athena', 'ana', 'joao', MCP_ACTOR]);
 export const CONTENT_PERMISSIONS = Object.freeze({
   edit: editors, review: Object.freeze(['joao']), produce: Object.freeze(['athena']), record: Object.freeze(['iris', 'athena', 'joao']),
   remind: Object.freeze(['joao']),

@@ -77,6 +77,7 @@ import { createChannel } from './services/crm/dispatchChannel.js';
 import { dispatchTime } from './services/crm/dispatchTime.js';
 import { createCrmRouter, crmImportParser, crmBodyError } from './routes/crm.js';
 import { createContentRouter } from './routes/content.js';
+import { createContentService } from './services/content/index.js';
 import { createInfraRouter } from './routes/infra.js';
 import { createInfraService } from './services/infra/index.js';
 import { createProjectsService } from './services/personal/projects.js';
@@ -91,6 +92,7 @@ import { createGamificationService } from './services/routine/gamification.js';
 import { createHabitsService, createHabitLogsService } from './services/routine/habits.js';
 import { createTasksService } from './services/routine/tasks.js';
 import { createFinanceReadsService } from './services/finance/reads.js';
+import { createFinanceLedgerService } from './services/finance/ledger.js';
 import { crmReads as createCrmReadsService } from './services/crm/read.js';
 import { reviewSummary } from './services/reviewSummary.js';
 import { buildGovernanceSnapshot } from './services/governance.js';
@@ -562,6 +564,8 @@ const services = {
   ),
   getLocalDateString,
   isDemoScope,
+  content: createContentService({ storage: storageRuntime.storage, tasks }),
+  financeLedger: createFinanceLedgerService({ storage: storageRuntime.storage }),
 };
 app.use('/api/mcp', createMcpRouter({ controlDb, tenant, services, now: () => Date.now(), accountActivity, planGate }));
 // praxIA em conversa (Fase 5): as mesmas ferramentas do MCP; pendência em memória que só a sessão web confirma.

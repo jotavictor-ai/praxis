@@ -60,8 +60,8 @@ export function findMissingScope(body, { scopes = [], isOwner = false, tools = [
     }
     if (tool.name === 'praxis.review.summary') {
       const source = msg.params?.arguments?.source;
-      if (source === 'crm' && !granted.has('crm:read')) {
-        return { toolName: tool.name, scope: 'crm:read', reason: 'missing_scope' };
+      if (source === 'crm' && (!isOwner || !granted.has('crm:read'))) {
+        return { toolName: tool.name, scope: 'crm:read', reason: isOwner ? 'missing_scope' : 'owner_only' };
       }
       if (source === 'business' && !granted.has('business:read')) {
         return { toolName: tool.name, scope: 'business:read', reason: 'missing_scope' };
