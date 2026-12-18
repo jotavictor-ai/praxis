@@ -3,6 +3,7 @@
 // O vocabulário da API (códigos de estágio, tipo, categoria) nunca aparece na tela: passa por aqui.
 
 export const BUSINESS_TABS = Object.freeze([
+  { id: 'resumo', label: 'Resumo' },
   { id: 'visao', label: 'Visão geral' },
   { id: 'portfolio', label: 'Portfólio' },
   { id: 'oportunidades', label: 'Oportunidades' },

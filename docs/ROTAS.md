@@ -141,8 +141,12 @@ Nas integrações financeiras, `POST /api/finance/ingest/pluggy` aceita a sessã
 | POST | `/api/business/events` | Sessão ou chave de agente (ana, alfred, midas, argos, seneca, athena), conforme o tipo e a categoria | [api/routes/business.js](../api/routes/business.js) |
 | GET | `/api/business/money/costs` | Sessão ou chave de agente | [api/routes/businessMoney.js](../api/routes/businessMoney.js) |
 | PUT | `/api/business/money/costs/:id/allocations` | Sessão ou chave de agente (midas) | [api/routes/businessMoney.js](../api/routes/businessMoney.js) |
+| GET | `/api/business/money/goal` | Sessão ou chave de agente | [api/routes/businessMoney.js](../api/routes/businessMoney.js) |
+| PUT | `/api/business/money/goal` | Sessão | [api/routes/businessMoney.js](../api/routes/businessMoney.js) |
 | POST | `/api/business/money/ingest/midas` | Sessão ou chave de agente (midas) | [api/routes/businessMoney.js](../api/routes/businessMoney.js) |
 | GET | `/api/business/money/receivables` | Sessão ou chave de agente | [api/routes/businessMoney.js](../api/routes/businessMoney.js) |
+| POST | `/api/business/money/receivables` | Sessão | [api/routes/businessMoney.js](../api/routes/businessMoney.js) |
+| POST | `/api/business/money/receivables/:id/receive` | Sessão | [api/routes/businessMoney.js](../api/routes/businessMoney.js) |
 | GET | `/api/business/money/summary` | Sessão ou chave de agente | [api/routes/businessMoney.js](../api/routes/businessMoney.js) |
 | GET | `/api/business/overview` | Sessão ou chave de agente | [api/routes/business.js](../api/routes/business.js) |
 | GET | `/api/calendar/today` | Sessão ou chave de agente | [api/server.js](../api/server.js), [api/lib/calendarSync.js](../api/lib/calendarSync.js) |

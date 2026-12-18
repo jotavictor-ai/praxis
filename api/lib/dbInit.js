@@ -488,6 +488,9 @@ if (!settingsCols.includes('nutrition_show_on_today')) {
 if (!settingsCols.includes('focus_weekly_goal_minutes')) {
   db.exec('ALTER TABLE user_settings ADD COLUMN focus_weekly_goal_minutes INTEGER');
 }
+if (!settingsCols.includes('business_monthly_goal_cents')) {
+  db.exec('ALTER TABLE user_settings ADD COLUMN business_monthly_goal_cents INTEGER');
+}
 const tasksCols = db.prepare("PRAGMA table_info(tasks)").all().map(c => c.name);
 if (!tasksCols.includes('goal_id')) {
   db.exec("ALTER TABLE tasks ADD COLUMN goal_id TEXT");

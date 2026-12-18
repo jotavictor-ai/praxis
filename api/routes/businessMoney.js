@@ -39,9 +39,19 @@ export function createBusinessMoneyRouter({ money }) {
   router.post('/ingest/midas', allow('money.ingest'), asyncRoute(async (req, res) => { res.json(await money.ingestMidas(req.body, req.businessActor)); }));
 
   router.get('/summary', asyncRoute(async (req, res) => { res.json(await money.summary({ month: req.query.month })); }));
+  router.get('/goal', asyncRoute(async (_req, res) => { res.json(await money.getMonthlyGoal()); }));
+  router.put('/goal', allow('money.goal'), asyncRoute(async (req, res) => { res.json(await money.setMonthlyGoal(req.body)); }));
   router.get('/receivables', asyncRoute(async (req, res) => {
     const { status, deal, from, to } = req.query;
     res.json(await money.listReceivables({ status, deal, from, to }));
+  }));
+  router.post('/receivables', allow('money.receivable'), asyncRoute(async (req, res) => {
+    res.status(201).json(await money.createReceivable(req.body, req.businessActor));
+  }));
+  router.post('/receivables/:id/receive', allow('money.receivable'), asyncRoute(async (req, res) => {
+    const updated = await money.markReceived(req.params.id, req.body, req.businessActor);
+    if (!updated) return res.status(404).json({ error: 'not_found', message: 'Recebimento não encontrado' });
+    return res.json(updated);
   }));
   router.get('/costs', asyncRoute(async (req, res) => { res.json(await money.listCosts({ month: req.query.month })); }));
   router.put('/costs/:id/allocations', allow('money.allocations'), asyncRoute(async (req, res) => {

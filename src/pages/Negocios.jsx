@@ -12,6 +12,7 @@ import BusinessTabs, { BUSINESS_PANEL_ID, businessTabId } from '@/components/bus
 import BusinessOverview, { INFRA_NO_READING, MONEY_NO_READING, OverviewReadings } from '@/components/business/BusinessOverview';
 import BusinessPortfolio from '@/components/business/BusinessPortfolio';
 import BusinessOpportunities from '@/components/business/BusinessOpportunities';
+import BusinessSimpleView from '@/components/business/BusinessSimpleView';
 import BusinessSheet from '@/components/business/BusinessSheet';
 import { useInfraOverview, useNow } from '@/components/business/infra/InfraBits';
 import { useHideMoney } from '@/hooks/useHideMoney';
@@ -219,8 +220,8 @@ export default function Negocios() {
   const [panel, setPanel] = useState(null);
   const [archiveOpen, setArchiveOpen] = useState(false);
 
-  const overviewQuery = useQuery({ queryKey: ['business', 'overview'], queryFn: () => praxisApi.business.overview() });
-  const clientsQuery = useQuery({ queryKey: ['business', 'clients'], queryFn: () => praxisApi.business.clients.list() });
+  const overviewQuery = useQuery({ queryKey: ['business', 'overview'], queryFn: () => praxisApi.business.overview(), enabled: isOwner });
+  const clientsQuery = useQuery({ queryKey: ['business', 'clients'], queryFn: () => praxisApi.business.clients.list(), enabled: isOwner });
   const infraQuery = useInfraOverview({ enabled: isOwner });
   const boardQuery = useQuery({
     queryKey: ['ops', 'agent-board'],
@@ -285,13 +286,65 @@ export default function Negocios() {
   const openClient = (client) => setPanel({ view: 'client', id: client.id, title: client.name });
   const newClient = () => setPanel({ view: 'newClient' });
   const newDeal = (preset = { stage: 'implantacao' }) => setPanel({ view: 'newDeal', preset });
+  const newProposal = () => newDeal({ stage: 'negociacao' });
   const newOpportunity = (stage = 'potencial') => newDeal({ stage });
+
+  // Conta cliente (Business / Demo): uma tela visual única, sem abas de infra ou agentes.
+  if (!isOwner) {
+    return (
+      <div className="praxis-page space-y-6">
+        <PageHero
+          data-testid="negocios-cabecalho"
+          title="Negócios"
+          kicker="Negócios"
+          kickerIcon={Briefcase}
+          description="Acompanhe seus clientes, propostas, recebimentos e a meta do mês num lugar só."
+          accessory={<HideMoneyButton hide={hide} className="order-1 ml-auto sm:order-2" />}
+          action={(
+            <>
+              <Button type="button" className="min-h-11 flex-auto gap-1.5 rounded-full px-3 font-semibold transition-transform motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none sm:flex-none sm:px-4" onClick={newProposal}>
+                <Plus className="h-4 w-4" aria-hidden />
+                Nova proposta
+              </Button>
+              <Button type="button" variant="outline" className="min-h-11 flex-auto gap-1.5 rounded-full border-white/15 px-3 transition-transform motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none sm:flex-none sm:px-4" onClick={newClient}>
+                <UserPlus className="h-4 w-4" aria-hidden />
+                Novo cliente
+              </Button>
+            </>
+          )}
+        />
+
+        <BusinessSimpleView
+          today={today}
+          hidden={hide.hidden}
+          onNewClient={newClient}
+          onNewProposal={newProposal}
+          onOpenClient={openClient}
+          onOpenDeal={openDeal}
+          tourTarget
+        />
+
+        <BusinessSheet panel={panel || linkedPanel} onPanel={changePanel} onClose={() => changePanel(null)} today={today} hidden={hide.hidden} />
+      </div>
+    );
+  }
 
   const readDependent = tab === 'visao' || tab === 'portfolio' || tab === 'oportunidades';
   const planBlocked = read.status === 'error' && isPlanRequiredError(read.error);
 
   let content = null;
-  if (tab === 'dinheiro') {
+  if (tab === 'resumo') {
+    content = (
+      <BusinessSimpleView
+        today={today}
+        hidden={hide.hidden}
+        onNewClient={newClient}
+        onNewProposal={newProposal}
+        onOpenClient={openClient}
+        onOpenDeal={openDeal}
+      />
+    );
+  } else if (tab === 'dinheiro') {
     content = <BusinessMoneyTab hidden={hide.hidden} onOpenDeal={openDeal} noReading={<SourceGuide money />} />;
   } else if (isOwner && tab === 'infra') {
     content = <InfraTab onOpenDeal={openDeal} empty={<SourceGuide />} />;
@@ -372,7 +425,7 @@ export default function Negocios() {
           </>
         )}
       >
-        {readable && tab !== 'dinheiro' && tab !== 'infra' && tab !== 'quadro' ? (
+        {readable && tab !== 'resumo' && tab !== 'dinheiro' && tab !== 'infra' && tab !== 'quadro' ? (
           tab === 'visao' ? (
             <CommandHero
               overview={overview}
@@ -388,7 +441,7 @@ export default function Negocios() {
               <StatTile emphasis="hero" tone="gold" label="Negócios ativos" value={activeDeals} period="No portfólio e em oportunidades" />
             </StatGrid>
           )
-        ) : !readable && read.status !== 'error' && tab !== 'dinheiro' && tab !== 'infra' && tab !== 'quadro' ? (
+        ) : !readable && read.status !== 'error' && tab !== 'resumo' && tab !== 'dinheiro' && tab !== 'infra' && tab !== 'quadro' ? (
           <div data-testid="negocios-hero-skeleton" className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4" role="status" aria-label="Carregando negócios ativos">
             <div className="rounded-xl border border-border bg-background/40 p-3.5">
               <Skeleton className="h-3.5 w-24" />

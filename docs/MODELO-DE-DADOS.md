@@ -20,7 +20,7 @@ Ao mudar o esquema, atualize o manifesto e a ficha da tabela. Rode `node scripts
 
 <!-- docs-gen:inicio tabelas -->
 
-O manifesto contém 98 tabelas e 1038 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
+O manifesto contém 98 tabelas e 1039 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
 
 ### Rotina
 
@@ -84,7 +84,7 @@ O manifesto contém 98 tabelas e 1038 colunas. O registro de storage também ofe
 | `project_updates` | `id TEXT`, `project_id TEXT`, `date TEXT`, `summary TEXT`, `source TEXT`, `created_by TEXT`, `created_at TEXT` |
 | `projects` | `id TEXT`, `slug TEXT`, `name TEXT`, `tagline TEXT`, `column TEXT`, `focus INTEGER`, `current_slice TEXT`, `last_move_at TEXT`, `last_move_note TEXT`, `notes TEXT`, `shipped_note TEXT`, `blocked_note TEXT`, `prod_url TEXT`, `repo_path TEXT`, `sort_order INTEGER`, `created_date TEXT`, `updated_date TEXT`, `kind TEXT`, `live INTEGER`, `objective TEXT`, `status_summary TEXT`, `next_step TEXT`, `last_reviewed_at TEXT`, `parent_slug TEXT`, `revision INTEGER` |
 | `purchase_items` | `id TEXT`, `title TEXT`, `notes TEXT`, `horizon TEXT`, `status TEXT`, `price_estimate TEXT`, `url TEXT`, `sort_order INTEGER`, `created_date TEXT`, `updated_date TEXT` |
-| `user_settings` | `id TEXT`, `full_name TEXT`, `avatar_url TEXT`, `pomodoro_focus INTEGER`, `pomodoro_break INTEGER`, `notif_habits INTEGER`, `notif_goals INTEGER`, `list_density TEXT`, `nutrition_enabled INTEGER`, `nutrition_show_on_today INTEGER`, `focus_weekly_goal_minutes INTEGER` |
+| `user_settings` | `id TEXT`, `full_name TEXT`, `avatar_url TEXT`, `pomodoro_focus INTEGER`, `pomodoro_break INTEGER`, `notif_habits INTEGER`, `notif_goals INTEGER`, `list_density TEXT`, `nutrition_enabled INTEGER`, `nutrition_show_on_today INTEGER`, `focus_weekly_goal_minutes INTEGER`, `business_monthly_goal_cents INTEGER` |
 
 </details>
 

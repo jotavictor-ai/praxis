@@ -26,6 +26,7 @@ import { randomUUID } from 'node:crypto';
 import { allocationId } from '../../storage/sqlite/businessMoneyTables.js';
 import { DOMAINS as MONEY_DOMAINS } from '../../storage/domains/businessMoney.js';
 import { DOMAINS as BUSINESS_DOMAINS } from '../../storage/domains/business.js';
+import { USER_SETTINGS_DEFAULTS } from '../../storage/domains/phase4.js';
 import { recordId } from '../../storage/contract.js';
 import {
   BusinessError, invalid, MONEY_FIELDS, COMMERCIAL_STAGES, plainBody, rejectUnknown, optionalText, requiredText, oneOf, cents, hours,
@@ -722,5 +723,108 @@ export function createBusinessMoneyService({ storage, today, now = () => new Dat
     return costView(result, allocations, new Map(deals.map((deal) => [deal.id, deal])), today().slice(0, 7));
   }
 
-  return Object.freeze({ ingestMidas, summary, listReceivables, listCosts, replaceAllocations });
+  /** POST /receivables: cria recebimento manual pela sessão, sempre em centavos inteiros positivos. */
+  async function createReceivable(body, actor) {
+    const input = plainBody(body);
+    rejectUnknown(input, ['deal_id', 'kind', 'description', 'amount_cents', 'due_on', 'status', 'received_on', 'method']);
+    const dealRef = requiredText(input.deal_id, 'deal_required', 'Escolha a proposta deste recebimento');
+    const amountCents = requiredCents(input, 'amount_cents');
+    if (amountCents <= 0) throw invalid('invalid_cents', 'O valor precisa ser maior que zero (em centavos inteiros)');
+    const dueOn = requiredDate(input.due_on, 'due_on');
+    const kind = has(input, 'kind') && input.kind !== null && input.kind !== ''
+      ? oneOf(input.kind, RECEIVABLE_KINDS, 'invalid_kind', 'Tipo do recebimento')
+      : 'avulso';
+    const status = has(input, 'status') && input.status !== null && input.status !== ''
+      ? oneOf(input.status, ['prevista', 'cobrada', 'recebida'], 'invalid_status', 'Situação do recebimento')
+      : 'prevista';
+    const day = today();
+    const receivedOn = status === 'recebida'
+      ? (has(input, 'received_on') && input.received_on ? requiredDate(input.received_on, 'received_on') : day)
+      : null;
+    const description = has(input, 'description') ? boundedText(input.description, 'description') : null;
+    const method = has(input, 'method') ? boundedText(input.method, 'method') : null;
+    const stamp = now().toISOString();
+
+    const { created, deal, client } = await storage.transaction(async (tx) => {
+      const foundDeal = await findBy(tx.bizDeals, dealRef, 'slug');
+      if (!foundDeal) throw new BusinessError(404, 'deal_not_found', 'Proposta não encontrada');
+      const foundClient = foundDeal.client_id ? await tx.bizClients.get(foundDeal.client_id) : null;
+      await tx.bizReceivables.reserve(1);
+      const row = {
+        id: newId(), deal_id: foundDeal.id, kind, description, amount_cents: amountCents,
+        due_on: dueOn, status, received_on: receivedOn, method, external_ref: null,
+        source: actor, created_at: stamp, updated_at: stamp,
+      };
+      await tx.bizReceivables.create(row);
+      return { created: row, deal: foundDeal, client: foundClient };
+    });
+    return { ...created, overdue: isOverdue(created, day), deal: dealSummary(deal), client: clientSummary(client) };
+  }
+
+  /** POST /receivables/:id/receive: marca recebimento como recebido (idempotente se já recebido). */
+  async function markReceived(id, body, actor) {
+    if (!usableKey(id)) return null;
+    const input = body === undefined ? {} : plainBody(body);
+    rejectUnknown(input, ['received_on', 'method']);
+    const day = today();
+    const receivedOn = has(input, 'received_on') && input.received_on !== null && input.received_on !== ''
+      ? requiredDate(input.received_on, 'received_on')
+      : day;
+    const method = has(input, 'method') ? boundedText(input.method, 'method') : undefined;
+    const stamp = now().toISOString();
+
+    const result = await storage.transaction(async (tx) => {
+      const row = await tx.bizReceivables.get(id);
+      if (!row) return null;
+      if (row.status === 'cancelada') {
+        throw new BusinessError(409, 'receivable_canceled', 'Recebimento cancelado não pode ser marcado como recebido.');
+      }
+      const deal = await tx.bizDeals.get(row.deal_id);
+      const client = deal?.client_id ? await tx.bizClients.get(deal.client_id) : null;
+      if (row.status === 'recebida') return { row, deal, client };
+      const fields = {
+        status: 'recebida',
+        received_on: receivedOn,
+        ...(method !== undefined ? { method } : {}),
+        source: actor,
+        updated_at: stamp,
+      };
+      await tx.bizReceivables.patch(row.id, fields);
+      return { row: { ...row, ...fields }, deal, client };
+    });
+    if (!result) return null;
+    return { ...result.row, overdue: false, deal: dealSummary(result.deal), client: clientSummary(result.client) };
+  }
+
+  /** GET /goal: lê a meta mensal de negócios em centavos inteiros (ou null se não definida). */
+  async function getMonthlyGoal() {
+    const settings = storage.userSettings ? await storage.userSettings.get() : null;
+    const raw = settings?.business_monthly_goal_cents;
+    const monthlyGoalCents = Number.isSafeInteger(raw) && raw > 0 ? raw : null;
+    return { monthly_goal_cents: monthlyGoalCents };
+  }
+
+  /** PUT /goal: define ou limpa a meta do mês (centavos inteiros positivos ou null). */
+  async function setMonthlyGoal(body) {
+    const input = plainBody(body);
+    rejectUnknown(input, ['monthly_goal_cents']);
+    if (!has(input, 'monthly_goal_cents')) throw invalid('invalid_cents', 'Informe a meta do mês em centavos inteiros ou null.');
+    const raw = input.monthly_goal_cents;
+    let value = null;
+    if (raw !== null) {
+      if (!Number.isSafeInteger(raw) || raw <= 0 || raw > 1_000_000_000_000) {
+        throw invalid('invalid_cents', 'A meta do mês precisa ser um valor inteiro positivo em centavos.');
+      }
+      value = raw;
+    }
+    await storage.transaction(async (tx) => {
+      const current = (await tx.userSettings.get()) ?? { ...USER_SETTINGS_DEFAULTS };
+      await tx.userSettings.save({ ...current, business_monthly_goal_cents: value });
+    });
+    return { monthly_goal_cents: value };
+  }
+
+  return Object.freeze({
+    ingestMidas, summary, listReceivables, createReceivable, markReceived, getMonthlyGoal, setMonthlyGoal, listCosts, replaceAllocations,
+  });
 }

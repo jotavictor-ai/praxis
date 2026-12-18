@@ -53,6 +53,8 @@ export const PERMISSIONS = deepFreeze({
   },
   'money.ingest': { area: 'dinheiro', label: 'enviar o lote de dinheiro', actors: ['joao', 'midas'] },
   'money.allocations': { area: 'dinheiro', label: 'trocar o rateio de custo', actors: ['joao', 'midas'] },
+  'money.receivable': { area: 'dinheiro', label: 'registrar e marcar recebimento', actors: ['joao'] },
+  'money.goal': { area: 'dinheiro', label: 'definir a meta mensal de negócios', actors: ['joao'] },
   'finance.ingest': { area: 'dinheiro', label: 'enviar dados do Pluggy', actors: ['joao', 'midas'] },
   'finance.sync': { area: 'dinheiro', label: 'sincronizar Pierre', actors: ['joao', 'pierre'] },
   'crm.write': { area: 'crm', label: 'editar contas e contatos', actors: [...OWNERS, 'atlas'] },

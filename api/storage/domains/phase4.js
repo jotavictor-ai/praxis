@@ -21,18 +21,18 @@ import { firestoreInsightsRead } from '../firestore/insightsRead.js';
 export const USER_SETTINGS_ID = 'default';
 export const USER_SETTINGS_FIELDS = Object.freeze([
   'id', 'full_name', 'avatar_url', 'pomodoro_focus', 'pomodoro_break', 'notif_habits', 'notif_goals',
-  'list_density', 'nutrition_enabled', 'nutrition_show_on_today', 'focus_weekly_goal_minutes',
+  'list_density', 'nutrition_enabled', 'nutrition_show_on_today', 'focus_weekly_goal_minutes', 'business_monthly_goal_cents',
 ]);
 const USER_SETTINGS_AFFINITY = Object.freeze({
   id: 'TEXT', full_name: 'TEXT', avatar_url: 'TEXT', pomodoro_focus: 'INTEGER', pomodoro_break: 'INTEGER',
   notif_habits: 'INTEGER', notif_goals: 'INTEGER', list_density: 'TEXT', nutrition_enabled: 'INTEGER',
-  nutrition_show_on_today: 'INTEGER', focus_weekly_goal_minutes: 'INTEGER',
+  nutrition_show_on_today: 'INTEGER', focus_weekly_goal_minutes: 'INTEGER', business_monthly_goal_cents: 'INTEGER',
 });
 /** O que `INSERT INTO user_settings (id) VALUES ('default')` grava (provado no teste de contrato). */
 export const USER_SETTINGS_DEFAULTS = Object.freeze({
   id: USER_SETTINGS_ID, full_name: 'João Victor', avatar_url: null, pomodoro_focus: 25, pomodoro_break: 5,
   notif_habits: 1, notif_goals: 1, list_density: 'comfortable', nutrition_enabled: 1, nutrition_show_on_today: 1,
-  focus_weekly_goal_minutes: null,
+  focus_weekly_goal_minutes: null, business_monthly_goal_cents: null,
 });
 
 function plainObject(value, code) {
