@@ -112,6 +112,7 @@ export function registerPortaPublicRoutes(app, {
       valid: true,
       name_hint: invite.name_hint ?? '',
       expires_at: invite.expires_at,
+      is_founder: Boolean(invite.is_founder),
     });
   });
 

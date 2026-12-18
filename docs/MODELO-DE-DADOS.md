@@ -20,7 +20,7 @@ Ao mudar o esquema, atualize o manifesto e a ficha da tabela. Rode `node scripts
 
 <!-- docs-gen:inicio tabelas -->
 
-O manifesto contém 99 tabelas e 1041 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
+O manifesto contém 99 tabelas e 1053 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
 
 ### Rotina
 
@@ -299,12 +299,12 @@ O manifesto contém 99 tabelas e 1041 colunas. O registro de storage também ofe
 | --- | --- |
 | `praxis_access_requests` | `id TEXT`, `name TEXT`, `contact TEXT`, `contact_key TEXT`, `interests TEXT`, `created_at TEXT`, `status TEXT`, `invite_id TEXT` |
 | `praxis_account_deletions` | `id TEXT`, `account_hash TEXT`, `deleted_at TEXT`, `files_removed INTEGER`, `backups_removed INTEGER`, `backup_policy TEXT` |
-| `praxis_billing_events` | `event_id TEXT`, `provider TEXT`, `event_type TEXT`, `payment_id TEXT`, `subscription_id TEXT`, `customer_id TEXT`, `user_id TEXT`, `value_cents INTEGER`, `status TEXT`, `reason TEXT`, `received_at TEXT`, `processed_at TEXT`, `payment_status TEXT`, `due_date TEXT`, `extended_until TEXT`, `claimed_at TEXT`, `paid_until_before TEXT`, `plan_before TEXT`, `attempts INTEGER`, `next_retry_at TEXT` |
+| `praxis_billing_events` | `event_id TEXT`, `provider TEXT`, `event_type TEXT`, `payment_id TEXT`, `subscription_id TEXT`, `customer_id TEXT`, `user_id TEXT`, `value_cents INTEGER`, `status TEXT`, `reason TEXT`, `received_at TEXT`, `processed_at TEXT`, `payment_status TEXT`, `due_date TEXT`, `extended_until TEXT`, `claimed_at TEXT`, `paid_until_before TEXT`, `plan_before TEXT`, `attempts INTEGER`, `next_retry_at TEXT`, `billing_type TEXT`, `invoice_url TEXT`, `receipt_url TEXT`, `cycle_before TEXT` |
 | `praxis_pending_billing_cancels` | `subscription_id TEXT`, `customer_id TEXT`, `created_at TEXT`, `attempts INTEGER`, `last_error_code TEXT`, `last_attempt_at TEXT`, `done_at TEXT` |
 | `praxis_ai_usage` | `owner_ref TEXT`, `day TEXT`, `route TEXT`, `model TEXT`, `calls INTEGER`, `input_tokens INTEGER`, `output_tokens INTEGER`, `est_cost_micros INTEGER` |
 | `praxis_devices` | `id TEXT`, `user_id TEXT`, `token_hash TEXT`, `created_at TEXT`, `expires_at TEXT` |
 | `praxis_identities` | `id TEXT`, `provider TEXT`, `subject TEXT`, `user_id TEXT`, `email_hint TEXT`, `email_verified INTEGER`, `sign_in_provider TEXT`, `created_at TEXT`, `last_login_at TEXT` |
-| `praxis_invites` | `id TEXT`, `token_hash TEXT`, `name_hint TEXT`, `created_by TEXT`, `created_at TEXT`, `expires_at TEXT`, `used_at TEXT`, `used_by TEXT`, `revoked_at TEXT`, `request_id TEXT` |
+| `praxis_invites` | `id TEXT`, `token_hash TEXT`, `name_hint TEXT`, `created_by TEXT`, `created_at TEXT`, `expires_at TEXT`, `used_at TEXT`, `used_by TEXT`, `revoked_at TEXT`, `request_id TEXT`, `is_founder INTEGER` |
 | `praxis_mcp_audit` | `id TEXT`, `ts TEXT`, `user_id TEXT`, `client_id TEXT`, `tool TEXT`, `status TEXT`, `ms INTEGER`, `rid TEXT` |
 | `praxis_oauth_clients` | `client_id TEXT`, `kind TEXT`, `name TEXT`, `uri TEXT`, `logo_uri TEXT`, `redirect_uris TEXT`, `token_endpoint_auth_method TEXT`, `client_secret_hash TEXT`, `metadata_json TEXT`, `fetched_at TEXT`, `created_at TEXT`, `last_used_at TEXT` |
 | `praxis_oauth_codes` | `code_hash TEXT`, `client_id TEXT`, `user_id TEXT`, `redirect_uri TEXT`, `scope TEXT`, `code_challenge TEXT`, `resource TEXT`, `family_id TEXT`, `expires_at TEXT`, `used_at TEXT` |
@@ -313,7 +313,7 @@ O manifesto contém 99 tabelas e 1041 colunas. O registro de storage também ofe
 | `praxis_oauth_tokens` | `token_hash TEXT`, `kind TEXT`, `family_id TEXT`, `client_id TEXT`, `user_id TEXT`, `scope TEXT`, `resource TEXT`, `created_at TEXT`, `expires_at TEXT`, `last_used_at TEXT`, `rotated_at TEXT`, `revoked_at TEXT` |
 | `praxis_pending_purges` | `id TEXT`, `queued_at TEXT` |
 | `praxis_sessions` | `id TEXT`, `user_id TEXT`, `token TEXT`, `expires_at TEXT`, `created_date TEXT`, `token_hash TEXT` |
-| `praxis_users` | `id TEXT`, `username TEXT`, `password_hash TEXT`, `display_name TEXT`, `created_date TEXT`, `legacy_owner INTEGER`, `is_demo INTEGER`, `onboarding_status TEXT`, `onboarding_completed_at TEXT`, `first_steps_dismissed_at TEXT`, `demo_expires_at TEXT`, `terms_version TEXT`, `terms_accepted_at TEXT`, `password_login INTEGER`, `plan TEXT`, `plan_status TEXT`, `billing_cycle TEXT`, `trial_ends_at TEXT`, `paid_until TEXT`, `overdue_since TEXT`, `price_cents INTEGER`, `asaas_customer_id TEXT`, `asaas_subscription_id TEXT`, `pending_plan TEXT`, `pending_plan_cycle TEXT`, `had_paid_plan INTEGER`, `plan_changed_at TEXT`, `onboarding_modules_json TEXT`, `onboarding_ai_mode TEXT`, `onboarding_goals_json TEXT` |
+| `praxis_users` | `id TEXT`, `username TEXT`, `password_hash TEXT`, `display_name TEXT`, `created_date TEXT`, `legacy_owner INTEGER`, `is_demo INTEGER`, `onboarding_status TEXT`, `onboarding_completed_at TEXT`, `first_steps_dismissed_at TEXT`, `demo_expires_at TEXT`, `terms_version TEXT`, `terms_accepted_at TEXT`, `password_login INTEGER`, `plan TEXT`, `plan_status TEXT`, `billing_cycle TEXT`, `trial_ends_at TEXT`, `paid_until TEXT`, `overdue_since TEXT`, `price_cents INTEGER`, `asaas_customer_id TEXT`, `asaas_subscription_id TEXT`, `pending_plan TEXT`, `pending_plan_cycle TEXT`, `had_paid_plan INTEGER`, `plan_changed_at TEXT`, `onboarding_modules_json TEXT`, `onboarding_ai_mode TEXT`, `onboarding_goals_json TEXT`, `asaas_pending_payment_id TEXT`, `pending_payment_cents INTEGER`, `pending_payment_kind TEXT`, `pending_billing_type TEXT`, `pending_checkout_ref TEXT`, `highest_paid_plan TEXT`, `is_founder INTEGER` |
 | `praxis_mcp_daily_writes` | `user_id TEXT`, `day TEXT`, `writes INTEGER`, `updated_at TEXT` |
 
 </details>

@@ -326,6 +326,7 @@ export default function PraxisIa() {
             : 'disponivel';
 
   const canSend = draft.trim().length > 0 && !isSending;
+  const limitReached = currentUsage?.limit_today != null && currentUsage.used_today >= currentUsage.limit_today;
 
   return (
     <div className="praxis-page flex min-h-[calc(100dvh-11.5rem)] max-w-4xl flex-col gap-4 space-y-0 lg:min-h-[calc(100dvh-8rem)]">
@@ -445,6 +446,20 @@ export default function PraxisIa() {
       </section>
 
       {/* Barra fixa inferior da conversa: respeita barra móvel e teclado virtual */}
+      {limitReached ? (
+        <div
+          role="status"
+          data-testid="praxia-limit-banner"
+          className="flex flex-col gap-2.5 rounded-2xl border border-warning/30 bg-warning/[0.07] px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p className="text-xs leading-relaxed text-warning-foreground sm:text-sm">
+            Você chegou ao limite de conversas de hoje no seu plano atual. As perguntas rápidas continuam funcionando normalmente.
+          </p>
+          <Button asChild size="sm" shape="pill" className="praxis-touch-target w-full shrink-0 px-4 font-semibold sm:w-auto">
+            <Link to="/assinatura">Ver planos</Link>
+          </Button>
+        </div>
+      ) : null}
       <div
         data-testid="praxia-composer"
         className={cn(

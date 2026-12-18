@@ -22,6 +22,16 @@ export const BILLING_USER_COLUMNS = Object.freeze([
   ['onboarding_modules_json', 'TEXT'],
   ['onboarding_ai_mode', 'TEXT'],
   ['onboarding_goals_json', 'TEXT'],
+  // Fase F: cobrança avulsa (anual à vista ou diferença de upgrade), forma e idempotência de checkout.
+  ['asaas_pending_payment_id', 'TEXT'],
+  ['pending_payment_cents', 'INTEGER'],
+  ['pending_payment_kind', 'TEXT'],
+  ['pending_billing_type', 'TEXT'],
+  ['pending_checkout_ref', 'TEXT'],
+  // Fase F (Unidade 3): maior plano pago que a conta já teve, para preservar modo só leitura na descida Business → Pro → Free.
+  ['highest_paid_plan', 'TEXT'],
+  // Fase F (Unidade 4): conta Founders (Business grátis sem prazo por convite do titular).
+  ['is_founder', 'INTEGER NOT NULL DEFAULT 0'],
 ]);
 
 /**
@@ -63,7 +73,11 @@ export function initBillingSchema(db) {
       paid_until_before TEXT,
       plan_before TEXT,
       attempts INTEGER NOT NULL DEFAULT 0,
-      next_retry_at TEXT
+      next_retry_at TEXT,
+      billing_type TEXT,
+      invoice_url TEXT,
+      receipt_url TEXT,
+      cycle_before TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_praxis_billing_events_user ON praxis_billing_events(user_id, received_at);
     CREATE INDEX IF NOT EXISTS idx_praxis_billing_events_payment ON praxis_billing_events(payment_id);
@@ -78,9 +92,18 @@ export function initBillingSchema(db) {
     );
     CREATE INDEX IF NOT EXISTS idx_praxis_pending_billing_cancels_sub ON praxis_pending_billing_cancels(subscription_id);
   `);
-  // Banco criado antes da revisão do Argos (12.5): acrescenta as colunas do estorno sem recriar a tabela.
+  // Banco criado antes da revisão do Argos (12.5) e Fase F: acrescenta colunas sem recriar a tabela.
   const eventColumns = new Set(db.prepare('PRAGMA table_info(praxis_billing_events)').all().map((column) => column.name));
-  for (const [name, type] of [['paid_until_before', 'TEXT'], ['plan_before', 'TEXT'], ['attempts', 'INTEGER NOT NULL DEFAULT 0'], ['next_retry_at', 'TEXT']]) {
+  for (const [name, type] of [
+    ['paid_until_before', 'TEXT'],
+    ['plan_before', 'TEXT'],
+    ['attempts', 'INTEGER NOT NULL DEFAULT 0'],
+    ['next_retry_at', 'TEXT'],
+    ['billing_type', 'TEXT'],
+    ['invoice_url', 'TEXT'],
+    ['receipt_url', 'TEXT'],
+    ['cycle_before', 'TEXT'],
+  ]) {
     if (!eventColumns.has(name)) db.exec(`ALTER TABLE praxis_billing_events ADD COLUMN ${name} ${type}`);
   }
   const cancelColumns = new Set(db.prepare('PRAGMA table_info(praxis_pending_billing_cancels)').all().map((column) => column.name));

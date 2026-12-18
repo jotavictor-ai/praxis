@@ -14,6 +14,9 @@ import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { humanizeCaptureError, humanizeStoredCaptureError } from '@/lib/captureErrorMessage';
+import { useAuth } from '@/lib/AuthContext';
+import { getEntitlementAccess } from '@/lib/planAccess';
+import { PlanReadOnlyCard } from '@/components/shared/PlanRequiredCard';
 import { cn } from '@/lib/utils';
 
 const STATUS_LABELS = {
@@ -42,6 +45,9 @@ function formatWhen(iso) {
 }
 
 export default function CaptureInbox() {
+  const { user } = useAuth();
+  const voiceAccess = getEntitlementAccess(user, 'voice');
+  const voiceAllowed = voiceAccess === 'allowed';
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -92,15 +98,19 @@ export default function CaptureInbox() {
         title="Capturas"
         description="Revise suas gravações ou tente transcrever o áudio outra vez."
         accessory={<PraxiaAvatar state={avatarState} size="lg" showStatusDot />}
-        action={(
+        action={voiceAllowed ? (
           <Button asChild size="sm" shape="pill" className="praxis-touch-target rounded-full px-4">
             <Link to="/captura">
               <Mic className="w-4 h-4 mr-1" />
               Nova gravação
             </Link>
           </Button>
-        )}
+        ) : undefined}
       />
+
+      {voiceAccess === 'read_only' ? (
+        <PlanReadOnlyCard requiredPlan="pro" moduleLabel="captura por voz" className="mb-4" />
+      ) : null}
 
       {capturesQuery.data ? (
         <div className="max-w-md">
@@ -114,13 +124,13 @@ export default function CaptureInbox() {
             icon={Inbox}
             title="Fila zerada"
             description="Nenhuma captura pendente. Grave algo por voz quando surgir."
-            action={(
+            action={voiceAllowed ? (
               <Button asChild shape="pill" className="rounded-full praxis-touch-target">
                 <Link to="/captura">
                   <Mic className="mr-1.5 h-4 w-4" /> Nova captura
                 </Link>
               </Button>
-            )}
+            ) : undefined}
           />
         )}
 
@@ -158,7 +168,7 @@ export default function CaptureInbox() {
                     </div>
                   )}
                   <div className="flex flex-wrap gap-2">
-                    {cap.status === 'failed' && (
+                    {cap.status === 'failed' && voiceAllowed && (
                       <Button
                         size="sm"
                         variant="subtle"

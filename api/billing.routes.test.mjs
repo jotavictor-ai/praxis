@@ -251,7 +251,7 @@ test('cancelar: DELETE no Asaas, canceled, mantém paid_until; sem assinatura 40
   assert.equal(conta('u-caio').plan_status, 'canceled');
 });
 
-test('troca: upgrade só vale depois do pagamento (updatePendingPayments true); 12.13 downgrade no fim do período com updatePendingPayments false', async (t) => {
+test('troca: upgrade gera cobrança da diferença e só vale depois do pagamento; 12.13 downgrade no fim do período com updatePendingPayments false', async (t) => {
   const { call, fake, db, conta, state } = await montarCobranca(t);
   state.env = { ...state.env, PRAXIS_PLAN_ENFORCEMENT: '1' };
   await call('u-bia', 'POST', '/api/billing/checkout', checkout());
@@ -263,23 +263,25 @@ test('troca: upgrade só vale depois do pagamento (updatePendingPayments true); 
   assert.equal(subida.status, 200, subida.text);
   assert.equal(subida.json.scheduled, 'now_after_payment');
   assert.equal(subida.json.access.effective_plan, 'pro', 'upgrade não vale antes do pagamento');
-  let update = fake.calls.filter((c) => c.method === 'POST' && c.path === `/subscriptions/${sub}`).at(-1).body;
-  assert.deepEqual(update, { value: 49.9, cycle: 'MONTHLY', updatePendingPayments: true });
+  assert.match(subida.json.payment_id, /^pay_/, 'upgrade cria cobrança avulsa da diferença');
+  const diffPayment = fake.calls.filter((c) => c.method === 'POST' && c.path === '/payments').at(-1).body;
+  assert.equal(diffPayment.installmentCount, undefined);
+  assert.ok(diffPayment.value >= 5 && diffPayment.value <= 20, `diferença proporcional: ${diffPayment.value}`);
   assert.equal(conta('u-bia').plan, 'pro');
   assert.equal(conta('u-bia').pending_plan, 'business');
 
   const anual = await call('u-bia', 'POST', '/api/billing/change', { plan: 'pro', cycle: 'yearly' });
   assert.equal(anual.json.scheduled, 'now_after_payment', 'mensal para anual é subida');
-  update = fake.calls.filter((c) => c.path === `/subscriptions/${sub}`).at(-1).body;
-  assert.equal(update.updatePendingPayments, true);
-  assert.equal(update.cycle, 'YEARLY');
+  const anualPayment = fake.calls.filter((c) => c.method === 'POST' && c.path === '/payments').at(-1).body;
+  assert.equal(anualPayment.installmentCount, undefined, 'anual nunca parcelado');
+  assert.ok(anualPayment.value > 200 && anualPayment.value <= 299, `anual com crédito do mês: ${anualPayment.value}`);
 
-  assinante(db, 'u-bia', { plan: 'business', billing_cycle: 'monthly', pending_plan: null, pending_plan_cycle: null });
+  assinante(db, 'u-bia', { plan: 'business', billing_cycle: 'monthly', pending_plan: null, pending_plan_cycle: null, asaas_pending_payment_id: null });
   const valoresAntes = fake.paymentsOf(sub).map((p) => p.value);
   const descida = await call('u-bia', 'POST', '/api/billing/change', { plan: 'pro', cycle: 'monthly' });
   assert.equal(descida.status, 200);
   assert.equal(descida.json.scheduled, 'at_period_end');
-  update = fake.calls.filter((c) => c.path === `/subscriptions/${sub}`).at(-1).body;
+  const update = fake.calls.filter((c) => c.method === 'POST' && c.path === `/subscriptions/${sub}`).at(-1).body;
   assert.deepEqual(update, { value: 29.9, cycle: 'MONTHLY', updatePendingPayments: false });
   assert.equal(descida.json.access.effective_plan, 'business', 'segue Business até paid_until');
   assert.equal(conta('u-bia').pending_plan, 'pro');

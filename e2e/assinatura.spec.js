@@ -60,7 +60,7 @@ test('estado 2 · beta (billing_enabled false): sem preço quando prices null e 
   const card = page.getByTestId('subscription-card');
   await expect(card).toHaveAttribute('data-subscription-state', 'beta');
   await expect(card.getByTestId('subscription-beta-banner')).toContainText(
-    'Os planos pagos abrem em breve. No beta sua conta segue com tudo liberado.',
+    'A assinatura abre em breve; no beta, quem tem convite usa tudo sem pagar.',
   );
   await expect(card.getByTestId('plan-card-free')).toBeVisible();
   await expect(card.getByTestId('plan-card-pro')).toBeVisible();

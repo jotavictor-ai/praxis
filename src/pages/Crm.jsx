@@ -17,8 +17,8 @@ import CrmDialog from '@/components/crm/CrmDialog';
 import { fortalezaDateKey } from '@/lib/dates';
 import { crmLastImportLabel } from '@/lib/crmLastImport';
 import { isDemoUser } from '@/lib/demoUser';
-import { isPlanRequiredError } from '@/lib/planAccess';
-import PlanRequiredCard from '@/components/shared/PlanRequiredCard';
+import { getEntitlementAccess, isPlanRequiredError } from '@/lib/planAccess';
+import PlanRequiredCard, { PlanReadOnlyCard } from '@/components/shared/PlanRequiredCard';
 import { CrmSkeleton } from '@/components/layout/PageSkeletons';
 
 const baseTabs = [
@@ -122,6 +122,7 @@ function Summary({ query: q, allAccounts, isDemo }) {
 export default function Crm() {
   const { user } = useAuth();
   const isDemo = isDemoUser(user);
+  const isReadOnly = getEntitlementAccess(user, 'crm') === 'read_only';
   const summary = useQuery({ queryKey: ['crm', 'summary'], queryFn: praxisApi.crm.summary });
   const allAccountsQuery = useQuery({ queryKey: ['crm', 'accounts', {}], queryFn: () => praxisApi.crm.accounts({}) });
   const [params, setParams] = useSearchParams();
@@ -179,7 +180,7 @@ export default function Crm() {
       <PageHero
         title="CRM"
         description={tab === 'disparos' ? 'Prepare mensagens para sua carteira e acompanhe a fila.' : 'Sua carteira e seus leads, com quem esfriou e o que fazer hoje.'}
-        action={tab !== 'disparos' && (
+        action={tab !== 'disparos' && !isReadOnly && (
           <Button shape="pill" onClick={newLead} className="praxis-touch-target min-h-11 rounded-full px-4">
             <UserPlus aria-hidden />
             Novo lead
@@ -188,20 +189,21 @@ export default function Crm() {
       >
         {tab !== 'disparos' && <Summary query={summary} allAccounts={allAccountsQuery.data} isDemo={isDemo} />}
       </PageHero>
+      {isReadOnly ? <PlanReadOnlyCard requiredPlan="business" moduleLabel="CRM" /> : null}
       <PillTabs label="Abas do CRM" items={tabs} value={tab} onChange={go} tabId={tabId} panelId="crm-painel" />
       <section role="tabpanel" id="crm-painel" aria-labelledby={tabId(tab)}>
         {tab === 'clientes' && (
           <div className="space-y-5">
             <TodayQueue open={open} onOpenRadar={() => go('radar')} />
-            <ClientList open={open} newLead={newLead} summary={summary} />
+            <ClientList open={open} newLead={isReadOnly ? undefined : newLead} summary={summary} />
           </div>
         )}
-        {tab === 'radar' && <Radar open={open} mark={(account) => setDialog({ type: 'acao', account })} goClients={() => go('clientes')} />}
+        {tab === 'radar' && <Radar open={open} mark={isReadOnly ? undefined : (account) => setDialog({ type: 'acao', account })} goClients={() => go('clientes')} />}
         {tab === 'metas' && <CrmGoals />}
         {tab === 'disparos' && <CrmCampaigns id={params.get('campanha')} select={(value) => navigate({ campanha: value, conta: null })} openAccount={open} />}
       </section>
-      {id && <CrmSheet key={id} id={id} close={() => open(null)} edit={setDialog} />}
-      {dialog && <CrmDialog dialog={dialog} onClose={() => setDialog(null)} onCreated={open} />}
+      {id && <CrmSheet key={id} id={id} close={() => open(null)} edit={isReadOnly ? undefined : setDialog} readOnly={isReadOnly} />}
+      {dialog && !isReadOnly && <CrmDialog dialog={dialog} onClose={() => setDialog(null)} onCreated={open} />}
     </div>
   );
 }

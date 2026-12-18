@@ -11,7 +11,6 @@ import {
   Crown,
   ExternalLink,
   Loader2,
-  RefreshCw,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
@@ -58,11 +57,25 @@ import {
   planRankOf,
   safeInvoiceUrl,
   yearlyDiscountPercent,
+  yearlySavingsCents,
 } from '@/components/settings/subscriptionLogic';
+import { PaymentsHistoryCard, PendingPaymentPanel } from '@/components/settings/PaymentDetailsPanel';
 import { cn } from '@/lib/utils';
 
 const PLANS_KEY = ['billing', 'plans'];
 const SUB_KEY = ['billing', 'subscription'];
+const PAYMENTS_KEY = ['billing', 'payments'];
+
+function makeIdempotencyKey(prefix) {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return `${prefix}-${crypto.randomUUID()}`;
+    }
+  } catch {
+    // Fallback abaixo.
+  }
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
 
 function SubscriptionSkeleton() {
   return (
@@ -89,11 +102,13 @@ function PlanPriceDisplay({ plan, cycle, pricesVisible, reduced }) {
   const monthlyEquivalent = isYearly && Number(cents) > 0
     ? formatBrlCents(Math.round(Number(cents) / 12))
     : null;
+  const savingsCents = isYearly ? yearlySavingsCents(plan.prices) : null;
+  const savingsFormatted = savingsCents ? formatBrlCents(savingsCents) : null;
   const discount = isYearly ? yearlyDiscountPercent(plan.prices) : null;
   const transition = motionTransition('feedback', reduced);
 
   return (
-    <div className="mt-3 min-h-[60px]" data-testid={`plan-price-${plan.id}`}>
+    <div className="mt-3 min-h-[68px]" data-testid={`plan-price-${plan.id}`}>
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={`${plan.id}-${cycle}`}
@@ -101,7 +116,7 @@ function PlanPriceDisplay({ plan, cycle, pricesVisible, reduced }) {
           animate={{ opacity: 1, y: 0 }}
           exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
           transition={transition}
-          className="space-y-1"
+          className="space-y-1.5"
         >
           <div className="flex flex-wrap items-baseline gap-1.5">
             <span className="font-display text-3xl font-bold tracking-[-0.03em] tabular-nums text-foreground">
@@ -114,14 +129,26 @@ function PlanPriceDisplay({ plan, cycle, pricesVisible, reduced }) {
             ) : null}
           </div>
           {monthlyEquivalent ? (
-            <p className="flex flex-wrap items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
-              <span>Pagamento único; dá {monthlyEquivalent} por mês</span>
-              {discount ? (
-                <span className="rounded-full border border-success/30 bg-success/12 px-2 py-0.5 text-[11px] font-medium text-success-foreground">
-                  -{discount}%
-                </span>
+            <div className="space-y-1">
+              <p className="text-xs tabular-nums text-muted-foreground">
+                Pagamento único; dá {monthlyEquivalent} por mês
+              </p>
+              {savingsFormatted ? (
+                <p className="flex flex-wrap items-center gap-1.5 text-xs tabular-nums">
+                  <span
+                    data-testid={`plan-savings-${plan.id}`}
+                    className="inline-flex items-center rounded-full border border-success/30 bg-success/12 px-2.5 py-0.5 text-[11px] font-medium text-success-foreground"
+                  >
+                    Economize {savingsFormatted}
+                  </span>
+                  {discount ? (
+                    <span className="text-[11px] text-muted-foreground">
+                      ({discount}% menos)
+                    </span>
+                  ) : null}
+                </p>
               ) : null}
-            </p>
+            </div>
           ) : (
             <p className="text-xs text-muted-foreground">
               {isFree ? 'Sem cobrança mensal' : 'Cobrança mensal'}
@@ -147,26 +174,34 @@ function CheckoutDialog({
   const [billingType, setBillingType] = useState('PIX');
   const [docError, setDocError] = useState('');
   const [serverError, setServerError] = useState('');
+  const [idempotencyKey, setIdempotencyKey] = useState(() => makeIdempotencyKey('chk'));
 
   useEffect(() => {
     if (open) {
       setDocError('');
       setServerError('');
+      setIdempotencyKey(makeIdempotencyKey('chk'));
     } else {
       // Dado pessoal mínimo: limpa o documento ao fechar o diálogo (FROZEN 1.5).
       setCpfCnpj('');
     }
-  }, [open]);
+  }, [open, plan?.id, cycle]);
 
   const checkoutMutation = useMutation({
-    mutationFn: (payload) => praxisApi.billing.checkout(payload),
-    onSuccess: (data, variables) => {
+    mutationFn: ({ payload, key }) => praxisApi.billing.checkout(payload, { idempotencyKey: key }),
+    onSuccess: (data, { payload }) => {
       setCpfCnpj('');
       onSuccess?.({
+        payment_id: data?.payment_id || null,
+        billing_type: data?.billing_type || payload.billing_type,
+        value_cents: data?.value_cents ?? null,
+        due_date: data?.due_date || null,
         invoice_url: data?.invoice_url || null,
+        pix: data?.pix || null,
+        boleto: data?.boleto || null,
         subscription_status: data?.subscription_status || 'awaiting_payment',
-        plan: variables.plan,
-        cycle: variables.cycle,
+        plan: payload.plan,
+        cycle: payload.cycle,
       });
       onOpenChange(false);
     },
@@ -194,10 +229,13 @@ function CheckoutDialog({
     }
     setDocError('');
     checkoutMutation.mutate({
-      plan: plan.id,
-      cycle,
-      billing_type: billingType,
-      cpf_cnpj: check.digits,
+      payload: {
+        plan: plan.id,
+        cycle,
+        billing_type: billingType,
+        cpf_cnpj: check.digits,
+      },
+      key: idempotencyKey,
     });
   };
 
@@ -205,13 +243,15 @@ function CheckoutDialog({
     <Dialog open={open} onOpenChange={(next) => { if (!checkoutMutation.isPending) onOpenChange(next); }}>
       <DialogContent
         data-testid="subscription-checkout-dialog"
-        className="max-h-[90dvh] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border-white/10 bg-card sm:max-w-md"
+        className="max-h-[90dvh] max-w-[calc(100vw-2rem)] overflow-x-hidden overflow-y-auto rounded-2xl border-white/10 bg-card [scrollbar-width:none] sm:max-w-md [&::-webkit-scrollbar]:hidden"
       >
         <DialogHeader>
           <DialogTitle>Assinar {planName}</DialogTitle>
           <DialogDescription>
             {priceText
-              ? `Plano ${planName} (${cycleLabel(cycle).toLowerCase()}) por ${priceText}. Informe seus dados para gerar a cobrança.`
+              ? cycle === 'yearly'
+                ? `Plano ${planName} anual por ${priceText} em pagamento único à vista, sem parcelamento.`
+                : `Plano ${planName} mensal por ${priceText}. Informe seus dados para gerar a cobrança.`
               : `Plano ${planName} (${cycleLabel(cycle).toLowerCase()}). Informe seus dados para gerar a cobrança.`}
           </DialogDescription>
         </DialogHeader>
@@ -262,7 +302,10 @@ function CheckoutDialog({
                     role="radio"
                     aria-checked={selected}
                     data-billing-type={option.id}
-                    onClick={() => setBillingType(option.id)}
+                    onClick={() => {
+                      setBillingType(option.id);
+                      setIdempotencyKey(makeIdempotencyKey('chk'));
+                    }}
                     className={cn(
                       'flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-[border-color,background-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none',
                       selected
@@ -366,6 +409,17 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
   const subscription = subscriptionQuery.data || null;
   const plansData = plansQuery.data || null;
 
+  const billingEnabledEarly = Boolean(subscription?.billing_enabled ?? plansData?.billing_enabled);
+  const isFounderEarly = Boolean(user?.is_founder || subscription?.is_founder || subscription?.access?.reason === 'founder');
+
+  const paymentsQuery = useQuery({
+    queryKey: PAYMENTS_KEY,
+    queryFn: () => praxisApi.billing.payments(),
+    enabled: !isDemo && !isOwner && !isFounderEarly && billingEnabledEarly,
+    retry: false,
+    staleTime: 30_000,
+  });
+
   // Mantém o ciclo inicial coerente com o ciclo atual da assinatura quando existir.
   useEffect(() => {
     if (subscription?.cycle === 'yearly' || subscription?.cycle === 'monthly') {
@@ -374,13 +428,27 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
   }, [subscription?.cycle]);
 
   const changeMutation = useMutation({
-    mutationFn: (payload) => praxisApi.billing.change(payload),
+    mutationFn: (payload) => praxisApi.billing.change(payload, { idempotencyKey: makeIdempotencyKey('chg') }),
     onSuccess: (data, variables) => {
       setActionError('');
       const targetName = planDisplayName(variables.plan);
       if (data?.scheduled === 'now_after_payment') {
         setChangeNotice(`Troca para ${targetName} iniciada. Assim que o pagamento cair, seu plano liga sozinho.`);
+        if (data?.payment_id || data?.invoice_url || data?.pix || data?.boleto) {
+          setRecentCheckout({
+            payment_id: data?.payment_id || null,
+            billing_type: data?.billing_type || variables.billing_type || null,
+            value_cents: data?.value_cents ?? null,
+            due_date: data?.due_date || null,
+            invoice_url: data?.invoice_url || null,
+            pix: data?.pix || null,
+            boleto: data?.boleto || null,
+            plan: variables.plan,
+            cycle: variables.cycle,
+          });
+        }
       } else {
+        setRecentCheckout(null);
         setChangeNotice(`Troca para ${targetName} agendada para o fim do período atual.`);
       }
       if (data?.access) {
@@ -388,6 +456,7 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
         queryClient.setQueryData(SUB_KEY, (old) => (old ? { ...old, access: data.access } : old));
       }
       queryClient.invalidateQueries({ queryKey: SUB_KEY });
+      queryClient.invalidateQueries({ queryKey: PAYMENTS_KEY });
     },
     onError: (err) => {
       setActionError(failureMessage(err, 'Não deu para trocar de plano agora. Tente de novo.'));
@@ -421,9 +490,10 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
     setActionError('');
     setRefreshStatus('');
     const result = await subscriptionQuery.refetch();
+    queryClient.invalidateQueries({ queryKey: PAYMENTS_KEY });
     const freshAccess = result?.data?.access;
     if (freshAccess) updateUserAccess?.(freshAccess);
-    if (freshAccess && freshAccess.effective_plan !== 'free' && freshAccess.status === 'active') {
+    if (freshAccess && freshAccess.effective_plan !== 'free' && freshAccess.status === 'active' && !freshAccess.pending_plan) {
       setRecentCheckout(null);
       setRefreshStatus(`Plano ${planDisplayName(freshAccess.effective_plan)} ativo na sua conta.`);
     } else {
@@ -447,7 +517,13 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
   const effectivePlanName = planDisplayName(effectivePlanId);
   const pendingPlanId = recentCheckout?.plan || access?.pending_plan || null;
   const pendingPlanName = pendingPlanId ? planDisplayName(pendingPlanId) : '';
-  const invoiceHref = safeInvoiceUrl(recentCheckout?.invoice_url || subscription?.invoice_url);
+  const activePendingPayment = recentCheckout?.payment_id || recentCheckout?.pix || recentCheckout?.boleto || recentCheckout?.invoice_url
+    ? recentCheckout
+    : (subscription?.pending_payment || null);
+  const invoiceHref = safeInvoiceUrl(activePendingPayment?.invoice_url || subscription?.invoice_url);
+  const paymentsList = Array.isArray(paymentsQuery.data?.payments) ? paymentsQuery.data.payments : [];
+  const showPaymentsSection = billingEnabled
+    && (paymentsList.length > 0 || paymentsQuery.isLoading || paymentsQuery.isError || ['active', 'past_due', 'canceled', 'read_only'].includes(viewState));
   const nextDueFormatted = formatFortalezaDate(subscription?.next_due_date || access?.paid_until);
   const paidUntilFormatted = formatFortalezaDate(access?.paid_until);
   const graceEndsFormatted = formatFortalezaDate(access?.grace_ends_at);
@@ -508,6 +584,37 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
     );
   }
 
+  // Founders: Business grátis sem prazo, sem botões de cobrança (Fase F Unidade 4).
+  if (viewState === 'founder') {
+    return (
+      <Card
+        role="region"
+        aria-labelledby="titulo-assinatura"
+        data-testid="subscription-card"
+        data-subscription-state="founder"
+        className="praxis-panel min-w-0 border-primary/30 bg-primary/[0.04]"
+      >
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle id="titulo-assinatura" className="flex items-center gap-2 text-base">
+              <Crown className="h-4 w-4 text-primary" aria-hidden="true" />
+              <span>Assinatura</span>
+            </CardTitle>
+            <StatusBadge tone="gold" icon={Sparkles}>Founders</StatusBadge>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          <p className="text-base font-semibold text-foreground" data-testid="subscription-founder-banner">
+            Founders · tudo liberado
+          </p>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            Seu convite Founders garante o plano Business completo sem cobrança e sem prazo de vencimento.
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
   const openCheckoutForPlanId = (planId) => {
     const found = plans.find((p) => p.id === planId) || { id: planId, name: planDisplayName(planId), prices: null };
     setActionError('');
@@ -520,7 +627,9 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
     setChangeNotice('');
     if (viewState === 'active' || viewState === 'past_due') {
       if (subscription?.can_change === false) return;
-      changeMutation.mutate({ plan: plan.id, cycle });
+      // PCF-1: no anual, subir de plano é sempre no anual (o servidor recusa o mensal).
+      const upgradeFromYearly = subscription?.cycle === 'yearly' && planRankOf(plan.id) > planRankOf(effectivePlanId);
+      changeMutation.mutate({ plan: plan.id, cycle: upgradeFromYearly ? 'yearly' : cycle });
       return;
     }
     setCheckoutPlan(plan);
@@ -583,7 +692,7 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
                   Plano atual: {effectivePlanName}
                 </p>
                 <p className="text-sm leading-relaxed text-muted-foreground">
-                  Os planos pagos abrem em breve. No beta sua conta segue com tudo liberado.
+                  A assinatura abre em breve; no beta, quem tem convite usa tudo sem pagar.
                 </p>
               </div>
             ) : null}
@@ -600,7 +709,7 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
 
             {/* Estado AGUARDANDO PAGAMENTO */}
             {viewState === 'awaiting_payment' ? (
-              <div data-testid="subscription-awaiting-banner" className="space-y-3">
+              <div data-testid="subscription-awaiting-banner" className="space-y-3.5">
                 <div className="space-y-1">
                   <p className="text-sm font-semibold text-foreground">
                     {pendingPlanName ? `Plano ${pendingPlanName} aguardando pagamento` : 'Aguardando pagamento'}
@@ -610,42 +719,19 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5">
-                  {invoiceHref ? (
-                    <Button asChild shape="pill" className="min-h-11 px-5 font-semibold">
-                      <a href={invoiceHref} target="_blank" rel="noopener noreferrer" data-testid="subscription-invoice-link">
-                        <span>Abrir fatura</span>
-                        <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                      </a>
-                    </Button>
-                  ) : null}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    shape="pill"
-                    disabled={subscriptionQuery.isFetching}
-                    onClick={handleAlreadyPaid}
-                    className="min-h-11 px-4"
-                  >
-                    <RefreshCw
-                      className={cn('h-4 w-4', subscriptionQuery.isFetching && 'animate-spin motion-reduce:animate-none')}
-                      aria-hidden="true"
-                    />
-                    <span>{subscriptionQuery.isFetching ? 'Conferindo…' : 'Já paguei'}</span>
-                  </Button>
-                </div>
-
-                {refreshStatus ? (
-                  <p role="status" aria-live="polite" className="text-xs font-medium text-secondary-foreground">
-                    {refreshStatus}
-                  </p>
-                ) : null}
+                <PendingPaymentPanel
+                  payment={activePendingPayment}
+                  fallbackInvoiceUrl={invoiceHref}
+                  onAlreadyPaid={handleAlreadyPaid}
+                  isRefreshing={subscriptionQuery.isFetching}
+                  refreshStatus={refreshStatus}
+                />
               </div>
             ) : null}
 
             {/* Estado PAST_DUE (em carência) */}
             {viewState === 'past_due' ? (
-              <div role="alert" data-testid="subscription-past-due-banner" className="space-y-3">
+              <div role="alert" data-testid="subscription-past-due-banner" className="space-y-3.5">
                 <div className="flex items-start gap-2.5">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning-foreground" aria-hidden="true" />
                   <div className="min-w-0 space-y-1">
@@ -659,30 +745,15 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
                     </p>
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  {invoiceHref ? (
-                    <Button asChild shape="pill" className="min-h-11 px-5 font-semibold">
-                      <a href={invoiceHref} target="_blank" rel="noopener noreferrer" data-testid="subscription-invoice-link">
-                        <span>Abrir fatura</span>
-                        <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                      </a>
-                    </Button>
-                  ) : null}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    shape="pill"
-                    disabled={subscriptionQuery.isFetching}
-                    onClick={handleAlreadyPaid}
-                    className="min-h-11 px-4"
-                  >
-                    <RefreshCw
-                      className={cn('h-4 w-4', subscriptionQuery.isFetching && 'animate-spin motion-reduce:animate-none')}
-                      aria-hidden="true"
-                    />
-                    <span>Já paguei</span>
-                  </Button>
-                </div>
+
+                <PendingPaymentPanel
+                  payment={activePendingPayment}
+                  fallbackInvoiceUrl={invoiceHref}
+                  onAlreadyPaid={handleAlreadyPaid}
+                  isRefreshing={subscriptionQuery.isFetching}
+                  refreshStatus={refreshStatus}
+                  compact
+                />
               </div>
             ) : null}
 
@@ -755,7 +826,7 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
                   <div className="px-4 py-3">
                     <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Próxima cobrança</span>
+                      <span>{subscription?.cycle === 'yearly' ? 'Válido até' : 'Próxima cobrança'}</span>
                     </p>
                     <p className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">
                       {nextDueFormatted || 'Em breve'}
@@ -763,32 +834,29 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
                   </div>
                 </div>
 
-                {/* Troca pendente (upgrade aguardando pagamento ou downgrade agendado) */}
+                {/* Troca pendente (upgrade aguardando pagamento da diferença ou downgrade agendado) */}
                 {access?.pending_plan ? (
-                  <div className="flex flex-col gap-2.5 rounded-xl border border-primary/30 bg-primary/[0.07] p-3.5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="space-y-3 rounded-xl border border-primary/30 bg-primary/[0.07] p-3.5">
                     <p className="text-sm text-foreground">
-                      {planRankOf(access.pending_plan) > planRankOf(effectivePlanId)
-                        ? `Troca para ${planDisplayName(access.pending_plan)} aguardando pagamento.`
+                      {planRankOf(access.pending_plan) > planRankOf(effectivePlanId) || (access.pending_plan === effectivePlanId && recentCheckout?.cycle === 'yearly')
+                        ? `Troca para ${planDisplayName(access.pending_plan)} aguardando pagamento da diferença.`
                         : `Troca para ${planDisplayName(access.pending_plan)} agendada para ${paidUntilFormatted || 'o fim do período'}.`}
                     </p>
-                    {planRankOf(access.pending_plan) > planRankOf(effectivePlanId) ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        shape="pill"
-                        disabled={subscriptionQuery.isFetching}
-                        onClick={handleAlreadyPaid}
-                        className="min-h-11 shrink-0"
-                      >
-                        Já paguei
-                      </Button>
+                    {(planRankOf(access.pending_plan) > planRankOf(effectivePlanId) || (access.pending_plan === effectivePlanId && recentCheckout?.cycle === 'yearly')) ? (
+                      <PendingPaymentPanel
+                        payment={activePendingPayment}
+                        fallbackInvoiceUrl={invoiceHref}
+                        onAlreadyPaid={handleAlreadyPaid}
+                        isRefreshing={subscriptionQuery.isFetching}
+                        refreshStatus={refreshStatus}
+                        compact
+                      />
                     ) : null}
                   </div>
                 ) : null}
 
                 <div className="flex flex-wrap items-center justify-between gap-2.5">
-                  {invoiceHref ? (
+                  {invoiceHref && !(access?.pending_plan && (planRankOf(access.pending_plan) > planRankOf(effectivePlanId) || (access.pending_plan === effectivePlanId && recentCheckout?.cycle === 'yearly'))) ? (
                     <Button asChild variant="outline" shape="pill" className="min-h-11 px-4">
                       <a href={invoiceHref} target="_blank" rel="noopener noreferrer" data-testid="subscription-invoice-link">
                         <span>Ver fatura</span>
@@ -984,6 +1052,16 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
             </div>
           </div>
         ) : null}
+
+        {/* 3. Histórico de pagamentos e recibos da própria conta */}
+        {showPaymentsSection ? (
+          <PaymentsHistoryCard
+            payments={paymentsList}
+            isLoading={paymentsQuery.isLoading}
+            isError={paymentsQuery.isError}
+            onRetry={() => paymentsQuery.refetch()}
+          />
+        ) : null}
       </SectionRead>
 
       {/* Diálogo de checkout (CPF/CNPJ + forma de pagamento) */}
@@ -997,6 +1075,7 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
           setRecentCheckout(result);
           setRefreshStatus('');
           queryClient.invalidateQueries({ queryKey: SUB_KEY });
+          queryClient.invalidateQueries({ queryKey: PAYMENTS_KEY });
         }}
       />
 
@@ -1009,7 +1088,7 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
       >
         <AlertDialogContent
           data-testid="subscription-cancel-dialog"
-          className="max-w-[calc(100vw-2rem)] rounded-2xl border-white/10 bg-card sm:max-w-md"
+          className="max-w-[calc(100vw-2rem)] overflow-x-hidden rounded-2xl border-white/10 bg-card [scrollbar-width:none] sm:max-w-md [&::-webkit-scrollbar]:hidden"
         >
           {cancelStep === 1 ? (
             <>

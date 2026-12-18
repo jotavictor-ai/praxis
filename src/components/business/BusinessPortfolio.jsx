@@ -113,7 +113,7 @@ export default function BusinessPortfolio({
           ) : null}
         </div>
       ) : (
-        <PraxisEmptyState compact title="Nenhum negócio no portfólio ainda." actionLabel="Adicionar ao portfólio" onAction={onNew} />
+        <PraxisEmptyState compact title="Nenhum negócio no portfólio ainda." actionLabel={onNew ? 'Adicionar ao portfólio' : undefined} onAction={onNew} />
       )}
 
       {otherClients.length ? (

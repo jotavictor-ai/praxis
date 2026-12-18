@@ -401,20 +401,21 @@ test('12.3 (F23-3) webhook nunca promove para interno, demo ou plano sem preço'
   }
 });
 
-test('12.4 (F23-4) troca pendente para anual + pagamento de 2990 = +1 mês e ciclo mensal; pagamento de 29900 = +1 ano', async (t) => {
+test('12.4 (F23-4) troca pendente para anual + pagamento de 2990 = +1 mês e ciclo mensal; pagamento anual = +1 ano', async (t) => {
   const ctx = await montarCobranca(t);
   const { pay, sub } = await assinar(ctx);
   await pagar(ctx, pay);
   const troca = await ctx.call('u-bia', 'POST', '/api/billing/change', { plan: 'pro', cycle: 'yearly' });
   assert.equal(troca.status, 200);
-  assert.equal(ctx.fake.subscriptions.get(sub).cycle, 'YEARLY');
+  assert.equal(ctx.fake.subscriptions.get(sub).cycle, 'MONTHLY', 'anual vira cobrança única, sem mudar assinatura para YEARLY');
   const mensal = ctx.fake.addPayment(sub, '2027-04-10', { value: 29.9 });
   await pagar(ctx, mensal);
   let row = ctx.conta('u-bia');
   assert.equal(row.paid_until, fimDoDia('2027-05-10'), '+1 mês: o valor não paga o anual');
   assert.equal(row.billing_cycle, 'monthly');
   assert.equal(row.pending_plan_cycle, 'yearly');
-  const anual = ctx.fake.addPayment(sub, '2027-05-10', { value: 299 });
+  const anual = ctx.fake.payments.get(troca.json.payment_id);
+  anual.dueDate = '2027-05-10';
   await pagar(ctx, anual);
   row = ctx.conta('u-bia');
   assert.equal(row.paid_until, fimDoDia('2028-05-10'));

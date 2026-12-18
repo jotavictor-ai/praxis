@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { praxisApi } from '@/api/praxisClient';
+import { failureMessage } from '@/lib/apiFailure';
 import { localDay } from '@/lib/apiShared/crmFreshness';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -55,7 +56,7 @@ export default function CrmDialog({dialog,onClose,onCreated}) {
       return c ? api.editContact(c.id,contactData) : api.addContact(a.id,contactData);
     },
     onSuccess:async result => { await qc.invalidateQueries({queryKey:['crm']}); onClose(); if (type === 'novo') onCreated(result.id); },
-    onError:err => { setError(err.body?.message ?? 'Não foi possível salvar. Confira os campos e tente novamente.'); if (err.status === 409) qc.invalidateQueries({queryKey:['crm']}); },
+    onError:err => { setError(failureMessage(err, 'Não foi possível salvar. Confira os campos e tente novamente.')); if (err.status === 409) qc.invalidateQueries({queryKey:['crm']}); },
     onSettled:() => { flight.current = false; },
   });
   const run = variables => { if (!flight.current) { flight.current = true; setError(''); mutation.mutate(variables); } };

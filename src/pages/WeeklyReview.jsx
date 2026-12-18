@@ -27,6 +27,7 @@ import ReviewBlocks from '@/components/review/ReviewBlocks';
 import { useAuth } from '@/lib/AuthContext';
 import { categoryLabelFor } from '@/lib/categories';
 import { usesNeutralLabels } from '@/lib/demoUser';
+import { isPlanRequiredError } from '@/lib/planAccess';
 
 const SCORE_OPTIONS = ['Difícil', 'Abaixo', 'Mediano', 'Bom', 'Excelente'].map((label, index) => ({ label, value: index + 1 }));
 const PERIODS = [{ id: 'week', label: 'Semana' }, { id: 'month', label: 'Mês' }];
@@ -252,9 +253,10 @@ export default function WeeklyReview() {
   const sessionUnit = v?.focus_sessions === 1 ? 'sessão' : 'sessões';
   const priorities = (auto?.suggested_priorities || []).map(insightText);
   const taskBlock = taskSummaryQuery.data?.blocks?.tasks?.current;
-  const habitValue = autoRead.status === 'error' ? 'Indisponível' : v?.habits_target
+  const autoPlanBlocked = autoRead.status === 'error' && isPlanRequiredError(autoQuery.error);
+  const habitValue = autoPlanBlocked ? 'No Pro' : autoRead.status === 'error' ? 'Indisponível' : v?.habits_target
     ? `${v.habits_done ?? 0}/${v.habits_target}` : 'Sem previsão';
-  const focusValue = autoRead.status === 'error' ? 'Indisponível' : v?.focus_minutes
+  const focusValue = autoPlanBlocked ? 'No Pro' : autoRead.status === 'error' ? 'Indisponível' : v?.focus_minutes
     ? `${v.focus_minutes} min` : v?.focus_sessions ? `${v.focus_sessions} ${sessionUnit}` : 'Sem sessão';
 
   return (

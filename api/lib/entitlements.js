@@ -41,11 +41,21 @@ function baseAccess(account, plan, enforced) {
   };
 }
 
-/** Direitos do plano pago que a conta perdeu ao cair para Free (só depois de ter pago alguma vez). */
-function lostEntitlements(account, paidPlan) {
-  if (Number(account?.had_paid_plan) !== 1) return [];
-  const free = new Set(planEntitlements('free'));
-  return planEntitlements(paidPlan).filter((id) => !free.has(id));
+/** Maior plano pago que a conta já teve (usado para preservar leitura ao descer Business → Pro → Free). */
+function highestPaidPlanFor(account, currentPlan) {
+  if (Number(account?.had_paid_plan) !== 1) return null;
+  const recorded = PAID_PLANS.has(account?.highest_paid_plan) ? account.highest_paid_plan : null;
+  const current = PAID_PLANS.has(currentPlan) ? currentPlan : null;
+  if (recorded && current) return planRank(recorded) >= planRank(current) ? recorded : current;
+  return recorded ?? current;
+}
+
+/** Direitos de um plano maior já pago que a conta perdeu ao descer (Business → Pro ou qualquer pago → Free). */
+function lostEntitlements(account, effectivePlan, currentPlan) {
+  const highest = highestPaidPlanFor(account, currentPlan);
+  if (!highest || planRank(highest) <= planRank(effectivePlan)) return [];
+  const active = new Set(planEntitlements(effectivePlan));
+  return planEntitlements(highest).filter((id) => !active.has(id));
 }
 
 /**
@@ -67,6 +77,20 @@ export function resolveAccess(account, { now = Date.now(), enforcement = false, 
   // 2. Demonstração: tudo (a demo já é desarmada por outras travas).
   if (account?.is_demo === true || Number(account?.is_demo) === 1) {
     return { ...baseAccess(null, 'demo', enforced), entitlements: [...ENTITLEMENTS], reason: 'demo' };
+  }
+  // 2.5. Founders: Business grátis sem prazo (por convite marcado pelo titular). Nunca expira por cobrança.
+  if (account?.is_founder === true || Number(account?.is_founder) === 1) {
+    return {
+      ...baseAccess(account, 'business', enforced),
+      plan: 'business',
+      effective_plan: 'business',
+      status: 'active',
+      entitlements: planEntitlements('business'),
+      read_only: [],
+      paid_until: null,
+      cancel_at_period_end: false,
+      reason: 'founder',
+    };
   }
 
   // 12.3: interno/demo gravado numa conta que não é titular nem demo vale como free.
@@ -96,10 +120,12 @@ function describe(account, access, nowMs, graceDays) {
 
   if (PAID_PLANS.has(plan) && paidUntil !== null) {
     // 5. Período pago no futuro (cancelar mantém até o fim do período).
+    // Se a conta já teve plano maior (ex.: Business → Pro), módulos do plano anterior ficam em só leitura.
     if (nowMs < paidUntil) {
       return {
         ...access,
         entitlements: planEntitlements(plan),
+        read_only: lostEntitlements(account, plan, plan),
         cancel_at_period_end: canceled,
         reason: canceled ? 'canceled_until_period_end' : 'paid',
       };
@@ -115,18 +141,19 @@ function describe(account, access, nowMs, graceDays) {
         ...access,
         effective_plan: 'free',
         entitlements: planEntitlements('free'),
-        read_only: lostEntitlements(account, plan),
+        read_only: lostEntitlements(account, 'free', plan),
         reason: canceled ? 'canceled_expired' : 'refunded',
       };
     }
     const graceEnds = paidUntil + grace;
-    // 6. Carência: direitos do plano, status past_due.
+    // 6. Carência: direitos do plano, status past_due. Em downgrade agendado, direitos do plano anterior ficam em só leitura.
     if (nowMs < graceEnds) {
       return {
         ...access,
         effective_plan: periodPlan,
         status: 'past_due',
         entitlements: planEntitlements(periodPlan),
+        read_only: lostEntitlements(account, periodPlan, plan),
         grace_ends_at: isoOrNull(graceEnds),
         reason: downgrade ? 'pending_downgrade_grace' : 'grace',
       };
@@ -136,7 +163,7 @@ function describe(account, access, nowMs, graceDays) {
       effective_plan: 'free',
       status: 'past_due',
       entitlements: planEntitlements('free'),
-      read_only: lostEntitlements(account, plan),
+      read_only: lostEntitlements(account, 'free', plan),
       grace_ends_at: isoOrNull(graceEnds),
       reason: 'grace_expired',
     };
@@ -147,7 +174,7 @@ function describe(account, access, nowMs, graceDays) {
     ...access,
     effective_plan: 'free',
     entitlements: planEntitlements('free'),
-    read_only: PAID_PLANS.has(plan) ? lostEntitlements(account, plan) : [],
+    read_only: lostEntitlements(account, 'free', plan),
     reason: 'free',
   };
 }

@@ -76,8 +76,8 @@ export async function montarCobranca(t, { env = { ...ENV_LIGADO }, now = Date.pa
     }
     return cookies[userId];
   };
-  async function call(who, method, url, body) {
-    const headers = { ...(body !== undefined ? { 'content-type': 'application/json' } : {}) };
+  async function call(who, method, url, body, extraHeaders = {}) {
+    const headers = { ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...extraHeaders };
     if (who === 'chave') headers.authorization = `Bearer ${API_KEY}`;
     else if (who) headers.cookie = cookieFor(who);
     const res = await fetch(server.base + url, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });

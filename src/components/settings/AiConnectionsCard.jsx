@@ -4,6 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Plug, RefreshCw } from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
 import { useAuth } from '@/lib/AuthContext';
+import { getEntitlementAccess, isPlanRequiredError } from '@/lib/planAccess';
+import PlanRequiredCard from '@/components/shared/PlanRequiredCard';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -42,6 +44,12 @@ export default function AiConnectionsCard() {
 
   // Sem direito à conexão externa: explica o motivo (plano ou acesso fechado) e leva para /conexoes.
   if (!canConnect) {
+    const isReadOnlyMcp = mode === 'plan_required' && getEntitlementAccess(user, 'mcp') === 'read_only';
+    const ctaHref = mode === 'plan_required' ? '/assinatura?plano=pro' : '/conexoes';
+    const ctaLabel = mode === 'plan_required'
+      ? (isReadOnlyMcp ? 'Voltar a assinar' : 'Ver planos')
+      : CONNECTIONS_COPY.openHubButton;
+
     return (
       <section id="settings-conexoes-ia" aria-labelledby="titulo-conexoes-ia" className="scroll-mt-20 space-y-4">
         <Card className="praxis-panel min-w-0">
@@ -67,9 +75,9 @@ export default function AiConnectionsCard() {
                 ? CONNECTIONS_COPY.noAccessEnforcedDescription
                 : CONNECTIONS_COPY.noAccessClosedDescription}
             </p>
-            <Button asChild variant="outline" shape="pill" className="praxis-touch-target w-full shrink-0 px-4 sm:w-auto">
-              <Link to="/conexoes">
-                <span>{CONNECTIONS_COPY.openHubButton}</span>
+            <Button asChild variant={mode === 'plan_required' ? 'default' : 'outline'} shape="pill" className="praxis-touch-target w-full shrink-0 px-4 sm:w-auto">
+              <Link to={ctaHref}>
+                <span>{ctaLabel}</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </Button>
@@ -88,6 +96,13 @@ export default function AiConnectionsCard() {
   }
 
   if (connectionsQuery.isError) {
+    if (isPlanRequiredError(connectionsQuery.error)) {
+      return (
+        <section id="settings-conexoes-ia" aria-labelledby="titulo-conexoes-ia" className="scroll-mt-20 space-y-4">
+          <PlanRequiredCard error={connectionsQuery.error} compact />
+        </section>
+      );
+    }
     if (shouldHideConnectionsCard(connectionsQuery.error)) {
       return null;
     }

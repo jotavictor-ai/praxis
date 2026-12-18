@@ -94,6 +94,14 @@ export function isDemoAccess(userOrAccess) {
   return access?.plan === 'demo' || access?.effective_plan === 'demo';
 }
 
+export function isFounderUser(userOrAccess) {
+  if (!userOrAccess || typeof userOrAccess !== 'object') return false;
+  if (isDemoAccess(userOrAccess) || isLegacyOwnerUser(userOrAccess)) return false;
+  if (userOrAccess.is_founder === true) return true;
+  const access = extractAccess(userOrAccess);
+  return access?.reason === 'founder';
+}
+
 export function isPlanEnforced(userOrAccess) {
   if (isLegacyOwnerUser(userOrAccess) || isDemoAccess(userOrAccess)) return false;
   const access = extractAccess(userOrAccess);
