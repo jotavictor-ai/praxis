@@ -337,8 +337,8 @@ export default function Conteudo() {
       </>}
     </PageHero>
     <section id="quadro-de-pecas" tabIndex={-1} aria-label="Quadro de peças" className="min-w-0 space-y-4 focus:outline-none">
-      <SectionHeading title="Quadro de peças" trailing={<div className="flex flex-wrap items-end gap-3">
-        {viewToggle}
+      <SectionHeading title="Quadro de peças" trailing={viewToggle} />
+      <div className="flex flex-wrap items-end gap-3">
         <Field label="Buscar peças"><Input type="search" placeholder="Buscar peças" value={search} onChange={event => setSearch(event.target.value)} className="h-11 rounded-xl border-border bg-card text-base sm:text-sm"/></Field>
         <Field label="Filtrar por perfil"><select className={selectClass} value={profile} onChange={e => navigate({ perfil: e.target.value })}>
           <option value="">Todos os perfis</option>{PROFILES.map(p => <option key={p} value={p}>@{p}</option>)}
@@ -346,7 +346,7 @@ export default function Conteudo() {
         <Field label="Filtrar por etapa" className="hidden md:grid"><select className={selectClass} value={stage} onChange={e => navigate({ etapa: e.target.value })}>
           <option value="">Todas as etapas</option>{Object.entries(STAGES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select></Field>
-      </div>}/>
+      </div>
       <SectionRead read={buildSectionRead([list])} what="o quadro de conteúdo">
         {list.data && searchLower && visibleCards.length === 0 ? <PraxisEmptyState compact icon={Search} title="Nenhuma peça para esta busca"
           description="Tente outro título para encontrar a peça." actionLabel="Limpar busca" onAction={() => setSearch('')}/>

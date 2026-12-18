@@ -15,7 +15,7 @@ async function expectNoOverflow(page, label) {
   expect(dims.scrollWidth, `${label}: sem rolagem lateral`).toBe(dims.clientWidth);
 }
 
-test('menu = escolha do servidor ∩ direito com enforced ligado; servidor vence localStorage e módulo travado leva para /assinatura', async ({ page }) => {
+test('menu = escolha do servidor ∩ direito com enforced ligado; servidor vence localStorage, CRM fica oculto e Negócios abre a vitrine', async ({ page }) => {
   const serverModules = {
     ...DEFAULT_ENABLED_MODULES,
     financas: false,
@@ -52,19 +52,22 @@ test('menu = escolha do servidor ∩ direito com enforced ligado; servidor vence
   await expect(sidebar.getByRole('link', { name: /Metas/ })).toBeVisible();
   await expect(sidebar.getByRole('link', { name: /Finanças/ })).toHaveCount(0);
   await expect(sidebar.getByRole('link', { name: /Conteúdo/ })).toHaveCount(0);
+  // Fase C: CRM é exclusivo da conta legacy, mesmo se vier ligado nas preferências.
+  await expect(sidebar.locator('[data-module-id="crm"]')).toHaveCount(0);
 
-  const crmLink = sidebar.locator('[data-module-id="crm"]');
-  await expect(crmLink).toBeVisible();
-  await expect(crmLink).toHaveAttribute('data-plan-locked', 'business');
-  await expect(crmLink).toContainText('Business');
+  const negociosLink = sidebar.locator('[data-module-id="negocios"]');
+  await expect(negociosLink).toBeVisible();
+  await expect(negociosLink).toHaveAttribute('data-plan-locked', 'business');
+  await expect(negociosLink).toContainText('Business');
   await expectNoOverflow(page, 'menu enforced 1440');
 
-  // Clicar no módulo travado leva para /assinatura (nunca 402 cru).
-  await crmLink.click();
-  await expect(page).toHaveURL(/\/assinatura/);
-  await expect(page.getByRole('heading', { name: 'Assinatura' })).toBeVisible();
+  // Clicar em Negócios abre a vitrine honesta (nunca 402 cru), com botão "Ver planos" para Configurações › Assinatura.
+  await negociosLink.click();
+  await expect(page).toHaveURL(/\/negocios/);
+  await expect(page.getByTestId('vitrine-negocios')).toBeVisible();
+  await expect(page.getByTestId('vitrine-badge-exemplo')).toHaveText('Exemplo');
 
-  // Celular 390: barra de baixo esconde Finanças e drawer mostra o mesmo menu com selo.
+  // Celular 390: barra de baixo esconde Finanças e drawer mostra o mesmo menu com selo e sem CRM.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   const bottomNav = page.getByRole('navigation', { name: 'Navegação principal' });
@@ -72,13 +75,14 @@ test('menu = escolha do servidor ∩ direito com enforced ligado; servidor vence
   await expect(bottomNav.getByRole('link', { name: 'Hoje' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Menu' }).click();
-  const drawerCrm = page.locator('#praxis-menu [data-module-id="crm"]');
-  await expect(drawerCrm).toBeVisible();
-  await expect(drawerCrm).toHaveAttribute('data-plan-locked', 'business');
+  await expect(page.locator('#praxis-menu [data-module-id="crm"]')).toHaveCount(0);
+  const drawerNegocios = page.locator('#praxis-menu [data-module-id="negocios"]');
+  await expect(drawerNegocios).toBeVisible();
+  await expect(drawerNegocios).toHaveAttribute('data-plan-locked', 'business');
   await expectNoOverflow(page, 'menu enforced drawer 390');
 });
 
-test('sem enforcement, módulos ligados abrem normalmente sem selo de plano', async ({ page }) => {
+test('sem enforcement, módulos ligados abrem normalmente sem selo de plano e CRM segue oculto para não-legacy', async ({ page }) => {
   await page.addInitScript((id) => {
     localStorage.setItem('praxis:last-seen-release', id);
     localStorage.setItem('praxis:pwa-install-dismissed', '1');
@@ -99,8 +103,9 @@ test('sem enforcement, módulos ligados abrem normalmente sem selo de plano', as
   await page.goto('/');
   const sidebar = page.getByRole('navigation', { name: 'Navegação lateral' });
   await expect(sidebar.locator('[data-plan-locked]')).toHaveCount(0);
-  const crmLink = sidebar.locator('[data-module-id="crm"]');
-  await expect(crmLink).toHaveAttribute('href', '/crm');
+  await expect(sidebar.locator('[data-module-id="crm"]')).toHaveCount(0);
+  await expect(sidebar.locator('[data-module-id="negocios"]')).toHaveAttribute('href', '/negocios');
+  await expect(sidebar.locator('[data-module-id="conteudo"]')).toHaveAttribute('href', '/conteudo');
 });
 
 test('conta legada (titular) mantém menu idêntico ao de hoje e ModulesCard grava só local', async ({ page }) => {
@@ -163,11 +168,16 @@ test('conta não legada grava alteração de ModulesCard pelo servidor (save_pre
   await expectNoOverflow(page, 'Configurações ModulesCard 390');
 });
 
-test('rota direta com 402 plan_required mostra cartão "Disponível no Business" com botão "Ver planos"', async ({ page }) => {
+test('rota direta para Free mostra vitrine honesta em Conteúdo e Negócios (sem 402) e página não encontrada em /crm', async ({ page }) => {
   await page.addInitScript((id) => {
     localStorage.setItem('praxis:last-seen-release', id);
     localStorage.setItem('praxis:pwa-install-dismissed', '1');
   }, latestRelease.id);
+
+  const hits402 = [];
+  page.on('response', (res) => {
+    if (res.status() === 402) hits402.push(res.url());
+  });
 
   await stubF23(page, {
     billingState: 'free_billing',
@@ -185,20 +195,24 @@ test('rota direta com 402 plan_required mostra cartão "Disponível no Business"
   ]) {
     await page.setViewportSize({ width: vp.width, height: vp.height });
     await page.goto('/crm');
-    const card = page.getByTestId('plan-required-card');
-    await expect(card).toBeVisible();
-    await expect(card).toContainText('Disponível no Business');
-    await expectNoOverflow(page, `/crm 402 em ${vp.name}`);
+    await expect(page.getByText(/não encontrada|404/i).first()).toBeVisible();
+    await expectNoOverflow(page, `/crm 404 em ${vp.name}`);
 
     await page.goto('/conteudo');
-    await expect(page.getByTestId('plan-required-card')).toContainText('Disponível no Business');
+    await expect(page.getByTestId('vitrine-conteudo')).toContainText('Disponível no Business');
+    await expect(page.getByTestId('vitrine-badge-exemplo')).toHaveText('Exemplo');
+    await expectNoOverflow(page, `/conteudo vitrine em ${vp.name}`);
 
     await page.goto('/negocios');
-    await expect(page.getByTestId('negocios-erro')).toContainText('Disponível no Business');
+    await expect(page.getByTestId('vitrine-negocios')).toContainText('Disponível no Business');
+    await expect(page.getByTestId('vitrine-badge-exemplo')).toHaveText('Exemplo');
+    await expectNoOverflow(page, `/negocios vitrine em ${vp.name}`);
   }
 
-  // Botão "Ver planos" navega para /assinatura.
+  expect(hits402).toEqual([]);
+
+  // Botão "Ver planos" navega para Configurações › Assinatura.
   await page.getByRole('link', { name: 'Ver planos' }).first().click();
-  await expect(page).toHaveURL(/\/assinatura/);
-  await expect(page.getByRole('heading', { name: 'Assinatura' })).toBeVisible();
+  await expect(page).toHaveURL(/\/configuracoes#settings-assinatura/);
+  await expect(page.locator('#settings-assinatura')).toBeVisible();
 });

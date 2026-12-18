@@ -69,7 +69,7 @@ for (const width of [390, 1440]) {
       await prova(page, 'vazio');
       expect(erros).toEqual([]);
     });
-    test('distingue carregamento e erro do vazio e respeita a conta que só consulta', async ({ page, context }) => {
+    test('distingue carregamento e erro do vazio e abre o calendário isolado para conta cliente', async ({ page, context }) => {
       const erros = await entrar(page, context, { username: process.env.PRAXIS_E2E_USER2, password: process.env.PRAXIS_E2E_PASSWORD2 });
       // Só a leitura do quadro é atrasada e recebe uma resposta de falha. A tentativa seguinte usa a API real.
       await page.addInitScript(() => {
@@ -86,15 +86,14 @@ for (const width of [390, 1440]) {
       });
       await page.goto('/conteudo');
       await expect(page.getByRole('status', { name: 'Carregando o quadro de conteúdo' })).toBeVisible();
-      await expect(page.getByText('Seu quadro ainda está vazio')).toHaveCount(0);
+      await expect(page.getByText('Seu calendário ainda está vazio')).toHaveCount(0);
       await page.evaluate(() => { window.estadoLeituraTeste = 'erro'; window.dispatchEvent(new Event('falhar-quadro')); });
       await expect(page.getByRole('button', { name: 'Tentar novamente' })).toBeVisible();
-      await expect(page.getByText('Seu quadro ainda está vazio')).toHaveCount(0);
+      await expect(page.getByText('Seu calendário ainda está vazio')).toHaveCount(0);
       await page.evaluate(() => { window.estadoLeituraTeste = 'normal'; });
       await page.getByRole('button', { name: 'Tentar novamente' }).click();
-      await expect(page.getByText('Seu quadro ainda está vazio')).toBeVisible();
-      await expect(page.getByRole('button', { name: /Nova peça|Criar a primeira peça/ })).toHaveCount(0);
-      await expect(page.getByText('As peças aparecem aqui quando a equipe registra uma ideia.')).toBeVisible();
+      await expect(page.getByText('Seu calendário ainda está vazio')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Novo post', exact: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       expect(erros).toEqual([]);
     });

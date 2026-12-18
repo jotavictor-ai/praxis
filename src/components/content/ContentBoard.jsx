@@ -134,7 +134,7 @@ export default function ContentBoard({
             onDragLeave={() => { if (dropStage === group.id) setDropStage(null); }}
             onDrop={e => handleDrop(e, group.id)}
             className={cn(
-              'min-w-0 space-y-3 rounded-xl p-1 transition-colors',
+              'min-w-0 space-y-3 rounded-xl transition-colors',
               isOver && 'bg-primary/[0.08] ring-1 ring-inset ring-primary/45',
             )}
           >
