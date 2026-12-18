@@ -64,11 +64,16 @@ async function assertZeroTravessao(page, label) {
   expect(bad, `${label}: sem travessão`).toBeNull();
 }
 
+async function assertZeroEmBreve(page, label) {
+  const text = await page.evaluate(() => document.querySelector('main')?.innerText || '');
+  expect(/em breve/i.test(text), `${label}: zero "Em breve"`).toBe(false);
+}
+
 for (const vp of [
   { name: '390', width: 390, height: 844, mobile: true },
   { name: '1440', width: 1440, height: 900, mobile: false },
 ]) {
-  test(`central /conexoes titular (${vp.name}px): 4 cartões, Muse com passos, I-1, copiar, desligar pela API e resumo em Configurações`, async ({ browser }) => {
+  test(`central /conexoes titular (${vp.name}px): 4 cartões com passos, o que cada IA pode fazer, I-1, copiar, Testar conexão, Desconectar e resumo em Configurações`, async ({ browser }) => {
     const { context, page } = await openContext(browser, { ...vp, grantClipboard: true });
     const consoleErrors = [];
     const pageErrors = [];
@@ -94,18 +99,22 @@ for (const vp of [
       await settingsCard.getByTestId('ai-connections-manage-link').click();
       await expect(page).toHaveURL(/\/conexoes$/);
 
-      // 2. Central /conexoes com os 4 cartões
+      // 2. Central /conexoes com os 4 cartões (ChatGPT, Claude, Muse e Outra IA) sem "Em breve"
       await expect(page.getByRole('heading', { name: 'Conexões de IA', level: 1 })).toBeVisible();
       const chatgptCard = page.getByTestId('provider-card-chatgpt');
       const claudeCard = page.getByTestId('provider-card-claude');
       const museCard = page.getByTestId('provider-card-muse');
       const otherCard = page.getByTestId('provider-card-other');
 
-      await expect(chatgptCard.getByTestId('provider-status-chatgpt')).toHaveText('Ligada');
-      await expect(claudeCard.getByTestId('provider-status-claude')).toHaveText('Desligada');
-      await expect(museCard.getByTestId('provider-badge-muse')).toHaveText('em teste');
+      await expect(chatgptCard.getByTestId('provider-status-chatgpt')).toHaveText('Conectada');
+      await expect(claudeCard.getByTestId('provider-status-claude')).toHaveText('Não conectada');
       await expect(museCard.getByTestId('provider-steps-muse')).toBeVisible();
-      await expect(otherCard.getByTestId('provider-status-other')).toHaveText('Ligada');
+      await expect(otherCard.getByTestId('provider-status-other')).toHaveText('Conectada');
+
+      // O que cada conexão ativa pode fazer em português claro
+      const chatgptRow = chatgptCard.locator('li[data-client-id="https://chatgpt.com/.well-known/oauth-client.json"]');
+      await expect(chatgptRow.getByTestId('connection-capabilities')).toContainText('Ver e organizar suas tarefas e hábitos');
+      await expect(chatgptRow.getByTestId('connection-capabilities')).toContainText('Ver suas finanças');
 
       // I-1: destination.display diferente do host em https aparece visível na linha da conexão
       const i1Row = otherCard.locator('li[data-client-id="dcr_i1_https_diff"]');
@@ -115,16 +124,23 @@ for (const vp of [
 
       // Copiar endereço ("Endereço para colar na sua IA")
       const endpointInput = page.getByLabel('Endereço para colar na sua IA');
-      await expect(endpointInput).toHaveValue(defaults.endpoint);
+      await expect(endpointInput).toHaveValue('https://onepraxis.app/api/mcp');
       await page.getByRole('button', { name: 'Copiar endereço', exact: true }).click();
       await expect(page.getByTestId('ai-endpoint-copy-status')).toHaveText('Endereço copiado.');
-      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(defaults.endpoint);
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('https://onepraxis.app/api/mcp');
+
+      // Testar conexão lê o último registro em praxis_mcp_audit e mostra "Funcionou: a IA leu suas tarefas às 21:04"
+      await page.getByTestId('ai-test-connection-button').click();
+      await expect(page.getByTestId('ai-test-connection-result')).toHaveText('Funcionou: a IA leu suas tarefas às 21:04');
+      expect(calls.filter((c) => c.key === 'testConnection')).toHaveLength(1);
 
       await assertNoHorizontalOverflow(page, `conexoes titular ${vp.name}px`);
       await assertTouchTargets(page, `conexoes titular ${vp.name}px`);
       await assertZeroTravessao(page, `conexoes titular ${vp.name}px`);
+      await assertZeroEmBreve(page, `conexoes titular ${vp.name}px`);
       await verificarContrasteAA(page.getByRole('heading', { name: 'Conexões de IA', level: 1 }), 4.5);
       await verificarContrasteAA(i1Row.getByTestId('connection-destination'), 4.5);
+      await verificarContrasteAA(page.getByTestId('ai-test-connection-result'), 4.5);
 
       await mkdir(PRINTS_DIR, { recursive: true });
       await page.evaluate(() => document.fonts.ready);
@@ -140,24 +156,23 @@ for (const vp of [
         await page.setViewportSize({ width: 390, height: 844 });
       }
 
-      // Desligar ChatGPT: cancelar não chama DELETE; confirmar chama DELETE e remove
-      const chatgptRow = chatgptCard.locator('li[data-client-id="https://chatgpt.com/.well-known/oauth-client.json"]');
-      await chatgptRow.getByRole('button', { name: 'Desligar', exact: true }).click();
+      // Desconectar ChatGPT: cancelar não chama DELETE; confirmar chama DELETE e remove
+      await chatgptRow.getByRole('button', { name: 'Desconectar', exact: true }).click();
       const dialog = page.getByRole('alertdialog');
-      await expect(dialog).toContainText('Desligar ChatGPT?');
+      await expect(dialog).toContainText('Desconectar ChatGPT?');
       await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
       expect(calls.filter((c) => c.key === 'disconnect')).toHaveLength(0);
 
-      await chatgptRow.getByRole('button', { name: 'Desligar', exact: true }).click();
-      await page.getByRole('alertdialog').getByRole('button', { name: 'Desligar', exact: true }).click();
+      await chatgptRow.getByRole('button', { name: 'Desconectar', exact: true }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Desconectar', exact: true }).click();
 
       await expect.poll(() => calls.filter((c) => c.key === 'disconnect').length).toBe(1);
       const delCall = calls.find((c) => c.key === 'disconnect');
       expect(delCall.method).toBe('DELETE');
       expect(delCall.url).toContain(encodeURIComponent(defaults.connections[0].client_id));
-      await expect(page.getByTestId('ai-disconnect-status')).toHaveText('ChatGPT desligada.');
+      await expect(page.getByTestId('ai-disconnect-status')).toHaveText('ChatGPT desconectada.');
       await expect(chatgptRow).toHaveCount(0);
-      await expect(chatgptCard.getByTestId('provider-status-chatgpt')).toHaveText('Desligada');
+      await expect(chatgptCard.getByTestId('provider-status-chatgpt')).toHaveText('Não conectada');
 
       expect(consoleErrors, `sem erros de console (${vp.name}px)`).toEqual([]);
       expect(pageErrors, `sem pageerrors (${vp.name}px)`).toEqual([]);
@@ -167,7 +182,7 @@ for (const vp of [
   });
 }
 
-test('convidado com acesso vê "Em breve" no Muse sem passo a passo (FROZEN 8.10)', async ({ browser }) => {
+test('convidado com acesso vê passos em todos os 4 cartões (incluindo Muse), testa conexão sem chamada ainda e zero Em breve', async ({ browser }) => {
   const { context, page } = await openContext(browser, { width: 390, height: 844, mobile: true });
   try {
     await stubF5(page, {
@@ -175,28 +190,28 @@ test('convidado com acesso vê "Em breve" no Muse sem passo a passo (FROZEN 8.10
       mcpEnabled: true,
       enforced: true,
       plan: 'pro',
-      connectionsData: { endpoint: 'https://onepraxis.app/conectar', connections: [] },
+      connectionsData: { endpoint: 'https://onepraxis.app/api/mcp', connections: [] },
+      testConnectionData: { ok: true, has_call: false, last_call: null },
     });
 
     await page.goto('/conexoes');
-    const museCard = page.getByTestId('provider-card-muse');
-    await expect(museCard.getByTestId('provider-badge-muse')).toHaveText('em teste');
-    await expect(museCard.getByTestId('muse-status-badge')).toHaveText('Em breve');
-    await expect(museCard.getByTestId('muse-guest-coming-soon')).toBeVisible();
-    await expect(museCard.getByTestId('provider-steps-muse')).toHaveCount(0);
-
-    // ChatGPT e Claude seguem com passos para convidado habilitado
     await expect(page.getByTestId('provider-steps-chatgpt')).toBeVisible();
     await expect(page.getByTestId('provider-steps-claude')).toBeVisible();
+    await expect(page.getByTestId('provider-steps-muse')).toBeVisible();
+    await expect(page.getByTestId('provider-steps-other')).toBeVisible();
+
+    await page.getByTestId('ai-test-connection-button').click();
+    await expect(page.getByTestId('ai-test-connection-result')).toContainText('Ainda não chegou nenhuma chamada da sua IA.');
 
     await assertNoHorizontalOverflow(page, 'conexoes convidado 390px');
     await assertZeroTravessao(page, 'conexoes convidado 390px');
+    await assertZeroEmBreve(page, 'conexoes convidado 390px');
   } finally {
     await context.close();
   }
 });
 
-test('conta sem direito com enforced mostra "Disponível no Pro" com link /assinatura e não chama /api/oauth/connections', async ({ browser }) => {
+test('conta sem direito com enforced mostra "Disponível no Pro" com link /assinatura e zero Em breve', async ({ browser }) => {
   for (const vp of [
     { name: '390', width: 390, height: 844, mobile: true },
     { name: '1440', width: 1440, height: 900, mobile: false },
@@ -221,6 +236,7 @@ test('conta sem direito com enforced mostra "Disponível no Pro" com link /assin
       await assertNoHorizontalOverflow(page, `conexoes sem direito enforced ${vp.name}px`);
       await assertTouchTargets(page, `conexoes sem direito enforced ${vp.name}px`);
       await assertZeroTravessao(page, `conexoes sem direito enforced ${vp.name}px`);
+      await assertZeroEmBreve(page, `conexoes sem direito enforced ${vp.name}px`);
 
       await mkdir(PRINTS_DIR, { recursive: true });
       await page.screenshot({
@@ -234,25 +250,55 @@ test('conta sem direito com enforced mostra "Disponível no Pro" com link /assin
   }
 });
 
-test('conta sem direito e sem enforced mostra "Em breve para a sua conta"', async ({ browser }) => {
-  const { context, page } = await openContext(browser, { width: 390, height: 844, mobile: true });
-  try {
-    const { calls } = await stubF5(page, {
-      legacyOwner: false,
-      mcpEnabled: false,
-      enforced: false,
-      plan: 'free',
-    });
+test('conta com MCP fechado e conta demo explicam por que não conectam e o que fazer, sem "Em breve"', async ({ browser }) => {
+  // 1. MCP fechado (enforced=false, mcpEnabled=false)
+  {
+    const { context, page } = await openContext(browser, { width: 390, height: 844, mobile: true });
+    try {
+      const { calls } = await stubF5(page, {
+        legacyOwner: false,
+        mcpEnabled: false,
+        enforced: false,
+        plan: 'free',
+      });
 
-    await page.goto('/conexoes');
-    const card = page.getByTestId('conexoes-coming-soon');
-    await expect(card).toBeVisible();
-    await expect(card).toContainText('Em breve para a sua conta');
-    await expect(page.getByTestId('conexoes-endpoint-card')).toHaveCount(0);
-    expect(calls.filter((c) => c.key === 'listConnections')).toHaveLength(0);
-    await assertNoHorizontalOverflow(page, 'conexoes sem enforced 390px');
-    await assertZeroTravessao(page, 'conexoes sem enforced 390px');
-  } finally {
-    await context.close();
+      await page.goto('/conexoes');
+      const card = page.getByTestId('conexoes-closed-gate');
+      await expect(card).toBeVisible();
+      await expect(card).toContainText('Conexão externa desligada nesta conta');
+      await expect(card.getByRole('link', { name: 'Abrir Praxis IA' })).toHaveAttribute('href', '/praxis-ia');
+      await expect(card.getByRole('link', { name: 'Ver planos' })).toHaveAttribute('href', '/assinatura');
+      await expect(page.getByTestId('conexoes-endpoint-card')).toHaveCount(0);
+      expect(calls.filter((c) => c.key === 'listConnections')).toHaveLength(0);
+      await assertNoHorizontalOverflow(page, 'conexoes fechada 390px');
+      await assertZeroTravessao(page, 'conexoes fechada 390px');
+      await assertZeroEmBreve(page, 'conexoes fechada 390px');
+    } finally {
+      await context.close();
+    }
+  }
+
+  // 2. Conta demo
+  {
+    const { context, page } = await openContext(browser, { width: 390, height: 844, mobile: true });
+    try {
+      await stubF5(page, {
+        legacyOwner: false,
+        isDemo: true,
+        mcpEnabled: false,
+        enforced: false,
+      });
+
+      await page.goto('/conexoes');
+      const card = page.getByTestId('conexoes-demo-gate');
+      await expect(card).toBeVisible();
+      await expect(card).toContainText('A conta de exemplo não conecta IA externa.');
+      await expect(card.getByRole('link', { name: 'Pedir convite' })).toHaveAttribute('href', '/pedir-acesso');
+      await assertNoHorizontalOverflow(page, 'conexoes demo 390px');
+      await assertZeroTravessao(page, 'conexoes demo 390px');
+      await assertZeroEmBreve(page, 'conexoes demo 390px');
+    } finally {
+      await context.close();
+    }
   }
 });

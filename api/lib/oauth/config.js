@@ -2,6 +2,7 @@
  * Configuração e portão do OAuth/MCP por pessoa.
  * Lê o ambiente a cada chamada para acompanhar trocas em testes e reinícios.
  */
+import { termsStatus } from '../legal.js';
 
 const DEFAULT_PUBLIC_ORIGIN = 'https://onepraxis.app';
 
@@ -14,6 +15,7 @@ export const SCOPES_SUPPORTED = Object.freeze([
   'business:write',
   'crm:read',
   'governance:read',
+  'finance:write',
 ]);
 
 export function mcpEnabled() {
@@ -29,7 +31,7 @@ export function mcpResource() {
   return `${publicOrigin()}/api/mcp`;
 }
 
-export function isAccountAllowed(user) {
+export function isAccountAllowed(user, { requireTerms = true } = {}) {
   if (!user || typeof user !== 'object') return false;
   if (Boolean(user.is_demo)) return false;
 
@@ -41,6 +43,7 @@ export function isAccountAllowed(user) {
     return Boolean(user.legacy_owner);
   }
   if (normalized === 'all') {
+    if (requireTerms && termsStatus(user).needs_acceptance) return false;
     return true;
   }
 

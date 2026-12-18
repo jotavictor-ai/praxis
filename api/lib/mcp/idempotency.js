@@ -18,6 +18,12 @@ export const IDEMPOTENT_TOOL_NAMES = Object.freeze(new Set([
   'praxis.purchases.add',
   'praxis.business.events.create',
   'praxis.tasks.create',
+  'praxis.habits.create',
+  'praxis.focus.log',
+  'praxis.goals.create',
+  'praxis.ideas.add',
+  'praxis.finance.transactions.create',
+  'praxis.content.create',
 ]));
 
 export function canonicalizeValue(value) {
@@ -42,6 +48,7 @@ export function createMcpIdempotencyStore({
   maxEntries = DEFAULT_MAX_IDEMPOTENCY_ENTRIES,
   maxEntriesPerAccount = DEFAULT_MAX_IDEMPOTENCY_ENTRIES_PER_ACCOUNT,
   reservedPerAccount = DEFAULT_RESERVED_IDEMPOTENCY_ENTRIES_PER_ACCOUNT,
+  accountCount = null,
   now = () => Date.now(),
 } = {}) {
   const reserved = Math.max(0, Math.min(Number(reservedPerAccount) || 0, maxEntriesPerAccount));
@@ -49,6 +56,18 @@ export function createMcpIdempotencyStore({
   const inFlight = new Map();
   const inFlightByAccount = new Map();
   let totalCompleted = 0;
+
+  // I-3 (reteste 2): além da vaga mínima por conta, limita cada conta a <= total/(contas+1)
+  // quando o número de contas liberadas é conhecido.
+  function effectivePerAccountLimit() {
+    if (accountCount === null || accountCount === undefined) return maxEntriesPerAccount;
+    const raw = typeof accountCount === 'function' ? accountCount() : accountCount;
+    const count = Number.isFinite(Number(raw)) && Number(raw) >= 0 ? Math.floor(Number(raw)) : 0;
+    const fairCap = Math.floor(maxEntries / (count + 1));
+    const floor = reserved > 0 ? Math.min(reserved, maxEntriesPerAccount) : 0;
+    if (fairCap >= floor) return Math.min(maxEntriesPerAccount, fairCap);
+    return floor;
+  }
 
   function accountKeyOf(userId) {
     return String(userId ?? '');
@@ -88,12 +107,13 @@ export function createMcpIdempotencyStore({
   }
 
   function ensureCapacityFor(acctKey, currentNow) {
-    if (maxEntries <= 0 || maxEntriesPerAccount <= 0) return false;
+    const perAccountCap = effectivePerAccountLimit();
+    if (maxEntries <= 0 || perAccountCap <= 0) return false;
 
     const acctMap = accounts.get(acctKey);
-    if (acctMap && acctMap.size >= maxEntriesPerAccount) {
+    if (acctMap && acctMap.size >= perAccountCap) {
       sweepAccountExpired(acctKey, currentNow);
-      while ((accounts.get(acctKey)?.size ?? 0) >= maxEntriesPerAccount) {
+      while ((accounts.get(acctKey)?.size ?? 0) >= perAccountCap) {
         if (!evictOldestFromAccount(acctKey)) break;
       }
     }
@@ -225,5 +245,5 @@ export function createMcpIdempotencyStore({
     totalCompleted = 0;
   }
 
-  return { run, clear, makeKey, sizeForAccount, size };
+  return { run, clear, makeKey, sizeForAccount, size, effectivePerAccountLimit };
 }

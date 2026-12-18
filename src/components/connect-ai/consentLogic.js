@@ -7,6 +7,7 @@ export const SCOPE_ORDER = Object.freeze([
   'routine:read',
   'routine:write',
   'finance:read',
+  'finance:write',
   'business:read',
   'business:write',
   'crm:read',
@@ -15,11 +16,12 @@ export const SCOPE_ORDER = Object.freeze([
 ]);
 
 export const SCOPE_COPY = Object.freeze({
-  'routine:read': 'Ver suas tarefas, hábitos, metas, frentes e revisão',
-  'routine:write': 'Criar tarefas, concluir ou reabrir, marcar hábitos, anotar capturas e itens de compra',
-  'finance:read': 'Ver o resumo das suas finanças',
-  'business:read': 'Ver a visão geral dos seus negócios',
-  'business:write': 'Registrar notas, entregas e decisões nos seus negócios',
+  'routine:read': 'Ver suas tarefas, hábitos, agenda, foco, metas, ideias, compras e revisão',
+  'routine:write': 'Criar e editar tarefas, hábitos, foco, metas, ideias, capturas e compras',
+  'finance:read': 'Ver o resumo e os lançamentos das suas finanças',
+  'finance:write': 'Lançar entradas e saídas manuais nas suas finanças',
+  'business:read': 'Ver a visão geral dos seus negócios, clientes e quadro de conteúdo',
+  'business:write': 'Criar e preparar conteúdo e registrar notas nos seus negócios',
   'crm:read': 'Ver contas esfriando e metas do CRM',
   'governance:read': 'Ver aprovações pendentes e atividade recente',
   offline_access: 'Continuar conectada sem pedir para você entrar de novo',
@@ -29,17 +31,18 @@ export const CONSENT_COPY = Object.freeze({
   brand: 'Praxis',
   title: (name) => `${name} quer acessar sua conta`,
   unverifiedTitle: 'Uma IA não verificada quer acessar sua conta',
+  verifiedBadge: 'Verificada',
   unverifiedBadge: 'Não verificada',
   unverifiedNotice: (name) =>
     `Ela se apresenta como ${name}, mas o Praxis não confirma quem ela é. Só permita se foi você que pediu essa conexão agora.`,
-  subtitle: 'Ela vai agir no seu Praxis em seu nome. Você desconecta quando quiser em Configurações.',
+  subtitle: 'Ela vai agir no seu Praxis em seu nome. Você desconecta quando quiser em Conexões de IA.',
   accountLine: (name) => `Conectando à conta de ${name}. Não é você?`,
   signOut: 'Sair',
   scopesHeading: 'O que ela vai poder fazer',
   forbiddenLine:
-    'Ela nunca vai aprovar conteúdo, disparar WhatsApp, confirmar dinheiro, exportar seus dados ou apagar limites de orçamento. Isso continua só com você.',
-  allow: 'Permitir acesso',
-  cancel: 'Cancelar',
+    'Ela nunca vai aprovar conteúdo, disparar WhatsApp, confirmar dinheiro, exportar seus dados ou apagar sua conta. Isso continua só com você.',
+  allow: 'Permitir',
+  cancel: 'Agora não',
   submitting: 'Conectando...',
   approved: (name) => `Pronto. Voltando para ${name}.`,
   cancelled: (name) => `Conexão cancelada. Voltando para ${name}.`,
@@ -77,6 +80,99 @@ export const CONSENT_COPY = Object.freeze({
 });
 
 /**
+ * Agrupa escopos concedidos por área em português claro para a tela de consentimento
+ * e para a lista de conexões ativas (sem jargão técnico).
+ */
+export function groupScopesByArea(scopes = []) {
+  const granted = new Set(Array.isArray(scopes) ? scopes : []);
+  const groups = [];
+
+  const hasRoutineRead = granted.has('routine:read');
+  const hasRoutineWrite = granted.has('routine:write');
+  if (hasRoutineRead || hasRoutineWrite) {
+    groups.push({
+      id: 'routine',
+      icon: 'routine',
+      title: hasRoutineRead && hasRoutineWrite
+        ? 'Ver e organizar suas tarefas e hábitos'
+        : hasRoutineRead
+          ? 'Ver suas tarefas e hábitos'
+          : 'Organizar suas tarefas e hábitos',
+      detail: 'Inclui agenda, foco, metas, ideias, compras e revisão.',
+      scopes: [hasRoutineRead && 'routine:read', hasRoutineWrite && 'routine:write'].filter(Boolean),
+    });
+  }
+
+  const hasFinanceRead = granted.has('finance:read');
+  const hasFinanceWrite = granted.has('finance:write');
+  if (hasFinanceRead || hasFinanceWrite) {
+    groups.push({
+      id: 'finance',
+      icon: 'finance',
+      title: hasFinanceRead && hasFinanceWrite
+        ? 'Ver e lançar suas finanças'
+        : hasFinanceRead
+          ? 'Ver suas finanças'
+          : 'Lançar movimentações nas suas finanças',
+      detail: hasFinanceWrite
+        ? 'Resumo do mês e lançamentos manuais.'
+        : 'Resumo do mês, contas e gastos por categoria.',
+      scopes: [hasFinanceRead && 'finance:read', hasFinanceWrite && 'finance:write'].filter(Boolean),
+    });
+  }
+
+  const hasBizRead = granted.has('business:read');
+  const hasBizWrite = granted.has('business:write');
+  if (hasBizRead || hasBizWrite) {
+    groups.push({
+      id: 'business',
+      icon: 'business',
+      title: hasBizRead && hasBizWrite
+        ? 'Ver e atualizar seus negócios e conteúdo'
+        : hasBizRead
+          ? 'Ver seus negócios e conteúdo'
+          : 'Atualizar seus negócios e conteúdo',
+      detail: hasBizWrite
+        ? 'Clientes, projetos, notas e peças até aprovação.'
+        : 'Clientes, projetos e quadro de conteúdo.',
+      scopes: [hasBizRead && 'business:read', hasBizWrite && 'business:write'].filter(Boolean),
+    });
+  }
+
+  if (granted.has('crm:read')) {
+    groups.push({
+      id: 'crm',
+      icon: 'crm',
+      title: 'Ver contas e metas do CRM',
+      detail: 'Carteira de contas e metas do mês.',
+      scopes: ['crm:read'],
+    });
+  }
+
+  if (granted.has('governance:read')) {
+    groups.push({
+      id: 'governance',
+      icon: 'governance',
+      title: 'Ver aprovações e atividade da conta',
+      detail: 'Aprovações pendentes e histórico recente.',
+      scopes: ['governance:read'],
+    });
+  }
+
+  if (granted.has('offline_access')) {
+    groups.push({
+      id: 'connection',
+      icon: 'connection',
+      title: 'Manter a conexão ativa',
+      detail: 'Sem pedir para você entrar de novo a cada conversa.',
+      scopes: ['offline_access'],
+    });
+  }
+
+  return groups;
+}
+
+/**
  * Calcula os escopos concedidos conforme FROZEN seção 6:
  * - sempre: routine:read, routine:write, offline_access
  * - finance:read quando módulo financas ligado
@@ -92,12 +188,12 @@ export function computeGrantedScopes({ enabledModules = {}, isOwner = false, req
   for (const scope of SCOPE_ORDER) {
     if (scope === 'routine:read' || scope === 'routine:write' || scope === 'offline_access') {
       eligible.push(scope);
-    } else if (scope === 'finance:read') {
+    } else if (scope === 'finance:read' || scope === 'finance:write') {
       if (Boolean(modules.financas)) eligible.push(scope);
     } else if (scope === 'business:read' || scope === 'business:write') {
       if (Boolean(modules.negocios)) eligible.push(scope);
     } else if (scope === 'crm:read') {
-      if (Boolean(modules.crm)) eligible.push(scope);
+      if (Boolean(isOwner) && Boolean(modules.crm)) eligible.push(scope);
     } else if (scope === 'governance:read') {
       if (Boolean(isOwner)) eligible.push(scope);
     }
@@ -264,14 +360,15 @@ export function isNavigableRedirect(url) {
   }
 
   if (ALLOWED_APP_SCHEMES.has(scheme)) {
-    return true;
+    // I-4 (reteste 2): userinfo (`user@`) em esquema de app é recusado, como no https.
+    return !parsed.username && !parsed.password;
   }
 
   if (FORBIDDEN_REVERSE_DOMAIN_PREFIXES.some((prefix) => scheme.startsWith(prefix))) {
     return false;
   }
 
-  return REVERSE_DOMAIN_SCHEME_RE.test(scheme);
+  return REVERSE_DOMAIN_SCHEME_RE.test(scheme) && !parsed.username && !parsed.password;
 }
 
 /** Primeira letra maiúscula do nome da IA para o círculo de identidade (sem logo na V1). */

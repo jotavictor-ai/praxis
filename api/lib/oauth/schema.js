@@ -10,6 +10,7 @@ export const OAUTH_TABLES = Object.freeze([
   'praxis_oauth_tokens',
   'praxis_oauth_grants',
   'praxis_mcp_audit',
+  'praxis_mcp_daily_writes',
 ]);
 
 export function ensureOAuthTables(controlDb) {
@@ -100,5 +101,14 @@ export function ensureOAuthTables(controlDb) {
     );
     CREATE INDEX IF NOT EXISTS idx_praxis_mcp_audit_ts ON praxis_mcp_audit(ts);
     CREATE INDEX IF NOT EXISTS idx_praxis_mcp_audit_user_client_ts ON praxis_mcp_audit(user_id, client_id, ts);
+
+    CREATE TABLE IF NOT EXISTS praxis_mcp_daily_writes (
+      user_id TEXT NOT NULL,
+      day TEXT NOT NULL,
+      writes INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, day)
+    );
+    CREATE INDEX IF NOT EXISTS idx_praxis_mcp_daily_writes_day ON praxis_mcp_daily_writes(day);
   `);
 }

@@ -272,7 +272,7 @@ export function makeChatResponses(usage = F5_USAGE.default) {
 
 export function makeDefaultConnections() {
   return {
-    endpoint: 'https://onepraxis.app/conectar',
+    endpoint: 'https://onepraxis.app/api/mcp',
     connections: [
       {
         client_id: 'https://chatgpt.com/.well-known/oauth-client.json',
@@ -280,7 +280,7 @@ export function makeDefaultConnections() {
         verified: true,
         host: 'chatgpt.com',
         destination: { kind: 'https', display: 'chatgpt.com' },
-        scopes: ['routine:read', 'routine:write', 'offline_access'],
+        scopes: ['routine:read', 'routine:write', 'finance:read', 'offline_access'],
         created_at: daysAgo(5),
         last_used_at: hoursAgo(2),
       },
@@ -295,6 +295,20 @@ export function makeDefaultConnections() {
         last_used_at: hoursAgo(3),
       },
     ],
+  };
+}
+
+export function makeDefaultTestConnection() {
+  return {
+    ok: true,
+    has_call: true,
+    last_call: {
+      tool: 'praxis.tasks.list',
+      action_label: 'leu suas tarefas',
+      client_id: 'https://chatgpt.com/.well-known/oauth-client.json',
+      client_name: 'ChatGPT',
+      ts: '2026-12-18T00:04:00.000Z', // 21:04 em America/Fortaleza
+    },
   };
 }
 
@@ -318,6 +332,7 @@ export async function stubF5(page, options = {}) {
     plan = legacyOwner ? 'interno' : 'free',
     usage = structuredClone(F5_USAGE.default),
     connectionsData = makeDefaultConnections(),
+    testConnectionData = makeDefaultTestConnection(),
     chatHandler = null,
     overrides = {},
   } = options;
@@ -465,6 +480,13 @@ export async function stubF5(page, options = {}) {
       if (res) return res;
       record('listConnections', req);
       return json(route, 200, state.connectionsData);
+    }
+
+    if (path === '/api/oauth/connections/test' && method === 'GET') {
+      const res = tryOverride('testConnection');
+      if (res) return res;
+      record('testConnection', req);
+      return json(route, 200, testConnectionData);
     }
 
     if (/^\/api\/oauth\/connections\/.+/.test(path) && method === 'DELETE') {

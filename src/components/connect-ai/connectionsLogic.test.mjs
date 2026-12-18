@@ -7,7 +7,9 @@ import {
   classifyConnectionProvider,
   copyEndpointText,
   formatConnectionDate,
+  formatFortalezaTime,
   formatLastUsed,
+  formatTestConnectionMessage,
   getConnectionDestination,
   getConnectionDisplayParts,
   getConnectionHost,
@@ -16,6 +18,7 @@ import {
   isConnectionUnverified,
   resolveConnectionsAccessMode,
   shouldHideConnectionsCard,
+  summarizeConnectionCapabilities,
 } from './connectionsLogic.js';
 
 test('shouldHideConnectionsCard esconde em 404, 403 e 401 e exibe erro nos demais', () => {
@@ -228,7 +231,7 @@ test('classifyConnectionProvider e groupConnectionsByProvider nunca promovem cli
   assert.equal(grouped.other.length, 2);
 });
 
-test('resolveConnectionsAccessMode e canViewMuseSteps seguem FROZEN 5.2 e 8.10', () => {
+test('resolveConnectionsAccessMode e canViewMuseSteps cobrem demo, enabled, plan_required e closed sem Em breve', () => {
   assert.equal(resolveConnectionsAccessMode({ is_demo: true, mcp_enabled: false }), 'demo');
   assert.equal(resolveConnectionsAccessMode({ mcp_enabled: true, legacy_owner: true }), 'enabled');
   assert.equal(
@@ -245,18 +248,47 @@ test('resolveConnectionsAccessMode e canViewMuseSteps seguem FROZEN 5.2 e 8.10',
       legacy_owner: false,
       access: { enforced: false, plan: 'free', effective_plan: 'free', entitlements: ['core'] },
     }),
-    'coming_soon',
+    'closed',
   );
 
   assert.equal(canViewMuseSteps({ legacy_owner: true }), true);
-  assert.equal(canViewMuseSteps({ legacy_owner: false }), false);
+  assert.equal(canViewMuseSteps({ legacy_owner: false, is_demo: false }), true);
+  assert.equal(canViewMuseSteps({ is_demo: true }), false);
   assert.equal(canViewMuseSteps(null), false);
 });
 
-test('todos os textos da central e provedores não usam travessão, tu nem termo técnico', () => {
+test('formatTestConnectionMessage e summarizeConnectionCapabilities traduzem auditoria e permissões', () => {
+  assert.equal(formatFortalezaTime('2026-12-18T00:04:00.000Z'), '21:04');
+  assert.deepEqual(
+    formatTestConnectionMessage({
+      ok: true,
+      has_call: true,
+      last_call: {
+        tool: 'praxis.tasks.list',
+        action_label: 'leu suas tarefas',
+        ts: '2026-12-18T00:04:00.000Z',
+      },
+    }),
+    {
+      ok: true,
+      text: 'Funcionou: a IA leu suas tarefas às 21:04',
+    },
+  );
+  assert.deepEqual(
+    formatTestConnectionMessage({ ok: true, has_call: false, last_call: null }),
+    { ok: false, text: CONNECTIONS_COPY.testEmpty },
+  );
+
+  assert.deepEqual(
+    summarizeConnectionCapabilities(['routine:read', 'routine:write', 'finance:read', 'offline_access']),
+    ['Ver e organizar suas tarefas e hábitos', 'Ver suas finanças'],
+  );
+});
+
+test('todos os textos da central e provedores não usam travessão, tu, Em breve nem termo técnico', () => {
   assert.equal(CONNECTIONS_COPY.endpointLabel, 'Endereço para colar na sua IA');
-  assert.equal(CONNECTIONS_COPY.disconnectButton, 'Desligar');
-  assert.equal(CONNECTIONS_COPY.museTestingBadge, 'em teste');
+  assert.equal(CONNECTIONS_COPY.disconnectButton, 'Desconectar');
+  assert.equal(CONNECTIONS_COPY.testButton, 'Testar conexão');
   assert.equal(AI_PROVIDERS.map((p) => p.id).join(','), 'chatgpt,claude,muse,other');
 
   const allText = [
@@ -265,8 +297,13 @@ test('todos os textos da central e provedores não usam travessão, tu nem termo
     CONNECTIONS_COPY.endpointLabel,
     CONNECTIONS_COPY.copyButton,
     CONNECTIONS_COPY.copiedNotice,
+    CONNECTIONS_COPY.testButton,
+    CONNECTIONS_COPY.testingButton,
+    CONNECTIONS_COPY.testEmpty,
+    CONNECTIONS_COPY.testError,
     CONNECTIONS_COPY.stepsTitle,
     ...CONNECTIONS_COPY.steps,
+    CONNECTIONS_COPY.capabilitiesLabel,
     CONNECTIONS_COPY.neverUsed,
     CONNECTIONS_COPY.unverifiedBadge,
     CONNECTIONS_COPY.disconnectButton,
@@ -280,21 +317,21 @@ test('todos os textos da central e provedores não usam travessão, tu nem termo
     CONNECTIONS_COPY.disconnectError,
     CONNECTIONS_COPY.statusConnected,
     CONNECTIONS_COPY.statusDisconnected,
-    CONNECTIONS_COPY.comingSoonBadge,
-    CONNECTIONS_COPY.museTestingBadge,
     CONNECTIONS_COPY.manageButton,
     CONNECTIONS_COPY.openHubButton,
     CONNECTIONS_COPY.noAccessEnforcedTitle,
     CONNECTIONS_COPY.noAccessEnforcedDescription,
-    CONNECTIONS_COPY.noAccessBetaTitle,
-    CONNECTIONS_COPY.noAccessBetaDescription,
+    CONNECTIONS_COPY.noAccessClosedBadge,
+    CONNECTIONS_COPY.noAccessClosedTitle,
+    CONNECTIONS_COPY.noAccessClosedDescription,
     CONNECTIONS_COPY.demoBlockedTitle,
     CONNECTIONS_COPY.demoBlockedDescription,
-    ...AI_PROVIDERS.flatMap((p) => [p.name, p.badge || '', p.summary, p.guestSummary || '', ...p.steps]),
+    ...AI_PROVIDERS.flatMap((p) => [p.name, p.badge || '', p.summary, ...p.steps]),
   ].join('\n');
 
   assert.equal(/[\u2014\u2013]/.test(allText), false, 'nenhum travessão permitido');
   assert.equal(/\btu\b/i.test(allText), false, 'nunca usar pronome tu');
+  assert.equal(/em breve/i.test(allText), false, 'zero "Em breve" permitido');
   assert.equal(
     /\b(mcp|api|token|endpoint|webhook|preset|firebase|asaas|json|oauth|402|entitlement)\b/i.test(allText),
     false,

@@ -21,6 +21,7 @@ const tabelas = manifesto.tables.map(t => t.table).filter(t => ![
   'praxis_oauth_tokens',
   'praxis_oauth_grants',
   'praxis_mcp_audit',
+  'praxis_mcp_daily_writes',
   // Tabelas de controle da Fase 1 (FROZEN 2.1 e 2.4): ficam só no praxis.db, fora da exportação.
   'praxis_identities',
   'praxis_account_deletions',

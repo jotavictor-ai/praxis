@@ -8,6 +8,7 @@ import {
   requireMcpEnabled,
   SCOPES_SUPPORTED,
 } from './lib/oauth/config.js';
+import { TERMS_VERSION } from './lib/legal.js';
 
 function withEnv(t, entries) {
   const prev = {};
@@ -61,7 +62,7 @@ test('publicOrigin e mcpResource usam padrão, removem barra final e leem o ambi
   assert.equal(publicOrigin(), 'https://onepraxis.app');
 });
 
-test('SCOPES_SUPPORTED mantém exatamente os 8 escopos na ordem da FROZEN seção 6', () => {
+test('SCOPES_SUPPORTED mantém os 9 escopos esperados (incluindo finance:write)', () => {
   assert.deepEqual([...SCOPES_SUPPORTED], [
     'routine:read',
     'routine:write',
@@ -71,6 +72,7 @@ test('SCOPES_SUPPORTED mantém exatamente os 8 escopos na ordem da FROZEN seçã
     'business:write',
     'crm:read',
     'governance:read',
+    'finance:write',
   ]);
   assert.equal(Object.isFrozen(SCOPES_SUPPORTED), true);
 });
@@ -79,9 +81,10 @@ test('isAccountAllowed respeita owner (padrão), all, lista de ids e sempre recu
   withEnv(t, { PRAXIS_MCP_ACCOUNTS: undefined });
 
   const owner = { id: 'owner-1', legacy_owner: 1, is_demo: 0 };
-  const memberA = { id: 'user-a', legacy_owner: 0, is_demo: 0 };
-  const memberB = { id: 'user-b', legacy_owner: 0, is_demo: 0 };
-  const demoUser = { id: 'demo-1', legacy_owner: 0, is_demo: 1 };
+  const memberA = { id: 'user-a', legacy_owner: 0, is_demo: 0, terms_version: TERMS_VERSION };
+  const memberB = { id: 'user-b', legacy_owner: 0, is_demo: 0, terms_version: TERMS_VERSION };
+  const memberNoTerms = { id: 'user-c', legacy_owner: 0, is_demo: 0, terms_version: null };
+  const demoUser = { id: 'demo-1', legacy_owner: 0, is_demo: 1, terms_version: TERMS_VERSION };
   const inconsistentDemoOwner = { id: 'owner-demo', legacy_owner: 1, is_demo: 1 };
 
   // Padrão (owner)
@@ -99,11 +102,12 @@ test('isAccountAllowed respeita owner (padrão), all, lista de ids e sempre recu
   assert.equal(isAccountAllowed(demoUser), false);
   assert.equal(isAccountAllowed(inconsistentDemoOwner), false);
 
-  // Explícito: all
+  // Explícito: all (exige termos aceitos e recusa demo)
   process.env.PRAXIS_MCP_ACCOUNTS = 'all';
   assert.equal(isAccountAllowed(owner), true);
   assert.equal(isAccountAllowed(memberA), true);
   assert.equal(isAccountAllowed(memberB), true);
+  assert.equal(isAccountAllowed(memberNoTerms), false);
   assert.equal(isAccountAllowed(demoUser), false);
   assert.equal(isAccountAllowed(inconsistentDemoOwner), false);
 

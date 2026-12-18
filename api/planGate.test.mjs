@@ -45,6 +45,11 @@ const FERRAMENTAS_FIXAS = {
   'praxis.business.overview': 'business',
   'praxis.business.events.create': 'business',
   'praxis.governance.status': 'governance',
+  'praxis.business.clients.list': 'business',
+  'praxis.business.deals.list': 'business',
+  'praxis.content.list': 'content',
+  'praxis.content.create': 'content',
+  'praxis.content.move': 'content',
 };
 
 // Uma chamada por linha da tabela da seção 5 (o MCP tem teste próprio, pelo portador do token).

@@ -15,7 +15,7 @@ import {
 } from './cimd.js';
 import { isAccountAllowed, mcpResource, publicOrigin, SCOPES_SUPPORTED } from './config.js';
 import { verifyPkceS256 } from './pkce.js';
-import { classifyRedirectUri, formatRedirectDisplay } from './redirects.js';
+import { classifyRedirectUri, formatRedirectDisplay, matchRedirectUri } from './redirects.js';
 import { constantTimeEqual, hashToken, issueTokenPair, revokeFamily, revokeUserClient } from './tokens.js';
 
 const CONTROL_CHARS_RE = /\p{Cc}+/gu;
@@ -338,13 +338,8 @@ export async function resolveClientWithMeta(
     const hasCached = Boolean(cached && cached.kind === 'cimd');
 
     if (hasCached) {
-      const fetchedMs = cached.fetched_at ? Date.parse(cached.fetched_at) : NaN;
-      const ageMs = Number.isFinite(fetchedMs) ? nowMs - fetchedMs : Infinity;
-      if (!forceRefresh && ageMs < CIMD_CACHE_TTL_MS) {
-        return { client: cached, fromCache: true };
-      }
-
-      // I-2 (reteste 2): rebusca do mesmo client_id já em voo → espera a mesma busca em vez de usar a reserva.
+      // I-2 (reteste 2): rebusca do mesmo client_id já em voo → espera a mesma busca em vez de usar a reserva
+      // (vale tanto para cache vencido quanto para forceRefresh em voo).
       let inFlight = cimdRefetchInFlight.get(db);
       if (!inFlight) {
         inFlight = new Map();
@@ -352,6 +347,12 @@ export async function resolveClientWithMeta(
       }
       const running = inFlight.get(clientId);
       if (running) return running;
+
+      const fetchedMs = cached.fetched_at ? Date.parse(cached.fetched_at) : NaN;
+      const ageMs = Number.isFinite(fetchedMs) ? nowMs - fetchedMs : Infinity;
+      if (!forceRefresh && ageMs < CIMD_CACHE_TTL_MS) {
+        return { client: cached, fromCache: true };
+      }
 
       // FROZEN 12.4 (N1): rebusca de client_id já em cache não gasta teto global;
       // respeita só o intervalo de 5 min por client_id e o cache negativo de 5 min.
@@ -617,10 +618,28 @@ export function registerDcrClient(
           AND c.created_at >= ?
           AND NOT EXISTS (SELECT 1 FROM praxis_oauth_grants g WHERE g.client_id = c.client_id)
       `).pluck().get(sixHoursCutoff);
-      // R2: o 429 duro do total não vale para retorno que já tem concessão viva (quem já conectou reconecta).
+      // R2: o 429 duro não barra quem já tem concessão viva com o mesmo retorno (todos os redirect_uris
+      // do pedido precisam bater com uma concessão viva de conta real, evitando carona de URI maliciosa).
       const liveGrant = () => {
-        const marks = redirectUris.map(() => '?').join(', ');
-        return Boolean(db.prepare(`SELECT 1 FROM praxis_oauth_grants WHERE redirect_uri IN (${marks}) LIMIT 1`).get(...redirectUris));
+        const hasUsersTable = Boolean(
+          db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'praxis_users'").get(),
+        );
+        const grantedUris = hasUsersTable
+          ? db.prepare(`
+              SELECT DISTINCT g.redirect_uri
+              FROM praxis_oauth_grants g
+              INNER JOIN praxis_users u ON u.id = g.user_id
+              WHERE u.is_demo = 0
+                AND g.redirect_uri IS NOT NULL
+            `).pluck().all()
+          : db.prepare(`
+              SELECT DISTINCT redirect_uri
+              FROM praxis_oauth_grants
+              WHERE redirect_uri IS NOT NULL
+            `).pluck().all();
+        if (grantedUris.length === 0) return false;
+        const exact = new Set(grantedUris);
+        return redirectUris.every((uri) => exact.has(uri) || grantedUris.some((gUri) => matchRedirectUri(gUri, uri)));
       };
       const heavyVisitor = Number.isInteger(visitor?.recentRegistrations)
         && Number.isInteger(hardMaxDcrClientsPerVisitor)
@@ -732,7 +751,8 @@ export function touchClientLastUsed(db, clientId, { now } = {}) {
 export function loadUserById(db, userId) {
   if (typeof userId !== 'string' || !userId) return null;
   const row = db.prepare(`
-    SELECT id, username, display_name, legacy_owner, is_demo, demo_expires_at
+    SELECT id, username, display_name, legacy_owner, is_demo, demo_expires_at,
+           terms_version, terms_accepted_at
     FROM praxis_users
     WHERE id = ?
   `).get(userId);
@@ -863,7 +883,7 @@ export function createAuthorizationRequest(
           DELETE FROM praxis_oauth_requests
           WHERE id IN (
             SELECT id FROM praxis_oauth_requests
-            WHERE client_id = ? AND user_id IS NULL AND id != ? AND created_at <= ?
+            WHERE client_id = ? AND user_id IS NULL AND id != ? AND created_at < ?
             ORDER BY created_at ASC, rowid ASC
             LIMIT ?
           )
@@ -876,7 +896,7 @@ export function createAuthorizationRequest(
           DELETE FROM praxis_oauth_requests
           WHERE id IN (
             SELECT id FROM praxis_oauth_requests
-            WHERE user_id IS NULL AND id != ? AND created_at <= ?
+            WHERE user_id IS NULL AND id != ? AND created_at < ?
             ORDER BY created_at ASC, rowid ASC
             LIMIT ?
           )
@@ -985,7 +1005,7 @@ function validateDecisionScopes(scopes, requestedScopeStr, isOwner) {
     if (requestedSet && !requestedSet.has(scope)) {
       throw new OAuthStoreError(400, 'invalid_scope', 'Os escopos informados não são válidos para esta conta.');
     }
-    if (scope === 'governance:read' && !isOwner) {
+    if ((scope === 'governance:read' || scope === 'crm:read') && !isOwner) {
       throw new OAuthStoreError(400, 'invalid_scope', 'Os escopos informados não são válidos para esta conta.');
     }
     if (!seen.has(scope)) {
@@ -1498,6 +1518,69 @@ export function disconnectUserClient(db, userId, clientId, { now } = {}) {
     `).run(userId, clientId);
     return { ok: true, revoked_tokens: revokedTokens };
   })();
+}
+
+const MCP_TOOL_ACTION_LABELS = Object.freeze({
+  'praxis.today.summary': 'leu o resumo do seu dia',
+  'praxis.tasks.list': 'leu suas tarefas',
+  'praxis.tasks.create': 'criou uma tarefa',
+  'praxis.tasks.update': 'editou uma tarefa',
+  'praxis.tasks.set_status': 'atualizou uma tarefa',
+  'praxis.tasks.archive': 'arquivou uma tarefa',
+  'praxis.habits.list': 'leu seus hábitos',
+  'praxis.habits.create': 'criou um hábito',
+  'praxis.habits.log': 'marcou um hábito',
+  'praxis.agenda.read': 'leu sua agenda',
+  'praxis.focus.summary': 'leu seu foco',
+  'praxis.focus.log': 'registrou uma sessão de foco',
+  'praxis.goals.list': 'leu suas metas',
+  'praxis.goals.create': 'criou uma meta',
+  'praxis.goals.update': 'atualizou uma meta',
+  'praxis.projects.list': 'leu suas frentes',
+  'praxis.ideas.list': 'leu suas ideias',
+  'praxis.ideas.add': 'adicionou uma ideia',
+  'praxis.captures.add_text': 'guardou uma captura',
+  'praxis.purchases.list': 'leu sua lista de compras',
+  'praxis.purchases.add': 'adicionou um item de compra',
+  'praxis.purchases.mark_bought': 'atualizou um item de compra',
+  'praxis.review.summary': 'leu sua revisão',
+  'praxis.finance.overview': 'leu suas finanças',
+  'praxis.finance.month': 'leu suas finanças do mês',
+  'praxis.finance.transactions.create': 'registrou um lançamento financeiro',
+  'praxis.business.overview': 'leu seus negócios',
+  'praxis.business.clients.list': 'leu seus clientes',
+  'praxis.business.deals.list': 'leu seus negócios',
+  'praxis.business.events.create': 'registrou uma nota nos seus negócios',
+  'praxis.content.list': 'leu seu quadro de conteúdo',
+  'praxis.content.create': 'criou uma peça de conteúdo',
+  'praxis.content.move': 'moveu uma peça de conteúdo',
+  'praxis.crm.radar': 'leu seu radar comercial',
+  'praxis.governance.status': 'leu a governança da conta',
+});
+
+export function describeMcpToolAction(toolName) {
+  if (typeof toolName !== 'string') return 'usou sua conta';
+  return MCP_TOOL_ACTION_LABELS[toolName.trim()] || 'usou sua conta';
+}
+
+export function getLastMcpAuditForUser(db, userId) {
+  if (!db || !userId) return null;
+  const row = db.prepare(`
+    SELECT a.ts, a.client_id, a.tool, c.name AS client_name
+    FROM praxis_mcp_audit a
+    LEFT JOIN praxis_oauth_clients c ON c.client_id = a.client_id
+    WHERE a.user_id = ? AND a.status = 'ok' AND a.tool IS NOT NULL
+    ORDER BY a.ts DESC, a.rowid DESC
+    LIMIT 1
+  `).get(userId);
+  if (!row) return null;
+  return {
+    tool: row.tool,
+    action_label: describeMcpToolAction(row.tool),
+    client_id: row.client_id ?? null,
+    client_name: row.client_name ? sanitizeClientDisplayName(row.client_name, FALLBACK_DISPLAY_NAME) : null,
+    ts: row.ts,
+  };
 }
 
 

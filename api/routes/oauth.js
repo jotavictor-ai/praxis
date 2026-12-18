@@ -20,6 +20,7 @@ import {
   exchangeAuthorizationCode,
   exchangeRefreshToken,
   getClientById,
+  getLastMcpAuditForUser,
   listUserConnections,
   loadUserById,
   OAuthStoreError,
@@ -678,6 +679,19 @@ export function createOAuthRouter({
       return res.json({ ok: true });
     } catch (error) {
       return sendSessionStoreError(res, error, 'Não foi possível desconectar esta IA.');
+    }
+  });
+
+  router.get('/connections/test', requireSession, (req, res) => {
+    try {
+      const lastCall = getLastMcpAuditForUser(controlDb, req.oauthUser.id);
+      return res.json({
+        ok: true,
+        has_call: Boolean(lastCall),
+        last_call: lastCall,
+      });
+    } catch (error) {
+      return sendSessionStoreError(res, error, 'Não foi possível testar sua conexão agora.');
     }
   });
 

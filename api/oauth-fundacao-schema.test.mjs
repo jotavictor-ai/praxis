@@ -80,6 +80,12 @@ const EXPECTED_COLUMNS = {
     'ms',
     'rid',
   ],
+  praxis_mcp_daily_writes: [
+    'user_id',
+    'day',
+    'writes',
+    'updated_at',
+  ],
 };
 
 function indexColumns(db, table) {
@@ -136,6 +142,16 @@ test('ensureOAuthTables cria as seis tabelas com colunas exatas da FROZEN seçã
   assert.ok(
     auditIndexes.some((idx) => idx.columns.join(',') === 'ts'),
     'falta índice de auditoria por data',
+  );
+
+  const dailyWritesIndexes = indexColumns(db, 'praxis_mcp_daily_writes');
+  assert.ok(
+    dailyWritesIndexes.some((idx) => idx.unique && idx.columns.join(',') === 'user_id,day'),
+    'falta chave única de escritas diárias MCP por conta e dia',
+  );
+  assert.ok(
+    dailyWritesIndexes.some((idx) => idx.columns.join(',') === 'day'),
+    'falta índice de escritas diárias MCP por dia',
   );
 });
 

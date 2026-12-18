@@ -29,10 +29,21 @@ const DIRECT_CREATE_TOOLS = new Set(['praxis.tasks.create', 'praxis.captures.add
 
 const TOOL_LINKS = Object.freeze({
   'praxis.tasks.create': '/tarefas',
+  'praxis.tasks.update': '/tarefas',
   'praxis.tasks.set_status': '/tarefas',
+  'praxis.tasks.archive': '/tarefas',
+  'praxis.habits.create': '/habitos',
   'praxis.habits.log': '/habitos',
+  'praxis.focus.log': '/foco',
+  'praxis.goals.create': '/metas',
+  'praxis.goals.update': '/metas',
+  'praxis.ideas.add': '/ideias',
   'praxis.captures.add_text': '/capturas',
   'praxis.purchases.add': '/compras',
+  'praxis.purchases.mark_bought': '/compras',
+  'praxis.finance.transactions.create': '/financas',
+  'praxis.content.create': '/conteudo',
+  'praxis.content.move': '/conteudo',
   'praxis.business.events.create': '/negocios',
 });
 

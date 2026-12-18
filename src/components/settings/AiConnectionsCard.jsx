@@ -40,7 +40,7 @@ export default function AiConnectionsCard() {
     return null;
   }
 
-  // Sem direito à conexão externa: mostra resumo com selo do plano ou "Em breve" e link para /conexoes.
+  // Sem direito à conexão externa: explica o motivo (plano ou acesso fechado) e leva para /conexoes.
   if (!canConnect) {
     return (
       <section id="settings-conexoes-ia" aria-labelledby="titulo-conexoes-ia" className="scroll-mt-20 space-y-4">
@@ -57,7 +57,7 @@ export default function AiConnectionsCard() {
               <StatusBadge tone={mode === 'plan_required' ? 'gold' : 'neutral'}>
                 {mode === 'plan_required'
                   ? CONNECTIONS_COPY.noAccessEnforcedBadge
-                  : CONNECTIONS_COPY.comingSoonBadge}
+                  : CONNECTIONS_COPY.noAccessClosedBadge}
               </StatusBadge>
             </div>
           </CardHeader>
@@ -65,7 +65,7 @@ export default function AiConnectionsCard() {
             <p className="text-sm leading-relaxed text-muted-foreground [text-wrap:pretty]">
               {mode === 'plan_required'
                 ? CONNECTIONS_COPY.noAccessEnforcedDescription
-                : CONNECTIONS_COPY.noAccessBetaDescription}
+                : CONNECTIONS_COPY.noAccessClosedDescription}
             </p>
             <Button asChild variant="outline" shape="pill" className="praxis-touch-target w-full shrink-0 px-4 sm:w-auto">
               <Link to="/conexoes">

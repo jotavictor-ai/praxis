@@ -20,7 +20,7 @@ Ao mudar o esquema, atualize o manifesto e a ficha da tabela. Rode `node scripts
 
 <!-- docs-gen:inicio tabelas -->
 
-O manifesto contém 98 tabelas e 1037 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
+O manifesto contém 99 tabelas e 1041 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
 
 ### Rotina
 
@@ -290,6 +290,7 @@ O manifesto contém 98 tabelas e 1037 colunas. O registro de storage também ofe
 | `praxis_pending_purges` | Fila de purga de arquivos de conta já apagada que não pegou a trava do backup a tempo; só o id e quando entrou, a linha some quando a purga termina. | [Exclusão de conta e limpeza periódica (runPortaCleanup).](../api/praxisAuth.js) | `id`, `queued_at` | Controle SQLite |
 | `praxis_sessions` | Associação das sessões do navegador a uma conta e a uma validade. | [Autenticação ao abrir ou revogar a sessão.](../api/praxisAuth.js) | `id`, `user_id`, `expires_at`, `created_date` | Controle SQLite |
 | `praxis_users` | Identidade, nome de entrada, vínculo com o titular legado, marca de demonstração, validade de visitante e estado de onboarding. | [Inicialização do titular, criação de contas por convite, demonstração por visitante, onboarding e semente da demo.](../api/praxisAuth.js) | `id`, `username`, `display_name`, `legacy_owner`, `is_demo`, `onboarding_status`, `demo_expires_at` | Controle SQLite |
+| `praxis_mcp_daily_writes` | Contador diário de escritas por conta no servidor MCP (sobrevive a reinício, padrão 500/dia em America/Fortaleza). | [Limitador diário de escritas em /api/mcp; a exclusão da conta apaga as linhas da conta e linhas com mais de 90 dias são removidas.](../api/lib/mcp/auth.js) | `user_id`, `day`, `writes`, `updated_at` | Controle SQLite |
 
 <details>
 <summary>Todas as colunas e tipos SQLite deste grupo</summary>
@@ -313,6 +314,7 @@ O manifesto contém 98 tabelas e 1037 colunas. O registro de storage também ofe
 | `praxis_pending_purges` | `id TEXT`, `queued_at TEXT` |
 | `praxis_sessions` | `id TEXT`, `user_id TEXT`, `token TEXT`, `expires_at TEXT`, `created_date TEXT`, `token_hash TEXT` |
 | `praxis_users` | `id TEXT`, `username TEXT`, `password_hash TEXT`, `display_name TEXT`, `created_date TEXT`, `legacy_owner INTEGER`, `is_demo INTEGER`, `onboarding_status TEXT`, `onboarding_completed_at TEXT`, `first_steps_dismissed_at TEXT`, `demo_expires_at TEXT`, `terms_version TEXT`, `terms_accepted_at TEXT`, `password_login INTEGER`, `plan TEXT`, `plan_status TEXT`, `billing_cycle TEXT`, `trial_ends_at TEXT`, `paid_until TEXT`, `overdue_since TEXT`, `price_cents INTEGER`, `asaas_customer_id TEXT`, `asaas_subscription_id TEXT`, `pending_plan TEXT`, `pending_plan_cycle TEXT`, `had_paid_plan INTEGER`, `plan_changed_at TEXT`, `onboarding_modules_json TEXT`, `onboarding_ai_mode TEXT`, `onboarding_goals_json TEXT` |
+| `praxis_mcp_daily_writes` | `user_id TEXT`, `day TEXT`, `writes INTEGER`, `updated_at TEXT` |
 
 </details>
 

@@ -3,50 +3,56 @@
  * Sem React e só imports relativos com extensão .js para rodar direto no Node.
  */
 import { fortalezaDateKey } from '../../lib/dates.js';
-import { isDemoAccess, isLegacyOwnerUser, isPlanEnforced } from '../../lib/planAccess.js';
+import { isDemoAccess, isPlanEnforced } from '../../lib/planAccess.js';
+import { groupScopesByArea } from './consentLogic.js';
 
 export const CONNECTIONS_COPY = Object.freeze({
   title: 'Conexões de IA',
   description:
-    'Ligue o ChatGPT, o Claude ou outra IA compatível na sua conta. Ela só enxerga o que você permitir.',
+    'Ligue o ChatGPT, o Claude, o Muse ou outra IA compatível na sua conta. Ela só enxerga o que você permitir.',
   endpointLabel: 'Endereço para colar na sua IA',
   copyButton: 'Copiar endereço',
   copiedNotice: 'Endereço copiado.',
+  testButton: 'Testar conexão',
+  testingButton: 'Testando...',
+  testEmpty:
+    'Ainda não chegou nenhuma chamada da sua IA. Depois de conectar, peça para ela listar suas tarefas de hoje e teste de novo.',
+  testError: 'Não deu para testar agora. Tente de novo em instantes.',
   stepsTitle: 'Como conectar',
   steps: Object.freeze([
     'Na sua IA, adicione um conector personalizado.',
     'Cole o endereço acima.',
-    'Quando ela pedir, entre no Praxis e toque em Permitir acesso.',
+    'Quando ela pedir, entre no Praxis e toque em Permitir.',
   ]),
+  capabilitiesLabel: 'Pode fazer',
   neverUsed: 'ainda não usou',
   unverifiedBadge: 'Não verificada',
   appDestination: (display) => `app ${display}`,
   loopbackDestination: 'um programa no seu computador',
-  disconnectButton: 'Desligar',
-  confirmTitle: (name) => `Desligar ${name}?`,
+  disconnectButton: 'Desconectar',
+  confirmTitle: (name) => `Desconectar ${name}?`,
   confirmBody: 'Ela perde o acesso na hora.',
   cancelButton: 'Cancelar',
-  disconnectedNotice: (name) => `${name} desligada.`,
+  disconnectedNotice: (name) => `${name} desconectada.`,
   empty: 'Nenhuma IA conectada ainda.',
   loadError: 'Não deu para carregar suas conexões.',
   retryButton: 'Tentar de novo',
   disconnectError: 'Não deu para concluir agora. Tente de novo em instantes.',
-  statusConnected: 'Ligada',
-  statusDisconnected: 'Desligada',
-  comingSoonBadge: 'Em breve',
-  museTestingBadge: 'em teste',
+  statusConnected: 'Conectada',
+  statusDisconnected: 'Não conectada',
   manageButton: 'Gerenciar conexões',
   openHubButton: 'Abrir conexões',
   noAccessEnforcedBadge: 'Disponível no Pro',
   noAccessEnforcedTitle: 'Disponível no Pro',
   noAccessEnforcedDescription:
-    'Ligue o ChatGPT, o Claude ou outra IA compatível à sua conta para consultar e organizar sua rotina de lá.',
-  noAccessBetaTitle: 'Em breve para a sua conta',
-  noAccessBetaDescription:
-    'Em breve você poderá ligar o ChatGPT, o Claude ou outra IA compatível direto ao seu Praxis.',
+    'Conectar o ChatGPT, o Claude, o Muse ou outra IA faz parte do plano Pro. Escolha um plano para liberar o endereço da sua conta.',
+  noAccessClosedBadge: 'Acesso fechado',
+  noAccessClosedTitle: 'Conexão externa desligada nesta conta',
+  noAccessClosedDescription:
+    'A conexão com IAs externas ainda não está liberada para a sua conta. Você pode usar a Praxis IA aqui dentro ou ver os planos disponíveis.',
   demoBlockedTitle: 'A conta de exemplo não conecta IA externa.',
   demoBlockedDescription:
-    'Peça seu convite para ligar o ChatGPT, o Claude ou outra IA compatível na sua própria conta.',
+    'Peça seu convite para conectar o ChatGPT, o Claude, o Muse ou outra IA na sua própria conta.',
 });
 
 export const AI_PROVIDERS = Object.freeze([
@@ -54,36 +60,33 @@ export const AI_PROVIDERS = Object.freeze([
     id: 'chatgpt',
     name: 'ChatGPT',
     avatarName: 'ChatGPT',
-    summary: 'Consulte seu dia, anote tarefas e marque hábitos direto numa conversa do ChatGPT.',
+    summary: 'Consulte seu dia, organize tarefas e marque hábitos direto numa conversa do ChatGPT.',
     steps: Object.freeze([
-      'Copie o endereço para colar na sua IA acima.',
-      'No ChatGPT, abra Configurações, vá em Conectores e adicione um conector personalizado.',
-      'Cole o endereço e entre no Praxis quando ele pedir para permitir o acesso.',
+      'Copie o endereço acima.',
+      'No ChatGPT, abra Configurações, vá em Conectores e toque em Adicionar conector personalizado.',
+      'Cole o endereço e toque em Permitir quando o Praxis abrir.',
     ]),
   }),
   Object.freeze({
     id: 'claude',
     name: 'Claude',
     avatarName: 'Claude',
-    summary: 'Leia suas tarefas, hábitos e finanças e registre novidades direto no Claude.',
+    summary: 'Leia tarefas, hábitos, metas e finanças e registre novidades direto no Claude.',
     steps: Object.freeze([
-      'Copie o endereço para colar na sua IA acima.',
+      'Copie o endereço acima.',
       'No Claude, abra Configurações, vá em Conectores e toque em Adicionar conector personalizado.',
-      'Cole o endereço e toque em Permitir acesso quando o Praxis abrir.',
+      'Cole o endereço e toque em Permitir quando o Praxis abrir.',
     ]),
   }),
   Object.freeze({
     id: 'muse',
-    name: 'Muse (Meta)',
+    name: 'Muse',
     avatarName: 'Muse',
-    badge: 'em teste',
-    ownerOnlySteps: true,
-    summary: 'Use sua rotina do Praxis dentro do Muse da Meta enquanto validamos a integração.',
-    guestSummary: 'A integração com o Muse da Meta está em testes e chega em breve para a sua conta.',
+    summary: 'Use suas tarefas, hábitos e rotina do Praxis direto dentro do Muse.',
     steps: Object.freeze([
-      'Copie o endereço para colar na sua IA acima.',
-      'No Muse, abra a área de integrações personalizadas da sua conta.',
-      'Cole o endereço e confirme a autorização quando o Praxis abrir.',
+      'Copie o endereço acima.',
+      'No Muse, abra as configurações de conectores personalizados da sua conta.',
+      'Cole o endereço e confirme em Permitir quando o Praxis abrir.',
     ]),
   }),
   Object.freeze({
@@ -92,9 +95,9 @@ export const AI_PROVIDERS = Object.freeze([
     avatarName: 'IA',
     summary: 'Conecte qualquer assistente compatível que aceite conectores personalizados.',
     steps: Object.freeze([
-      'Copie o endereço para colar na sua IA acima.',
+      'Copie o endereço acima.',
       'Na sua IA, abra a opção de adicionar um conector personalizado.',
-      'Cole o endereço e conclua a autorização na tela do Praxis.',
+      'Cole o endereço e confirme em Permitir na tela do Praxis.',
     ]),
   }),
 ]);
@@ -104,6 +107,13 @@ const FORTALEZA_FULL_DATE = new Intl.DateTimeFormat('pt-BR', {
   day: '2-digit',
   month: '2-digit',
   year: 'numeric',
+});
+
+const FORTALEZA_TIME_HM = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'America/Fortaleza',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
 });
 
 /** Retorna o host limpo da conexão (FROZEN 11.1) ou null quando ausente. */
@@ -236,22 +246,62 @@ export function groupConnectionsByProvider(connections) {
 }
 
 /**
- * Decide o modo de acesso da central de conexões (FROZEN 5.2 e 8.10):
+ * Decide o modo de acesso da central de conexões (zero "Em breve"):
  * - `'demo'`: conta de exemplo;
  * - `'enabled'`: conta com `mcp_enabled` verdadeiro;
  * - `'plan_required'`: sem direito com `enforced` ligado -> "Disponível no Pro" + link `/assinatura`;
- * - `'coming_soon'`: sem direito e sem `enforced` -> "Em breve para a sua conta".
+ * - `'closed'`: conexão externa desligada para esta conta -> explica por que e o que fazer.
  */
 export function resolveConnectionsAccessMode(user) {
   if (isDemoAccess(user)) return 'demo';
   if (user?.mcp_enabled === true) return 'enabled';
   if (isPlanEnforced(user)) return 'plan_required';
-  return 'coming_soon';
+  return 'closed';
 }
 
-/** Indica se a conta atual pode ver o passo a passo do Muse (FROZEN 8.10: só o titular). */
+/** Qualquer conta real liberada vê o passo a passo do Muse (sem "Em breve"). */
 export function canViewMuseSteps(user) {
-  return isLegacyOwnerUser(user);
+  return Boolean(user && !isDemoAccess(user));
+}
+
+/** Lista curta em português claro do que cada conexão ativa pode fazer. */
+export function summarizeConnectionCapabilities(scopes = []) {
+  const groups = groupScopesByArea(scopes);
+  const functional = groups.filter((group) => group.id !== 'connection').map((group) => group.title);
+  if (functional.length > 0) return functional;
+  return groups.map((group) => group.title);
+}
+
+/** Formata horário HH:MM em America/Fortaleza. */
+export function formatFortalezaTime(iso) {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (!Number.isFinite(date.getTime())) return '';
+  const parts = Object.fromEntries(
+    FORTALEZA_TIME_HM.formatToParts(date)
+      .filter((part) => part.type !== 'literal')
+      .map((part) => [part.type, part.value]),
+  );
+  if (!parts.hour || !parts.minute) return '';
+  return `${parts.hour}:${parts.minute}`;
+}
+
+/** Formata o retorno de GET /api/oauth/connections/test para o banner "Testar conexão". */
+export function formatTestConnectionMessage(result) {
+  if (!result || !result.has_call || !result.last_call) {
+    return {
+      ok: false,
+      text: CONNECTIONS_COPY.testEmpty,
+    };
+  }
+  const action = String(result.last_call.action_label || '').trim() || 'usou sua conta';
+  const time = formatFortalezaTime(result.last_call.ts);
+  return {
+    ok: true,
+    text: time
+      ? `Funcionou: a IA ${action} às ${time}`
+      : `Funcionou: a IA ${action}`,
+  };
 }
 
 /** O cartão some em Configurações quando a conexão externa está desligada (404) ou não liberada/demo (403/401). */

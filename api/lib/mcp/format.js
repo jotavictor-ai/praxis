@@ -1,7 +1,7 @@
 /**
  * Formatação, lista branca de campos, paginação e truncamento das respostas MCP (FROZEN §7, §8).
  */
-import { fortalezaDay } from '../dayStreak.js';
+import { fortalezaDay, shiftDay } from '../dayStreak.js';
 
 export const MCP_TIMEZONE = 'America/Fortaleza';
 export const MAX_TEXT_LENGTH = 2000;
@@ -563,6 +563,151 @@ export function projectBusinessEvent(row, parentTrunc = null) {
     actor: row.actor,
     date: row.date,
     created_at: row.created_at ?? null,
+  };
+  if (tr.wasTruncated()) out.truncated = true;
+  return out;
+}
+
+/** Devolve os 7 dias (segunda a domingo) da semana ISO de uma data AAAA-MM-DD. */
+export function weekDaysFor(dateStr) {
+  const [y, m, d] = String(dateStr).split('-').map(Number);
+  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  const offsetToMonday = dow === 0 ? -6 : 1 - dow;
+  const start = shiftDay(dateStr, offsetToMonday);
+  const days = [];
+  for (let i = 0; i < 7; i += 1) days.push(shiftDay(start, i));
+  return { from: days[0], to: days[6], days };
+}
+
+export function projectFocusSession(row, parentTrunc = null) {
+  const tr = createTruncator(parentTrunc);
+  const out = {
+    id: row.id,
+    task_id: row.task_id ?? null,
+    task_title: row.task_title ? tr.text(row.task_title) : null,
+    date: row.date ?? null,
+    duration_seconds: Number(row.duration_seconds ?? 0),
+    created_date: row.created_date ?? null,
+  };
+  if (tr.wasTruncated()) out.truncated = true;
+  return out;
+}
+
+export function projectFinanceMonthSummary(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  return {
+    month: raw.month ?? null,
+    from: raw.from ?? null,
+    to: raw.to ?? null,
+    entity: raw.entity ?? 'pf',
+    total_out: Number(raw.total_out ?? 0),
+    total_in: Number(raw.total_in ?? 0),
+    off_budget_out: Number(raw.off_budget_out ?? 0),
+    manual_out: Number(raw.manual_out ?? 0),
+    manual_in: Number(raw.manual_in ?? 0),
+    manual_tx_count: Number(raw.manual_tx_count ?? 0),
+    budget_total: Number(raw.budget_total ?? 0),
+    coverage: raw.coverage ?? null,
+    categories: Array.isArray(raw.categories)
+      ? raw.categories.slice(0, MAX_LIST_LIMIT).map((c) => ({
+          category: c.category,
+          spent: Number(c.spent ?? 0),
+          limit: c.limit ?? null,
+          pct: c.pct ?? null,
+          tx_count: Number(c.tx_count ?? 0),
+        }))
+      : [],
+    pending_card: raw.pending_card ?? null,
+  };
+}
+
+export function projectFinanceTransaction(row, parentTrunc = null) {
+  const tr = createTruncator(parentTrunc);
+  const out = {
+    id: row.id,
+    account_id: row.account_id ?? null,
+    posted_on: row.posted_on ?? null,
+    amount: Number(row.amount ?? 0),
+    direction: row.direction ?? null,
+    merchant: tr.text(row.merchant ?? ''),
+    category: row.category ?? 'Outros',
+    source: row.source ?? null,
+    note: tr.text(row.note ?? ''),
+    created_at: row.created_at ?? null,
+  };
+  if (tr.wasTruncated()) out.truncated = true;
+  return out;
+}
+
+export function projectBusinessClient(row, parentTrunc = null) {
+  const tr = createTruncator(parentTrunc);
+  const out = {
+    id: row.id,
+    slug: row.slug,
+    name: tr.text(row.name ?? ''),
+    kind: row.kind ?? null,
+    status: row.status ?? null,
+    contact_name: row.contact_name ? tr.text(row.contact_name) : null,
+    contact_channel: row.contact_channel ? tr.text(row.contact_channel) : null,
+    origin: row.origin ? tr.text(row.origin) : null,
+    notes: row.notes ? tr.text(row.notes) : null,
+    revision: Number(row.revision ?? 0),
+    created_date: row.created_date ?? null,
+    updated_date: row.updated_date ?? null,
+  };
+  if (tr.wasTruncated()) out.truncated = true;
+  return out;
+}
+
+export function projectBusinessDeal(row, parentTrunc = null) {
+  const tr = createTruncator(parentTrunc);
+  // Lista branca explícita: nunca expõe repo_path nem caminhos locais da máquina.
+  const out = {
+    id: row.id,
+    slug: row.slug,
+    client_id: row.client_id ?? null,
+    title: tr.text(row.title ?? ''),
+    type: row.type ?? null,
+    category: row.category ?? null,
+    stage: row.stage ?? null,
+    frente_slug: row.frente_slug ?? null,
+    scope_summary: row.scope_summary ? tr.text(row.scope_summary) : null,
+    next_step: row.next_step ? tr.text(row.next_step) : null,
+    next_step_due: row.next_step_due ?? null,
+    est_value_cents: row.est_value_cents ?? null,
+    setup_total_cents: row.setup_total_cents ?? null,
+    monthly_cents: row.monthly_cents ?? null,
+    money_confirmed: Boolean(row.money_confirmed),
+    prod_url: row.prod_url ?? null,
+    doc_url: row.doc_url ?? null,
+    revision: Number(row.revision ?? 0),
+    created_date: row.created_date ?? null,
+    updated_date: row.updated_date ?? null,
+  };
+  if (tr.wasTruncated()) out.truncated = true;
+  return out;
+}
+
+export function projectContentCard(row, parentTrunc = null) {
+  const tr = createTruncator(parentTrunc);
+  const out = {
+    id: row.id,
+    title: tr.text(row.title ?? ''),
+    profile: row.profile ?? null,
+    format: row.format ?? null,
+    origin: row.origin ?? null,
+    stage: row.stage ?? null,
+    owner: row.owner ?? null,
+    target_date: row.target_date ?? null,
+    reference_url: row.reference_url ?? null,
+    script_text: row.script_text ? tr.text(row.script_text) : null,
+    script_url: row.script_url ?? null,
+    produced_url: row.produced_url ?? null,
+    published_url: row.published_url ?? null,
+    published_at: row.published_at ?? null,
+    revision: Number(row.revision ?? 0),
+    created_at: row.created_at ?? null,
+    updated_at: row.updated_at ?? null,
   };
   if (tr.wasTruncated()) out.truncated = true;
   return out;
