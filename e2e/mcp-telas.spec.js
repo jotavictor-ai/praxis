@@ -771,7 +771,7 @@ for (const size of VIEWPORTS) {
       const settingsCard = page.locator('#settings-conexoes-ia');
       await expect(settingsCard.getByRole('heading', { name: 'Conexões de IA' })).toBeVisible({ timeout: 30_000 });
       await expect(
-        settingsCard.getByText('Ligue o ChatGPT, o Claude ou outra IA compatível na sua conta. Ela só enxerga o que você permitir.', { exact: true }),
+        settingsCard.getByText('Ligue o ChatGPT, o Claude, o Muse ou outra IA compatível na sua conta. Ela só enxerga o que você permitir.', { exact: true }),
       ).toBeVisible();
       await settingsCard.getByTestId('ai-connections-manage-link').click();
       await expect(page).toHaveURL(/\/conexoes$/);
@@ -825,7 +825,7 @@ for (const size of VIEWPORTS) {
       await verificarContrasteAA(main.getByText('Endereço copiado.'), 4.5);
       await verificarContrasteAA(evilRow.getByTestId('connection-unverified-badge'), 4.5);
       await verificarContrasteAA(evilRow.getByTestId('connection-host'), 4.5);
-      await verificarContrasteAA(chatgptRow.getByRole('button', { name: 'Desligar' }), 4.5);
+      await verificarContrasteAA(chatgptRow.getByRole('button', { name: 'Desconectar' }), 4.5);
 
       if (size.name === '390') {
         if (process.env.PRAXIS_MCP_CAPTURAS !== '0') {
@@ -841,12 +841,12 @@ for (const size of VIEWPORTS) {
       }
 
       // Cancelar no diálogo não chama DELETE
-      await chatgptRow.getByRole('button', { name: 'Desligar', exact: true }).click();
+      await chatgptRow.getByRole('button', { name: 'Desconectar', exact: true }).click();
       const dialog = page.getByRole('alertdialog');
-      await expect(dialog).toContainText('Desligar ChatGPT?');
+      await expect(dialog).toContainText('Desconectar ChatGPT?');
       await expect(dialog).toContainText('Ela perde o acesso na hora.');
-      await assertTouchTargets(dialog, `dialog desligar ${size.name}px`);
-      await assertZeroTravessao(dialog, `dialog desligar ${size.name}px`);
+      await assertTouchTargets(dialog, `dialog desconectar ${size.name}px`);
+      await assertZeroTravessao(dialog, `dialog desconectar ${size.name}px`);
       if (size.name === '390') {
         await saveCapture(page, 'conexoes-confirmar-390.png', { fullPage: false });
       }
@@ -854,28 +854,28 @@ for (const size of VIEWPORTS) {
       await expect(dialog).toHaveCount(0);
       expect(calls.filter((c) => c.key === 'disconnect')).toHaveLength(0);
 
-      // Confirmar Desligar chama DELETE, some da lista e exibe aviso
-      await chatgptRow.getByRole('button', { name: 'Desligar', exact: true }).click();
-      await page.getByRole('alertdialog').getByRole('button', { name: 'Desligar', exact: true }).click();
+      // Confirmar Desconectar chama DELETE, some da lista e exibe aviso
+      await chatgptRow.getByRole('button', { name: 'Desconectar', exact: true }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Desconectar', exact: true }).click();
 
       await expect.poll(() => calls.filter((c) => c.key === 'disconnect').length).toBe(1);
       const deleteCall = calls.find((c) => c.key === 'disconnect');
       expect(deleteCall.method).toBe('DELETE');
       expect(deleteCall.url).toContain(encodeURIComponent(MCP.connections.connections[0].client_id));
 
-      await expect(main.getByTestId('ai-disconnect-status')).toHaveText('ChatGPT desligada.');
+      await expect(main.getByTestId('ai-disconnect-status')).toHaveText('ChatGPT desconectada.');
       await expect(chatgptRow).toHaveCount(0);
       await expect(claudeRow).toBeVisible();
       await expect(evilRow).toBeVisible();
 
-      // Desligar a não verificada (evil.example) e depois Claude mostra o estado vazio
-      await evilRow.getByRole('button', { name: 'Desligar', exact: true }).click();
-      await page.getByRole('alertdialog').getByRole('button', { name: 'Desligar', exact: true }).click();
+      // Desconectar a não verificada (evil.example) e depois Claude mostra o estado vazio
+      await evilRow.getByRole('button', { name: 'Desconectar', exact: true }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Desconectar', exact: true }).click();
       await expect(evilRow).toHaveCount(0);
 
-      await claudeRow.getByRole('button', { name: 'Desligar', exact: true }).click();
-      await page.getByRole('alertdialog').getByRole('button', { name: 'Desligar', exact: true }).click();
-      await expect(main.getByTestId('ai-disconnect-status')).toHaveText('Claude desligada.');
+      await claudeRow.getByRole('button', { name: 'Desconectar', exact: true }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Desconectar', exact: true }).click();
+      await expect(main.getByTestId('ai-disconnect-status')).toHaveText('Claude desconectada.');
       await expect(main.getByTestId('ai-connections-empty')).toHaveText('Nenhuma IA conectada ainda.');
 
       expect(consoleErrors, `sem erros de console em Conexões de IA (${size.name}px)`).toEqual([]);

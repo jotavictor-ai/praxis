@@ -1519,5 +1519,68 @@ export function disconnectUserClient(db, userId, clientId, { now } = {}) {
   })();
 }
 
+const MCP_TOOL_ACTION_LABELS = Object.freeze({
+  'praxis.today.summary': 'leu o resumo do seu dia',
+  'praxis.tasks.list': 'leu suas tarefas',
+  'praxis.tasks.create': 'criou uma tarefa',
+  'praxis.tasks.update': 'editou uma tarefa',
+  'praxis.tasks.set_status': 'atualizou uma tarefa',
+  'praxis.tasks.archive': 'arquivou uma tarefa',
+  'praxis.habits.list': 'leu seus hábitos',
+  'praxis.habits.create': 'criou um hábito',
+  'praxis.habits.log': 'marcou um hábito',
+  'praxis.agenda.read': 'leu sua agenda',
+  'praxis.focus.summary': 'leu seu foco',
+  'praxis.focus.log': 'registrou uma sessão de foco',
+  'praxis.goals.list': 'leu suas metas',
+  'praxis.goals.create': 'criou uma meta',
+  'praxis.goals.update': 'atualizou uma meta',
+  'praxis.projects.list': 'leu suas frentes',
+  'praxis.ideas.list': 'leu suas ideias',
+  'praxis.ideas.add': 'adicionou uma ideia',
+  'praxis.captures.add_text': 'guardou uma captura',
+  'praxis.purchases.list': 'leu sua lista de compras',
+  'praxis.purchases.add': 'adicionou um item de compra',
+  'praxis.purchases.mark_bought': 'atualizou um item de compra',
+  'praxis.review.summary': 'leu sua revisão',
+  'praxis.finance.overview': 'leu suas finanças',
+  'praxis.finance.month': 'leu suas finanças do mês',
+  'praxis.finance.transactions.create': 'registrou um lançamento financeiro',
+  'praxis.business.overview': 'leu seus negócios',
+  'praxis.business.clients.list': 'leu seus clientes',
+  'praxis.business.deals.list': 'leu seus negócios',
+  'praxis.business.events.create': 'registrou uma nota nos seus negócios',
+  'praxis.content.list': 'leu seu quadro de conteúdo',
+  'praxis.content.create': 'criou uma peça de conteúdo',
+  'praxis.content.move': 'moveu uma peça de conteúdo',
+  'praxis.crm.radar': 'leu seu radar comercial',
+  'praxis.governance.status': 'leu a governança da conta',
+});
+
+export function describeMcpToolAction(toolName) {
+  if (typeof toolName !== 'string') return 'usou sua conta';
+  return MCP_TOOL_ACTION_LABELS[toolName.trim()] || 'usou sua conta';
+}
+
+export function getLastMcpAuditForUser(db, userId) {
+  if (!db || !userId) return null;
+  const row = db.prepare(`
+    SELECT a.ts, a.client_id, a.tool, c.name AS client_name
+    FROM praxis_mcp_audit a
+    LEFT JOIN praxis_oauth_clients c ON c.client_id = a.client_id
+    WHERE a.user_id = ? AND a.status = 'ok' AND a.tool IS NOT NULL
+    ORDER BY a.ts DESC, a.rowid DESC
+    LIMIT 1
+  `).get(userId);
+  if (!row) return null;
+  return {
+    tool: row.tool,
+    action_label: describeMcpToolAction(row.tool),
+    client_id: row.client_id ?? null,
+    client_name: row.client_name ? sanitizeClientDisplayName(row.client_name, FALLBACK_DISPLAY_NAME) : null,
+    ts: row.ts,
+  };
+}
+
 
 

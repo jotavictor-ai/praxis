@@ -279,6 +279,7 @@ Nas integrações financeiras, `POST /api/finance/ingest/pluggy` aceita a sessã
 | GET | `/api/oauth/authorize` | Sem sessão | [api/routes/oauth.js](../api/routes/oauth.js) |
 | GET | `/api/oauth/connections` | Sessão obrigatória | [api/routes/oauth.js](../api/routes/oauth.js) |
 | DELETE | `/api/oauth/connections/:clientId` | Sessão obrigatória | [api/routes/oauth.js](../api/routes/oauth.js) |
+| GET | `/api/oauth/connections/test` | Sessão obrigatória | [api/routes/oauth.js](../api/routes/oauth.js) |
 | POST | `/api/oauth/register` | Sem sessão | [api/routes/oauth.js](../api/routes/oauth.js) |
 | GET | `/api/oauth/requests/:id` | Sessão obrigatória | [api/routes/oauth.js](../api/routes/oauth.js) |
 | POST | `/api/oauth/requests/:id/decision` | Sessão obrigatória | [api/routes/oauth.js](../api/routes/oauth.js) |

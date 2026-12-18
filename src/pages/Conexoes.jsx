@@ -2,10 +2,10 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Activity,
   ArrowLeft,
   ArrowRight,
   Check,
-  Clock,
   Copy,
   Lock,
   Plug,
@@ -38,15 +38,16 @@ import AiInitialAvatar from '@/components/connect-ai/AiInitialAvatar';
 import {
   AI_PROVIDERS,
   CONNECTIONS_COPY,
-  canViewMuseSteps,
   copyEndpointText,
   formatConnectionDate,
   formatLastUsed,
+  formatTestConnectionMessage,
   getConnectionDisplayParts,
   groupConnectionsByProvider,
   isConnectionUnverified,
   resolveConnectionsAccessMode,
   shouldHideConnectionsCard,
+  summarizeConnectionCapabilities,
 } from '@/components/connect-ai/connectionsLogic';
 import { cn } from '@/lib/utils';
 
@@ -73,13 +74,14 @@ function ConnectionRow({ conn, disconnecting, onRequestDisconnect }) {
   const lastUsedStamp = fortalezaStamp(conn.last_used_at);
   const parts = getConnectionDisplayParts(conn);
   const unverified = isConnectionUnverified(conn);
+  const capabilities = summarizeConnectionCapabilities(conn.scopes);
 
   return (
     <li
       data-client-id={conn.client_id}
-      className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-background/50 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between"
+      className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-background/50 px-3.5 py-3 sm:flex-row sm:items-start sm:justify-between"
     >
-      <div className="min-w-0 flex-1 space-y-1">
+      <div className="min-w-0 flex-1 space-y-2">
         <p className="min-w-0 text-sm leading-relaxed tabular-nums text-muted-foreground [overflow-wrap:anywhere]">
           <span className="font-medium text-foreground">{conn.name}</span>
           {unverified ? (
@@ -149,6 +151,22 @@ function ConnectionRow({ conn, disconnecting, onRequestDisconnect }) {
             <span>{` · ${lastUsed}`}</span>
           )}
         </p>
+
+        {capabilities.length > 0 ? (
+          <div data-testid="connection-capabilities" className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs font-medium text-muted-foreground">
+              {CONNECTIONS_COPY.capabilitiesLabel}:
+            </span>
+            {capabilities.map((label) => (
+              <span
+                key={label}
+                className="inline-flex max-w-full items-center rounded-full border border-primary/20 bg-primary/[0.07] px-2.5 py-0.5 text-xs text-secondary-foreground"
+              >
+                {label}
+              </span>
+            ))}
+          </div>
+        ) : null}
       </div>
 
       <div className="flex shrink-0 items-center">
@@ -171,14 +189,12 @@ function ConnectionRow({ conn, disconnecting, onRequestDisconnect }) {
 function ProviderCard({
   provider,
   connections = [],
-  isOwner,
   canConnect,
   disconnecting,
   onRequestDisconnect,
 }) {
-  const isMuseGuest = Boolean(provider.ownerOnlySteps && !isOwner);
   const connected = canConnect && connections.length > 0;
-  const showSteps = canConnect && !isMuseGuest;
+  const showSteps = canConnect;
 
   return (
     <Card
@@ -197,21 +213,12 @@ function ProviderCard({
                 <h2 className="praxis-card-title text-base leading-tight text-foreground">
                   {provider.name}
                 </h2>
-                {provider.badge ? (
-                  <StatusBadge tone="gold" data-testid={`provider-badge-${provider.id}`}>
-                    {provider.badge}
-                  </StatusBadge>
-                ) : null}
               </div>
             </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
-            {isMuseGuest ? (
-              <StatusBadge tone="neutral" icon={Clock} data-testid="muse-status-badge">
-                {CONNECTIONS_COPY.comingSoonBadge}
-              </StatusBadge>
-            ) : canConnect ? (
+            {canConnect ? (
               connected ? (
                 <StatusBadge tone="success" dot data-testid={`provider-status-${provider.id}`}>
                   {CONNECTIONS_COPY.statusConnected}
@@ -226,7 +233,7 @@ function ProviderCard({
         </div>
 
         <p className="text-sm leading-relaxed text-muted-foreground [text-wrap:pretty]">
-          {isMuseGuest ? provider.guestSummary : provider.summary}
+          {provider.summary}
         </p>
       </CardHeader>
 
@@ -244,14 +251,7 @@ function ProviderCard({
           </ul>
         ) : null}
 
-        {isMuseGuest && canConnect ? (
-          <div
-            data-testid="muse-guest-coming-soon"
-            className="rounded-xl border border-dashed border-border/75 bg-background/35 px-4 py-3.5 text-sm leading-relaxed text-muted-foreground"
-          >
-            Em breve você poderá ligar o Muse à sua conta por aqui.
-          </div>
-        ) : showSteps ? (
+        {showSteps ? (
           <div className="space-y-2" data-testid={`provider-steps-${provider.id}`}>
             <p className="text-xs font-semibold text-secondary-foreground">
               {CONNECTIONS_COPY.stepsTitle}
@@ -341,26 +341,34 @@ function NoAccessBanner({ mode }) {
   }
 
   return (
-    <Card data-testid="conexoes-coming-soon" className="praxis-panel min-w-0 border-border">
+    <Card data-testid="conexoes-closed-gate" className="praxis-panel min-w-0 border-border">
       <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="praxis-card-title text-base text-foreground">
-              {CONNECTIONS_COPY.noAccessBetaTitle}
+              {CONNECTIONS_COPY.noAccessClosedTitle}
             </h2>
-            <StatusBadge tone="neutral">{CONNECTIONS_COPY.comingSoonBadge}</StatusBadge>
+            <StatusBadge tone="neutral">{CONNECTIONS_COPY.noAccessClosedBadge}</StatusBadge>
           </div>
           <p className="text-sm leading-relaxed text-muted-foreground [text-wrap:pretty]">
-            {CONNECTIONS_COPY.noAccessBetaDescription}
+            {CONNECTIONS_COPY.noAccessClosedDescription}
           </p>
         </div>
 
-        <Button asChild variant="ai" shape="pill" className="praxis-touch-target shrink-0 px-5">
-          <Link to="/praxis-ia">
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
-            <span>Abrir Praxis IA</span>
-          </Link>
-        </Button>
+        <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+          <Button asChild variant="ai" shape="pill" className="praxis-touch-target shrink-0 px-5">
+            <Link to="/praxis-ia">
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              <span>Abrir Praxis IA</span>
+            </Link>
+          </Button>
+          <Button asChild variant="outline" shape="pill" className="praxis-touch-target shrink-0 px-5">
+            <Link to="/assinatura">
+              <span>Ver planos</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </Button>
+        </div>
       </CardContent>
     </Card>
   );
@@ -372,7 +380,6 @@ export default function Conexoes() {
   const endpointInputRef = useRef(null);
 
   const initialMode = resolveConnectionsAccessMode(user);
-  const isOwner = canViewMuseSteps(user);
   const enforced = isPlanEnforced(user);
 
   const [copied, setCopied] = useState(false);
@@ -380,12 +387,30 @@ export default function Conexoes() {
   const [pendingDisconnect, setPendingDisconnect] = useState(null);
   const [disconnectNotice, setDisconnectNotice] = useState('');
   const [disconnectError, setDisconnectError] = useState('');
+  const [testFeedback, setTestFeedback] = useState(null); // { tone: 'success'|'neutral'|'error', text }
 
   const connectionsQuery = useQuery({
     queryKey: QUERY_KEY,
     queryFn: () => praxisApi.oauth.listConnections(),
     retry: false,
     enabled: initialMode === 'enabled',
+  });
+
+  const testMutation = useMutation({
+    mutationFn: () => praxisApi.oauth.testConnection(),
+    onSuccess: (data) => {
+      const formatted = formatTestConnectionMessage(data);
+      setTestFeedback({
+        tone: formatted.ok ? 'success' : 'neutral',
+        text: formatted.text,
+      });
+    },
+    onError: () => {
+      setTestFeedback({
+        tone: 'error',
+        text: CONNECTIONS_COPY.testError,
+      });
+    },
   });
 
   const disconnectMutation = useMutation({
@@ -412,7 +437,7 @@ export default function Conexoes() {
     && shouldHideConnectionsCard(connectionsQuery.error);
 
   const effectiveMode = serverDenied
-    ? (enforced ? 'plan_required' : 'coming_soon')
+    ? (enforced ? 'plan_required' : 'closed')
     : initialMode;
 
   const canConnect = effectiveMode === 'enabled';
@@ -478,7 +503,6 @@ export default function Conexoes() {
                 key={provider.id}
                 provider={provider}
                 connections={[]}
-                isOwner={isOwner}
                 canConnect={false}
                 disconnecting={false}
                 onRequestDisconnect={() => {}}
@@ -517,9 +541,9 @@ export default function Conexoes() {
         </Card>
       ) : (
         <div className="space-y-5" data-testid="conexoes-content">
-          {/* Endereço único para colar em qualquer IA compatível */}
+          {/* Endereço único para colar em qualquer IA compatível + Testar conexão */}
           <Card className="praxis-panel min-w-0 border-primary/25" data-testid="conexoes-endpoint-card">
-            <CardContent className="space-y-2.5 p-4 sm:p-5">
+            <CardContent className="space-y-3 p-4 sm:p-5">
               <Label
                 htmlFor="ai-connections-endpoint"
                 className="text-sm font-medium text-foreground"
@@ -536,20 +560,42 @@ export default function Conexoes() {
                   onFocus={(e) => e.target.select()}
                   className="h-11 min-w-0 flex-1 bg-background/80 font-mono text-base text-foreground sm:text-sm"
                 />
-                <Button
-                  type="button"
-                  shape="pill"
-                  disabled={!endpoint}
-                  onClick={handleCopyEndpoint}
-                  className="praxis-touch-target w-full shrink-0 px-5 font-semibold sm:w-auto"
-                >
-                  {copied ? (
-                    <Check className="h-4 w-4" aria-hidden="true" />
-                  ) : (
-                    <Copy className="h-4 w-4" aria-hidden="true" />
-                  )}
-                  <span>{CONNECTIONS_COPY.copyButton}</span>
-                </Button>
+                <div className="flex flex-col gap-2 sm:flex-row sm:shrink-0">
+                  <Button
+                    type="button"
+                    shape="pill"
+                    disabled={!endpoint}
+                    onClick={handleCopyEndpoint}
+                    className="praxis-touch-target w-full shrink-0 px-5 font-semibold sm:w-auto"
+                  >
+                    {copied ? (
+                      <Check className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Copy className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    <span>{CONNECTIONS_COPY.copyButton}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    shape="pill"
+                    data-testid="ai-test-connection-button"
+                    disabled={testMutation.isPending}
+                    aria-busy={testMutation.isPending || undefined}
+                    onClick={() => testMutation.mutate()}
+                    className="praxis-touch-target w-full shrink-0 border-primary/35 px-5 font-medium text-foreground hover:bg-primary/10 sm:w-auto"
+                  >
+                    <Activity
+                      className={cn('h-4 w-4 text-primary', testMutation.isPending && 'animate-pulse motion-reduce:animate-none')}
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {testMutation.isPending
+                        ? CONNECTIONS_COPY.testingButton
+                        : CONNECTIONS_COPY.testButton}
+                    </span>
+                  </Button>
+                </div>
               </div>
               <p
                 role="status"
@@ -559,6 +605,21 @@ export default function Conexoes() {
               >
                 {copyNotice}
               </p>
+              {testFeedback ? (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  data-testid="ai-test-connection-result"
+                  className={cn(
+                    'rounded-xl border px-3.5 py-2.5 text-sm leading-relaxed tabular-nums',
+                    testFeedback.tone === 'success' && 'border-success/35 bg-success/10 font-medium text-success-foreground',
+                    testFeedback.tone === 'neutral' && 'border-primary/25 bg-background/60 text-secondary-foreground',
+                    testFeedback.tone === 'error' && 'border-destructive/35 bg-destructive/10 text-foreground',
+                  )}
+                >
+                  {testFeedback.text}
+                </div>
+              ) : null}
             </CardContent>
           </Card>
 
@@ -604,7 +665,6 @@ export default function Conexoes() {
                 key={provider.id}
                 provider={provider}
                 connections={grouped[provider.id] || []}
-                isOwner={isOwner}
                 canConnect={canConnect}
                 disconnecting={disconnectMutation.isPending}
                 onRequestDisconnect={(conn) => {

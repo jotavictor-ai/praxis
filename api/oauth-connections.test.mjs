@@ -667,3 +667,63 @@ test('F5 reaprovação 11.4b (FROZEN 12.7 e 12.8, achados N7 e porta do N6): mes
   assert.equal(alive(pairDefaultPort), false, 'trocar de porta (evil.example -> evil.example:8443) deve revogar a família anterior');
   assert.equal(alive(pairAltPort), true);
 });
+
+test('U5 connections/test: lê última chamada bem-sucedida em praxis_mcp_audit da própria conta, isola contas e exige sessão', async (t) => {
+  withEnv(t, { PRAXIS_MCP: '1', PRAXIS_PUBLIC_ORIGIN: ORIGIN, PRAXIS_MCP_ACCOUNTS: 'all' });
+  const db = setupDb(t);
+  const nowMs = Date.parse('2026-12-18T00:04:00.000Z'); // 21:04 em Fortaleza
+  const base = await startConnApp(t, { controlDb: db, now: () => nowMs });
+
+  // Exige sessão (api_key -> 403 needs_session; demo -> 403 demo_account)
+  const byKey = await fetch(`${base}/api/oauth/connections/test`, { headers: { 'x-test-auth': 'api_key' } });
+  assert.equal(byKey.status, 403);
+  assert.equal((await byKey.json()).code, 'needs_session');
+
+  const byDemo = await fetch(`${base}/api/oauth/connections/test`, { headers: { 'x-test-auth': 'session:demo-1' } });
+  assert.equal(byDemo.status, 403);
+  assert.equal((await byDemo.json()).code, 'demo_account');
+
+  // Sem nenhuma chamada na conta -> has_call: false
+  const emptyRes = await fetch(`${base}/api/oauth/connections/test`, { headers: { 'x-test-auth': 'session:owner-1' } });
+  assert.equal(emptyRes.status, 200);
+  assert.equal(emptyRes.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await emptyRes.json(), { ok: true, has_call: false, last_call: null });
+
+  const cimdId = 'https://chatgpt.com/.well-known/oauth-client.json';
+  upsertCimdClient(db, {
+    client_id: cimdId,
+    client_name: 'ChatGPT',
+    client_uri: null,
+    logo_uri: null,
+    redirect_uris: ['https://chatgpt.com/cb'],
+  }, { now: () => nowMs });
+
+  // Chamada de member-1 NÃO aparece para owner-1; chamada com erro de owner-1 é ignorada
+  const insertAudit = db.prepare(`
+    INSERT INTO praxis_mcp_audit (id, ts, user_id, client_id, tool, status, ms, rid)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  insertAudit.run('aud-member', '2026-12-18T00:05:00.000Z', 'member-1', cimdId, 'praxis.finance.overview', 'ok', 12, 'r1');
+  insertAudit.run('aud-owner-err', '2026-12-18T00:04:30.000Z', 'owner-1', cimdId, 'praxis.tasks.list', 'invalid_input', 4, 'r2');
+
+  const stillEmpty = await (await fetch(`${base}/api/oauth/connections/test`, {
+    headers: { 'x-test-auth': 'session:owner-1' },
+  })).json();
+  assert.deepEqual(stillEmpty, { ok: true, has_call: false, last_call: null });
+
+  // Chamada ok de owner-1 aparece com action_label claro em português
+  insertAudit.run('aud-owner-ok', '2026-12-18T00:04:00.000Z', 'owner-1', cimdId, 'praxis.tasks.list', 'ok', 18, 'r3');
+  const foundRes = await fetch(`${base}/api/oauth/connections/test`, { headers: { 'x-test-auth': 'session:owner-1' } });
+  assert.equal(foundRes.status, 200);
+  assert.deepEqual(await foundRes.json(), {
+    ok: true,
+    has_call: true,
+    last_call: {
+      tool: 'praxis.tasks.list',
+      action_label: 'leu suas tarefas',
+      client_id: cimdId,
+      client_name: 'ChatGPT',
+      ts: '2026-12-18T00:04:00.000Z',
+    },
+  });
+});

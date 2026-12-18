@@ -311,6 +311,7 @@ export const praxisApi = {
     }),
     listConnections: () => request('/api/oauth/connections', { fresh: true }),
     disconnect: (clientId) => request(`/api/oauth/connections/${encodeURIComponent(clientId)}`, { method: 'DELETE' }),
+    testConnection: () => request('/api/oauth/connections/test', { fresh: true }),
   },
 
   ...tasksApiModule(request),
