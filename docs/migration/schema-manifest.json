@@ -11702,6 +11702,43 @@
       "foreignKeys": [],
       "cutoverPolicy": "preserve IDs, values, dates, links and receipts; reconcile before enabling writes",
       "firestoreIndexDesign": "derive from complete query matrix; SQL index metadata is not deployable Firestore index config"
+    },
+    {
+      "table": "gamification_profile",
+      "group": "routine",
+      "presentAtCapture": false,
+      "optionalLazy": false,
+      "target": "users/{uid}/gamificationProfile/{stableId}",
+      "columns": [
+        {
+          "name": "id",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 1,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "featured_achievements_json",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": "'[]'",
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "updated_date",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        }
+      ],
+      "indexes": [],
+      "foreignKeys": [],
+      "cutoverPolicy": "preserve IDs, values, dates, links and receipts; reconcile before enabling writes",
+      "firestoreIndexDesign": "derive from complete query matrix; SQL index metadata is not deployable Firestore index config"
     }
   ],
   "externalState": [

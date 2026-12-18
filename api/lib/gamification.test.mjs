@@ -17,8 +17,13 @@ test('getLevel maps XP to the right level at and just below each boundary', () =
   assert.equal(getLevel(1500).level, 6);
   assert.equal(getLevel(2499).level, 6);
   assert.equal(getLevel(2500).level, 7);
-  assert.equal(getLevel(2500).next_level_xp, null);
-  assert.equal(getLevel(999999).level, 7);
+  assert.equal(getLevel(2500).next_level_xp, 4000);
+  assert.equal(getLevel(3465).level, 7);
+  assert.equal(getLevel(3999).level, 7);
+  assert.equal(getLevel(4000).level, 8);
+  assert.equal(getLevel(51000).level, 20);
+  assert.equal(getLevel(51000).next_level_xp, null);
+  assert.equal(getLevel(999999).level, 20);
 });
 
 test('getLevel reports current_xp/next_level_xp for a mid-range level', () => {

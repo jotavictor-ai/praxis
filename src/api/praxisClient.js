@@ -477,6 +477,11 @@ export const praxisApi = {
       request('/api/gamification/check-achievements', {
         method: 'POST',
       }),
+    setFeaturedAchievements: (achievement_ids) =>
+      request('/api/gamification/featured-achievements', {
+        method: 'PUT',
+        body: JSON.stringify({ achievement_ids }),
+      }),
   },
 
   // Insights

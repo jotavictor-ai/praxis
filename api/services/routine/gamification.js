@@ -19,8 +19,18 @@
  *     viram `sqlite_coercion_unsupported`.
  */
 import { randomUUID } from 'node:crypto';
-import { getLevel, pendingAchievements } from '../../lib/gamification.js';
+import {
+  getLevel,
+  LEVELS,
+  parseFeaturedAchievementIds,
+  pendingAchievements,
+  validateFeaturedAchievements,
+} from '../../lib/gamification.js';
+import { GAMIFICATION_PROFILE_ID } from '../../lib/gamificationSchema.js';
+import { fortalezaDay } from '../../lib/dayStreak.js';
+import { earnedXpOnDay, resolveXpDailyCap } from '../../lib/xpRules.js';
 import { compareSqlite } from '../../storage/sqliteOrder.js';
+import { sqlStamp } from './affinity.js';
 import { planXp, applyXp, awardXp, clampTotal } from './xp.js';
 
 /** Segunda-feira 00:00 em America/Fortaleza (UTC-3, sem horário de verão) como 'YYYY-MM-DD HH:MM:SS' UTC. */
@@ -50,11 +60,16 @@ export function createGamificationService({ storage, getLocalDateString, now = (
   }
 
   async function summary() {
-    const since = weekStartUtc(getLocalDateString());
-    const { raw, achievements, week } = await storage.transaction(async (tx) => ({
+    const today = getLocalDateString();
+    const since = weekStartUtc(today);
+    const capDay = fortalezaDay(now());
+    const effectiveCap = Number.isInteger(dailyCap) && dailyCap >= 0 ? dailyCap : resolveXpDailyCap();
+    const { raw, achievements, week, events, profile } = await storage.transaction(async (tx) => ({
       raw: await tx.xpEvents.activeTotal(),
       achievements: await tx.achievements.list(),
       week: await tx.xpEvents.weekTotal(since),
+      events: await tx.xpEvents.list(),
+      profile: tx.gamificationProfile ? await tx.gamificationProfile.get() : null,
     }));
     const xpTotal = clampTotal(raw);
     const levelInfo = getLevel(xpTotal);
@@ -64,15 +79,57 @@ export function createGamificationService({ storage, getLocalDateString, now = (
       const xpNeeded = levelInfo.next_level_xp - levelInfo.current_xp;
       progress_pct = xpNeeded > 0 ? Math.round((xpInLevel / xpNeeded) * 100) : 0;
     }
+    const unlockedSet = new Set(achievements.filter((a) => Boolean(a.unlocked_date)).map((a) => a.id));
+    const featuredIds = parseFeaturedAchievementIds(profile?.featured_achievements_json).filter((id) => unlockedSet.has(id));
+    const featuredSet = new Set(featuredIds);
+    const enrichedAchievements = achievements.map((a) => ({
+      ...a,
+      unlocked: Boolean(a.unlocked_date),
+      unlocked_at: a.unlocked_date || null,
+      featured: featuredSet.has(a.id),
+    }));
+    const byId = new Map(enrichedAchievements.map((a) => [a.id, a]));
+    const featured_achievements = featuredIds.map((id) => byId.get(id)).filter(Boolean);
     return {
       xp_total: xpTotal,
       level: levelInfo.level,
       level_name: levelInfo.name,
+      current_level_xp: levelInfo.current_xp,
       next_level_xp: levelInfo.next_level_xp,
+      max_level: LEVELS.length,
       progress_pct,
-      achievements,
+      achievements: enrichedAchievements,
+      featured_achievement_ids: featuredIds,
+      featured_achievements,
       xp_week: Number(week) || 0,
+      xp_today: earnedXpOnDay(events, capDay),
+      xp_daily_cap: effectiveCap,
     };
+  }
+
+  async function setFeaturedAchievements(achievementIds) {
+    return storage.transaction(async (tx) => {
+      const achievements = await tx.achievements.list();
+      const existingProfile = tx.gamificationProfile ? await tx.gamificationProfile.get() : null;
+      const check = validateFeaturedAchievements(achievementIds, achievements);
+      if (!check.ok) return { status: 400, body: { error: check.error, code: check.code } };
+      const stamp = sqlStamp(now());
+      const nextProfile = {
+        ...(existingProfile || {}),
+        id: GAMIFICATION_PROFILE_ID,
+        featured_achievements_json: JSON.stringify(check.ids),
+        updated_date: stamp,
+      };
+      await tx.gamificationProfile.save(nextProfile);
+      const byId = new Map(achievements.map((a) => [a.id, { ...a, unlocked: Boolean(a.unlocked_date), unlocked_at: a.unlocked_date || null, featured: check.ids.includes(a.id) }]));
+      return {
+        status: 200,
+        body: {
+          featured_achievement_ids: check.ids,
+          featured_achievements: check.ids.map((id) => byId.get(id)).filter(Boolean),
+        },
+      };
+    });
   }
 
   /** `amount` e `reason` já validados pela rota (400). */
@@ -112,5 +169,5 @@ export function createGamificationService({ storage, getLocalDateString, now = (
     });
   }
 
-  return Object.freeze({ summary, addXp, checkAchievements });
+  return Object.freeze({ summary, addXp, checkAchievements, setFeaturedAchievements });
 }

@@ -20,7 +20,7 @@ Ao mudar o esquema, atualize o manifesto e a ficha da tabela. Rode `node scripts
 
 <!-- docs-gen:inicio tabelas -->
 
-O manifesto contém 98 tabelas e 1037 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
+O manifesto contém 99 tabelas e 1040 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
 
 ### Rotina
 
@@ -41,6 +41,7 @@ O manifesto contém 98 tabelas e 1037 colunas. O registro de storage também ofe
 | `weekly_reviews` | Anotações da revisão semanal que a pessoa salvou. | [Serviço de revisões semanais.](../api/services/weeklyReviews.js) | `week_start`, `highlights`, `blockers`, `learnings`, `next_week_focus` | `weeklyReviews` |
 | `wellness_checks` | Registro diário de sono, humor, produtividade e água. | [Serviço de bem-estar.](../api/services/routine/focusWellness.js) | `date`, `sleep_hours`, `mood`, `productivity`, `water_ml` | `wellnessChecks` |
 | `xp_events` | Créditos e estornos de XP por origem. | [Serviço de XP ao premiar ou reverter um evento.](../api/services/routine/xp.js) | `source_type`, `source_id`, `amount`, `created_date`, `reversed_date` | `xpEvents` |
+| `gamification_profile` | Preferências de perfil da gamificação por conta: conquistas destacadas no perfil. | [Serviço de gamificação ao destacar conquistas na conta.](../api/lib/gamificationSchema.js) | `id`, `featured_achievements_json`, `updated_date` | `gamificationProfile` |
 
 <details>
 <summary>Todas as colunas e tipos SQLite deste grupo</summary>
@@ -62,6 +63,7 @@ O manifesto contém 98 tabelas e 1037 colunas. O registro de storage também ofe
 | `weekly_reviews` | `id TEXT`, `week_start TEXT`, `highlights TEXT`, `blockers TEXT`, `learnings TEXT`, `next_week_focus TEXT`, `overall_score INTEGER`, `created_date TEXT`, `updated_date TEXT` |
 | `wellness_checks` | `id TEXT`, `date TEXT`, `sleep_hours REAL`, `sleep_quality INTEGER`, `mood INTEGER`, `productivity INTEGER`, `note TEXT`, `created_date TEXT`, `water_ml INTEGER` |
 | `xp_events` | `id TEXT`, `source_type TEXT`, `source_id TEXT`, `amount INTEGER`, `reason TEXT`, `created_date TEXT`, `reversed_date TEXT` |
+| `gamification_profile` | `id TEXT`, `featured_achievements_json TEXT`, `updated_date TEXT` |
 
 </details>
 

@@ -50,5 +50,16 @@ export function createGamificationRouter({ gamification }) {
     }
   }));
 
+  router.put('/featured-achievements', asyncRoute(async (req, res) => {
+    try {
+      const ids = req.body?.achievement_ids;
+      const out = await gamification.setFeaturedAchievements(ids);
+      res.status(out.status).json(out.body);
+    } catch (error) {
+      console.error('Featured achievements PUT error:', error);
+      res.status(500).json(publicServerError(error));
+    }
+  }));
+
   return router;
 }

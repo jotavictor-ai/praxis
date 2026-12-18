@@ -1196,5 +1196,15 @@
       "est_cost_micros"
     ],
     "fonte": "api/lib/aiUsage.js"
+  },
+  "gamification_profile": {
+    "finalidade": "Preferências de perfil da gamificação por conta: conquistas destacadas no perfil.",
+    "gravacao": "Serviço de gamificação ao destacar conquistas na conta.",
+    "principais": [
+      "id",
+      "featured_achievements_json",
+      "updated_date"
+    ],
+    "fonte": "api/lib/gamificationSchema.js"
   }
 }

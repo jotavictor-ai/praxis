@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { randomUUID } from 'crypto';
 import { initXpEventsSchema } from './xpEvents.js';
+import { initGamificationStoreSchema } from './gamificationSchema.js';
 import { initPushSchema } from './pushSchema.js';
 import { initContentSchema } from './contentSchema.js';
 import { repairOrphanGoalLinks } from './goalLinks.js';
@@ -574,6 +575,7 @@ db.prepare(`
 `).run();
 
 initXpEventsSchema(db);
+initGamificationStoreSchema(db);
 
 const repairedGoalLinks = repairOrphanGoalLinks(db);
 if (repairedGoalLinks > 0) {
