@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import PraxiaAvatar from './PraxiaAvatar';
+import PraxiaMascot from './PraxiaMascot';
 import { motionTransition } from '@/lib/motion';
 
 const DOTS = [0, 1, 2];
@@ -22,7 +22,7 @@ export default function PraxiaThinking() {
       transition={motionTransition('feedback', reduced)}
       className="flex items-start gap-2.5"
     >
-      <PraxiaAvatar state="pensando" size="xs" className="mt-1" />
+      <PraxiaMascot estado="pensando" tamanho={26} decorative className="mt-1" />
       <div className="inline-flex min-h-11 items-center gap-2.5 rounded-2xl rounded-tl-md border border-ai/25 bg-card/90 px-4 py-2.5 text-sm text-secondary-foreground shadow-elev-1">
         <span className="font-medium text-ai-foreground">PraxIA pensando</span>
         <span className="inline-flex items-center gap-1" aria-hidden="true" data-testid="praxia-thinking-dots">

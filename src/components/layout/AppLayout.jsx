@@ -20,8 +20,12 @@ import OfflineBanner from '@/components/shared/OfflineBanner';
 import DemoBanner from '@/components/shared/DemoBanner';
 import WhatsNewDialog from '@/components/shared/WhatsNewDialog';
 import PendingIntentPrompt from '@/components/shared/PendingIntentPrompt';
-import PraxiaAvatar from '@/components/praxia/PraxiaAvatar';
+import PraxiaMascot from '@/components/praxia/PraxiaMascot';
 import PraxiaDrawer from '@/components/praxia/PraxiaDrawer';
+import PraxiaFab from '@/components/praxia/PraxiaFab';
+import VoiceCaptureButton from '@/components/shared/VoiceCaptureButton';
+import { usePraxiaAccess } from '@/hooks/usePraxiaAccess';
+import { shouldShowPraxiaFab } from '@/lib/praxiaPresence';
 import { motionCssVars, tweenFast } from '@/lib/motion';
 import { mobileNavItems, primaryNavItems } from '@/lib/praxisNav';
 import { prefetchWhenIdle } from '@/lib/routePrefetch';
@@ -36,14 +40,25 @@ export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [praxiaOpen, setPraxiaOpen] = useState(false);
+  const [praxiaMascotState, setPraxiaMascotState] = useState('parado');
+  const praxiaFabRef = useRef(null);
   const desktopSearchRef = useRef(null);
   const mobileSearchRef = useRef(null);
   const mobileMenuRef = useRef(null);
   const location = useLocation();
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
+  const praxiaAccess = usePraxiaAccess();
   const isLogin = location.pathname === '/login';
+  const isPraxiaPage = location.pathname === '/praxis-ia';
   const onboardingPending = user?.onboarding?.status === 'pending';
   const isDemo = Boolean(user?.is_demo);
+  const showPraxiaFab = shouldShowPraxiaFab({
+    pathname: location.pathname,
+    isAuthenticated,
+    user,
+    enabledModules: praxiaAccess.enabledModules,
+    onboardingPending,
+  });
   const today = useFortalezaToday();
   const streakQuery = useQuery({ queryKey: ['dayStreak', today], queryFn: praxisApi.insights.dayStreak, staleTime: 60_000 });
 
@@ -95,7 +110,6 @@ export default function AppLayout() {
           {!isLogin ? (
             <MobileTopBar
               onSearch={() => setSearchOpen(true)}
-              onOpenPraxia={() => setPraxiaOpen(true)}
               menuOpen={sidebarOpen}
               onOpenMenu={() => setSidebarOpen(true)}
               streakQuery={streakQuery}
@@ -111,15 +125,17 @@ export default function AppLayout() {
                   <span className="font-semibold text-foreground">{titleForPath(location.pathname)}</span>
                 </p>
                 <div className="flex shrink-0 items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setPraxiaOpen(true)}
-                    aria-label="Abrir praxIA contextual"
-                    className="praxis-interactive flex h-11 items-center gap-2 rounded-full border border-ai/30 bg-ai/10 pl-2 pr-3.5 text-sm font-medium text-ai-foreground transition-[border-color,background-color,box-shadow] duration-200 hover:border-ai/50 hover:bg-ai/18 motion-reduce:transition-none"
-                  >
-                    <PraxiaAvatar state="disponivel" size="xs" />
-                    <span>praxIA</span>
-                  </button>
+                  {praxiaAccess.allowed ? (
+                    <button
+                      type="button"
+                      onClick={() => setPraxiaOpen(true)}
+                      aria-label="Atalho da PraxIA no topo"
+                      className="praxis-interactive flex h-11 items-center gap-2 rounded-full border border-ai/30 bg-ai/10 pl-2 pr-3.5 text-sm font-medium text-ai-foreground transition-[border-color,background-color,box-shadow] duration-200 hover:border-ai/50 hover:bg-ai/18 motion-reduce:transition-none"
+                    >
+                      <PraxiaMascot estado={praxiaMascotState} tamanho={24} decorative />
+                      <span>PraxIA</span>
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     onClick={() => setSearchOpen(true)}
@@ -141,7 +157,9 @@ export default function AppLayout() {
             className={
               isLogin
                 ? 'p-4 max-w-[1480px] mx-auto'
-                : 'mx-auto max-w-[1480px] p-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:p-5 md:pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:p-6 lg:pb-10'
+                : isPraxiaPage
+                  ? 'mx-auto max-w-[1480px] p-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:p-5 md:pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:p-6 lg:pb-10'
+                  : 'mx-auto max-w-[1480px] p-4 pb-[calc(9.5rem+env(safe-area-inset-bottom))] md:p-5 md:pb-[calc(9.5rem+env(safe-area-inset-bottom))] lg:p-6 lg:pb-24'
             }
           >
             {!isLogin ? <DemoBanner user={user} /> : null}
@@ -155,8 +173,22 @@ export default function AppLayout() {
         </div>
 
         {!isLogin ? <MobileBottomNav /> : null}
+        {!isLogin && !onboardingPending && !isPraxiaPage ? <VoiceCaptureButton /> : null}
+        {showPraxiaFab ? (
+          <PraxiaFab
+            estado={praxiaMascotState}
+            open={praxiaOpen}
+            onClick={() => setPraxiaOpen(true)}
+            buttonRef={praxiaFabRef}
+          />
+        ) : null}
         <GlobalSearch open={searchOpen} onOpenChange={setSearchOpen} />
-        <PraxiaDrawer open={praxiaOpen} onClose={() => setPraxiaOpen(false)} />
+        <PraxiaDrawer
+          open={praxiaOpen}
+          onClose={() => setPraxiaOpen(false)}
+          onMascotStateChange={setPraxiaMascotState}
+          openerRef={praxiaFabRef}
+        />
         {/* Conta nova (onboarding) e demonstração (tour) não recebem o aviso de primeira visita por cima. */}
         {!onboardingPending && !isDemo ? <WhatsNewDialog /> : null}
         {onboardingPending ? (

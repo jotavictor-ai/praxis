@@ -2,7 +2,6 @@ import React from 'react';
 import { useLocation } from 'react-router-dom';
 import { Menu, Search } from 'lucide-react';
 import PraxisBrand from '@/components/brand/PraxisBrand';
-import PraxiaAvatar from '@/components/praxia/PraxiaAvatar';
 import DayStreakPill from './DayStreakPill';
 
 const ROUTE_TITLES = [
@@ -37,7 +36,7 @@ export function titleForPath(pathname) {
   return match?.title ?? 'Praxis';
 }
 
-export default function MobileTopBar({ onOpenMenu, onSearch, onOpenPraxia, menuOpen, streakQuery, menuRef, searchRef }) {
+export default function MobileTopBar({ onOpenMenu, onSearch, menuOpen, streakQuery, menuRef, searchRef }) {
   const { pathname } = useLocation();
   const title = titleForPath(pathname);
 
@@ -57,16 +56,6 @@ export default function MobileTopBar({ onOpenMenu, onSearch, onOpenPraxia, menuO
       <PraxisBrand compact markClassName="h-8 w-8 rounded-lg" />
       <p className="praxis-title min-w-0 truncate text-lg font-semibold">{title}</p>
       <div className="ml-auto flex shrink-0 items-center gap-1">
-        {onOpenPraxia ? (
-          <button
-            type="button"
-            onClick={onOpenPraxia}
-            aria-label="Abrir praxIA"
-            className="flex size-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-ai/10 focus-visible:ring-2 focus-visible:ring-ai"
-          >
-            <PraxiaAvatar state="disponivel" size="xs" />
-          </button>
-        ) : null}
         <button
           type="button"
           onClick={onSearch}

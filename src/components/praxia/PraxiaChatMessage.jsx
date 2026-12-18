@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Clock, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/shared/StatusBadge';
-import PraxiaAvatar from './PraxiaAvatar';
+import PraxiaMascot from './PraxiaMascot';
 import PraxiaActionCard from './PraxiaActionCard';
 import { motionTransition } from '@/lib/motion';
 import { formatResetLabel, formatResetTime, safeInternalLink } from '@/lib/praxiaChat';
@@ -133,7 +133,7 @@ export default function PraxiaChatMessage({
         transition={transition}
         className="flex items-start gap-2.5"
       >
-        <PraxiaAvatar state="atencao" size="xs" className="mt-1" />
+        <PraxiaMascot estado="parado" tamanho={26} decorative className="mt-1" />
         <div className="min-w-0 max-w-[92%] flex-1 space-y-2.5 sm:max-w-[84%]">
           <div
             data-testid="praxia-limit-card"
@@ -182,13 +182,9 @@ export default function PraxiaChatMessage({
     );
   }
 
-  const avatarState = message.isError
-    ? 'erro'
-    : actions.some((a) => a.status === 'pending')
-      ? 'atencao'
-      : actions.some((a) => a.status === 'done')
-        ? 'concluido'
-        : 'disponivel';
+  const mascotState = actions.some((a) => a.status === 'done') && message.route === 'confirm'
+    ? 'comemorando'
+    : 'parado';
 
   return (
     <motion.article
@@ -200,7 +196,7 @@ export default function PraxiaChatMessage({
       transition={transition}
       className="flex items-start gap-2.5"
     >
-      <PraxiaAvatar state={avatarState} size="xs" className="mt-1" />
+      <PraxiaMascot estado={mascotState} tamanho={26} decorative className="mt-1" />
       <div className="min-w-0 max-w-[92%] flex-1 space-y-2.5 sm:max-w-[84%]">
         <div
           className={cn(
