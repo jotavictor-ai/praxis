@@ -203,6 +203,7 @@ test('mensagens de erro e atalhos não usam travessão nem termo técnico', () =
     formatChatError({ status: 401 }),
     formatChatError({ kind: 'offline' }),
     formatChatError({ kind: 'network' }),
+    formatChatError({ status: 500, body: { code: 'local_failed', error: 'Não consegui ler suas tarefas agora. Tente de novo.' } }),
     formatChatError(new Error('desconhecido')),
     ...PRAXIA_SHORTCUTS.map((s) => `${s.label} ${s.text}`),
   ].join('\n');

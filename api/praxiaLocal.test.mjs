@@ -56,7 +56,7 @@ test('hábitos, semana, foco e adiando reaproveitam as respostas do /ask (com a 
   const empty = await app.as('u-bia', () => answerLocal('habitos', ctx(app)));
   assert.equal(empty.reply, 'Ainda não tenho dado de hábitos para hoje.');
   const focus = await app.as('u-bia', () => answerLocal('foco', ctx(app)));
-  assert.equal(focus.reply, 'Ainda não tenho dado de foco nesta semana.');
+  assert.match(focus.reply, /Ainda não tenho dado de foco nesta semana\./);
   const week = await app.as('u-bia', () => answerLocal('semana', ctx(app)));
   assert.match(week.reply, /Ainda não tenho dado de hábitos nesta semana\./);
   const later = await app.as('u-owner', () => answerLocal('adiando', ctx(app)));

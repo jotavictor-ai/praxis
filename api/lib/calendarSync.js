@@ -232,47 +232,51 @@ export function createCalendarServices({ db, getLocalDateString }) {
     ensureTodayTasksOnCalendar();
   }
 
+  function getTodayEvents() {
+    if (!FORJA_CALENDAR_SYNC_ENABLED) return [];
+    const now = new Date();
+    const todayDate = now.toLocaleDateString('en-CA', { timeZone: 'America/Fortaleza' });
+
+    if (
+      calendarCache.data
+      && calendarCache.date === todayDate
+      && (now.getTime() - calendarCache.timestamp) < CALENDAR_CACHE_TTL
+    ) {
+      return calendarCache.data;
+    }
+
+    const fromTime = `${todayDate}T00:00:00-03:00`;
+    const toTime = `${todayDate}T23:59:59-03:00`;
+
+    const parsed = runGogJson([
+      'calendar', 'list', FORJA_CALENDAR_ID,
+      '--from', fromTime,
+      '--to', toTime,
+      '--json', '--no-input',
+    ], 15000);
+    const events = (parsed.events || []).map(ev => ({
+      id: ev.id || null,
+      title: ev.summary || '(Sem título)',
+      start: ev.start?.dateTime || ev.start?.date || null,
+      end: ev.end?.dateTime || ev.end?.date || null,
+      all_day: Boolean(ev.start?.date && !ev.start?.dateTime),
+      location: ev.location || null,
+      htmlLink: ev.htmlLink || null,
+      // Evento criado pela Praxis carrega "Task ID: <id>" na descrição (espelho da tarefa).
+      task_id: taskIdFromEventDescription(ev.description),
+    }));
+
+    calendarCache = { data: events, date: todayDate, timestamp: now.getTime() };
+    return events;
+  }
+
   /** Router mounted at /api/calendar */
   function createCalendarRouter() {
     const router = Router();
 
     router.get('/today', (req, res) => {
       try {
-        if (!FORJA_CALENDAR_SYNC_ENABLED) return res.json([]);
-        const now = new Date();
-        const todayDate = now.toLocaleDateString('en-CA', { timeZone: 'America/Fortaleza' });
-
-        if (
-          calendarCache.data
-          && calendarCache.date === todayDate
-          && (now.getTime() - calendarCache.timestamp) < CALENDAR_CACHE_TTL
-        ) {
-          return res.json(calendarCache.data);
-        }
-
-        const fromTime = `${todayDate}T00:00:00-03:00`;
-        const toTime = `${todayDate}T23:59:59-03:00`;
-
-        const parsed = runGogJson([
-          'calendar', 'list', FORJA_CALENDAR_ID,
-          '--from', fromTime,
-          '--to', toTime,
-          '--json', '--no-input',
-        ], 15000);
-        const events = (parsed.events || []).map(ev => ({
-          id: ev.id || null,
-          title: ev.summary || '(Sem título)',
-          start: ev.start?.dateTime || ev.start?.date || null,
-          end: ev.end?.dateTime || ev.end?.date || null,
-          all_day: Boolean(ev.start?.date && !ev.start?.dateTime),
-          location: ev.location || null,
-          htmlLink: ev.htmlLink || null,
-          // Evento criado pela Praxis carrega "Task ID: <id>" na descrição (espelho da tarefa).
-          task_id: taskIdFromEventDescription(ev.description),
-        }));
-
-        calendarCache = { data: events, date: todayDate, timestamp: now.getTime() };
-        res.json(events);
+        return res.json(getTodayEvents());
       } catch (error) {
         console.error('Calendar fetch error:', error.message);
         if (
@@ -296,6 +300,7 @@ export function createCalendarServices({ db, getLocalDateString }) {
     runCalendarMaintenance,
     shouldSyncTaskToCalendar,
     taskNeedsCalendarSync,
+    getTodayEvents,
     createCalendarRouter,
   };
 }

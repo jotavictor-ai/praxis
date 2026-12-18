@@ -566,7 +566,7 @@ const services = {
 app.use('/api/mcp', createMcpRouter({ controlDb, tenant, services, now: () => Date.now(), accountActivity, planGate }));
 // praxIA em conversa (Fase 5): as mesmas ferramentas do MCP; pendência em memória que só a sessão web confirma.
 const praxiaActions = createPraxiaActions({ controlDb, tenant, services, planGate, accountActivity, getLocalDateString, pending: createPendingActions() });
-registerPraxiaChatRoutes(app, { actions: praxiaActions, services, insights: insightsService, getLocalDateString, isDemoScope, planGate, geminiApiKey: GEMINI_API_KEY });
+registerPraxiaChatRoutes(app, { actions: praxiaActions, services, insights: insightsService, getLocalDateString, isDemoScope, planGate, geminiApiKey: GEMINI_API_KEY, readCalendarToday: () => (isLegacyScope() ? calendarServices.getTodayEvents() : []) });
 // Fim da cadeia: erro sem tratamento responde JSON curto, nunca a página HTML com a pilha.
 app.use(finalErrorHandler);
 

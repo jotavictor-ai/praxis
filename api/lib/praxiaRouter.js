@@ -9,7 +9,7 @@
  *   fiz...): é a única condição em que a conversa pode criar item direto (8.7). Nunca olha o histórico.
  */
 
-export const LOCAL_INTENTS = Object.freeze(['hoje', 'atrasadas', 'habitos', 'semana', 'foco', 'adiando', 'contas', 'gastar', 'metas']);
+export const LOCAL_INTENTS = Object.freeze(['hoje', 'atrasadas', 'habitos_semana', 'habitos', 'agenda', 'semana', 'foco', 'adiando', 'contas', 'gastar', 'metas']);
 
 const MAX_LOCAL_LENGTH = 70;
 
@@ -41,7 +41,9 @@ const LOCAL = [
   ['foco', [/\bfoquei\b/, /\b(tempo|minutos|horas) de foco\b/, /\bmeu foco\b/]],
   ['adiando', [/\b(adiando|empurrando|procrastinando|enrolando|evitando)\b/]],
   ['atrasadas', [/\batrasad[oa]s?\b/, /\bficou (pra|para) tras\b/, /\bem atraso\b/]],
+  ['habitos_semana', [/\bhabitos?\b.*\bsemana\b/, /\bsemana\b.*\bhabitos?\b/]],
   ['habitos', [/\bhabitos?\b/]],
+  ['agenda', [/\bagenda\b/, /\bcompromissos?\b/]],
   ['metas', [/\bmetas?\b/]],
   ['semana', [/\b(como foi|resumo|balanco)\b.*\bsemana\b/, /\bsemana\b.*\b(como foi|resumo)\b/]],
   ['hoje', [/\bhoje\b.*$/, /\bcomo (esta|ta|anda) (o )?meu dia\b/]],
