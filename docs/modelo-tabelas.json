@@ -1196,5 +1196,16 @@
       "est_cost_micros"
     ],
     "fonte": "api/lib/aiUsage.js"
+  },
+  "praxis_mcp_daily_writes": {
+    "finalidade": "Contador diário de escritas por conta no servidor MCP (sobrevive a reinício, padrão 500/dia em America/Fortaleza).",
+    "gravacao": "Limitador diário de escritas em /api/mcp; a exclusão da conta apaga as linhas da conta e linhas com mais de 90 dias são removidas.",
+    "principais": [
+      "user_id",
+      "day",
+      "writes",
+      "updated_at"
+    ],
+    "fonte": "api/lib/mcp/auth.js"
   }
 }

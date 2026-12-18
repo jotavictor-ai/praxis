@@ -110,7 +110,7 @@ export function deleteAccountRecords(controlDb, userId, { now = Date.now(), back
     const hadFirebase = Boolean(controlDb.prepare('SELECT 1 FROM praxis_identities WHERE user_id = ?').get(userId));
 
     controlDb.prepare('DELETE FROM praxis_sessions WHERE user_id = ?').run(userId);
-    for (const table of ['praxis_oauth_tokens', 'praxis_oauth_codes', 'praxis_oauth_grants', 'praxis_oauth_requests', 'praxis_devices']) {
+    for (const table of ['praxis_oauth_tokens', 'praxis_oauth_codes', 'praxis_oauth_grants', 'praxis_oauth_requests', 'praxis_mcp_daily_writes', 'praxis_devices']) {
       if (hasTable(table)) controlDb.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(userId);
     }
     if (hasTable('praxis_mcp_audit')) {

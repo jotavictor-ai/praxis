@@ -27,6 +27,44 @@ export const DEFAULT_MCP_RESERVED_KEYS_PER_ACCOUNT = 2;
 // Cota por conta (Argos F5-9): somando todos os clientes da conta na mesma janela.
 export const DEFAULT_MCP_ACCOUNT_READ_LIMIT = 240;
 export const DEFAULT_MCP_ACCOUNT_WRITE_LIMIT = 60;
+// A5-1(a) do Argos: teto diário de escritas por conta, contado no banco (sobrevive a reinício).
+export const DEFAULT_MCP_DAILY_WRITE_LIMIT = 500;
+const MCP_DAY_MS = 24 * 60 * 60 * 1000;
+const MCP_DAY_OFFSET_MS = -3 * 60 * 60 * 1000; // America/Fortaleza (UTC-3, sem horário de verão)
+const MCP_DAILY_RETENTION_DAYS = 90;
+const MCP_DAILY_PRUNE_INTERVAL_MS = 60 * 60 * 1000;
+
+export function mcpDailyWriteLimit(env = process.env) {
+  const raw = env?.PRAXIS_MCP_DAILY_WRITES;
+  if (raw === undefined || raw === null || String(raw).trim() === '') {
+    return DEFAULT_MCP_DAILY_WRITE_LIMIT;
+  }
+  const parsed = Number(String(raw).trim());
+  return Number.isInteger(parsed) && parsed >= 0 ? parsed : DEFAULT_MCP_DAILY_WRITE_LIMIT;
+}
+
+export function mcpDailyWriteDay(nowMs) {
+  const dayIndex = Math.floor((nowMs + MCP_DAY_OFFSET_MS) / MCP_DAY_MS);
+  return new Date(dayIndex * MCP_DAY_MS).toISOString().slice(0, 10);
+}
+
+export function mcpDailyWriteResetsAt(nowMs) {
+  const dayIndex = Math.floor((nowMs + MCP_DAY_OFFSET_MS) / MCP_DAY_MS);
+  return new Date((dayIndex + 1) * MCP_DAY_MS - MCP_DAY_OFFSET_MS).toISOString();
+}
+
+function formatFortalezaDayBr(isoDay) {
+  const [y, m, d] = String(isoDay || '').split('-');
+  return y && m && d ? `${d}/${m}/${y}` : isoDay;
+}
+
+export function formatDailyWriteLimitMessage({ limit, nextDay }) {
+  const dateBr = formatFortalezaDayBr(nextDay);
+  if (limit <= 0) {
+    return `As alterações pela IA conectada estão bloqueadas hoje. O limite volta à meia-noite (00:00 de ${dateBr}, horário de Fortaleza).`;
+  }
+  return `Você atingiu o limite diário de ${limit} escritas por conta pela IA conectada. O limite volta à meia-noite (00:00 de ${dateBr}, horário de Fortaleza).`;
+}
 
 export function resourceMetadataUrl() {
   return `${publicOrigin()}/.well-known/oauth-protected-resource/api/mcp`;
@@ -381,4 +419,119 @@ export function createMcpRateLimiter({
   }
 
   return { consume, reset, sizeForAccount, size };
+}
+
+/**
+ * Teto diário de escritas por conta no MCP (Argos A5-1a), persistido em praxis_mcp_daily_writes.
+ * Sobrevive a reinício do processo e soma todos os clientes da mesma conta no dia (America/Fortaleza).
+ */
+export function createMcpDailyWriteLimiter({
+  controlDb,
+  now = () => Date.now(),
+  limit = null,
+  writeTools = MCP_WRITE_TOOLS,
+  env = process.env,
+} = {}) {
+  let prepared = null;
+  let lastPruneAt = null;
+
+  function ensureStatements() {
+    if (!controlDb || typeof controlDb.prepare !== 'function') return null;
+    if (prepared) return prepared;
+    controlDb.exec(`
+      CREATE TABLE IF NOT EXISTS praxis_mcp_daily_writes (
+        user_id TEXT NOT NULL,
+        day TEXT NOT NULL,
+        writes INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (user_id, day)
+      );
+      CREATE INDEX IF NOT EXISTS idx_praxis_mcp_daily_writes_day ON praxis_mcp_daily_writes(day);
+    `);
+    const readRow = controlDb.prepare('SELECT writes FROM praxis_mcp_daily_writes WHERE user_id = ? AND day = ?').pluck();
+    const upsert = controlDb.prepare(`
+      INSERT INTO praxis_mcp_daily_writes (user_id, day, writes, updated_at)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(user_id, day) DO UPDATE SET
+        writes = writes + excluded.writes,
+        updated_at = excluded.updated_at
+    `);
+    const pruneOld = controlDb.prepare('DELETE FROM praxis_mcp_daily_writes WHERE day < ?');
+    const reserveTx = controlDb.transaction((userId, day, delta, ceiling, nowIso) => {
+      const currentUsed = Number(readRow.get(userId, day) ?? 0);
+      if (currentUsed + delta > ceiling) {
+        return { allowed: false, used: currentUsed };
+      }
+      upsert.run(userId, day, delta, nowIso);
+      return { allowed: true, used: currentUsed + delta };
+    });
+    prepared = { readRow, reserveTx, pruneOld };
+    return prepared;
+  }
+
+  function resolveCeiling() {
+    if (typeof limit === 'function') {
+      const val = Number(limit());
+      return Number.isInteger(val) && val >= 0 ? val : mcpDailyWriteLimit(env);
+    }
+    if (limit !== null && limit !== undefined) {
+      const val = Number(limit);
+      return Number.isInteger(val) && val >= 0 ? val : mcpDailyWriteLimit(env);
+    }
+    return mcpDailyWriteLimit(env);
+  }
+
+  function consume({ userId, body }) {
+    const { writes } = classifyMcpCallCounts(body, writeTools);
+    if (writes <= 0) return { allowed: true, writes: 0 };
+
+    const stmts = ensureStatements();
+    if (!stmts) return { allowed: true, writes };
+
+    const currentMs = now();
+    const day = mcpDailyWriteDay(currentMs);
+    const nextDay = mcpDailyWriteDay(currentMs + MCP_DAY_MS);
+    const resetsAt = mcpDailyWriteResetsAt(currentMs);
+    const ceiling = resolveCeiling();
+    const nowIso = new Date(currentMs).toISOString();
+
+    const result = stmts.reserveTx.immediate(String(userId ?? ''), day, writes, ceiling, nowIso);
+
+    if (lastPruneAt === null || currentMs - lastPruneAt >= MCP_DAILY_PRUNE_INTERVAL_MS) {
+      const cutoffDay = mcpDailyWriteDay(currentMs - MCP_DAILY_RETENTION_DAYS * MCP_DAY_MS);
+      stmts.pruneOld.run(cutoffDay);
+      lastPruneAt = currentMs;
+    }
+
+    if (!result.allowed) {
+      const retryAfterSeconds = Math.max(1, Math.ceil((Date.parse(resetsAt) - currentMs) / 1000));
+      return {
+        allowed: false,
+        status: 429,
+        code: 'daily_write_limit_exceeded',
+        retryable: true,
+        bucket: 'daily_write',
+        limit: ceiling,
+        used: result.used,
+        resetsAt,
+        retryAfterSeconds,
+        message: formatDailyWriteLimitMessage({ limit: ceiling, nextDay }),
+      };
+    }
+
+    return {
+      allowed: true,
+      limit: ceiling,
+      used: result.used,
+      resetsAt,
+    };
+  }
+
+  function usedToday(userId) {
+    const stmts = ensureStatements();
+    if (!stmts) return 0;
+    return Number(stmts.readRow.get(String(userId ?? ''), mcpDailyWriteDay(now())) ?? 0);
+  }
+
+  return { consume, usedToday };
 }

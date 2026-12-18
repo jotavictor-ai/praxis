@@ -11702,6 +11702,71 @@
       "foreignKeys": [],
       "cutoverPolicy": "preserve IDs, values, dates, links and receipts; reconcile before enabling writes",
       "firestoreIndexDesign": "derive from complete query matrix; SQL index metadata is not deployable Firestore index config"
+    },
+    {
+      "table": "praxis_mcp_daily_writes",
+      "group": "identity",
+      "presentAtCapture": false,
+      "optionalLazy": false,
+      "target": "mcpDailyWrites/{userDay}",
+      "columns": [
+        {
+          "name": "user_id",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 1,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "day",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 2,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "writes",
+          "sqlType": "INTEGER",
+          "nullable": false,
+          "defaultSql": "0",
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "updated_at",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_praxis_mcp_daily_writes_day",
+          "unique": false,
+          "partial": false,
+          "columns": [
+            "day"
+          ],
+          "sql": "CREATE INDEX idx_praxis_mcp_daily_writes_day ON praxis_mcp_daily_writes(day)"
+        },
+        {
+          "name": "sqlite_autoindex_praxis_mcp_daily_writes_1",
+          "unique": true,
+          "partial": false,
+          "columns": [
+            "user_id",
+            "day"
+          ],
+          "sql": null
+        }
+      ],
+      "foreignKeys": [],
+      "cutoverPolicy": "preserve IDs, values, dates, links and receipts; reconcile before enabling writes",
+      "firestoreIndexDesign": "derive from complete query matrix; SQL index metadata is not deployable Firestore index config"
     }
   ],
   "externalState": [

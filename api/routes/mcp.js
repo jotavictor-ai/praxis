@@ -4,7 +4,12 @@
  */
 import { Router } from 'express';
 import { requireMcpEnabled } from '../lib/oauth/config.js';
-import { createMcpBearerAuth, createMcpRateLimiter } from '../lib/mcp/auth.js';
+import {
+  MCP_WRITE_TOOLS,
+  createMcpBearerAuth,
+  createMcpDailyWriteLimiter,
+  createMcpRateLimiter,
+} from '../lib/mcp/auth.js';
 import { createMcpAuditor } from '../lib/mcp/audit.js';
 import { createMcpIdempotencyStore } from '../lib/mcp/idempotency.js';
 import { buildTools } from '../lib/mcp/tools/index.js';
@@ -44,8 +49,20 @@ export function createMcpRouter({
   router.use(requireMcpEnabled);
 
   const bearerAuth = createMcpBearerAuth({ controlDb, now, accountActivity, planGate });
-  const limiter = createMcpRateLimiter({ ...rateLimits, now });
   const resolvedTools = tools ?? buildTools();
+  const effectiveWriteTools = new Set(MCP_WRITE_TOOLS);
+  for (const tool of resolvedTools) {
+    if (tool?.kind === 'write' && typeof tool.name === 'string') {
+      effectiveWriteTools.add(tool.name);
+    }
+  }
+  const limiter = createMcpRateLimiter({ writeTools: effectiveWriteTools, ...rateLimits, now });
+  const dailyWriteLimiter = createMcpDailyWriteLimiter({
+    controlDb,
+    now,
+    limit: rateLimits?.dailyWriteLimit,
+    writeTools: rateLimits?.writeTools ?? effectiveWriteTools,
+  });
   const resolvedIdempotency = idempotency ?? createMcpIdempotencyStore({ now });
   const resolvedAuditor = auditor ?? createMcpAuditor({ controlDb, now });
 
@@ -75,6 +92,33 @@ export function createMcpRouter({
         retry_after: verdict.retryAfterSeconds,
       });
     }
+
+    const dailyVerdict = dailyWriteLimiter.consume({
+      userId: req.mcpAuth.user.id,
+      body: req.body,
+    });
+    if (!dailyVerdict.allowed) {
+      resolvedAuditor?.record({
+        userId: req.mcpAuth.user.id,
+        clientId: req.mcpAuth.clientId,
+        tool: firstToolName(req.body),
+        status: 'daily_write_limit_exceeded',
+        ms: 0,
+        rid: req.requestId ?? null,
+      });
+      res.set('Cache-Control', 'no-store');
+      res.set('Retry-After', String(dailyVerdict.retryAfterSeconds));
+      return res.status(429).json({
+        error: 'daily_write_limit_exceeded',
+        code: 'daily_write_limit_exceeded',
+        message: dailyVerdict.message,
+        limit: dailyVerdict.limit,
+        used: dailyVerdict.used,
+        resets_at: dailyVerdict.resetsAt,
+        retry_after: dailyVerdict.retryAfterSeconds,
+      });
+    }
+
     return next();
   }, (req, res, next) => {
     const run = typeof handlePost === 'function'

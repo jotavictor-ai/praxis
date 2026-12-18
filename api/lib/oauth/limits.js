@@ -7,7 +7,7 @@
  * - token: 60 falhas/min por visitante (conferido só na falha); 30 trocas válidas/min por conta e cliente
  * - revoke: 60/min por visitante
  */
-import { clientKeyFromRequest } from '../portaLimits.js';
+import { visitorKeyFromRequest } from '../portaLimits.js';
 import {
   CIMD_FAILURE_CACHE_TTL_MS,
   CIMD_REDIRECT_MISS_COOLDOWN_MS,
@@ -191,7 +191,7 @@ export function createOAuthLimiters({
   });
 
   function checkRegister(req) {
-    const visitorKey = clientKeyFromRequest(req || {});
+    const visitorKey = visitorKeyFromRequest(req || {});
     const state = registerPerVisitor.check(visitorKey);
     if (!state.allowed) {
       return { allowed: false, scope: 'client', retryAfterSeconds: state.retryAfterSeconds, visitorKey };
@@ -202,7 +202,7 @@ export function createOAuthLimiters({
   function recordRegister(reqOrCheck) {
     const visitorKey = typeof reqOrCheck?.visitorKey === 'string'
       ? reqOrCheck.visitorKey
-      : clientKeyFromRequest(reqOrCheck || {});
+      : visitorKeyFromRequest(reqOrCheck || {});
     registerPerVisitor.recordKey(visitorKey);
   }
 
@@ -216,12 +216,12 @@ export function createOAuthLimiters({
   }
 
   function consumeAuthorize(req) {
-    const res = authorizePerVisitor.consume(clientKeyFromRequest(req || {}));
+    const res = authorizePerVisitor.consume(visitorKeyFromRequest(req || {}));
     return res.allowed ? { allowed: true } : { allowed: false, scope: 'client', retryAfterSeconds: res.retryAfterSeconds };
   }
 
   function consumeCimdFirstFetch(req) {
-    const visitorKey = clientKeyFromRequest(req || {});
+    const visitorKey = visitorKeyFromRequest(req || {});
     const visitorState = cimdFirstFetchPerVisitor.check(visitorKey);
     if (!visitorState.allowed) {
       return { allowed: false, scope: 'visitor', retryAfterSeconds: visitorState.retryAfterSeconds };
@@ -272,7 +272,7 @@ export function createOAuthLimiters({
   }
 
   function checkTokenFailure(req) {
-    const visitorKey = clientKeyFromRequest(req || {});
+    const visitorKey = visitorKeyFromRequest(req || {});
     const state = tokenFailuresPerVisitor.check(visitorKey);
     if (!state.allowed) {
       return { allowed: false, scope: 'visitor', retryAfterSeconds: state.retryAfterSeconds, visitorKey };
@@ -283,7 +283,7 @@ export function createOAuthLimiters({
   function recordTokenFailure(reqOrCheck) {
     const visitorKey = typeof reqOrCheck?.visitorKey === 'string'
       ? reqOrCheck.visitorKey
-      : clientKeyFromRequest(reqOrCheck || {});
+      : visitorKeyFromRequest(reqOrCheck || {});
     tokenFailuresPerVisitor.recordKey(visitorKey);
   }
 
@@ -296,7 +296,7 @@ export function createOAuthLimiters({
   }
 
   function consumeRevoke(req) {
-    const res = revokePerVisitor.consume(clientKeyFromRequest(req || {}));
+    const res = revokePerVisitor.consume(visitorKeyFromRequest(req || {}));
     return res.allowed ? { allowed: true } : { allowed: false, scope: 'visitor', retryAfterSeconds: res.retryAfterSeconds };
   }
 
