@@ -11,7 +11,7 @@ const PERSONAL_PREFIXES = ['praxis:', 'forja:'];
 const DEVICE_KEYS = new Set([ACCOUNT_KEY, 'praxis:session-hint', 'praxis:last-seen-release', 'praxis:open-whats-new']);
 // Preferência que já leva o id da conta no nome (praxis:modules:<conta>): sobrevive à troca de conta e
 // só a própria conta lê. Sem conta no nome, é pessoal e sai na troca.
-const ACCOUNT_NAMED_PREFIXES = ['praxis:modules:'];
+const ACCOUNT_NAMED_PREFIXES = ['praxis:modules:', 'praxis:praxia-mascot:'];
 
 let active = null;
 const listeners = new Set();

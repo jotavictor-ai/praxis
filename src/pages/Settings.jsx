@@ -31,6 +31,7 @@ import AgentsGovernanceCard from '@/components/settings/AgentsGovernanceCard';
 import AiConnectionsCard from '@/components/settings/AiConnectionsCard';
 import AccountSection from '@/components/settings/AccountSection';
 import SubscriptionCard from '@/components/settings/SubscriptionCard';
+import PraxiaMascotPicker from '@/components/settings/PraxiaMascotPicker';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/AuthContext';
@@ -396,6 +397,8 @@ export default function Settings() {
               </CardContent>
             </Card>
           </div>
+
+          <PraxiaMascotPicker />
 
           {/* Pomodoro */}
           <Card className="praxis-panel mt-4 min-w-0">
