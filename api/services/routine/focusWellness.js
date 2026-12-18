@@ -19,7 +19,7 @@ import { randomUUID } from 'node:crypto';
 import { bindPositional, applyAffinity } from '../../storage/sqliteSemantics.js';
 import { bindRow, unsupported, sqliteError, sqlStamp } from './affinity.js';
 import { fortalezaDay, isDateKey, shiftDay } from '../../lib/dayStreak.js';
-import { MAX_DAY_SECONDS, MAX_SESSION_SECONDS } from '../../lib/focusLimits.js';
+import { MAX_DAY_SECONDS, MAX_SESSION_SECONDS, splitFocusByFortalezaDay } from '../../lib/focusLimits.js';
 
 function invalidFocus(message) { return Object.assign(new Error(message), { status: 400 }); }
 
@@ -43,22 +43,54 @@ export function createFocusService({ storage, now = () => new Date(), newId = ra
       ? storage.insightsRead.focusDays('0001-01-01', '9999-12-31')
       : storage.insightsRead.focusDays(date, date),
     async create(body) {
-      const { task_id, task_title, date, duration_seconds } = body;
+      const { task_id, task_title, date, duration_seconds, started_at } = body;
       if (!Number.isInteger(duration_seconds) || duration_seconds < 1 || duration_seconds > MAX_SESSION_SECONDS) {
         throw invalidFocus('A duração precisa ser um número inteiro entre 1 e 43.200 segundos (12 h).');
       }
       const instant = now();
-      const day = date ?? fortalezaDay(instant);
-      if (!isDateKey(day)) throw invalidFocus('Informe a data da sessão no formato AAAA-MM-DD.');
-      const row = bindRow(FOCUS_INSERT, [newId(), task_id || null, task_title || null, day, duration_seconds]);
-      return storage.transaction(async tx => {
-        const total = await tx.insightsRead.focusTotals(day, day);
-        const available = Math.floor(MAX_DAY_SECONDS - total.total_seconds);
-        if (duration_seconds > available) {
-          const balance = available === 1 ? '1 segundo disponível' : `${available.toLocaleString('pt-BR')} segundos disponíveis`;
-          throw invalidFocus(`O limite é de 24 h de foco por dia. Você tem ${balance} nessa data.`);
+      let slices;
+      if (started_at !== undefined && started_at !== null && started_at !== '') {
+        if (typeof started_at !== 'string' || !/Z$|[+-]\d\d:\d\d$/i.test(started_at.trim())) {
+          throw invalidFocus('Informe started_at em formato ISO com fuso horário.');
         }
-        return tx.focusSessions.create({ ...row, created_date: sqlStamp(instant) });
+        slices = splitFocusByFortalezaDay({ startedAt: started_at.trim(), durationSeconds: duration_seconds });
+        if (!slices || !slices.length) throw invalidFocus('Informe started_at em formato ISO válido.');
+      } else {
+        const day = date ?? fortalezaDay(instant);
+        if (!isDateKey(day)) throw invalidFocus('Informe a data da sessão no formato AAAA-MM-DD.');
+        slices = [{ date: day, duration_seconds }];
+      }
+      const prepared = slices.map((slice) => ({
+        slice,
+        row: bindRow(FOCUS_INSERT, [newId(), task_id || null, task_title || null, slice.date, slice.duration_seconds]),
+      }));
+      return storage.transaction(async tx => {
+        const totals = [];
+        for (const { slice } of prepared) {
+          totals.push(await tx.insightsRead.focusTotals(slice.date, slice.date));
+        }
+        for (let i = 0; i < prepared.length; i++) {
+          const { slice } = prepared[i];
+          const available = Math.floor(MAX_DAY_SECONDS - totals[i].total_seconds);
+          if (slice.duration_seconds > available) {
+            const balance = available === 1 ? '1 segundo disponível' : `${available.toLocaleString('pt-BR')} segundos disponíveis`;
+            throw invalidFocus(`O limite é de 24 h de foco por dia. Você tem ${balance} nessa data.`);
+          }
+        }
+        const token = prepared.length > 1 ? await tx.focusSessions.nextRow() : null;
+        const stamp = sqlStamp(instant);
+        const created = [];
+        for (let i = 0; i < prepared.length; i++) {
+          const { row } = prepared[i];
+          const fullRow = { ...row, created_date: stamp };
+          if (prepared.length === 1) {
+            created.push(await tx.focusSessions.create(fullRow));
+          } else {
+            created.push(await tx.focusSessions.createAt(fullRow, token === null ? null : token + i));
+          }
+        }
+        if (created.length === 1) return created[0];
+        return { ...created[0], split_across_midnight: true, slices: created };
       });
     },
     async stats(daysParam) {

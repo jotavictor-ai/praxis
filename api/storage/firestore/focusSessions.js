@@ -11,7 +11,9 @@ export function firestoreFocusSessions(userDoc, transaction, client) {
   const base = phase3Rows(userDoc, transaction, client, 'focusSessions', FOCUS_FIELDS);
   return {
     get: base.get,
+    nextRow: base.nextRow,
     create: base.create,
+    createAt: base.createAt,
     // ORDER BY created_date DESC: NULL por último; empate na ordem de inserção (ordenação estável).
     async list({ date, limit }) {
       const rows = (await base.all()).filter(({ row }) => date === null || row.date === date);

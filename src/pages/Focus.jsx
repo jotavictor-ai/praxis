@@ -29,7 +29,7 @@ import {
   Zap,
   Hourglass,
 } from 'lucide-react';
-import { PageHero, StatGrid, StatTile } from '@/components/layout/PraxisPage';
+import { PageHero, PraxisEmptyState, StatGrid, StatTile } from '@/components/layout/PraxisPage';
 import FocusWeeklyGoal from '@/components/focus/FocusWeeklyGoal';
 import YearHeatmap from '@/components/dashboard/YearHeatmap';
 import { weekRange } from '@/lib/taskLenses';
@@ -643,6 +643,12 @@ export default function Focus() {
         title="Modo Foco"
         accent="ai"
         description="Um bloco de atenção por vez. O cronômetro continua contando mesmo se você trocar de aba."
+        action={!inSession ? (
+          <Button type="button" variant="ai" shape="pill" className="praxis-touch-target px-4" onClick={startSession}>
+            <Play className="h-4 w-4" aria-hidden />
+            <span>Iniciar bloco</span>
+          </Button>
+        ) : null}
       />
 
       {!inSession && <Card data-testid="focus-timer-hero" className="praxis-ai-panel relative overflow-hidden">
@@ -870,18 +876,20 @@ export default function Focus() {
                 </CardContent>
               </Card>
 
-              {focusDays.length ? <YearHeatmap today={today} initialMode="focus" /> :
-                <Card data-testid="focus-empty" className="border-dashed border-ai/25">
-                  <CardContent className="flex flex-col items-center px-5 py-8 text-center">
-                    <div className="relative grid size-24 place-items-center rounded-full border border-ai/30 bg-ai/[0.08]" aria-hidden>
-                      <div className="absolute inset-3 rounded-full border border-dashed border-primary/40" />
-                      <Timer className="size-10 text-ai-foreground" />
-                    </div>
-                    <h2 className="praxis-title mt-4 text-lg font-semibold">Seu histórico de foco começa aqui</h2>
-                    <p className="mt-1 max-w-sm text-sm text-muted-foreground">Uma sessão curta já conta como prática.</p>
-                    <Button variant="ai" className="mt-5 min-h-11 rounded-full" onClick={() => setSettingsOpen(true)}>Preparar sessão</Button>
-                  </CardContent>
-                </Card>}
+              {focusDays.length ? <YearHeatmap today={today} initialMode="focus" /> : (
+                <PraxisEmptyState
+                  data-testid="focus-empty"
+                  tone="ai"
+                  icon={Timer}
+                  title="Seu histórico de foco começa aqui"
+                  description="Uma sessão curta já conta como prática."
+                  action={(
+                    <Button variant="ai" shape="pill" className="min-h-11 rounded-full" onClick={() => setSettingsOpen(true)}>
+                      Preparar sessão
+                    </Button>
+                  )}
+                />
+              )}
             </>
           </SectionRead>
 

@@ -30,8 +30,10 @@ export function duplicateConflict(rows, title, type) {
   const key = normalizeTitle(title);
   const existing = rows.find(row => normalizeTitle(row.title) === key);
   if (!existing) return null;
+  const isHabit = type === 'habit';
   return { status: 409, body: {
-    error: type === 'habit' ? 'Já existe um hábito ativo com esse título.' : 'Já existe uma tarefa em aberto com esse título.',
+    error: isHabit ? 'Já existe um hábito ativo com esse título.' : 'Já existe uma tarefa em aberto com esse título.',
+    code: isHabit ? 'duplicate_habit' : 'duplicate_task',
     existing: { id: existing.id, title: existing.title },
   } };
 }

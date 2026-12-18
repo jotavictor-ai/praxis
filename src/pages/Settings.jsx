@@ -214,7 +214,7 @@ export default function Settings() {
       />
 
       {/* Atalhos para as seções da página: links comuns, sem papel de aba. */}
-      <nav aria-label="Seções de Configurações" className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none]">
+      <nav aria-label="Seções de Configurações" className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <ul className="flex w-max gap-2">
           {SETTINGS_SECTIONS.filter((section) => (!section.ownerOnly || isOwner) && (!section.nonDemoOnly || !isDemo)).map((section) => (
             <li key={section.id}>

@@ -120,6 +120,7 @@ export default function Achievements() {
             <PraxisEmptyState
               icon={Trophy}
               title="Nenhuma conquista disponível ainda"
+              description="Conclua tarefas e hábitos no dia a dia para liberar medalhas."
               action={<Button asChild variant="outline" shape="pill"><Link to="/">Ver o dia</Link></Button>}
             />
           </div>

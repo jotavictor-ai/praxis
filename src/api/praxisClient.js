@@ -551,6 +551,11 @@ export const praxisApi = {
     }
     return res.json();
   },
+
+  // Today panel summary
+  today: {
+    summary: () => request('/api/today/summary', { fresh: true, cache: 'no-store' }),
+  },
 };
 
 export default praxisApi;

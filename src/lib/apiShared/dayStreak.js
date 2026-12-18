@@ -1,7 +1,27 @@
 import { isHabitLogDone, isHabitLogSkipped } from './habitStreaks.js';
 import { isHabitDueOnDate } from './weeklyInsights.js';
 
-export const DAY_MILESTONES = Object.freeze([3, 7, 14, 30, 60, 100, 180, 365]);
+export const DAY_MILESTONES = Object.freeze([1, 3, 7, 14, 30, 100, 180, 365]);
+export const DEFAULT_DAY_THRESHOLD = 1;
+
+export function normalizeDayThreshold(threshold) {
+  if (threshold === undefined || threshold === null) return DEFAULT_DAY_THRESHOLD;
+  const num = Number(threshold);
+  if (!Number.isFinite(num) || num <= 0) return DEFAULT_DAY_THRESHOLD;
+  return Math.min(1, num);
+}
+
+export function requiredDecisionsForDay(total, threshold = DEFAULT_DAY_THRESHOLD) {
+  if (!Number.isFinite(total) || total <= 0) return 0;
+  return Math.max(1, Math.ceil(total * normalizeDayThreshold(threshold)));
+}
+
+export function dayStateForCounts(total, decided, threshold = DEFAULT_DAY_THRESHOLD) {
+  if (!total) return 'empty';
+  const resolved = Math.max(0, Number(decided) || 0);
+  if (resolved === 0) return 'open';
+  return resolved >= requiredDecisionsForDay(total, threshold) ? 'closed' : 'open';
+}
 const localDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza', year: 'numeric', month: '2-digit', day: '2-digit' });
 const DAY_MS = 86_400_000;
 
@@ -72,7 +92,8 @@ function datedTasks(tasks) {
 }
 
 /** Reconstrói os dias civis com as linhas da conta. Pausas antigas só têm data quando existe um registro. */
-export function routineDays({ tasks = [], habits = [], habitLogs = [], today, from }) {
+export function routineDays({ tasks = [], habits = [], habitLogs = [], today, from, threshold = DEFAULT_DAY_THRESHOLD }) {
+  const effectiveThreshold = normalizeDayThreshold(threshold);
   const tasksByDay = datedTasks(tasks);
   let start = shiftDay(today, -13);
   for (const day of tasksByDay.keys()) if (day < start) start = day;
@@ -96,27 +117,39 @@ export function routineDays({ tasks = [], habits = [], habitLogs = [], today, fr
   const days = [];
   for (let date = from || start; date <= today; date = shiftDay(date, 1)) {
     const tasksToday = tasksByDay.get(date);
-    let due = 0, done = 0, open = 0;
+    let due = 0, done = 0, skipped = 0, open = 0;
     for (const { habit, since, logsByDay } of leaves) {
       if (date < since) continue;
       const log = logsByDay?.get(date);
       if (habit.status === 'active' ? !isHabitDueOnDate(habit, date) : !log || date === today) continue;
       due++;
       if (isHabitLogDone(log)) done++;
-      else if (!isHabitLogSkipped(log)) open++;
+      else if (isHabitLogSkipped(log)) skipped++;
+      else open++;
     }
     const total = (tasksToday?.due || 0) + due;
     const left = (tasksToday?.open || 0) + open;
-    days.push({ date, state: total === 0 ? 'empty' : left ? 'open' : 'closed', total, left,
-      openTasks: tasksToday?.open || 0, openHabits: open, habits_due: due, habits_done: done });
+    const decided = Math.max(0, total - left);
+    const required = requiredDecisionsForDay(total, effectiveThreshold);
+    const state = dayStateForCounts(total, decided, effectiveThreshold);
+    days.push({ date, state, total, left, decided, required,
+      openTasks: tasksToday?.open || 0, openHabits: open, habits_due: due, habits_done: done, habits_skipped: skipped });
   }
   return days;
 }
 
-export function summarizeStreak(days) {
-  const today = days.at(-1);
+export function summarizeStreak(days, { threshold } = {}) {
+  const effectiveThreshold = threshold === undefined ? DEFAULT_DAY_THRESHOLD : normalizeDayThreshold(threshold);
+  const evaluated = threshold === undefined
+    ? days
+    : days.map(day => {
+      const total = day.total ?? 0;
+      const decided = day.decided ?? Math.max(0, total - (day.left ?? 0));
+      return { ...day, decided, state: dayStateForCounts(total, decided, effectiveThreshold) };
+    });
+  const today = evaluated.at(-1);
   let current = 0, best = 0;
-  for (const day of days) {
+  for (const day of evaluated) {
     if (day.state === 'closed') {
       current++;
       best = Math.max(best, current);
@@ -124,9 +157,16 @@ export function summarizeStreak(days) {
       current = 0;
     }
   }
+  const nextMilestone = DAY_MILESTONES.find(n => n > current) ?? null;
+  const currentMilestone = DAY_MILESTONES.filter(n => n <= current).at(-1) ?? null;
   return {
     current, best, date: today.date, today_closed: today.state === 'closed', today_left: today.left, today_total: today.total,
-    next_milestone: DAY_MILESTONES.find(days => days > current) ?? null, milestones: DAY_MILESTONES,
-    recent_days: days.slice(-14).map(({ date, state }) => ({ date, state })),
+    today_decided: today.decided ?? Math.max(0, (today.total ?? 0) - (today.left ?? 0)),
+    threshold: effectiveThreshold,
+    current_milestone: currentMilestone,
+    next_milestone: nextMilestone,
+    days_to_next_milestone: nextMilestone === null ? null : nextMilestone - current,
+    milestones: DAY_MILESTONES,
+    recent_days: evaluated.slice(-14).map(({ date, state }) => ({ date, state })),
   };
 }

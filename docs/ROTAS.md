@@ -333,6 +333,7 @@ Nas integrações financeiras, `POST /api/finance/ingest/pluggy` aceita a sessã
 | PATCH | `/api/tasks/:id/checklist/reorder` | Sessão ou chave de agente | [api/routes/tasks.js](../api/routes/tasks.js) |
 | POST | `/api/tasks/:id/not-today` | Sessão ou chave de agente | [api/routes/tasks.js](../api/routes/tasks.js) |
 | PATCH | `/api/tasks/reorder` | Sessão ou chave de agente | [api/routes/tasks.js](../api/routes/tasks.js) |
+| GET | `/api/today/summary` | Sessão ou chave de agente | [api/routes/today.js](../api/routes/today.js) |
 | POST | `/api/transcribe` | Sessão ou chave de agente | [api/routes/captures.js](../api/routes/captures.js) |
 | GET | `/api/user/settings` | Sessão ou chave de agente | [api/routes/settings.js](../api/routes/settings.js) |
 | PUT | `/api/user/settings` | Sessão ou chave de agente | [api/routes/settings.js](../api/routes/settings.js) |

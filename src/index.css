@@ -691,11 +691,20 @@
   background: transparent;
 }
 .praxis-app .praxis-hide-scrollbar,
-.praxis-app .praxis-scroll-x {
+.praxis-app .praxis-scroll-x,
+.praxis-app [role="dialog"],
+.praxis-app [role="dialog"] *,
+.praxis-app .praxis-panel,
+.praxis-app .praxis-panel * {
   scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 .praxis-app .praxis-hide-scrollbar::-webkit-scrollbar,
-.praxis-app .praxis-scroll-x::-webkit-scrollbar {
+.praxis-app .praxis-scroll-x::-webkit-scrollbar,
+.praxis-app [role="dialog"]::-webkit-scrollbar,
+.praxis-app [role="dialog"] *::-webkit-scrollbar,
+.praxis-app .praxis-panel::-webkit-scrollbar,
+.praxis-app .praxis-panel *::-webkit-scrollbar {
   display: none;
   width: 0;
   height: 0;
@@ -768,6 +777,19 @@ a:focus-visible .praxis-brand-mark {
 .praxis-streak-confirm {
   animation: praxis-streak-confirm var(--praxis-motion-feedback) cubic-bezier(0.23, 1, 0.32, 1);
 }
+.praxis-streak-pill--lit {
+  box-shadow: 0 0 18px hsl(var(--primary) / 0.14);
+}
+@keyframes praxis-streak-milestone {
+  0% { box-shadow: 0 0 0 0 hsl(var(--primary) / 0.45); transform: scale(1); }
+  40% { box-shadow: 0 0 0 8px hsl(var(--primary) / 0); transform: scale(1.06); }
+  100% { box-shadow: 0 0 18px hsl(var(--primary) / 0.14); transform: scale(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .praxis-streak-milestone {
+    animation: praxis-streak-milestone 900ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+}
 
 @keyframes praxis-dashboard-reveal {
   from {
@@ -775,9 +797,10 @@ a:focus-visible .praxis-brand-mark {
     transform: translateY(6px);
   }
 }
-[data-reveal='once'] .praxis-dashboard-reveal {
+[data-reveal='once'] .praxis-dashboard-reveal,
+[data-reveal='once'] .praxis-rise {
   animation: praxis-dashboard-reveal 320ms cubic-bezier(0.23, 1, 0.32, 1) both;
-  animation-delay: var(--praxis-reveal-delay, 0ms);
+  animation-delay: var(--rise-delay, var(--praxis-reveal-delay, 0ms));
 }
 
 @keyframes praxis-route-fade {
@@ -815,6 +838,7 @@ a:focus-visible .praxis-brand-mark {
 
 @media (prefers-reduced-motion: reduce) {
   .praxis-dashboard-reveal,
+  .praxis-rise,
   .praxis-route-fade,
   .praxis-skel {
     animation: none !important;

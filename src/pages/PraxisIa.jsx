@@ -17,6 +17,7 @@ import PraxiaChatMessage from '@/components/praxia/PraxiaChatMessage';
 import PraxiaThinking from '@/components/praxia/PraxiaThinking';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Button } from '@/components/ui/button';
+import { PageHero, PraxisEmptyState } from '@/components/layout/PraxisPage';
 import {
   MAX_MESSAGE_LENGTH,
   PRAXIA_SHORTCUTS,
@@ -329,34 +330,26 @@ export default function PraxisIa() {
   const limitReached = currentUsage?.limit_today != null && currentUsage.used_today >= currentUsage.limit_today;
 
   return (
-    <div className="praxis-page flex min-h-[calc(100dvh-11.5rem)] max-w-4xl flex-col gap-4 space-y-0 lg:min-h-[calc(100dvh-8rem)]">
-      {/* Cabeçalho compacto da praxIA */}
-      <header className="praxis-ai-panel min-w-0 rounded-2xl p-3.5 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <PraxiaAvatar state={avatarState} size="md" showStatusDot />
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="praxis-kicker text-ai-foreground">
-                  praxIA · {praxiaStateLabel(avatarState)}
-                </p>
-                {usageText ? (
-                  <StatusBadge
-                    tone={currentUsage?.used_today >= currentUsage?.limit_today ? 'warning' : 'ai'}
-                    data-testid="praxia-usage-counter"
-                    className="tabular-nums"
-                  >
-                    {usageText}
-                  </StatusBadge>
-                ) : null}
-              </div>
-              <h1 className="praxis-title mt-0.5 text-2xl font-bold leading-[1.12] sm:text-3xl">
-                Praxis IA
-              </h1>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
+    <div className="praxis-page flex min-h-[calc(100dvh-11.5rem)] max-w-4xl flex-col gap-3 space-y-0 sm:gap-4 lg:min-h-[calc(100dvh-8rem)]">
+      {/* Cabeçalho unificado da praxIA */}
+      <PageHero
+        accent="ai"
+        className="p-3.5 sm:p-5"
+        leading={<PraxiaAvatar state={avatarState} size="md" showStatusDot />}
+        kicker={`praxIA · ${praxiaStateLabel(avatarState)}`}
+        kickerBadge={usageText ? (
+          <StatusBadge
+            tone={currentUsage?.used_today >= currentUsage?.limit_today ? 'warning' : 'ai'}
+            data-testid="praxia-usage-counter"
+            className="tabular-nums"
+          >
+            {usageText}
+          </StatusBadge>
+        ) : null}
+        title="Praxis IA"
+        description={<span className="hidden sm:inline">Converse sobre o seu dia, anote tarefas ou revise a semana.</span>}
+        action={(
+          <>
             <Button asChild variant="outline" shape="pill" className="min-h-11 px-3.5 sm:px-4">
               <Link to="/conexoes">
                 <Plug className="h-4 w-4 text-ai-foreground" aria-hidden="true" />
@@ -381,9 +374,9 @@ export default function PraxisIa() {
                 <span>Nova conversa</span>
               </Button>
             ) : null}
-          </div>
-        </div>
-      </header>
+          </>
+        )}
+      />
 
       {/* Área principal da conversa */}
       <section
@@ -397,37 +390,35 @@ export default function PraxisIa() {
         )}
       >
         {messages.length === 0 && !isSending ? (
-          <div className="flex flex-col items-center rounded-2xl border border-ai/20 bg-card/65 px-4 py-5 text-center sm:my-auto sm:px-8 sm:py-9">
-            <div className="praxis-empty-medal mb-3 h-11 w-11 sm:mb-4 sm:h-14 sm:w-14" data-tone="ai">
-              <Sparkles className="h-5 w-5 text-ai-foreground sm:h-6 sm:w-6" aria-hidden="true" />
-            </div>
-            <h2 className="praxis-title text-lg font-semibold text-foreground sm:text-2xl [text-wrap:balance]">
-              O que vamos organizar agora?
-            </h2>
-            <p className="mt-1.5 max-w-md text-xs leading-relaxed text-muted-foreground sm:mt-2 sm:text-sm [text-wrap:pretty]">
-              Pergunte sobre seu dia, peça para anotar uma tarefa ou revise sua semana. Ações sensíveis só rodam depois do seu toque em Confirmar.
-            </p>
-
-            <div
-              data-tour="praxia-perguntas"
-              role="group"
-              aria-label="Atalhos da conversa"
-              className="mt-4 flex w-full max-w-2xl flex-wrap justify-center gap-2 sm:mt-6"
-            >
-              {PRAXIA_SHORTCUTS.map((shortcut) => (
-                <Button
-                  key={shortcut.id}
-                  type="button"
-                  variant={shortcut.featured ? 'ai' : 'subtle'}
-                  shape="pill"
-                  onClick={() => handleShortcutClick(shortcut)}
-                  className="praxis-interactive min-h-11 max-w-full px-3.5 text-xs font-medium active:scale-[0.97] motion-reduce:active:scale-100 sm:px-4 sm:text-sm"
-                >
-                  <span className="truncate">{shortcut.label}</span>
-                </Button>
-              ))}
-            </div>
-          </div>
+          <PraxisEmptyState
+            compact
+            tone="ai"
+            icon={Sparkles}
+            title="O que vamos organizar agora?"
+            description={<span className="hidden sm:inline">Pergunte sobre seu dia, anote uma tarefa ou revise sua semana. Ações sensíveis sempre pedem confirmação.</span>}
+            className="px-3.5 py-3.5 sm:my-auto sm:px-6 sm:py-8"
+            action={(
+              <div
+                data-tour="praxia-perguntas"
+                role="group"
+                aria-label="Atalhos da conversa"
+                className="flex w-full max-w-2xl flex-wrap justify-center gap-2"
+              >
+                {PRAXIA_SHORTCUTS.map((shortcut) => (
+                  <Button
+                    key={shortcut.id}
+                    type="button"
+                    variant={shortcut.featured ? 'ai' : 'subtle'}
+                    shape="pill"
+                    onClick={() => handleShortcutClick(shortcut)}
+                    className="praxis-interactive min-h-11 max-w-full px-3.5 text-xs font-medium active:scale-[0.97] motion-reduce:active:scale-100 sm:px-4 sm:text-sm"
+                  >
+                    <span className="truncate">{shortcut.label}</span>
+                  </Button>
+                ))}
+              </div>
+            )}
+          />
         ) : (
           <div className="flex min-w-0 flex-1 flex-col gap-3.5 pb-2" data-testid="praxia-thread">
             {messages.map((msg) => (

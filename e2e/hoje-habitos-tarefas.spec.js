@@ -93,7 +93,9 @@ async function foldLine(page, size) {
 async function expectAboveFold(page, size, locator, what) {
   await expect(locator, what).toBeVisible();
   expect(await page.evaluate(() => window.scrollY), `${what}: sem rolar`).toBe(0);
-  const box = await locator.boundingBox();
+  // A lista pode re-renderizar entre o "visível" e a medida: espera uma caixa real.
+  let box = null;
+  await expect.poll(async () => { box = await locator.boundingBox(); return box !== null; }, { message: `${what}: caixa medida`, timeout: 5_000 }).toBe(true);
   const fold = await foldLine(page, size);
   expect(box.y, `${what}: começa dentro da tela`).toBeGreaterThanOrEqual(0);
   expect(box.y + box.height, `${what}: termina acima de ${fold}px`).toBeLessThanOrEqual(fold);
@@ -167,10 +169,15 @@ for (const size of SIZES) {
       await expect(page.getByText(LONG_TITLE).first()).toBeVisible();
       await expectNoSidewaysScroll(page);
     } else {
-      // No desktop os hábitos abrem a segunda coluna, ao lado da trilha.
+      // No desktop os hábitos abrem a segunda coluna (ao lado do Agora) e a trilha do dia ocupa a largura
+      // toda logo abaixo das duas colunas (correção 1 da Fase A: colunas equilibradas).
       const habits = await page.getByTestId('habits-glance').boundingBox();
+      const left = await page.getByTestId('dashboard-col-left').boundingBox();
+      const right = await page.getByTestId('dashboard-col-right').boundingBox();
       const track = await page.getByTestId('day-track').boundingBox();
-      expect(habits.x, 'hábitos à direita da trilha').toBeGreaterThan(track.x + track.width - 1);
+      expect(habits.x, 'hábitos na coluna da direita').toBeGreaterThan(left.x + left.width - 1);
+      expect(track.y, 'trilha abaixo das duas colunas').toBeGreaterThanOrEqual(Math.max(left.y + left.height, right.y + right.height) - 1);
+      expect(track.width, 'trilha na largura toda').toBeGreaterThan(left.width + right.width * 0.9);
     }
     await context.close();
   });

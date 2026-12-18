@@ -5,18 +5,26 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 
 /** Cabeçalho de página — kicker, título e descrição alinhados ao grid do conteúdo. */
-export function PageHero({ kicker, kickerIcon: Icon, kickerClassName, title, description, action, accessory, accent, children, className, ...props }) {
+export function PageHero({ kicker, kickerIcon: Icon, kickerClassName, kickerBadge, leading, title, description, action, accessory, accent, children, className, ...props }) {
   return (
     <header className={cn(accent === 'ai' ? 'praxis-ai-panel' : 'praxis-panel', 'praxis-page-hero', className)} {...props}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <div className="min-w-0 flex-auto space-y-1">
-          {kicker ? (
-            <p className={cn('praxis-kicker-row', accent === 'ai' && 'text-ai-foreground', kickerClassName)}>
-              {Icon ? <Icon className="h-4 w-4 shrink-0 opacity-90" aria-hidden /> : null}
-              <span>{kicker}</span>
-            </p>
-          ) : null}
-          <h1 className="praxis-title break-words text-2xl font-bold leading-[1.12] sm:text-3xl sm:leading-[1.12]">{title}</h1>
+        <div className="flex min-w-0 flex-auto items-center gap-3">
+          {leading ? <div className="shrink-0">{leading}</div> : null}
+          <div className="min-w-0 flex-1 space-y-1">
+            {kicker || kickerBadge ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {kicker ? (
+                  <p className={cn('praxis-kicker-row', accent === 'ai' && 'text-ai-foreground', kickerClassName)}>
+                    {Icon ? <Icon className="h-4 w-4 shrink-0 opacity-90" aria-hidden /> : null}
+                    <span>{kicker}</span>
+                  </p>
+                ) : null}
+                {kickerBadge}
+              </div>
+            ) : null}
+            <h1 className="praxis-title break-words text-2xl font-bold leading-[1.12] sm:text-3xl sm:leading-[1.12]">{title}</h1>
+          </div>
         </div>
         {accessory}
         {action ? (
@@ -45,10 +53,14 @@ const STAT_TONE_CLASS = {
   info: 'text-info-foreground',
 };
 
-export function StatTile({ label, value, valueClassName, icon: Icon, tone, emphasis, period, className }) {
+export function StatTile({ label, value, valueClassName, icon: Icon, tone, emphasis, period, className, ...props }) {
   const hero = emphasis === 'hero';
   return (
-    <div className={cn('praxis-stat-tile', hero && 'praxis-stat-tile--hero', tone === 'ai' && 'border-ai/25 bg-ai/[0.06]', className)} data-testid={hero ? 'hero-stat' : undefined}>
+    <div
+      className={cn('praxis-stat-tile', hero && 'praxis-stat-tile--hero', tone === 'ai' && 'border-ai/25 bg-ai/[0.06]', className)}
+      data-testid={props['data-testid'] ?? (hero ? 'hero-stat' : undefined)}
+      {...props}
+    >
       <p className="praxis-stat-label flex items-center gap-1.5">
         {Icon && <Icon className={cn('size-4 shrink-0', tone === 'ai' ? 'text-ai-foreground' : 'text-muted-foreground')} aria-hidden />}
         {label}
@@ -206,11 +218,12 @@ export function PraxisLoadingSplash({ message = 'Carregando o Praxis…' }) {
  *  tone="gold" para vazio que convida a começar (medalhão e borda em ouro). */
 export function PraxisEmptyState({ icon: Icon, title, description, action, actionLabel, onAction, className, compact = false, tone = 'neutral', ...props }) {
   const gold = tone === 'gold';
+  const ai = tone === 'ai';
   return (
     <Card
       className={cn(
         'min-w-0 border-dashed bg-card/40 shadow-none',
-        gold ? 'border-primary/25' : 'border-border/60',
+        gold ? 'border-primary/25' : ai ? 'border-ai/25 bg-card/65' : 'border-border/60',
         className,
       )}
       {...props}
@@ -224,9 +237,9 @@ export function PraxisEmptyState({ icon: Icon, title, description, action, actio
         {Icon ? (
           <div
             className={cn('praxis-empty-medal', compact ? 'mb-2 h-9 w-9' : 'mb-4')}
-            data-tone={gold ? 'gold' : 'neutral'}
+            data-tone={ai ? 'ai' : gold ? 'gold' : 'neutral'}
           >
-            <Icon className={cn(compact ? 'h-5 w-5' : 'h-6 w-6', gold ? 'text-primary' : 'text-primary/85')} aria-hidden />
+            <Icon className={cn(compact ? 'h-5 w-5' : 'h-6 w-6', ai ? 'text-ai-foreground' : gold ? 'text-primary' : 'text-primary/85')} aria-hidden />
           </div>
         ) : null}
         <div className="w-full max-w-sm space-y-1.5">

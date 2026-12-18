@@ -7,7 +7,7 @@ import { readErrorMessage, staleCopyLabel } from '@/lib/readState';
 import PlanRequiredCard from '@/components/shared/PlanRequiredCard';
 
 /** A seção não foi lida: diz a causa e oferece reler. Nunca vira "vazio". */
-export function SectionLoadError({ what, read, className, testId }) {
+export function SectionLoadError({ what, read, className, testId, retryLabel = 'Tentar novamente' }) {
   if (isPlanRequiredError(read?.error)) {
     return <PlanRequiredCard error={read.error} className={className} testId={testId || 'plan-required-card'} />;
   }
@@ -34,7 +34,7 @@ export function SectionLoadError({ what, read, className, testId }) {
           className={cn('h-4 w-4', read?.retrying && 'animate-spin motion-reduce:animate-none')}
           aria-hidden
         />
-        Tentar novamente
+        {retryLabel}
       </Button>
     </div>
   );

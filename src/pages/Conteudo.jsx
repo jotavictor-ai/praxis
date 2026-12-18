@@ -66,6 +66,7 @@ export default function Conteudo() {
   }
   return <div className="praxis-page min-w-0 space-y-6">
     <PageHero kicker="Estúdio editorial" kickerIcon={Clapperboard} title="Conteúdo"
+      description="Acompanhe cada peça da ideia até a publicação."
       action={start && <Button className="min-h-11 rounded-full px-4 transition-transform motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none" onClick={start}><Plus aria-hidden/>Nova peça</Button>}>
       {cards?.length > 0 && <>
         <ContentPipeline cards={cards} stage={stage} chooseStage={chooseStageFromHero}/>

@@ -263,6 +263,7 @@ export default function WeeklyReview() {
     <div className="praxis-page max-w-5xl">
       <PageHero
         title={isWeek ? 'Revisão semanal' : 'Revisão mensal'}
+        description="Veja o que avançou, o que travou e defina o foco do próximo período."
         action={(
           <PillTabs
             label="Período da revisão"

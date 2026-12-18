@@ -106,6 +106,9 @@ import { processPendingBillingCancels } from './lib/billing/cancelQueue.js';
 import { createAsaasClient } from './lib/billing/asaasClient.js';
 import { billingConfig } from './lib/billing/config.js';
 import { createAiUsage, initAiUsageSchema, setAiUsage } from './lib/aiUsage.js';
+import { readPreferences } from './lib/onboardingPreferences.js';
+import { createTodaySummaryService } from './services/personal/todaySummary.js';
+import { createTodayRouter } from './routes/today.js';
 
 // As pilhas de teste têm ambiente próprio e não abrem os arquivos de configuração da VPS.
 const envOnly = process.env.PRAXIS_ENV_ONLY === '1' || Boolean(process.env.NODE_TEST_CONTEXT);
@@ -535,6 +538,16 @@ registerPraxiaUsageRoutes(app);
 app.use('/api/gamification', createGamificationRouter({ gamification }));
 app.use('/api/weekly-reviews', createWeeklyReviewsRouter({ weeklyReviews }));
 app.use('/api/review', createReviewSummaryRouter({ storage: storageRuntime.storage }));
+const todaySummary = createTodaySummaryService({ storage: storageRuntime.storage, financeReads: createFinanceReadsService({ storage: storageRuntime.storage }) });
+const hasFinanceModuleForReq = (req) => {
+  if (req.query.finance === '0' || req.query.finance === 'false' || req.query.include_finance === '0') return false;
+  const userId = req.praxisAuth?.user?.id;
+  if (!userId) return true;
+  const prefs = readPreferences(findAccountRow.get(userId));
+  if (!prefs.modules) return true;
+  return prefs.modules.financas === true;
+};
+app.use('/api/today', createTodayRouter({ todaySummary, hasFinanceModule: hasFinanceModuleForReq }));
 const services = {
   tasks,
   habits,
