@@ -329,10 +329,11 @@ export default function PraxisIa() {
   const canSend = draft.trim().length > 0 && !isSending;
 
   return (
-    <div className="praxis-page flex min-h-[calc(100dvh-11.5rem)] max-w-4xl flex-col gap-4 space-y-0 lg:min-h-[calc(100dvh-8rem)]">
+    <div className="praxis-page flex min-h-[calc(100dvh-11.5rem)] max-w-4xl flex-col gap-3 space-y-0 sm:gap-4 lg:min-h-[calc(100dvh-8rem)]">
       {/* Cabeçalho unificado da praxIA */}
       <PageHero
         accent="ai"
+        className="p-3.5 sm:p-5"
         leading={<PraxiaAvatar state={avatarState} size="md" showStatusDot />}
         kicker={`praxIA · ${praxiaStateLabel(avatarState)}`}
         kickerBadge={usageText ? (
@@ -345,7 +346,7 @@ export default function PraxisIa() {
           </StatusBadge>
         ) : null}
         title="Praxis IA"
-        description="Converse sobre o seu dia, anote tarefas ou revise a semana."
+        description={<span className="hidden sm:inline">Converse sobre o seu dia, anote tarefas ou revise a semana.</span>}
         action={(
           <>
             <Button asChild variant="outline" shape="pill" className="min-h-11 px-3.5 sm:px-4">
@@ -389,11 +390,12 @@ export default function PraxisIa() {
       >
         {messages.length === 0 && !isSending ? (
           <PraxisEmptyState
+            compact
             tone="ai"
             icon={Sparkles}
             title="O que vamos organizar agora?"
-            description="Pergunte sobre seu dia, peça para anotar uma tarefa ou revise sua semana. Ações sensíveis só rodam depois do seu toque em Confirmar."
-            className="sm:my-auto"
+            description={<span className="hidden sm:inline">Pergunte sobre seu dia, anote uma tarefa ou revise sua semana. Ações sensíveis sempre pedem confirmação.</span>}
+            className="px-3.5 py-3.5 sm:my-auto sm:px-6 sm:py-8"
             action={(
               <div
                 data-tour="praxia-perguntas"

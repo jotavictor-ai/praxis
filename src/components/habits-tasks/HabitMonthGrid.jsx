@@ -79,7 +79,7 @@ function HabitDot({ habit, date, today, state, busy, compact = false, onSelect }
       onClick={() => !isFuture && onSelect(habit, date, state)}
       className={cn(
         'group flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        compact ? 'h-9 w-full min-w-[26px]' : 'h-8 w-full',
+        compact ? 'h-11 min-h-11 w-full min-w-0' : 'h-8 min-h-8 w-full min-w-0',
         isFuture ? 'cursor-not-allowed' : 'cursor-pointer touch-manipulation',
       )}
     >
@@ -118,6 +118,7 @@ export default function HabitMonthGrid({ habits = [], today, onCreateHabit }) {
   const paddedWeeks = useMemo(() => weeks.map(padWeekToMonSun), [weeks]);
   const todayWeekIdx = useMemo(() => weekIndexContaining(weeks, today), [weeks, today]);
   const [visibleWeek, setVisibleWeek] = useState(todayWeekIdx);
+  const visibleWeekRef = useRef(todayWeekIdx);
 
   const sevenDaysAgo = useMemo(() => shiftDay(today, -7), [today]);
   const queryFrom = range.from < sevenDaysAgo ? range.from : sevenDaysAgo;
@@ -145,30 +146,64 @@ export default function HabitMonthGrid({ habits = [], today, onCreateHabit }) {
     [habits, monthLogs, today],
   );
 
-  // Rola automaticamente para a semana de hoje ao abrir ou trocar de mês no celular.
+  const gridMounted = logsRead.status !== 'loading' && logsRead.status !== 'error' && rows.length > 0;
+
+  // Rola instantaneamente para a semana de hoje ao abrir, terminar leitura ou trocar de mês no celular,
+  // e preserva a semana ativa caso a viewport mude de altura/largura (rotação, teclado ou captura fullPage).
   useLayoutEffect(() => {
+    if (!gridMounted) return undefined;
     const el = weekScrollRef.current;
     if (!el) return undefined;
     const targetIdx = monthKey === currentMonthKey ? todayWeekIdx : 0;
-    const align = () => {
+    visibleWeekRef.current = targetIdx;
+    let ignoringScroll = false;
+
+    const snapTo = (idx) => {
       if (!el.clientWidth) return;
-      el.scrollLeft = targetIdx * el.clientWidth;
-      setVisibleWeek(targetIdx);
+      const targetLeft = idx * el.clientWidth;
+      ignoringScroll = true;
+      if (typeof el.scrollTo === 'function') {
+        el.scrollTo({ left: targetLeft, behavior: 'instant' });
+      } else {
+        el.scrollLeft = targetLeft;
+      }
+      visibleWeekRef.current = idx;
+      setVisibleWeek(idx);
+      window.requestAnimationFrame(() => {
+        ignoringScroll = false;
+      });
     };
-    align();
+
+    snapTo(targetIdx);
+    const raf = window.requestAnimationFrame(() => snapTo(targetIdx));
+
     const onScroll = () => {
-      if (!el.clientWidth) return;
+      if (ignoringScroll || !el.clientWidth) return;
       const idx = Math.max(0, Math.min(weeks.length - 1, Math.round(el.scrollLeft / el.clientWidth)));
+      visibleWeekRef.current = idx;
       setVisibleWeek(idx);
     };
-    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(align) : null;
+    const onResize = () => snapTo(visibleWeekRef.current);
+
+    let lastWidth = el.clientWidth;
+    const observer = typeof ResizeObserver === 'function'
+      ? new ResizeObserver(() => {
+        if (el.clientWidth && el.clientWidth !== lastWidth) {
+          lastWidth = el.clientWidth;
+          snapTo(visibleWeekRef.current);
+        }
+      })
+      : null;
     observer?.observe(el);
     el.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
     return () => {
+      window.cancelAnimationFrame(raf);
       observer?.disconnect();
       el.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
     };
-  }, [monthKey, currentMonthKey, todayWeekIdx, weeks.length]);
+  }, [gridMounted, monthKey, currentMonthKey, todayWeekIdx, weeks.length]);
 
   const invalidateAfterWrite = () => {
     queryClient.invalidateQueries({ queryKey: ['habitLogs'] });
@@ -230,6 +265,7 @@ export default function HabitMonthGrid({ habits = [], today, onCreateHabit }) {
     const el = weekScrollRef.current;
     if (!el || !el.clientWidth) return;
     const clamped = Math.max(0, Math.min(weeks.length - 1, nextIdx));
+    visibleWeekRef.current = clamped;
     el.scrollTo({ left: clamped * el.clientWidth, behavior: 'smooth' });
     setVisibleWeek(clamped);
   };
@@ -426,7 +462,7 @@ export default function HabitMonthGrid({ habits = [], today, onCreateHabit }) {
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="h-9 w-9 rounded-full"
+                      className="praxis-touch-target h-11 w-11 rounded-full"
                       aria-label="Semana anterior"
                       disabled={visibleWeek <= 0}
                       onClick={() => scrollToWeek(visibleWeek - 1)}
@@ -437,7 +473,7 @@ export default function HabitMonthGrid({ habits = [], today, onCreateHabit }) {
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="h-9 w-9 rounded-full"
+                      className="praxis-touch-target h-11 w-11 rounded-full"
                       aria-label="Próxima semana"
                       disabled={visibleWeek >= weeks.length - 1}
                       onClick={() => scrollToWeek(visibleWeek + 1)}
@@ -450,55 +486,58 @@ export default function HabitMonthGrid({ habits = [], today, onCreateHabit }) {
                 <div
                   ref={weekScrollRef}
                   data-testid="habit-month-week-scroller"
-                  className="praxis-hide-scrollbar flex w-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain"
+                  className="praxis-hide-scrollbar relative flex w-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain scroll-auto"
                 >
                   {paddedWeeks.map((slots, weekIdx) => (
-                    <div key={weekIdx} className="w-full min-w-full shrink-0 snap-start">
-                      <div className="flex items-center gap-1.5 pb-1.5">
-                        <div className="w-[6.5rem] shrink-0 text-[11px] font-medium text-muted-foreground sm:w-36">
-                          Hábito
-                        </div>
-                        <div className="grid min-w-0 flex-1 grid-cols-7 gap-0.5">
-                          {slots.map((date, colIdx) => {
-                            if (!date) {
-                              return (
-                                <div key={`empty-${colIdx}`} className="flex flex-col items-center text-[10px] text-muted-foreground/25">
-                                  <span>{WEEKDAY_HEADERS[colIdx]}</span>
-                                  <span>·</span>
-                                </div>
-                              );
-                            }
-                            const isToday = date === today;
-                            const isFuture = date > today;
+                    <div
+                      key={weekIdx}
+                      data-testid="habit-month-week-slide"
+                      data-week-index={weekIdx}
+                      className="w-full min-w-full shrink-0 snap-start"
+                    >
+                      <div className="grid grid-cols-7 gap-0.5 border-b border-border/50 pb-2">
+                        {slots.map((date, colIdx) => {
+                          if (!date) {
                             return (
-                              <div
-                                key={date}
-                                className={cn(
-                                  'flex flex-col items-center text-[10px] leading-tight tabular-nums',
-                                  isToday ? 'font-bold text-primary' : isFuture ? 'text-muted-foreground/40' : 'text-muted-foreground',
-                                )}
-                              >
+                              <div key={`empty-${colIdx}`} className="flex flex-col items-center text-[11px] text-muted-foreground/25">
                                 <span>{WEEKDAY_HEADERS[colIdx]}</span>
-                                <span>{Number(date.slice(8, 10))}</span>
+                                <span>·</span>
                               </div>
                             );
-                          })}
-                        </div>
+                          }
+                          const isToday = date === today;
+                          const isFuture = date > today;
+                          return (
+                            <div
+                              key={date}
+                              className={cn(
+                                'flex flex-col items-center text-[11px] leading-tight tabular-nums',
+                                isToday ? 'font-bold text-primary' : isFuture ? 'text-muted-foreground/40' : 'text-muted-foreground',
+                              )}
+                            >
+                              <span>{WEEKDAY_HEADERS[colIdx]}</span>
+                              <span>{Number(date.slice(8, 10))}</span>
+                            </div>
+                          );
+                        })}
                       </div>
 
                       <div className="divide-y divide-border/50">
                         {rows.map((habit) => {
                           const title = cleanPriorityPrefix(habit.title);
                           return (
-                            <div key={habit.id} className="flex items-center gap-1.5 py-1">
-                              <div className="w-[6.5rem] min-w-0 shrink-0 pr-1 sm:w-36">
-                                <p className="truncate text-xs font-medium text-foreground sm:text-sm" title={title}>
+                            <div key={habit.id} className="py-2">
+                              <div className="mb-1 flex items-baseline justify-between gap-2 px-0.5">
+                                <p className="min-w-0 break-words text-sm font-medium text-foreground">
                                   {title}
                                 </p>
+                                {habit.parent_title ? (
+                                  <span className="shrink-0 text-[11px] text-muted-foreground">{habit.parent_title}</span>
+                                ) : null}
                               </div>
-                              <div className="grid min-w-0 flex-1 grid-cols-7 gap-0.5">
+                              <div className="grid grid-cols-7 gap-0.5">
                                 {slots.map((date, colIdx) => {
-                                  if (!date) return <span key={`pad-${colIdx}`} className="h-9" aria-hidden />;
+                                  if (!date) return <span key={`pad-${colIdx}`} className="h-11" aria-hidden />;
                                   const log = logLookup.get(`${habit.id}|${date}`);
                                   const state = habitCellState({ habit, log, date, today });
                                   return (
@@ -536,7 +575,7 @@ export default function HabitMonthGrid({ habits = [], today, onCreateHabit }) {
                   <span className="size-3 rounded-full border border-border/80 ring-2 ring-primary ring-offset-1 ring-offset-card" aria-hidden /> Hoje
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="size-3 rounded-full border border-border/35 bg-secondary/15 opacity-35" aria-hidden /> Futuro
+                  <span className="size-3 rounded-full border border-border/70 bg-secondary/25 opacity-60" aria-hidden /> Futuro
                 </span>
               </div>
             </CardContent>
