@@ -105,9 +105,9 @@ export function populateDemoDatabase(db, today = localToday()) {
       ['demo-task-1', 'Revisar pauta da semana e agenda de blocos', 'Alinhar entregas prioritárias antes das reuniões.', today, '08:30', 'completed', 'high', 'rotina', 'demo-goal-1', 20, 1, today, isoAt(today, '08:50'), null],
       ['demo-task-2', 'Treino de força superior (45 min)', 'Sessão registrada e concluída no início da manhã.', today, '09:15', 'completed', 'medium', 'treino', 'demo-goal-1', 45, 2, today, isoAt(today, '10:05'), null],
       // 1 em aberto destaque para o "Agora"
-      ['demo-task-3', 'Aprovar 2 peças de conteúdo na fila editorial', 'Revisar roteiros pendentes em /conteudo para liberar produção.', today, '11:00', 'pending', 'high', 'pessoal', 'demo-goal-3', 25, 3, null, null, null],
+      ['demo-task-3', 'Aprovar os 2 posts da semana', 'Revisar os roteiros pendentes em Conteúdo para liberar a gravação.', today, '11:00', 'pending', 'high', 'pessoal', 'demo-goal-3', 25, 3, null, null, null],
       // 3 outras pendentes hoje
-      ['demo-task-4', 'Revisar contas que esfriaram no CRM', 'Priorizar 3 contas do Radar Quem Esfriou com proposta de retorno.', today, '14:00', 'pending', 'high', 'estudo', 'demo-goal-3', 30, 4, null, null, null],
+      ['demo-task-4', 'Responder as propostas abertas', 'Retomar os 3 clientes que pediram proposta e ainda não fecharam.', today, '14:00', 'pending', 'high', 'estudo', 'demo-goal-3', 30, 4, null, null, null],
       ['demo-task-5', 'Conferir fluxo de caixa e vencimentos da semana', 'Validar fatura aberta do Cartão Black e despesas fixas.', today, '16:00', 'pending', 'medium', 'pessoal', 'demo-goal-2', 20, 5, null, null, null],
       ['demo-task-6', 'Leitura técnica: arquitetura de integrações (25 min)', 'Capítulo sobre OAuth 2.1 e isolamento de escopos.', today, '19:30', 'pending', 'low', 'estudo', null, 25, 6, null, null, null],
       // 2 futuras
