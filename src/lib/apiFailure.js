@@ -65,6 +65,10 @@ export function failureMessage(err, fallback = 'Não deu para salvar. Tente de n
 
   const kind = classifyFailure(err);
   if (kind === 'plan_required') return planRequiredMessage(err);
+  // Erro de pedido (400/409/422) já vem do servidor com a explicação em português ("A peça mudou desde a sua
+  // leitura..."): usar a dele em vez de um texto genérico.
+  const serverMessage = typeof err?.body?.message === 'string' ? err.body.message.trim() : '';
+  if (kind === 'client' && serverMessage && serverMessage.length <= 300) return serverMessage;
   const base = MESSAGES[kind] || fallback;
   // O código curto casa com a linha [req] do log da API (campo rid).
   if (kind === 'server' && err?.requestId) return `${base} (ref. ${String(err.requestId).slice(0, 8)})`;

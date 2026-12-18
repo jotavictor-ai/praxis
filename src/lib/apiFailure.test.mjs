@@ -12,6 +12,14 @@ test('cada status vira uma causa diferente', () => {
   assert.equal(kindFromStatus(200), 'unknown');
 });
 
+test('erro de pedido usa a explicação do servidor; sem ela, o texto de reserva', async () => {
+  const { failureMessage } = await import('./apiFailure.js');
+  const msg = 'A peça mudou desde a sua leitura. Confira a ficha atualizada.';
+  assert.equal(failureMessage({ status: 409, body: { error: 'REVISION_CHANGED', message: msg } }, 'reserva'), msg);
+  assert.equal(failureMessage({ status: 409, body: { error: 'X' } }, 'reserva'), 'reserva');
+  assert.equal(failureMessage({ status: 500, body: { message: 'stack interno' } }, 'reserva'), 'O servidor falhou ao salvar. Tente de novo.');
+});
+
 test('a causa marcada pelo cliente vale mais que o status', () => {
   assert.equal(classifyFailure({ kind: 'offline' }), 'offline');
   assert.equal(classifyFailure({ kind: 'network', status: 500 }), 'network');
