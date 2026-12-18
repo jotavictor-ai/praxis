@@ -5,7 +5,8 @@ import { toast } from 'sonner';
 import { praxisApi } from '@/api/praxisClient';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { PillTabs, SectionHeading } from '@/components/layout/PraxisPage';
+import { SectionHeading } from '@/components/layout/PraxisPage';
+import PillTabs from '@/components/layout/PillTabs';
 import { SectionRead } from '@/components/shared/SectionRead';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { buildSectionRead } from '@/lib/readState';
@@ -97,7 +98,7 @@ export default function ShopPanel({ displayName = 'Você', avatarUrl = null }) {
       toast.success(`${res?.item?.name || 'Item'} equipado`);
     },
     onError: (err) => {
-      toast.error(err?.data?.error || err?.message || 'Não foi possível equipar este item agora.');
+      toast.error(err?.body?.error || err?.message || 'Não foi possível equipar este item agora.');
     },
   });
 
@@ -108,10 +109,12 @@ export default function ShopPanel({ displayName = 'Você', avatarUrl = null }) {
   return (
     <section className="space-y-4" aria-label="Loja da Praxis" data-testid="shop-panel">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <SectionHeading
-          title="Loja da Praxis"
-          subtitle="Use suas moedas ganhas na rotina (1 moeda a cada 10 XP líquido). Sem cobrança real."
-        />
+        <div className="space-y-1">
+          <SectionHeading title="Loja da Praxis" />
+          <p className="text-xs text-muted-foreground">
+            Use suas moedas ganhas na rotina (1 moeda a cada 10 XP líquido). Sem cobrança real.
+          </p>
+        </div>
         <div
           data-testid="shop-coins-balance"
           className="inline-flex min-h-11 items-center gap-2 rounded-full border border-primary/35 bg-primary/10 px-4 py-2 text-sm font-semibold tabular-nums text-primary"
@@ -122,10 +125,10 @@ export default function ShopPanel({ displayName = 'Você', avatarUrl = null }) {
       </div>
 
       <PillTabs
-        tabs={CATEGORY_TABS}
+        items={CATEGORY_TABS}
         value={category}
         onChange={setCategory}
-        ariaLabel="Categorias da loja"
+        label="Categorias da loja"
       />
 
       <SectionRead

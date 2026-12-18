@@ -244,11 +244,15 @@ export default function Achievements() {
           </div>
         ) : (
           <div className="space-y-4">
-            <SectionHeading
-              title="Medalhas e destaques"
-              subtitle="Escolha até 3 conquistas desbloqueadas para mostrar no seu perfil."
-              count={unlockedCount}
-            />
+            <div className="space-y-1">
+              <SectionHeading
+                title="Medalhas e destaques"
+                count={unlockedCount}
+              />
+              <p className="text-xs text-muted-foreground">
+                Escolha até 3 conquistas desbloqueadas para mostrar no seu perfil.
+              </p>
+            </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
               {sorted.map((achievement, index) => (
                 <AchievementCard

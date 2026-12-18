@@ -24,7 +24,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
-import { PillTabs, PraxisEmptyState, SectionHeading } from '@/components/layout/PraxisPage';
+import { PraxisEmptyState, SectionHeading } from '@/components/layout/PraxisPage';
+import PillTabs from '@/components/layout/PillTabs';
 import { SectionRead } from '@/components/shared/SectionRead';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { AvatarWithFrame, ProfileCover } from '@/components/gamification/ProfileVisuals';
@@ -228,10 +229,10 @@ export default function Profile() {
         </Card>
 
         <PillTabs
-          tabs={tabs}
+          items={tabs}
           value={activeTab}
           onChange={handleTabChange}
-          ariaLabel="Seções do perfil"
+          label="Seções do perfil"
         />
 
         {activeTab === 'loja' ? (
@@ -241,17 +242,21 @@ export default function Profile() {
         ) : (
           <div className="space-y-6">
             <section className="space-y-4" aria-label="Conquistas destacadas" data-testid="profile-featured">
-              <SectionHeading
-                title="Conquistas destacadas"
-                subtitle="Até 3 medalhas escolhidas para representar sua consistência."
-                icon={Star}
-                count={featured.length}
-                action={(
-                  <Button asChild variant="outline" shape="pill" className="min-h-11">
-                    <Link to="/conquistas">Escolher destaques</Link>
-                  </Button>
-                )}
-              />
+              <div className="space-y-1">
+                <SectionHeading
+                  title="Conquistas destacadas"
+                  icon={Star}
+                  count={featured.length}
+                  trailing={(
+                    <Button asChild variant="outline" shape="pill" className="min-h-11">
+                      <Link to="/conquistas">Escolher destaques</Link>
+                    </Button>
+                  )}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Até 3 medalhas escolhidas para representar sua consistência.
+                </p>
+              </div>
 
               {featured.length === 0 ? (
                 <PraxisEmptyState
@@ -290,23 +295,27 @@ export default function Profile() {
             </section>
 
             <section className="space-y-4" aria-label="Minha coleção" data-testid="profile-collection">
-              <SectionHeading
-                title="Minha coleção"
-                subtitle="Temas, molduras e capas disponíveis para equipar na sua conta."
-                icon={Palette}
-                action={(
-                  <Button
-                    type="button"
-                    variant="outline"
-                    shape="pill"
-                    className="min-h-11 gap-1.5"
-                    onClick={() => handleTabChange('loja')}
-                  >
-                    <Sparkles className="h-4 w-4" aria-hidden="true" />
-                    <span>Abrir loja</span>
-                  </Button>
-                )}
-              />
+              <div className="space-y-1">
+                <SectionHeading
+                  title="Minha coleção"
+                  icon={Palette}
+                  trailing={(
+                    <Button
+                      type="button"
+                      variant="outline"
+                      shape="pill"
+                      className="min-h-11 gap-1.5"
+                      onClick={() => handleTabChange('loja')}
+                    >
+                      <Sparkles className="h-4 w-4" aria-hidden="true" />
+                      <span>Abrir loja</span>
+                    </Button>
+                  )}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Temas, molduras e capas disponíveis para equipar na sua conta.
+                </p>
+              </div>
 
               <div className="space-y-5">
                 {COLLECTION_GROUPS.map((group) => {

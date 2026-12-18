@@ -91,9 +91,8 @@ export default function RankingPanel() {
         <div className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-card/80 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <StatusBadge tone="gold" data-testid="ranking-season-badge">
-                <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{seasonLabel}</span>
+              <StatusBadge tone="gold" icon={Calendar} data-testid="ranking-season-badge">
+                {seasonLabel}
               </StatusBadge>
               <span className="inline-flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
                 <Users className="h-3.5 w-3.5" aria-hidden="true" />
@@ -236,12 +235,16 @@ export default function RankingPanel() {
         )}
 
         <section className="space-y-4" aria-label="Placar da temporada" data-testid="ranking-board">
-          <SectionHeading
-            title="Top 20 da temporada"
-            subtitle="Ordenado pelo XP líquido conquistado neste mês."
-            icon={Trophy}
-            count={top.length}
-          />
+          <div className="space-y-1">
+            <SectionHeading
+              title="Top 20 da temporada"
+              icon={Trophy}
+              count={top.length}
+            />
+            <p className="text-xs text-muted-foreground">
+              Ordenado pelo XP líquido conquistado neste mês.
+            </p>
+          </div>
 
           {top.length === 0 ? (
             <PraxisEmptyState
