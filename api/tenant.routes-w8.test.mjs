@@ -40,12 +40,12 @@ test('orçamento, CRM e capturas mantêm a conta da sessão em cada rota', async
     assert.equal((await call('GET', '/api/finance/budgets', B)).json[0].monthly_limit, 222);
   });
 
-  await t.test('dados: uma ficha do CRM e sua escrita não atravessam contas', async () => {
+  await t.test('dados: CRM da RCA só existe na conta legacy (outra conta recebe 404)', async () => {
     const made = await call('POST', '/api/crm/accounts', A, { name: 'Carteira privada A' });
     assert.equal(made.status, 201, JSON.stringify(made.json));
     const id = made.json.id;
     assert.equal((await call('GET', `/api/crm/accounts/${id}`, B)).status, 404);
-    assert.deepEqual((await call('GET', '/api/crm/accounts', B)).json, []);
+    assert.equal((await call('GET', '/api/crm/accounts', B)).status, 404);
     assert.equal((await call('PATCH', `/api/crm/accounts/${id}`, B, { revision: made.json.revision, name: 'Alterada por B' })).status, 404);
     assert.equal((await call('GET', `/api/crm/accounts/${id}`, A)).json.name, 'Carteira privada A');
   });

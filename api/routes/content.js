@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { asyncRoute } from '../lib/asyncRoute.js';
+import { LEGACY_OWNER } from '../praxisAuth.js';
 import { BusinessError } from '../services/business/rules.js';
 import { contentActor } from '../services/content/permissions.js';
 import { createContentService } from '../services/content/index.js';
@@ -9,7 +10,13 @@ export function createContentRouter(options) {
   router.use((req, res, next) => {
     if (!req.praxisAuth) return res.status(401).json({ error: 'auth_required', message: 'Entre na Praxis para abrir o quadro.' });
     req.contentActor = contentActor(req);
-    req.contentScope = { demo: Boolean(req.praxisAuth.user?.is_demo) };
+    const isDemo = Boolean(req.praxisAuth.user?.is_demo);
+    const isLegacy = req.praxisOwner === LEGACY_OWNER;
+    req.contentScope = {
+      demo: isDemo,
+      client: req.praxisAuth.type === 'session' && !isLegacy && !isDemo,
+      readOnly: Boolean(req.praxisAccess?.read_only?.includes('content')),
+    };
     next();
   });
   const isReadOnly = (req) => Boolean(
@@ -39,7 +46,12 @@ export function createContentRouter(options) {
   router.post('/cards', send(req => content.create(req.body, req.contentActor, req.contentScope), 201));
   router.patch('/cards/:id', send(req => content.edit(req.params.id, req.body, req.contentActor, req.contentScope)));
   router.post('/cards/:id/move', send(req => content.move(req.params.id, req.body, req.contentActor)));
+  router.post('/cards/:id/simple-stage', send(req => content.moveSimpleStage(req.params.id, req.body, req.contentActor)));
   router.post('/cards/:id/result', send(req => content.recordResult(req.params.id, req.body, req.contentActor)));
+  router.post('/cards/:id/quick-result', send(req => content.recordQuickResult(req.params.id, req.body, req.contentActor)));
+  router.post('/cards/:id/draft', send(req => content.saveDraft(req.params.id, req.body, req.contentActor)));
+  router.post('/cards/:id/draft/accept', send(req => content.acceptDraft(req.params.id, req.body, req.contentActor)));
+  router.post('/cards/:id/draft/discard', send(req => content.discardDraft(req.params.id, req.body, req.contentActor)));
   router.post('/cards/:id/remind', send(req => content.remind(req.params.id, req.body, req.contentActor), 201));
   router.use((err, _req, res, _next) => {
     if (err instanceof BusinessError) return res.status(err.status).json({ error: err.code, message: err.message, ...err.extra });

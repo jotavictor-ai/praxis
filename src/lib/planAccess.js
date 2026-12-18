@@ -2,7 +2,7 @@
  * Regras puras dos planos, direitos (entitlements) e menu enxuto da Praxis.
  * Sem React e só imports relativos com extensão .js para rodar direto no Node.
  */
-import { DEFAULT_ENABLED_MODULES, MODULE_CATALOG } from './modules.js';
+import { DEFAULT_ENABLED_MODULES, MODULE_CATALOG, isOwnerOnlyModule } from './modules.js';
 
 export const PLAN_NAMES = Object.freeze({
   free: 'Free',
@@ -227,7 +227,9 @@ export function resolveMenuAccess(enabledModules, userOrAccess) {
   const readOnly = [];
   const locked = [];
 
+  const isOwner = isLegacyOwnerUser(userOrAccess);
   for (const mod of MODULE_CATALOG) {
+    if (mod.ownerOnly && !isOwner) continue;
     if (!normalized[mod.id]) continue;
     const state = getModulePlanState(mod.id, userOrAccess);
     if (state.access === 'locked') {
@@ -242,15 +244,24 @@ export function resolveMenuAccess(enabledModules, userOrAccess) {
   return { modules: normalized, active, readOnly, locked };
 }
 
+export const SHOWCASE_MODULE_IDS = Object.freeze(['conteudo', 'negocios']);
+
+/** True quando a conta está sob enforcement sem acesso (nem read_only) a um módulo Business com vitrine. */
+export function shouldShowBusinessShowcase(userOrAccess, entitlement) {
+  return getEntitlementAccess(userOrAccess, entitlement) === 'locked';
+}
+
 /**
  * Filtra itens de navegação (Sidebar / drawer / barra mobile) e anota cada item com seu estado de plano.
- * Módulo ligado sem direito segue visível com selo do plano e destino `/assinatura`, nunca levando a 402 cru.
+ * Conteúdo e Negócios abrem sua vitrine honesta (sem 402); demais módulos travados levam para `/assinatura`.
  */
 export function resolveNavItemsWithAccess(items, { enabledModules = null, user = null, unlockedAchievementCount = 0 } = {}) {
   const list = Array.isArray(items) ? items : [];
   const resolved = [];
 
+  const isOwner = isLegacyOwnerUser(user);
   for (const item of list) {
+    if ((item.ownerOnly || isOwnerOnlyModule(item.moduleId)) && !isOwner) continue;
     if (item.requiresUnlockedAchievements && unlockedAchievementCount <= 0) continue;
     if (enabledModules && item.moduleId && Object.prototype.hasOwnProperty.call(enabledModules, item.moduleId)) {
       if (!enabledModules[item.moduleId]) continue;
@@ -267,7 +278,8 @@ export function resolveNavItemsWithAccess(items, { enabledModules = null, user =
       onboardingBadge: null,
     };
     const isLocked = planState.access === 'locked';
-    const targetPath = isLocked
+    const hasShowcase = Boolean(item.moduleId && SHOWCASE_MODULE_IDS.includes(item.moduleId));
+    const targetPath = isLocked && !hasShowcase
       ? `/assinatura?plano=${encodeURIComponent(planState.requiredPlan || 'pro')}&modulo=${encodeURIComponent(item.moduleId)}`
       : item.path;
 

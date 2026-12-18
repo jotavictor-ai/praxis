@@ -15,6 +15,7 @@ import {
   MODULE_CATALOG,
   readEnabledModules,
   subscribeEnabledModules,
+  visibleModulesForUser,
   writeEnabledModules,
 } from '@/lib/modules';
 import {
@@ -52,23 +53,26 @@ export default function ModulesCard() {
     [user, localModules],
   );
 
+  const isOwner = isLegacyOwnerUser(user);
+  const catalog = useMemo(() => visibleModulesForUser(MODULE_CATALOG, user), [user]);
+
   const grouped = useMemo(() => {
     const map = new Map(GROUP_ORDER.map((g) => [g, []]));
-    for (const mod of MODULE_CATALOG) {
+    for (const mod of catalog) {
       if (!map.has(mod.group)) map.set(mod.group, []);
       map.get(mod.group).push(mod);
     }
     return [...map.entries()].filter(([, items]) => items.length > 0);
-  }, []);
+  }, [catalog]);
 
   const activeCount = useMemo(
-    () => MODULE_CATALOG.filter((m) => Boolean(enabled[m.id])).length,
-    [enabled],
+    () => catalog.filter((m) => Boolean(enabled[m.id])).length,
+    [catalog, enabled],
   );
 
   const hasCustomChanges = useMemo(
-    () => MODULE_CATALOG.some((m) => !m.core && Boolean(enabled[m.id]) !== Boolean(DEFAULT_ENABLED_MODULES[m.id])),
-    [enabled],
+    () => catalog.some((m) => !m.core && Boolean(enabled[m.id]) !== Boolean(DEFAULT_ENABLED_MODULES[m.id])),
+    [catalog, enabled],
   );
 
   async function applyModules(nextMap, successMessage) {
@@ -122,7 +126,7 @@ export default function ModulesCard() {
             Módulos ativos
           </CardTitle>
           <div className="flex items-center gap-2">
-            <StatusBadge tone="gold">{activeCount} de {MODULE_CATALOG.length} no menu</StatusBadge>
+            <StatusBadge tone="gold">{activeCount} de {catalog.length} no menu</StatusBadge>
             {hasCustomChanges ? (
               <Button
                 type="button"
@@ -140,7 +144,9 @@ export default function ModulesCard() {
           </div>
         </div>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          Ligue ou desligue abas na barra lateral conforme sua rotina. Ocultar um módulo não apaga dados nem bloqueia links diretos ou agentes.
+          {isOwner
+            ? 'Ligue ou desligue abas na barra lateral conforme sua rotina. Ocultar um módulo não apaga dados nem bloqueia links diretos ou agentes.'
+            : 'Ligue ou desligue abas na barra lateral conforme sua rotina. Ocultar um módulo não apaga seus dados.'}
         </p>
       </CardHeader>
       <CardContent className="space-y-5">
@@ -154,12 +160,13 @@ export default function ModulesCard() {
                 const isOn = Boolean(enabled[mod.id]);
                 const switchId = `module-switch-${mod.id}`;
                 const planState = getModulePlanState(mod.id, user);
+                const displayLabel = !isOwner && mod.id === 'negocios' ? 'Negócios' : mod.label;
                 return (
                   <li key={mod.id} className="flex min-h-12 items-center justify-between gap-3 px-3.5 py-2.5">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <Label htmlFor={switchId} className={mod.core ? 'text-sm font-medium text-foreground' : 'cursor-pointer text-sm font-medium text-foreground'}>
-                          {mod.label}
+                          {displayLabel}
                         </Label>
                         {mod.core ? (
                           <StatusBadge tone="neutral">Essencial</StatusBadge>
@@ -188,7 +195,7 @@ export default function ModulesCard() {
                       id={switchId}
                       checked={isOn}
                       disabled={mod.core || saving}
-                      aria-label={`${mod.label} no menu`}
+                      aria-label={`${displayLabel} no menu`}
                       onCheckedChange={(checked) => handleToggle(mod, checked)}
                     />
                   </li>

@@ -12,13 +12,15 @@ import BusinessTabs, { BUSINESS_PANEL_ID, businessTabId } from '@/components/bus
 import BusinessOverview, { INFRA_NO_READING, MONEY_NO_READING, OverviewReadings } from '@/components/business/BusinessOverview';
 import BusinessPortfolio from '@/components/business/BusinessPortfolio';
 import BusinessOpportunities from '@/components/business/BusinessOpportunities';
+import BusinessSimpleView from '@/components/business/BusinessSimpleView';
 import BusinessSheet from '@/components/business/BusinessSheet';
 import { useInfraOverview, useNow } from '@/components/business/infra/InfraBits';
 import { useHideMoney } from '@/hooks/useHideMoney';
-import { buildSectionRead, isReadable } from '@/lib/readState';
-import { getEntitlementAccess, isPlanRequiredError } from '@/lib/planAccess';
 import { useAuth } from '@/lib/AuthContext';
+import { buildSectionRead, isReadable } from '@/lib/readState';
+import { getEntitlementAccess, isLegacyOwnerUser, isPlanRequiredError, shouldShowBusinessShowcase } from '@/lib/planAccess';
 import { PlanReadOnlyCard } from '@/components/shared/PlanRequiredCard';
+import BusinessModuleShowcase from '@/components/shared/BusinessModuleShowcase';
 import {
   DEFAULT_BUSINESS_TAB,
   OPPORTUNITY_STAGES,
@@ -153,20 +155,20 @@ function resolvePendingIndicator(unconfirmed, boardRead, boardData) {
   };
 }
 
-function CommandHero({ overview, activeDeals, infraRead, infraOverview, boardRead, boardData }) {
+function CommandHero({ overview, activeDeals, infraRead, infraOverview, boardRead, boardData, isOwner = true }) {
   const counts = overview?.counts;
   const portfolio = counts?.deals_portfolio ?? 0;
   const opportunities = counts?.deals_opportunities ?? 0;
   const overdue = counts?.followups_overdue ?? 0;
-  const infraMetric = resolveInfraIndicator(infraRead, infraOverview);
+  const infraMetric = isOwner ? resolveInfraIndicator(infraRead, infraOverview) : null;
 
   const unconfirmed = countUnconfirmedDeals(overview);
-  const pendingMetric = resolvePendingIndicator(unconfirmed, boardRead, boardData);
+  const pendingMetric = isOwner ? resolvePendingIndicator(unconfirmed, boardRead, boardData) : null;
 
   return (
     <div data-testid="mc-command-hero" data-tour="negocios-visao" className="mt-3">
       {/* Destaque ocupa duas colunas: 2+1+1+1 no desktop; no celular o último indicador ocupa a linha inteira, sem sobrar órfão. */}
-      <StatGrid className="mt-0 grid-cols-2 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+      <StatGrid className={isOwner ? 'mt-0 grid-cols-2 gap-2.5 sm:grid-cols-2 lg:grid-cols-5' : 'mt-0 grid-cols-1 gap-2.5 sm:grid-cols-3'}>
         <StatTile
           emphasis="hero"
           icon={Briefcase}
@@ -184,22 +186,26 @@ function CommandHero({ overview, activeDeals, infraRead, infraOverview, boardRea
           period={overdue > 0 ? (overdue === 1 ? 'Retorno vencido' : 'Retornos vencidos') : 'Nenhum retorno vencido'}
           className="min-w-0"
         />
-        <StatTile
-          icon={Server}
-          tone={infraMetric.tone}
-          label="Operação e infra"
-          value={infraMetric.value}
-          period={infraMetric.period}
-          className="min-w-0"
-        />
-        <StatTile
-          icon={pendingMetric.icon}
-          tone={pendingMetric.tone}
-          label={pendingMetric.label}
-          value={pendingMetric.value}
-          period={pendingMetric.period}
-          className="col-span-2 min-w-0 lg:col-span-1"
-        />
+        {isOwner && infraMetric ? (
+          <StatTile
+            icon={Server}
+            tone={infraMetric.tone}
+            label="Operação e infra"
+            value={infraMetric.value}
+            period={infraMetric.period}
+            className="min-w-0"
+          />
+        ) : null}
+        {isOwner && pendingMetric ? (
+          <StatTile
+            icon={pendingMetric.icon}
+            tone={pendingMetric.tone}
+            label={pendingMetric.label}
+            value={pendingMetric.value}
+            period={pendingMetric.period}
+            className="col-span-2 min-w-0 lg:col-span-1"
+          />
+        ) : null}
       </StatGrid>
     </div>
   );
@@ -208,26 +214,39 @@ function CommandHero({ overview, activeDeals, infraRead, infraOverview, boardRea
 export default function Negocios() {
   const { user } = useAuth();
   const isReadOnly = getEntitlementAccess(user, 'business') === 'read_only';
+  const isOwner = isLegacyOwnerUser(user);
+  const showShowcase = shouldShowBusinessShowcase(user, 'business');
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = resolveBusinessTab(searchParams.get('aba'));
+  const tab = resolveBusinessTab(searchParams.get('aba'), { isLegacyOwner: isOwner });
   const hide = useHideMoney();
   const today = fortalezaDateKey();
   const now = useNow();
   const [panel, setPanel] = useState(null);
   const [archiveOpen, setArchiveOpen] = useState(false);
 
-  const overviewQuery = useQuery({ queryKey: ['business', 'overview'], queryFn: () => praxisApi.business.overview() });
-  const clientsQuery = useQuery({ queryKey: ['business', 'clients'], queryFn: () => praxisApi.business.clients.list() });
-  const infraQuery = useInfraOverview();
+  const overviewQuery = useQuery({
+    queryKey: ['business', 'overview'],
+    queryFn: () => praxisApi.business.overview(),
+    enabled: isOwner && !showShowcase,
+    retry: (count, err) => !isPlanRequiredError(err) && count < 1,
+  });
+  const clientsQuery = useQuery({
+    queryKey: ['business', 'clients'],
+    queryFn: () => praxisApi.business.clients.list(),
+    enabled: isOwner && !showShowcase,
+    retry: (count, err) => !isPlanRequiredError(err) && count < 1,
+  });
+  const infraQuery = useInfraOverview({ enabled: isOwner && !showShowcase });
   const boardQuery = useQuery({
     queryKey: ['ops', 'agent-board'],
     queryFn: () => praxisApi.ops.agentBoard(),
-    refetchInterval: 60_000,
+    enabled: isOwner && !showShowcase,
+    refetchInterval: isOwner && !showShowcase ? 60_000 : false,
   });
   const archiveQuery = useQuery({
     queryKey: ['business', 'deals', 'todos'],
     queryFn: () => praxisApi.business.deals.list(),
-    enabled: archiveOpen && tab === 'portfolio',
+    enabled: isOwner && !showShowcase && archiveOpen && tab === 'portfolio',
   });
   const read = buildSectionRead([overviewQuery, clientsQuery]);
   const infraRead = buildSectionRead([infraQuery]);
@@ -281,17 +300,74 @@ export default function Negocios() {
   const openClient = (client) => setPanel({ view: 'client', id: client.id, title: client.name });
   const newClient = () => setPanel({ view: 'newClient' });
   const newDeal = (preset = { stage: 'implantacao' }) => setPanel({ view: 'newDeal', preset });
+  const newProposal = () => newDeal({ stage: 'negociacao' });
   const newOpportunity = (stage = 'potencial') => newDeal({ stage });
+
+  // Free e Pro (com enforcement): vitrine honesta com dados de exemplo, sem nenhuma chamada que dê 402.
+  if (showShowcase) {
+    return <BusinessModuleShowcase module="negocios" />;
+  }
+
+  // Conta cliente (Business / Demo): uma tela visual única, sem abas de infra ou agentes.
+  if (!isOwner) {
+    return (
+      <div className="praxis-page space-y-6">
+        <PageHero
+          data-testid="negocios-cabecalho"
+          title="Negócios"
+          kicker="Negócios"
+          kickerIcon={Briefcase}
+          description="Acompanhe seus clientes, propostas, recebimentos e a meta do mês num lugar só."
+          accessory={<HideMoneyButton hide={hide} className="order-1 ml-auto sm:order-2" />}
+          action={(
+            <>
+              <Button type="button" className="min-h-11 flex-auto gap-1.5 rounded-full px-3 font-semibold transition-transform motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none sm:flex-none sm:px-4" onClick={newProposal}>
+                <Plus className="h-4 w-4" aria-hidden />
+                Nova proposta
+              </Button>
+              <Button type="button" variant="outline" className="min-h-11 flex-auto gap-1.5 rounded-full border-white/15 px-3 transition-transform motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none sm:flex-none sm:px-4" onClick={newClient}>
+                <UserPlus className="h-4 w-4" aria-hidden />
+                Novo cliente
+              </Button>
+            </>
+          )}
+        />
+
+        <BusinessSimpleView
+          today={today}
+          hidden={hide.hidden}
+          onNewClient={newClient}
+          onNewProposal={newProposal}
+          onOpenClient={openClient}
+          onOpenDeal={openDeal}
+          tourTarget
+        />
+
+        <BusinessSheet panel={panel || linkedPanel} onPanel={changePanel} onClose={() => changePanel(null)} today={today} hidden={hide.hidden} />
+      </div>
+    );
+  }
 
   const readDependent = tab === 'visao' || tab === 'portfolio' || tab === 'oportunidades';
   const planBlocked = read.status === 'error' && isPlanRequiredError(read.error);
 
   let content = null;
-  if (tab === 'dinheiro') {
+  if (tab === 'resumo') {
+    content = (
+      <BusinessSimpleView
+        today={today}
+        hidden={hide.hidden}
+        onNewClient={newClient}
+        onNewProposal={newProposal}
+        onOpenClient={openClient}
+        onOpenDeal={openDeal}
+      />
+    );
+  } else if (tab === 'dinheiro') {
     content = <BusinessMoneyTab hidden={hide.hidden} onOpenDeal={openDeal} noReading={<SourceGuide money />} />;
-  } else if (tab === 'infra') {
+  } else if (isOwner && tab === 'infra') {
     content = <InfraTab onOpenDeal={openDeal} empty={<SourceGuide />} />;
-  } else if (tab === 'quadro') {
+  } else if (isOwner && tab === 'quadro') {
     content = <AgentBoardTab />;
   } else if (read.status === 'error') {
     content = <SectionLoadError what="os negócios" read={read} testId="negocios-erro" />;
@@ -326,6 +402,7 @@ export default function Negocios() {
         onOpenClient={openClient}
         onGoTab={goTab}
         onNewDeal={isReadOnly ? undefined : newDeal}
+        isOwner={isOwner}
       />
     );
   } else if (tab === 'portfolio') {
@@ -352,8 +429,7 @@ export default function Negocios() {
 
   return (
     <div className="praxis-page space-y-6">
-      <PageHero data-testid="negocios-cabecalho" title="Negócios" kicker="Controle de Missão" kickerIcon={Briefcase}
-        description="Clientes, oportunidades, dinheiro e infra num só lugar."
+      <PageHero data-testid="negocios-cabecalho" title="Negócios" kicker={isOwner ? 'Controle de Missão' : undefined} kickerIcon={Briefcase}
         accessory={<HideMoneyButton hide={hide} className="order-1 ml-auto sm:order-2" />}
         action={!isReadOnly ? (
           <>
@@ -368,7 +444,7 @@ export default function Negocios() {
           </>
         ) : undefined}
       >
-        {readable && tab !== 'dinheiro' && tab !== 'infra' && tab !== 'quadro' ? (
+        {readable && tab !== 'resumo' && tab !== 'dinheiro' && tab !== 'infra' && tab !== 'quadro' ? (
           tab === 'visao' ? (
             <CommandHero
               overview={overview}
@@ -377,13 +453,14 @@ export default function Negocios() {
               infraOverview={infraOverview}
               boardRead={boardRead}
               boardData={boardQuery.data}
+              isOwner={isOwner}
             />
           ) : (
             <StatGrid className="mt-3 grid-cols-1 sm:grid-cols-2">
               <StatTile emphasis="hero" tone="gold" label="Negócios ativos" value={activeDeals} period="No portfólio e em oportunidades" />
             </StatGrid>
           )
-        ) : !readable && read.status !== 'error' && tab !== 'dinheiro' && tab !== 'infra' && tab !== 'quadro' ? (
+        ) : !readable && read.status !== 'error' && tab !== 'resumo' && tab !== 'dinheiro' && tab !== 'infra' && tab !== 'quadro' ? (
           <div data-testid="negocios-hero-skeleton" className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4" role="status" aria-label="Carregando negócios ativos">
             <div className="rounded-xl border border-border bg-background/40 p-3.5">
               <Skeleton className="h-3.5 w-24" />
@@ -411,7 +488,7 @@ export default function Negocios() {
 
       {isReadOnly ? <PlanReadOnlyCard requiredPlan="business" moduleLabel="Negócios" /> : null}
 
-      <BusinessTabs tab={tab} onChange={goTab} badges={tabBadges} />
+      <BusinessTabs tab={tab} onChange={goTab} badges={tabBadges} isLegacyOwner={isOwner} />
 
       <div
         id={BUSINESS_PANEL_ID}
@@ -423,7 +500,7 @@ export default function Negocios() {
       >
         <Suspense fallback={<PanelSkeleton />}>{content}</Suspense>
         {tab === 'visao' && !planBlocked && (!readable || empty) && <div className="mt-6">
-          <OverviewReadings hidden={hide.hidden} onGoTab={goTab} onOpenDeal={openDeal} />
+          <OverviewReadings hidden={hide.hidden} onGoTab={goTab} onOpenDeal={openDeal} isOwner={isOwner} />
         </div>}
       </div>
 

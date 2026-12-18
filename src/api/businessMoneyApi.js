@@ -11,6 +11,13 @@ export const businessMoneyApiModule = (request) => ({
   businessMoney: {
     summary: (month) => request(`/api/business/money/summary${query({ month })}`),
     receivables: (params = {}) => request(`/api/business/money/receivables${query(params)}`),
+    createReceivable: (data) =>
+      request('/api/business/money/receivables', { method: 'POST', body: JSON.stringify(data) }),
+    markReceived: (id, data = {}) =>
+      request(`/api/business/money/receivables/${enc(id)}/receive`, { method: 'POST', body: JSON.stringify(data) }),
+    getGoal: () => request('/api/business/money/goal'),
+    setGoal: (monthly_goal_cents) =>
+      request('/api/business/money/goal', { method: 'PUT', body: JSON.stringify({ monthly_goal_cents }) }),
     costs: (month) => request(`/api/business/money/costs${query({ month })}`),
     /** Troca o rateio inteiro do custo: allocations = [{ deal, share_bps }] (deal: id ou slug). */
     replaceAllocations: (costId, allocations) =>

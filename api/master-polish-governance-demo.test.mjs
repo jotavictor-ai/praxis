@@ -183,19 +183,17 @@ test('conta demo isolada + seed-demo-user (--reset idempotente) + kill-switch re
   assert.equal(demoTasks.json.some((item) => item.title.includes('Segredo exclusivo')), false);
   assert.equal(demoTasks.json.filter((item) => item.category !== 'ideias').length, 8);
 
-  // CRM Radar na conta demo funciona de verdade (sem missing_months e 3 contas esfriando!)
+  // CRM, Infra, Agent Board e Governança são exclusivos da conta legacy: a demo recebe 404 (nunca 200/403/402).
   const demoRadar = await httpJson(server.base, 'GET', '/api/crm/radar', { cookie: demoCookie });
-  assert.equal(demoRadar.status, 200);
-  assert.deepEqual(demoRadar.json.missing_months, []);
-  assert.equal(demoRadar.json.accounts.length, 3);
+  assert.equal(demoRadar.status, 404);
 
   // 5. Kill-switch real no backend para a conta demo
   const realCampaign = await httpJson(server.base, 'POST', '/api/crm/campaigns', {
     cookie: demoCookie,
     body: { name: 'Tentativa real na demo', audience: ['carteira'], mode: 'real', template: 'Olá {nome}' },
   });
-  assert.equal(realCampaign.status, 403);
-  assert.equal(realCampaign.json.error, 'demo_blocked');
+  assert.equal(realCampaign.status, 404);
+  assert.equal(realCampaign.json.error, 'not_found');
 
   const finSync = await httpJson(server.base, 'POST', '/api/finance/sync', { cookie: demoCookie, body: {} });
   assert.equal(finSync.status, 403);
@@ -232,53 +230,35 @@ test('conta demo isolada + seed-demo-user (--reset idempotente) + kill-switch re
   assert.equal(demoCal.status, 200);
   assert.deepEqual(demoCal.json, []);
 
-  // Agent board sintético para demo
+  // Agent board e Governança são exclusivos da conta legacy: a demo recebe 404.
   const demoBoard = await httpJson(server.base, 'GET', '/api/ops/agent-board', { cookie: demoCookie });
-  assert.equal(demoBoard.status, 200);
-  assert.equal(demoBoard.json.available, true);
-  assert.equal(demoBoard.json.demo, true);
-  assert.equal(demoBoard.json.source, 'demo_sintetico');
-  assert.ok(demoBoard.json.queue.length >= 1);
+  assert.equal(demoBoard.status, 404);
 
-  // 6. Central de Governança (GET /api/ops/governance): 401 anônimo + contrato congelado na demo e titular
+  // 6. Central de Governança (GET /api/ops/governance): 401 anônimo, 404 na demo, 200 no titular
   const anonGov = await httpJson(server.base, 'GET', '/api/ops/governance');
   assert.equal(anonGov.status, 401);
 
   const demoGov = await httpJson(server.base, 'GET', '/api/ops/governance', { cookie: demoCookie });
-  assert.equal(demoGov.status, 200);
-  assert.match(demoGov.headers.get('cache-control') || '', /private.*no-store/);
-  assert.equal(demoGov.json.account.is_demo, true);
-  assert.equal(demoGov.json.account.is_legacy, false);
-  assert.equal(demoGov.json.auth_posture.agent_auth_mode, 'shared_key_declared_actor');
-  assert.deepEqual(demoGov.json.auth_posture.human_approval_enforced, [
-    'content.review',
-    'crm.dispatch.real',
-    'ops.export',
-  ]);
-  assert.ok(demoGov.json.actors.some((a) => a.id === 'ana' && a.domains.includes('negocios')));
-  // Forma nova (BK2, contrato congelado seção 2): conferência parcial, áreas sem ator e rótulo Titular na demo.
-  assert.equal(demoGov.json.auth_posture.actor_check, 'partial');
-  assert.deepEqual(demoGov.json.unchecked_domains, ['rotina', 'frentes', 'financas_manual']);
-  assert.equal(demoGov.json.actors.find((a) => a.id === 'joao').label, 'Titular');
-  assert.ok(demoGov.json.actors.every((a) => !a.domains.includes('rotina') && !a.domains.includes('frentes')));
-  assert.equal(demoGov.json.pending_approvals.length, 2);
-  assert.ok(demoGov.json.pending_approvals.every((p) => p.domain === 'conteudo' && p.stage === 'aprovacao' && p.href.startsWith('/conteudo?peca=')));
-  assert.ok(demoGov.json.recent_activity.length >= 10);
-  assert.ok(demoGov.json.recent_activity.some((ev) => ev.domain === 'negocios'));
-  assert.ok(demoGov.json.recent_activity.some((ev) => ev.domain === 'crm'));
-  assert.ok(demoGov.json.recent_activity.some((ev) => ev.domain === 'conteudo'));
-  assert.ok(demoGov.json.recent_activity.some((ev) => ev.domain === 'frentes'));
+  assert.equal(demoGov.status, 404);
 
-  // Titular também acessa governança com is_legacy = true
+  // Titular acessa governança com is_legacy = true
   const ownerGov = await httpJson(server.base, 'GET', '/api/ops/governance', { key: apiKey });
   assert.equal(ownerGov.status, 200);
+  assert.match(ownerGov.headers.get('cache-control') || '', /private.*no-store/);
   assert.equal(ownerGov.json.account.owner, 'legacy');
   assert.equal(ownerGov.json.account.is_demo, false);
   assert.equal(ownerGov.json.account.is_legacy, true);
+  assert.equal(ownerGov.json.auth_posture.agent_auth_mode, 'shared_key_declared_actor');
+  assert.equal(ownerGov.json.auth_posture.actor_check, 'partial');
+  assert.deepEqual(ownerGov.json.unchecked_domains, ['rotina', 'frentes', 'financas_manual']);
   assert.equal(ownerGov.json.actors.find((a) => a.id === 'joao').label, 'João');
 
-  // Na conta demo, revisar/aprovar uma peça pendente reduz pending_approvals de 2 para 1
-  const pendingId = demoGov.json.pending_approvals[0].id;
+  // Na conta demo, Conteúdo continua acessível e aprovar uma peça pendente funciona normalmente
+  const demoCards = await httpJson(server.base, 'GET', '/api/content/cards', { cookie: demoCookie });
+  assert.equal(demoCards.status, 200);
+  const pendingCards = (demoCards.json.cards || []).filter((c) => c.stage === 'aprovacao');
+  assert.equal(pendingCards.length, 2);
+  const pendingId = pendingCards[0].id;
   const cardDetail = await httpJson(server.base, 'GET', `/api/content/cards/${pendingId}`, { cookie: demoCookie });
   assert.equal(cardDetail.status, 200);
   const approveRes = await httpJson(server.base, 'POST', `/api/content/cards/${pendingId}/approve`, {
@@ -286,8 +266,8 @@ test('conta demo isolada + seed-demo-user (--reset idempotente) + kill-switch re
     body: { expected_revision: cardDetail.json.revision, comment: 'Aprovado na demonstração' },
   });
   assert.equal(approveRes.status, 200);
-  const demoGovAfterApprove = await httpJson(server.base, 'GET', '/api/ops/governance', { cookie: demoCookie });
-  assert.equal(demoGovAfterApprove.json.pending_approvals.length, 1);
+  const afterApproveDetail = await httpJson(server.base, 'GET', `/api/content/cards/${pendingId}`, { cookie: demoCookie });
+  assert.equal(afterApproveDetail.json.approved, true);
 
   // 7. --reset reinicializa o banco demo (apagando mutação feita na demo) sem afetar o titular
   const extraDemoTask = await httpJson(server.base, 'POST', '/api/tasks', {

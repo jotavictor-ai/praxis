@@ -35,7 +35,7 @@ import DealHealth from './infra/DealHealth';
 import DealMoneyConfirm from './money/DealMoneyConfirm';
 
 const SHEET_CLASS =
-  'w-full max-w-none overflow-y-auto border-white/10 bg-[#101319] px-4 pb-6 pt-6 sm:w-[min(680px,96vw)] sm:max-w-[680px] sm:px-7';
+  'w-full max-w-none overflow-y-auto border-white/10 bg-[#101319] px-4 pb-6 pt-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:w-[min(680px,96vw)] sm:max-w-[680px] sm:px-7';
 const OUTLINE_PILL = cn('h-10 rounded-full border-white/10 px-4 text-xs font-medium text-stone-200 hover:border-white/20 hover:bg-white/[0.05]', PRESS);
 
 function useInvalidateBusiness() {

@@ -16,7 +16,8 @@ for (const motor of motores) {
       assert.equal((await call('POST', '/cards', idea, agent(actor), 403)).error, 'actor_forbidden');
       assert.deepEqual((await call('GET', '/cards', undefined, agent(actor))).cards, []);
     }
-    await call('POST', '/cards', idea, other, 403);
+    // Fase C: conta cliente cria no próprio espaço isolado, sem ver nem alterar peças do titular.
+    assert.equal((await call('GET', '/cards', undefined, other)).can_create, true);
     const a = await call('POST', '/cards', { ...idea, reference_url: 'https://example.org/fonte', target_date: '2026-12-12' }, agent('iris'), 201);
     assert.equal(a.owner, 'iris');
     assert.equal(a.stage, 'ideia');
@@ -37,8 +38,10 @@ for (const motor of motores) {
     }
     for (const filter of ['stage=medido', 'owner=athena']) assert.deepEqual((await call('GET', '/cards?' + filter)).cards, []);
     assert.deepEqual((await call('GET', '/cards', undefined, other)).cards, []);
-    assert.equal((await call('GET', '/cards', undefined, other)).can_create, false);
     await call('GET', '/cards/' + a.id, undefined, other, 404);
+    const own = await call('POST', '/cards', { title: 'Post do cliente', profile: 'Instagram', format: 'reels' }, other, 201);
+    assert.equal(own.profile, 'Instagram');
+    await call('GET', '/cards/' + own.id, undefined, session, 404);
     for (const extra of [{ owner: 'joao' }, { stage: 'publicado' }, { actor: 'iris' }, { result: {} },
       { profile: 'outro' }, { target_date: '2026-02-30' }, { reference_url: 'javascript:alert(1)' }]) {
       await call('POST', '/cards', { ...idea, ...extra }, session, 400);

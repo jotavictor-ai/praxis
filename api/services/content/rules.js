@@ -1,4 +1,4 @@
-import { FORMATS, METRICS, ORIGINS, OWNERS, PROFILES, STAGES } from '../../lib/contentVocabulary.js';
+import { FORMATS, METRICS, ORIGINS, OWNERS, PROFILES, SIMPLE_STAGES, STAGES } from '../../lib/contentVocabulary.js';
 import { BusinessError, invalid, isDate, oneOf, optionalDate, optionalText, plainBody, rejectUnknown, requiredText } from '../business/rules.js';
 import { can } from './permissions.js';
 
@@ -68,12 +68,29 @@ export const choice = (field, value) => oneOf(value, choices[field], 'invalid_' 
 
 /** Perfil fictício da conta demo (os perfis reais do vocabulário continuam fechados para o titular). */
 const DEMO_PROFILE = /^demo\.[a-z0-9][a-z0-9._-]{0,30}$/;
-const pick = (field, value, demo) => (field === 'profile' && demo && typeof value === 'string' && DEMO_PROFILE.test(value)
-  ? value : choice(field, value));
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARS = /[\x00-\x1f\x7f]/;
 
-export function filters(query, { demo = false } = {}) {
+function clientProfile(value) {
+  if (typeof value !== 'string') throw invalid('invalid_profile', 'Informe um nome válido para o canal.');
+  const cleaned = value.trim().replace(/^@+/, '').trim();
+  if (!cleaned || cleaned.length > 40 || CONTROL_CHARS.test(cleaned)) {
+    throw invalid('invalid_profile', 'Informe um nome de canal com até 40 caracteres.');
+  }
+  return cleaned;
+}
+
+const pick = (field, value, { demo = false, client = false } = {}) => {
+  if (field === 'profile') {
+    if (demo && typeof value === 'string' && DEMO_PROFILE.test(value)) return value;
+    if (client) return clientProfile(value);
+  }
+  return choice(field, value);
+};
+
+export function filters(query, scope = {}) {
   rejectUnknown(query, ['profile', 'format', 'owner', 'stage']);
-  return Object.fromEntries(Object.entries(query).map(([key, value]) => [key, pick(key, value, demo)]));
+  return Object.fromEntries(Object.entries(query).map(([key, value]) => [key, pick(key, value, scope)]));
 }
 
 export function link(value) {
@@ -86,14 +103,23 @@ export function link(value) {
   throw invalid('invalid_url', 'Informe um link completo que comece com https:// ou http://.');
 }
 
-export function cardFields(input, creating, { demo = false } = {}) {
+export function cardFields(input, creating, scope = {}) {
   const body = plainBody(input);
   const required = ['title', 'profile', 'format', 'origin'];
   rejectUnknown(body, [...required, ...textFields, ...(creating ? [] : ['expected_revision'])]);
   const fields = {};
   for (const key of required) {
-    if (creating || Object.hasOwn(body, key)) fields[key] = key === 'title'
-      ? requiredText(body.title, 'title_required', 'Dê um título à peça.') : pick(key, body[key], demo);
+    if (creating || Object.hasOwn(body, key)) {
+      if (key === 'title') {
+        fields.title = requiredText(body.title, 'title_required', 'Dê um título à peça.');
+      } else if (creating && scope.client && key === 'profile' && (body.profile === undefined || body.profile === null || body.profile === '')) {
+        fields.profile = 'principal';
+      } else if (creating && scope.client && key === 'origin' && (body.origin === undefined || body.origin === null || body.origin === '')) {
+        fields.origin = 'joao';
+      } else {
+        fields[key] = pick(key, body[key], scope);
+      }
+    }
   }
   for (const key of textFields) {
     if (!Object.hasOwn(body, key)) continue;
@@ -102,4 +128,40 @@ export function cardFields(input, creating, { demo = false } = {}) {
     else fields[key] = optionalText(body[key], 'Roteiro');
   }
   return fields;
+}
+
+export function simpleStageInput(body) {
+  const raw = plainBody(body);
+  rejectUnknown(raw, ['expected_revision', 'stage']);
+  return oneOf(raw.stage, Object.keys(SIMPLE_STAGES), 'invalid_stage', 'Etapa');
+}
+
+export function quickResultInput(body) {
+  const raw = plainBody(body);
+  rejectUnknown(raw, ['expected_revision', 'views', 'comments', 'learning']);
+  const out = {};
+  for (const [field, label] of [['views', 'Visualizações'], ['comments', 'Comentários']]) {
+    if (!Object.hasOwn(raw, field)) continue;
+    if (raw[field] === null || raw[field] === '') {
+      out[field] = null;
+      continue;
+    }
+    if (!Number.isSafeInteger(raw[field]) || raw[field] < 0) {
+      throw invalid('invalid_metric', label + ' precisa ser um número inteiro maior ou igual a zero.');
+    }
+    out[field] = raw[field];
+  }
+  if (Object.hasOwn(raw, 'learning')) {
+    out.learning = optionalText(raw.learning, 'Anotação');
+  }
+  return out;
+}
+
+export function draftInput(body) {
+  const raw = plainBody(body);
+  rejectUnknown(raw, ['expected_revision', 'kind', 'text']);
+  const kind = oneOf(raw.kind, ['idea', 'script'], 'invalid_draft_kind', 'Tipo de rascunho');
+  const text = requiredText(raw.text, 'draft_text_required', 'O rascunho precisa de texto.');
+  if (text.length > 4000) throw invalid('draft_too_long', 'O rascunho passou do limite de 4000 caracteres.');
+  return { kind, text };
 }

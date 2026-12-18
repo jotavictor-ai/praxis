@@ -2,6 +2,8 @@ import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { praxisApi } from '@/api/praxisClient';
 import { SectionLoadError } from '@/components/shared/SectionRead';
+import { useAuth } from '@/lib/AuthContext';
+import { isLegacyOwnerUser } from '@/lib/planAccess';
 import { buildSectionRead } from '@/lib/readState';
 import { currentMonitor } from '@/lib/businessInfraSeries';
 import { freshness, sortGroupMonitors } from '@/lib/infra';
@@ -11,18 +13,21 @@ import { StateBadge, useNow } from './InfraBits';
 
 /**
  * Bloco "Saúde" do detalhe do negócio: os monitores ligados a ele, com estado e "lido há X".
- * Só aparece quando a leitura terminou e há monitor ligado (e ligado no Argos). Enquanto lê, nada:
- * o bloco não pisca vazio. Se a leitura falha, diz e oferece tentar de novo.
+ * Só aparece na conta legacy quando a leitura terminou e há monitor ligado (e ligado no Argos).
  */
 export default function DealHealth({ dealId }) {
+  const { user } = useAuth();
+  const isOwner = isLegacyOwnerUser(user);
   const query = useQuery({
     queryKey: ['infra', 'monitors', { deal: dealId }],
     queryFn: () => praxisApi.infra.monitors.list({ deal: dealId }),
-    enabled: Boolean(dealId),
-    refetchInterval: 5 * 60_000,
+    enabled: isOwner && Boolean(dealId),
+    refetchInterval: isOwner ? 5 * 60_000 : false,
   });
   const read = buildSectionRead([query]);
   const now = useNow();
+
+  if (!isOwner) return null;
 
   if (read.status === 'error') {
     return <SectionLoadError what="a saúde dos serviços ligados" read={read} testId="detalhe-saude-erro" />;

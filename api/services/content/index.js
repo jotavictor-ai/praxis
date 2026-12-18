@@ -1,9 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import { BusinessError, expectedRevision, invalid, isDate, optionalText, plainBody, rejectUnknown, requiredText } from '../business/rules.js';
+import { METRICS, SIMPLE_TO_CANONICAL_STAGE, simpleStageOf } from '../../lib/contentVocabulary.js';
+import { BusinessError, expectedRevision, invalid, isDate, oneOf, optionalText, plainBody, rejectUnknown, requiredText } from '../business/rules.js';
 import { can, requirePermission } from './permissions.js';
-import { availableMoves, cardFields, conflict, filters, measurement, moveInput, movementFields, stageOwner } from './rules.js';
+import { availableMoves, cardFields, conflict, draftInput, filters, measurement, moveInput, movementFields, quickResultInput, simpleStageInput, stageOwner } from './rules.js';
 
-const present = card => ({ ...card, result: card.result === null ? null : JSON.parse(card.result) });
+const present = card => ({
+  ...card,
+  result: card.result === null ? null : JSON.parse(card.result),
+  ai_draft: card.ai_draft == null ? null : JSON.parse(card.ai_draft),
+});
 const decisions = {
   approve: { kind: 'aprovou', stage: 'aprovacao' },
   reject: { kind: 'reprovou', stage: 'pauta' },
@@ -22,8 +27,11 @@ async function loadCard(tx, id) {
 }
 
 export function createContentService({ storage, tasks, now = () => new Date() }) {
-  async function list(query, actor, { demo = false } = {}) {
-    return { cards: (await storage.contentCards.list(filters(query, { demo }))).map(present), can_create: can(actor, 'edit') };
+  async function list(query, actor, scope = {}) {
+    return {
+      cards: (await storage.contentCards.list(filters(query, scope))).map(present),
+      can_create: can(actor, 'edit') && !scope.readOnly,
+    };
   }
 
   function detail(id, actor) {
@@ -45,7 +53,9 @@ export function createContentService({ storage, tasks, now = () => new Date() })
       );
       const actions = { edit: can(actor, 'edit'), moves: availableMoves(card, actor, approved),
         review: can(actor, 'review') && card.stage === 'aprovacao' && !approved,
-        result: can(actor, 'record') && ['publicado', 'medido'].includes(card.stage), remind: can(actor, 'remind') };
+        result: can(actor, 'record') && ['publicado', 'medido'].includes(card.stage),
+        remind: can(actor, 'remind'),
+        simple: can(actor, 'simple') };
       return {
         ...present(card),
         approved,
@@ -58,13 +68,13 @@ export function createContentService({ storage, tasks, now = () => new Date() })
     });
   }
 
-  async function create(body, actor, { demo = false } = {}) {
+  async function create(body, actor, scope = {}) {
     requirePermission(actor, 'edit');
-    const fields = cardFields(body, true, { demo });
+    const fields = cardFields(body, true, scope);
     return storage.transaction(async tx => {
       const at = now().toISOString();
       const card = { id: randomUUID(), reference_url: null, target_date: null, script_text: null, script_url: null,
-        produced_url: null, published_url: null, published_at: null, result: null, learning: null, ...fields,
+        produced_url: null, published_url: null, published_at: null, result: null, learning: null, ai_draft: null, ...fields,
         stage: 'ideia', owner: stageOwner.ideia, revision: 0, created_at: at, updated_at: at };
       await tx.contentCards.reserve();
       await tx.contentEvents.reserve();
@@ -92,9 +102,9 @@ export function createContentService({ storage, tasks, now = () => new Date() })
     });
   }
 
-  function edit(id, body, actor, { demo = false } = {}) {
+  function edit(id, body, actor, scope = {}) {
     requirePermission(actor, 'edit');
-    const fields = cardFields(body, false, { demo });
+    const fields = cardFields(body, false, scope);
     return change(id, body, actor, card => {
       if (Object.entries(fields).every(([key, value]) => card[key] === value)) return null;
       return { kind: 'nota', fields, comment: 'Ficha atualizada.' };
@@ -149,5 +159,78 @@ export function createContentService({ storage, tasks, now = () => new Date() })
     if (result.status !== 201) throw new BusinessError(result.status, 'task_write_failed', 'Não foi possível criar a tarefa de revisão.');
     return result.body;
   }
-  return { list, detail, create, edit, move, review, recordResult, remind };
+  function moveSimpleStage(id, body, actor) {
+    requirePermission(actor, 'simple');
+    const simpleStage = simpleStageInput(body);
+    return change(id, body, actor, (card, _tx, at) => {
+      // Mantém a etapa detalhada quando já pertence ao mesmo grupo visual (zero perda de dado).
+      if (simpleStageOf(card.stage) === simpleStage) return null;
+      const target = SIMPLE_TO_CANONICAL_STAGE[simpleStage];
+      const fields = { stage: target, owner: stageOwner[target] };
+      if (target === 'publicado' && !card.published_at) fields.published_at = at;
+      return { kind: 'moveu', fields };
+    });
+  }
+  function recordQuickResult(id, body, actor) {
+    requirePermission(actor, 'simple');
+    const input = quickResultInput(body);
+    return change(id, body, actor, (card, _tx, at) => {
+      const prev = card.result ? JSON.parse(card.result) : {};
+      const next = { ...prev };
+      if (Object.hasOwn(input, 'views')) {
+        if (input.views === null) delete next.alcance;
+        else next.alcance = input.views;
+      }
+      if (Object.hasOwn(input, 'comments')) {
+        if (input.comments === null) delete next.comentarios;
+        else next.comentarios = input.comments;
+      }
+      const hasAnyMetric = Object.keys(METRICS).some(key => next[key] != null);
+      const resultJson = hasAnyMetric ? JSON.stringify({ ...next, measured_at: at }) : null;
+      const learning = Object.hasOwn(input, 'learning') ? input.learning : card.learning;
+      if (resultJson === card.result && learning === card.learning) return null;
+      const fields = { result: resultJson, learning };
+      if (resultJson !== null && card.stage !== 'medido') {
+        fields.stage = 'medido';
+        fields.owner = stageOwner.medido;
+      }
+      return { kind: 'resultado', fields };
+    });
+  }
+  function saveDraft(id, body, actor) {
+    requirePermission(actor, 'simple');
+    const { kind, text } = draftInput(body);
+    return change(id, body, actor, (_card, _tx, at) => {
+      // Grava apenas em ai_draft: nunca sobrescreve título nem roteiro sem aceite explícito.
+      const ai_draft = JSON.stringify({ kind, text, created_at: at });
+      const comment = kind === 'idea' ? 'Rascunho de ideia salvo pela PraxIA.' : 'Rascunho de roteiro salvo pela PraxIA.';
+      return { kind: 'rascunho_ia', fields: { ai_draft }, comment };
+    });
+  }
+  function acceptDraft(id, body, actor) {
+    requirePermission(actor, 'simple');
+    const raw = plainBody(body);
+    rejectUnknown(raw, ['expected_revision', 'mode']);
+    const mode = raw.mode === undefined ? 'replace' : oneOf(raw.mode, ['replace', 'append'], 'invalid_draft_mode', 'Modo de aceite');
+    return change(id, body, actor, card => {
+      if (!card.ai_draft) throw conflict('no_draft', 'Não há rascunho da PraxIA para aceitar.');
+      const draft = JSON.parse(card.ai_draft);
+      const script_text = mode === 'append' && card.script_text
+        ? card.script_text + '\n\n' + draft.text
+        : draft.text;
+      return { kind: 'nota', fields: { script_text, ai_draft: null }, comment: 'Rascunho da PraxIA aceito.' };
+    });
+  }
+  function discardDraft(id, body, actor) {
+    requirePermission(actor, 'simple');
+    rejectUnknown(plainBody(body), ['expected_revision']);
+    return change(id, body, actor, card => {
+      if (!card.ai_draft) return null;
+      return { kind: 'nota', fields: { ai_draft: null }, comment: 'Rascunho da PraxIA descartado.' };
+    });
+  }
+  return {
+    list, detail, create, edit, move, moveSimpleStage, review,
+    recordResult, recordQuickResult, saveDraft, acceptDraft, discardDraft, remind,
+  };
 }

@@ -22,20 +22,22 @@ const PASS_A = `a-${Math.random().toString(36).slice(2)}-senha`;
 const PASS_B = `b-${Math.random().toString(36).slice(2)}-senha`;
 const API_KEY = `chave-${Math.random().toString(36).slice(2)}`;
 
-// Uma chamada por linha da seção 5 + 12.14, e as variações de caixa e barra final do 12.2 (lista fixa).
-const ROTAS = [
+// Rotas de plano para contas de clientes (CRM, Infra, Governance e Agent Board são exclusivas do titular: 404).
+const ROTAS_DONO = [
   ['GET', '/api/crm/summary', 'crm'],
   ['POST', '/api/crm/accounts', 'crm'],
   ['POST', '/API/CRM/accounts', 'crm'],
   ['POST', '/api/crm/accounts/', 'crm'],
-  ['GET', '/api/content/cards', 'content'],
-  ['GET', '/api/business/clients', 'business'],
-  ['GET', '/api/Business/', 'business'],
-  ['GET', '/api/business/money/summary', 'business'],
   ['GET', '/api/infra/overview', 'business'],
   ['GET', '/api/ops/governance', 'governance'],
   ['GET', '/API/OPS/GOVERNANCE/', 'governance'],
   ['GET', '/api/ops/agent-board', 'governance'],
+];
+const ROTAS = [
+  ['GET', '/api/content/cards', 'content'],
+  ['GET', '/api/business/clients', 'business'],
+  ['GET', '/api/Business/', 'business'],
+  ['GET', '/api/business/money/summary', 'business'],
   ['POST', '/api/captures', 'voice'],
   ['POST', '/api/captures/c1/retry', 'voice'],
   ['POST', '/Api/Captures/c1/Retry/', 'voice'],
@@ -183,6 +185,11 @@ test('12.2 (F23-2) ligado: conta Free recebe 402 em cada rota da seção 5, com 
     assert.equal(res.json.code, 'plan_required', url);
     assert.equal(res.json.entitlement, entitlement, url);
   }
+  // Rotas exclusivas do dono respondem 404 (nunca 402) para qualquer conta não-legacy.
+  for (const [method, url, , body] of ROTAS_DONO) {
+    const res = await call(ctx, method, url, { cookie: ctx.bia, body: corpo(method, body) });
+    assert.equal(res.status, 404, `${method} ${url}: ${res.status} ${res.text.slice(0, 160)}`);
+  }
   // Livres continuam livres para a Free.
   for (const [method, url, body] of [['GET', '/api/tasks'], ['GET', '/api/captures'], ['POST', '/api/captures/text', { text: 'ideia' }],
     ['GET', '/api/finance/overview'], ['POST', '/api/oauth/requests/pedido-1/decision', { approve: false }]]) {
@@ -193,7 +200,7 @@ test('12.2 (F23-2) ligado: conta Free recebe 402 em cada rota da seção 5, com 
 
 test('ligado: titular (sessão) e chave dos agentes nunca 402, em qualquer método e caixa', async () => {
   const ctx = servidores.ligado;
-  for (const [method, url, , body] of ROTAS) {
+  for (const [method, url, , body] of [...ROTAS, ...ROTAS_DONO]) {
     for (const metodo of [method, 'GET', 'POST', 'DELETE']) {
       for (const who of [{ cookie: ctx.owner }, { key: API_KEY }]) {
         const res = await call(ctx, metodo, url, { ...who, body: corpo(metodo, body) });
@@ -213,6 +220,10 @@ test('ligado: conta Pro passa na voz, revisões, finanças completas e consentim
       const res = await call(ctx, method, url, { cookie: ctx.bia, body: corpo(method, body) });
       if (PRO_TEM.has(entitlement)) assert.notEqual(res.status, 402, `${method} ${url}`);
       else assert.equal(res.status, 402, `${method} ${url}`);
+    }
+    for (const [method, url, , body] of ROTAS_DONO) {
+      const res = await call(ctx, method, url, { cookie: ctx.bia, body: corpo(method, body) });
+      assert.equal(res.status, 404, `Pro ${method} ${url}`);
     }
   } finally {
     gravarPlano(ctx, { plan: null, plan_status: null, paid_until: null, had_paid_plan: 0 });
