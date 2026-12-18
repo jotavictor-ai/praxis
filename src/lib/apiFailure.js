@@ -32,7 +32,7 @@ const MESSAGES = {
 };
 
 const CODE_MESSAGES = {
-  billing_disabled: 'Os planos pagos abrem em breve. No beta sua conta segue liberada.',
+  billing_disabled: 'A assinatura ainda não está aberta. Sua conta segue liberada no beta.',
   invalid_document: 'CPF ou CNPJ inválido. Confira os números digitados e tente de novo.',
   already_subscribed: 'Você já tem uma assinatura ativa. Use a opção de trocar plano.',
   no_subscription: 'Não encontramos uma assinatura ativa nesta conta.',
