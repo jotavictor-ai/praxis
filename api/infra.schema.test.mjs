@@ -104,5 +104,8 @@ test('manifesto de esquema: tabelas da infra com colunas, NOT NULL, unicidade e 
     assert.deepEqual(row.indexes.filter((i) => i.unique && !i.columns.includes('id')).map((i) => i.columns.join(',')), uniques[def.table]);
     assert.ok(row.cutoverPolicy && row.firestoreIndexDesign);
   }
-  assert.deepEqual(rows.slice(-3).map((r) => r.table), ['ops_monitors', 'ops_monitor_links', 'ops_readings'], 'acrescentadas no fim da lista');
+  // As três da infra entraram juntas e em ordem; tabelas de fases depois delas vêm a seguir (não reordena).
+  const order = rows.map((r) => r.table);
+  const at = order.indexOf('ops_monitors');
+  assert.deepEqual(order.slice(at, at + 3), ['ops_monitors', 'ops_monitor_links', 'ops_readings'], 'acrescentadas juntas e em ordem');
 });
