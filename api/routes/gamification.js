@@ -61,5 +61,36 @@ export function createGamificationRouter({ gamification }) {
     }
   }));
 
+  router.get('/shop', asyncRoute(async (req, res) => {
+    try {
+      res.json(await gamification.shop());
+    } catch (error) {
+      console.error('Shop GET error:', error);
+      res.status(500).json(publicServerError(error));
+    }
+  }));
+
+  router.post('/shop/buy', asyncRoute(async (req, res) => {
+    try {
+      const itemId = req.body?.item_id;
+      const out = await gamification.buyItem(itemId);
+      res.status(out.status).json(out.body);
+    } catch (error) {
+      console.error('Shop buy error:', error);
+      res.status(500).json(publicServerError(error));
+    }
+  }));
+
+  router.post('/shop/equip', asyncRoute(async (req, res) => {
+    try {
+      const itemId = req.body?.item_id;
+      const out = await gamification.equipItem(itemId);
+      res.status(out.status).json(out.body);
+    } catch (error) {
+      console.error('Shop equip error:', error);
+      res.status(500).json(publicServerError(error));
+    }
+  }));
+
   return router;
 }

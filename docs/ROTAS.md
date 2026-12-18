@@ -247,6 +247,9 @@ Nas integrações financeiras, `POST /api/finance/ingest/pluggy` aceita a sessã
 | POST | `/api/gamification/add-xp` | Sessão ou chave de agente | [api/routes/gamification.js](../api/routes/gamification.js) |
 | POST | `/api/gamification/check-achievements` | Sessão ou chave de agente | [api/routes/gamification.js](../api/routes/gamification.js) |
 | PUT | `/api/gamification/featured-achievements` | Sessão ou chave de agente | [api/routes/gamification.js](../api/routes/gamification.js) |
+| GET | `/api/gamification/shop` | Sessão ou chave de agente | [api/routes/gamification.js](../api/routes/gamification.js) |
+| POST | `/api/gamification/shop/buy` | Sessão ou chave de agente | [api/routes/gamification.js](../api/routes/gamification.js) |
+| POST | `/api/gamification/shop/equip` | Sessão ou chave de agente | [api/routes/gamification.js](../api/routes/gamification.js) |
 | GET | `/api/goals` | Sessão ou chave de agente | [api/routes/goals.js](../api/routes/goals.js) |
 | POST | `/api/goals` | Sessão ou chave de agente | [api/routes/goals.js](../api/routes/goals.js) |
 | DELETE | `/api/goals/:id` | Sessão ou chave de agente | [api/routes/goals.js](../api/routes/goals.js) |

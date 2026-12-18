@@ -482,6 +482,17 @@ export const praxisApi = {
         method: 'PUT',
         body: JSON.stringify({ achievement_ids }),
       }),
+    shop: () => request('/api/gamification/shop'),
+    buyItem: (item_id) =>
+      request('/api/gamification/shop/buy', {
+        method: 'POST',
+        body: JSON.stringify({ item_id }),
+      }),
+    equipItem: (item_id) =>
+      request('/api/gamification/shop/equip', {
+        method: 'POST',
+        body: JSON.stringify({ item_id }),
+      }),
   },
 
   // Insights

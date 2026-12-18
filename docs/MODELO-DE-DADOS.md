@@ -20,7 +20,7 @@ Ao mudar o esquema, atualize o manifesto e a ficha da tabela. Rode `node scripts
 
 <!-- docs-gen:inicio tabelas -->
 
-O manifesto contém 99 tabelas e 1040 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
+O manifesto contém 101 tabelas e 1056 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
 
 ### Rotina
 
@@ -41,7 +41,9 @@ O manifesto contém 99 tabelas e 1040 colunas. O registro de storage também ofe
 | `weekly_reviews` | Anotações da revisão semanal que a pessoa salvou. | [Serviço de revisões semanais.](../api/services/weeklyReviews.js) | `week_start`, `highlights`, `blockers`, `learnings`, `next_week_focus` | `weeklyReviews` |
 | `wellness_checks` | Registro diário de sono, humor, produtividade e água. | [Serviço de bem-estar.](../api/services/routine/focusWellness.js) | `date`, `sleep_hours`, `mood`, `productivity`, `water_ml` | `wellnessChecks` |
 | `xp_events` | Créditos e estornos de XP por origem. | [Serviço de XP ao premiar ou reverter um evento.](../api/services/routine/xp.js) | `source_type`, `source_id`, `amount`, `created_date`, `reversed_date` | `xpEvents` |
-| `gamification_profile` | Preferências de perfil da gamificação por conta: conquistas destacadas no perfil. | [Serviço de gamificação ao destacar conquistas na conta.](../api/lib/gamificationSchema.js) | `id`, `featured_achievements_json`, `updated_date` | `gamificationProfile` |
+| `gamification_profile` | Preferências de perfil da gamificação por conta: conquistas destacadas e tema, moldura e capa equipados. | [Serviço de gamificação ao destacar conquistas ou equipar itens da coleção.](../api/lib/gamificationSchema.js) | `id`, `featured_achievements_json`, `equipped_theme`, `equipped_frame`, `equipped_cover`, `updated_date` | `gamificationProfile` |
+| `coin_events` | Registro de moedas por conta (ganho por XP líquido, estorno e compras na loja); o saldo sempre sai da soma dos registros ativos. | [Serviços de XP e loja de gamificação dentro da mesma transação.](../api/services/routine/coins.js) | `id`, `kind`, `source_type`, `source_id`, `amount`, `created_date`, `reversed_date` | `coinEvents` |
+| `shop_inventory` | Coleção de itens da loja comprados pela conta (temas, molduras e capas). | [Serviço de gamificação na compra idempotente de itens da loja.](../api/services/routine/gamification.js) | `id`, `item_id`, `category`, `price_paid`, `acquired_at` | `shopInventory` |
 
 <details>
 <summary>Todas as colunas e tipos SQLite deste grupo</summary>
@@ -63,7 +65,9 @@ O manifesto contém 99 tabelas e 1040 colunas. O registro de storage também ofe
 | `weekly_reviews` | `id TEXT`, `week_start TEXT`, `highlights TEXT`, `blockers TEXT`, `learnings TEXT`, `next_week_focus TEXT`, `overall_score INTEGER`, `created_date TEXT`, `updated_date TEXT` |
 | `wellness_checks` | `id TEXT`, `date TEXT`, `sleep_hours REAL`, `sleep_quality INTEGER`, `mood INTEGER`, `productivity INTEGER`, `note TEXT`, `created_date TEXT`, `water_ml INTEGER` |
 | `xp_events` | `id TEXT`, `source_type TEXT`, `source_id TEXT`, `amount INTEGER`, `reason TEXT`, `created_date TEXT`, `reversed_date TEXT` |
-| `gamification_profile` | `id TEXT`, `featured_achievements_json TEXT`, `updated_date TEXT` |
+| `gamification_profile` | `id TEXT`, `featured_achievements_json TEXT`, `equipped_theme TEXT`, `equipped_frame TEXT`, `equipped_cover TEXT`, `updated_date TEXT` |
+| `coin_events` | `id TEXT`, `kind TEXT`, `source_type TEXT`, `source_id TEXT`, `amount INTEGER`, `reason TEXT`, `created_date TEXT`, `reversed_date TEXT` |
+| `shop_inventory` | `id TEXT`, `item_id TEXT`, `category TEXT`, `price_paid INTEGER`, `acquired_at TEXT` |
 
 </details>
 

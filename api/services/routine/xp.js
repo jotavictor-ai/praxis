@@ -17,6 +17,7 @@ import { fortalezaDay } from '../../lib/dayStreak.js';
 import { applyDailyCap, dayBoundsUtc, earnedXpOnDay, isXpEventDateEligible, resolveXpDailyCap } from '../../lib/xpRules.js';
 import { GAMIFICATION_ID } from '../../storage/domains/phase3.js';
 import { unsupported, sqlStamp } from './affinity.js';
+import { syncCoinsForXp } from './coins.js';
 
 /** `getXpTotal` da antiga: nunca negativo, nunca NaN. */
 export const clampTotal = (raw) => Math.max(0, Number(raw) || 0);
@@ -26,6 +27,7 @@ export async function planXp(tx, { awards = [], reverses = [] } = {}, { today, d
   const raw = await tx.xpEvents.activeTotal();
   const allEvents = await tx.xpEvents.list();
   const mirror = await tx.gamification.get(GAMIFICATION_ID);
+  const coinRows = tx.coinEvents ? await tx.coinEvents.list() : null;
   const seen = new Set();
   const key = ({ sourceType, sourceId }) => JSON.stringify([sourceType, String(sourceId)]);
   const active = (spec) => {
@@ -36,7 +38,7 @@ export async function planXp(tx, { awards = [], reverses = [] } = {}, { today, d
   const items = [];
   for (const spec of awards) items.push({ kind: 'award', spec, existing: active(spec) });
   for (const spec of reverses) items.push({ kind: 'reverse', spec, existing: active(spec) });
-  return { raw, allEvents, mirror, items, today, dailyCap };
+  return { raw, allEvents, mirror, coinRows, items, today, dailyCap };
 }
 
 /**
@@ -99,6 +101,9 @@ export async function applyXp(tx, plan, { now = () => new Date(), newId = random
   const xp_total = clampTotal(raw);
   const level = getLevel(xp_total).level;
   if (plan.mirror) await tx.gamification.patch(GAMIFICATION_ID, { xp_total, level, updated_date: stamp });
+  if (plan.coinRows !== null && plan.coinRows !== undefined) {
+    await syncCoinsForXp(tx, { coinRows: plan.coinRows, xpTotal: xp_total, stamp, newId });
+  }
   return { results, xp_total, level, leveled_up: level > oldLevel };
 }
 
