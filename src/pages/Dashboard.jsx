@@ -11,6 +11,7 @@ const FirstStepsCard = lazy(() => import("@/components/dashboard/FirstStepsCard"
 import DayTrack from "@/components/dashboard/DayTrack";
 import HabitsGlance from "@/components/dashboard/HabitsGlance";
 import ToolsPanel from "@/components/dashboard/ToolsPanel";
+import TodayPulseGrid from "@/components/dashboard/TodayPulseGrid";
 import WeekPanel, { WEEK_QUERY_KEY } from "@/components/dashboard/WeekPanel";
 import YearHeatmap from "@/components/dashboard/YearHeatmap";
 import XpProgressStrip from "@/components/dashboard/XpProgressStrip";
@@ -43,6 +44,9 @@ import { buildSectionRead, isReadable } from "@/lib/readState";
 import { isHabitDueOnDate } from "@/lib/habits";
 import { isTaskCompletedForToday, isTaskOpen, cleanPriorityPrefix } from "@/lib/tasks";
 import { addDaysToDateKey, sortTasksForList } from "@/lib/taskListFilters";
+import { weekRange } from "@/lib/taskLenses";
+import { readEnabledModules, subscribeEnabledModules } from "@/lib/modules";
+import { resolvePreferredModules } from "@/lib/planAccess";
 import SuggestedGoalCard from "@/components/dashboard/SuggestedGoalCard";
 import { toast } from "sonner";
 import { useTaskStatus } from "@/hooks/useTaskStatus";
@@ -62,6 +66,13 @@ export default function Dashboard() {
   const { greeting, clock } = useTimeOfDay();
   // Duas colunas a partir de 1280: tarefas à esquerda, hábitos e ferramentas à direita.
   const twoColumns = useMinWidth(1280);
+  const [localModules, setLocalModules] = useState(readEnabledModules);
+  useEffect(() => subscribeEnabledModules(setLocalModules), []);
+  const enabledModules = React.useMemo(
+    () => resolvePreferredModules({ user: authUser, localModules }),
+    [authUser, localModules],
+  );
+  const weekStart = React.useMemo(() => weekRange(today).start, [today]);
 
   useEffect(() => {
     if (searchParams.get("from") === "capture") {
@@ -103,6 +114,20 @@ export default function Dashboard() {
   });
   const { data: habitLogs = [], isLoading: isLoadingLogs } = habitLogsQuery;
 
+  const weekHabitLogsQuery = useQuery({
+    queryKey: ["habitLogs", "week", weekStart, today],
+    queryFn: () => praxisApi.habitLogs.list({ from: weekStart, to: today }),
+    staleTime: 60_000,
+  });
+  const weekHabitLogs = weekHabitLogsQuery.data;
+
+  const todaySummaryQuery = useQuery({
+    queryKey: ["todaySummary", today],
+    queryFn: () => praxisApi.today.summary(),
+    staleTime: 30_000,
+    retry: 1,
+  });
+
   const wellnessQuery = useQuery({
     queryKey: ["wellness", today],
     queryFn: () => praxisApi.wellness.list({ date: today }),
@@ -121,9 +146,11 @@ export default function Dashboard() {
   const [taskPendingDelete, setTaskPendingDelete] = React.useState(null);
   const [editingHabit, setEditingHabit] = React.useState(null);
 
-  // A semana em barras conta tarefas e hábitos: muda junto com eles.
+  // A semana em barras e o painel do dia mudam junto com tarefas, hábitos e foco.
   const invalidateWeek = React.useCallback(() => {
     queryClient.invalidateQueries({ queryKey: [WEEK_QUERY_KEY] });
+    queryClient.invalidateQueries({ queryKey: ["todaySummary"] });
+    queryClient.invalidateQueries({ queryKey: ["habitLogs", "week"] });
   }, [queryClient]);
 
   const invalidateTaskQueries = React.useCallback(() => {
@@ -294,7 +321,11 @@ export default function Dashboard() {
 
   const saveWellnessMutation = useMutation({
     mutationFn: async (data) => praxisApi.wellness.create({ ...data, date: today }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["wellness"] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["wellness"] });
+      queryClient.invalidateQueries({ queryKey: ["todaySummary"] });
+      queryClient.invalidateQueries({ queryKey: ["yearMap"] });
+    },
   });
 
   // O relógio da faixa também move o Agora (atualiza a cada 30 s).
@@ -314,6 +345,12 @@ export default function Dashboard() {
     () => habits.filter((habit) => habit.kind !== "compound" && habit.tracking_mode !== "since"),
     [habits],
   );
+
+  const bestHabitStreak = React.useMemo(() => {
+    if (!habitsQuery.data) return undefined;
+    const flat = habitsQuery.data.flatMap((h) => [h, ...(h.children || [])]);
+    return flat.reduce((best, habit) => Math.max(best, Number(habit.current_streak) || 0), 0);
+  }, [habitsQuery.data]);
 
   // O resumo conta apenas folhas: simples avulsos + passos das rotinas.
   const standaloneHabitsDueToday = React.useMemo(
@@ -358,7 +395,7 @@ export default function Dashboard() {
   }
 
   const habitsGlance = (
-    <div className="praxis-dashboard-reveal" style={{ "--praxis-reveal-delay": "60ms" }}>
+    <div className="praxis-dashboard-reveal praxis-rise" style={{ "--rise-delay": "60ms" }}>
       <HabitsGlance
         today={today}
         clock={clock}
@@ -366,6 +403,7 @@ export default function Dashboard() {
         habits={standaloneHabitsDueToday}
         sinceHabits={sinceHabits}
         habitLogs={habitLogs}
+        weekHabitLogs={weekHabitLogs}
         read={habitsRead}
         onToggleHabit={(habitId, isDone, value) => toggleHabitMutation.mutate({ habitId, isDone, value })}
         onQuickIncrement={(habit, inc) => quickIncrementMutation.mutateAsync({ habit, increment: inc })}
@@ -385,7 +423,7 @@ export default function Dashboard() {
       {/* OfflineBanner vive no AppLayout — vale para todas as abas, não só o Hoje. */}
       <PwaInstallBanner />
 
-      <div className="praxis-dashboard-reveal" style={{ "--praxis-reveal-delay": "0ms" }}>
+      <div className="praxis-dashboard-reveal praxis-rise" style={{ "--rise-delay": "0ms" }}>
         <DayStrip
           greeting={greeting}
           clock={clock}
@@ -405,7 +443,7 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-1 items-start gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(380px,0.6fr)] xl:gap-6">
         <div className="min-w-0 space-y-4 sm:space-y-5">
-          <div className="praxis-dashboard-reveal" data-tour="hoje-agora" style={{ "--praxis-reveal-delay": "30ms" }}>
+          <div className="praxis-dashboard-reveal praxis-rise" data-tour="hoje-agora" style={{ "--rise-delay": "30ms" }}>
             <NowBlock
               task={nowPlan.now}
               next={nowPlan.next}
@@ -423,12 +461,12 @@ export default function Dashboard() {
           {/* Celular: o primeiro hábito fica marcável sem rolar, logo abaixo do Agora. */}
           {twoColumns ? null : habitsGlance}
 
-          <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-1">
+          <div className="praxis-rise grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-1" style={{ "--rise-delay": "80ms" }}>
             <WeekPanel today={today} />
             <YearHeatmap today={today} compact />
           </div>
 
-          <div id="trilha-do-dia" className="praxis-dashboard-reveal scroll-mt-20" style={{ "--praxis-reveal-delay": "90ms" }}>
+          <div id="trilha-do-dia" className="praxis-dashboard-reveal praxis-rise scroll-mt-20" style={{ "--rise-delay": "90ms" }}>
             <DayTrack
               tasks={tasks}
               today={today}
@@ -445,13 +483,13 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* Segunda coluna: hábitos e ferramentas. Rola com a página: com os hábitos aqui ela já não cabe fixa numa tela. */}
+        {/* Segunda coluna: hábitos com bolinhas da semana e atalhos extras. */}
         <div className="min-w-0 space-y-4 sm:space-y-5">
           {twoColumns ? habitsGlance : null}
         <Collapsible defaultOpen={false} asChild>
         <aside
-          className="praxis-dashboard-reveal min-w-0 space-y-3"
-          style={{ "--praxis-reveal-delay": "120ms" }}
+          className="praxis-dashboard-reveal praxis-rise min-w-0 space-y-3"
+          style={{ "--rise-delay": "120ms" }}
           aria-labelledby="tools-title"
           data-testid="day-tools"
         >
@@ -479,10 +517,24 @@ export default function Dashboard() {
         </div>
       </div>
 
+      <TodayPulseGrid
+        today={today}
+        clock={clock}
+        financeEnabled={Boolean(enabledModules.financas)}
+        summaryQuery={todaySummaryQuery}
+        todayCheck={todayCheck}
+        wellnessQuery={wellnessQuery}
+        onSaveWellness={(d) => saveWellnessMutation.mutateAsync(d)}
+      />
+
+      <div className="praxis-rise" data-testid="dashboard-year-map" style={{ "--rise-delay": "220ms" }}>
+        <YearHeatmap today={today} bestHabitStreak={bestHabitStreak} />
+      </div>
+
       <Collapsible
         defaultOpen={false}
-        className="praxis-dashboard-reveal rounded-2xl border border-white/[0.055] bg-white/[0.018]"
-        style={{ "--praxis-reveal-delay": "120ms" }}
+        className="praxis-dashboard-reveal praxis-rise rounded-2xl border border-white/[0.055] bg-white/[0.018]"
+        style={{ "--rise-delay": "240ms" }}
       >
         <CollapsibleTrigger asChild>
           <Button shape="pill" variant="ghost" className="h-auto min-h-12 w-full justify-between rounded-2xl px-4 py-3 hover:bg-white/[0.025] sm:px-5">

@@ -21,6 +21,7 @@ import {
   todayLogForHabit,
 } from '@/lib/habits';
 import { buildRoutineGlances, routineStartsExpanded, summarizeHabitGroup } from '@/lib/todayGlance';
+import { buildRoutineWeekDots } from '@/lib/todayPanel';
 
 const MARK_R = 7.5;
 const MARK_C = 2 * Math.PI * MARK_R;
@@ -164,21 +165,47 @@ function StepRow({ step, isNext, busy, onPress, onSkip, onNomear, onAdjust, onEd
   );
 }
 
+/** Linha compacta de 7 bolinhas da semana (seg a dom) para uma rotina no painel Hoje. */
+function RoutineWeekDots({ dots = [], title }) {
+  if (!dots.length) return null;
+  const closedDays = dots.filter((d) => d.state === 'done' || d.state === 'decided').length;
+  const dueDays = dots.filter((d) => !d.isFuture && d.due > 0).length;
+  return (
+    <span
+      className="ml-auto inline-flex shrink-0 items-center gap-1"
+      role="img"
+      data-testid="routine-week-dots"
+      aria-label={`Semana de ${title}: ${closedDays} de ${dueDays} dias fechados`}
+    >
+      {dots.map((dot) => (
+        <span
+          key={dot.date}
+          title={`${dot.weekdayName}: ${dot.due > 0 ? `${dot.done}/${dot.due}` : dot.isFuture ? 'dia futuro' : 'sem previsão'}`}
+          className={cn(
+            'block size-2 rounded-full transition-colors',
+            dot.state === 'done' && 'bg-domain-wellness',
+            dot.state === 'decided' && 'bg-primary/75',
+            dot.state === 'partial' && 'bg-primary/45',
+            dot.state === 'open' && 'border border-primary/70 bg-transparent',
+            dot.state === 'missed' && 'bg-white/[0.14]',
+            dot.state === 'rest' && 'bg-white/[0.06]',
+            dot.state === 'future' && 'bg-white/[0.05] opacity-45',
+            dot.isToday && 'ring-1 ring-primary ring-offset-1 ring-offset-card',
+          )}
+        />
+      ))}
+    </span>
+  );
+}
+
 /**
- * Uma linha do painel: nome, feitos/total e o próximo passo; embaixo, uma marca por passo.
+ * Uma linha do painel: nome, feitos/total e bolinhas da semana; embaixo, uma marca por passo.
  * Aberta, vira a lista curta dos passos.
  */
-function GlanceRow({ title, group, defaultOpen = false, extra = null, renderSteps }) {
+function GlanceRow({ title, group, weekDots = [], defaultOpen = false, extra = null, renderSteps }) {
   const [open, setOpen] = useState(defaultOpen);
   const panelId = useId();
-  const { done, total, complete, closed, next } = group;
-  const status = complete
-    ? <span className="shrink-0 text-xs font-medium text-domain-wellness/85">completa</span>
-    : closed
-      ? <span className="shrink-0 text-xs text-muted-foreground">fechada</span>
-      : next
-        ? <span className="min-w-0 truncate text-xs text-muted-foreground">{cleanPriorityPrefix(next.habit.title)}</span>
-        : null;
+  const { done, total, complete } = group;
 
   const toggle = (
     <button
@@ -201,11 +228,11 @@ function GlanceRow({ title, group, defaultOpen = false, extra = null, renderStep
   // Toque no nome também abre e fecha; o controle acessível é a seta de 44 px.
   const heading = (
     <div
-      className="flex min-w-0 flex-1 cursor-pointer items-baseline gap-2 px-1.5"
+      className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-1.5"
       onClick={() => setOpen((v) => !v)}
       aria-hidden
     >
-      <span className="shrink-0 text-sm font-medium leading-5 text-foreground">{title}</span>
+      <span className="min-w-0 break-words text-sm font-medium leading-5 text-foreground">{title}</span>
       <span
         className={cn(
           'shrink-0 text-xs font-medium tabular-nums',
@@ -214,7 +241,7 @@ function GlanceRow({ title, group, defaultOpen = false, extra = null, renderStep
       >
         {done}/{total}
       </span>
-      {open ? null : <span className="ml-auto flex min-w-0 justify-end">{status}</span>}
+      <RoutineWeekDots dots={weekDots} title={title} />
     </div>
   );
 
@@ -255,6 +282,7 @@ export default function HabitsGlance({
   habits = [],
   sinceHabits = [],
   habitLogs = [],
+  weekHabitLogs = null,
   read = null,
   onToggleHabit,
   onQuickIncrement,
@@ -265,6 +293,7 @@ export default function HabitsGlance({
   const [skipSheetHabit, setSkipSheetHabit] = useState(null);
   const [quantSheetHabit, setQuantSheetHabit] = useState(null);
 
+  const logsForWeek = Array.isArray(weekHabitLogs) && weekHabitLogs.length > 0 ? weekHabitLogs : habitLogs;
   const routines = buildRoutineGlances(compounds, habitLogs, today);
   const others = summarizeHabitGroup(habits, habitLogs, today);
   const done = routines.reduce((acc, r) => acc + r.done, others.done);
@@ -370,12 +399,18 @@ export default function HabitsGlance({
           <div className="divide-y divide-white/[0.05]">
             {routines.map((routine) => {
               const startsOpen = routineStartsExpanded(routine.compound, clock);
+              const weekDots = buildRoutineWeekDots({
+                habits: routine.compound.children || [],
+                habitLogs: logsForWeek,
+                today,
+              });
               return (
                 <GlanceRow
                   // Virou a janela (11h, 20h)? Recomeça no estado da hora; dentro dela, o toque manda.
                   key={`${routine.compound.id}:${startsOpen ? 'open' : 'closed'}`}
                   title={routine.compound.title}
                   group={routine}
+                  weekDots={weekDots}
                   defaultOpen={startsOpen}
                   renderSteps={renderGroup(routine, routine.compound)}
                 />
@@ -386,6 +421,7 @@ export default function HabitsGlance({
               <GlanceRow
                 title="Outros hábitos"
                 group={others}
+                weekDots={buildRoutineWeekDots({ habits, habitLogs: logsForWeek, today })}
                 renderSteps={renderGroup(others, null)}
                 extra={sinceHabits.length > 0 ? (
                   <div className="mt-1.5 space-y-1.5">

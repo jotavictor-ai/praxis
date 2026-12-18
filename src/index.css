@@ -797,9 +797,10 @@ a:focus-visible .praxis-brand-mark {
     transform: translateY(6px);
   }
 }
-[data-reveal='once'] .praxis-dashboard-reveal {
+[data-reveal='once'] .praxis-dashboard-reveal,
+[data-reveal='once'] .praxis-rise {
   animation: praxis-dashboard-reveal 320ms cubic-bezier(0.23, 1, 0.32, 1) both;
-  animation-delay: var(--praxis-reveal-delay, 0ms);
+  animation-delay: var(--rise-delay, var(--praxis-reveal-delay, 0ms));
 }
 
 @keyframes praxis-route-fade {
@@ -837,6 +838,7 @@ a:focus-visible .praxis-brand-mark {
 
 @media (prefers-reduced-motion: reduce) {
   .praxis-dashboard-reveal,
+  .praxis-rise,
   .praxis-route-fade,
   .praxis-skel {
     animation: none !important;
