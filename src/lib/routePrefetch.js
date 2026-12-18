@@ -32,6 +32,7 @@ export const routeLoaders = {
   '/conquistas': () => import('@/pages/Achievements'),
   '/revisao-semanal': () => import('@/pages/WeeklyReview'),
   '/perfil': () => import('@/pages/Profile'),
+  '/ajuda': () => import('@/pages/Help'),
 };
 
 const started = new Map();

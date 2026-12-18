@@ -1259,5 +1259,19 @@
       "frame_id"
     ],
     "fonte": "api/lib/seasonRanking.js"
+  },
+  "praxis_support_requests": {
+    "finalidade": "Pedidos de suporte enviados pelo app (limite de 5 por conta por dia, acompanhamento pelo titular e remoção na exclusão da conta).",
+    "gravacao": "Serviço de suporte via domínio supportRequests no banco de controle; exportação leva apenas os pedidos da própria conta.",
+    "principais": [
+      "id",
+      "owner_ref",
+      "subject",
+      "status",
+      "created_day",
+      "created_at",
+      "resolved_at"
+    ],
+    "fonte": "api/lib/support.js"
   }
 }

@@ -49,6 +49,7 @@ A raiz mostra a apresentação para quem chega e o Hoje para quem já entrou. As
 | `/revisao-semanal` | `WeeklyReview` | Aplicativo |
 | `/mais` | Redireciona para `/` | Aplicativo |
 | `/perfil` | `Profile` | Aplicativo |
+| `/ajuda` | `Help` | Aplicativo |
 | `*` | `PageNotFound` | Aplicativo |
 
 <!-- docs-gen:fim telas -->
@@ -83,6 +84,7 @@ O menu lateral junta as opções principais às ferramentas. O celular tem uma b
 | Ferramentas | Conquistas | `/conquistas` | Com conquista desbloqueada |
 | Ferramentas | Configurações | `/configuracoes` |  |
 | Ferramentas | Perfil | `/perfil` |  |
+| Ferramentas | Ajuda | `/ajuda` |  |
 
 <!-- docs-gen:fim menu -->
 
@@ -340,6 +342,10 @@ Nas integrações financeiras, `POST /api/finance/ingest/pluggy` aceita a sessã
 | GET | `/api/rituals/:id` | Sessão ou chave de agente | [api/routes/rituals.js](../api/routes/rituals.js) |
 | GET | `/api/rituals/:id/progress` | Sessão ou chave de agente | [api/routes/rituals.js](../api/routes/rituals.js) |
 | GET | `/api/search` | Sessão ou chave de agente | [api/routes/search.js](../api/routes/search.js) |
+| GET | `/api/support/config` | Sessão obrigatória | [api/routes/support.js](../api/routes/support.js) |
+| GET | `/api/support/requests` | Sessão obrigatória | [api/routes/support.js](../api/routes/support.js) |
+| POST | `/api/support/requests` | Sessão obrigatória | [api/routes/support.js](../api/routes/support.js) |
+| POST | `/api/support/requests/:id/resolve` | Sessão obrigatória | [api/routes/support.js](../api/routes/support.js) |
 | GET | `/api/tasks` | Sessão ou chave de agente | [api/routes/tasks.js](../api/routes/tasks.js) |
 | POST | `/api/tasks` | Sessão ou chave de agente | [api/routes/tasks.js](../api/routes/tasks.js) |
 | DELETE | `/api/tasks/:id` | Sessão ou chave de agente | [api/routes/tasks.js](../api/routes/tasks.js) |

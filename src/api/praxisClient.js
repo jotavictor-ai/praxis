@@ -582,6 +582,14 @@ export const praxisApi = {
   today: {
     summary: () => request('/api/today/summary', { fresh: true, cache: 'no-store' }),
   },
+
+  // Ajuda e pedidos de suporte (Fase G)
+  support: {
+    config: () => request('/api/support/config', { fresh: true, cache: 'no-store' }),
+    createRequest: (data) => request('/api/support/requests', { method: 'POST', body: JSON.stringify(data) }),
+    listRequests: () => request('/api/support/requests', { fresh: true, cache: 'no-store' }),
+    resolveRequest: (id) => request(`/api/support/requests/${encodeURIComponent(id)}/resolve`, { method: 'POST' }),
+  },
 };
 
 export default praxisApi;

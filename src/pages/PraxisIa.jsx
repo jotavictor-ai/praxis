@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom';
 import { useReducedMotion } from 'framer-motion';
 import {
+  HelpCircle,
   Mic,
   Plug,
   RotateCcw,
@@ -145,6 +146,12 @@ export default function PraxisIa() {
               <Link to="/captura">
                 <Mic className="h-4 w-4 text-ai-foreground" aria-hidden="true" />
                 <span>Captura por voz</span>
+              </Link>
+            </Button>
+            <Button asChild variant="outline" shape="pill" className="min-h-11 px-3.5 sm:px-4">
+              <Link to="/ajuda">
+                <HelpCircle className="h-4 w-4 text-primary" aria-hidden="true" />
+                <span>Ajuda</span>
               </Link>
             </Button>
             {praxiaAccess.allowed && conversation.messages.length > 0 ? (

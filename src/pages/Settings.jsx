@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { praxisApi } from '@/api/praxisClient';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -18,6 +18,7 @@ import {
   Palette,
   Shield,
   SlidersHorizontal,
+  HelpCircle,
 } from 'lucide-react';
 import { PageHero, SectionHeading, StatTile } from '@/components/layout/PraxisPage';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -54,9 +55,11 @@ const SETTINGS_SECTIONS = [
   { id: 'conta', label: 'Conta', nonDemoOnly: true },
   { id: 'assinatura', label: 'Assinatura', nonDemoOnly: true },
   { id: 'convites', label: 'Convites', ownerOnly: true },
+  { id: 'suporte', label: 'Suporte', ownerOnly: true },
 ];
 
 const AccessInvitesCard = React.lazy(() => import('@/components/settings/AccessInvitesCard'));
+const SupportRequestsCard = React.lazy(() => import('@/components/settings/SupportRequestsCard'));
 
 function loadImageFromFile(file) {
   return new Promise((resolve, reject) => {
@@ -214,11 +217,19 @@ export default function Settings() {
         kicker="Conta e sistema"
         kickerIcon={SettingsIcon}
         title="Configurações"
-        action={
-          <Button variant="outline" shape="pill" className="praxis-touch-target" onClick={openWhatsNew}>
-            Últimas atualizações
-          </Button>
-        }
+        action={(
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="outline" shape="pill" className="praxis-touch-target">
+              <Link to="/ajuda">
+                <HelpCircle className="h-4 w-4 text-primary" aria-hidden="true" />
+                <span>Ajuda</span>
+              </Link>
+            </Button>
+            <Button variant="outline" shape="pill" className="praxis-touch-target" onClick={openWhatsNew}>
+              Últimas atualizações
+            </Button>
+          </div>
+        )}
         description={isOwner
           ? 'Personalize sua rotina, escolha quais módulos ficam visíveis no menu e acompanhe as permissões dos agentes.'
           : 'Personalize sua rotina, escolha quais módulos ficam visíveis no menu e gerencie sua conta.'}
@@ -511,6 +522,15 @@ export default function Settings() {
         <section id="settings-convites" className="scroll-mt-20 space-y-4">
           <React.Suspense fallback={null}>
             <AccessInvitesCard />
+          </React.Suspense>
+        </section>
+      ) : null}
+
+      {/* 7. Pedidos de suporte (só o titular) */}
+      {isOwner ? (
+        <section id="settings-suporte" className="scroll-mt-20 space-y-4">
+          <React.Suspense fallback={null}>
+            <SupportRequestsCard />
           </React.Suspense>
         </section>
       ) : null}

@@ -27,6 +27,7 @@ import { DOMAINS as CONTENT } from './content.js';
 import { reviewFacts } from './reviewFacts.js';
 import { dataExportDomain } from './dataExport.js';
 import { DOMAINS as GAMIFICATION_STORE } from './gamificationStore.js';
+import { DOMAINS as SUPPORT_REQUESTS } from './supportRequests.js';
 
 export const BUILT_IN = Object.freeze(['tasks', 'weeklyReviews', 'purchases']);
 
@@ -41,4 +42,4 @@ export function checkDomains(domains) {
   return Object.freeze([...domains]);
 }
 
-export const EXTRA_DOMAINS = checkDomains([...PHASE3, ...PHASE4, ...PHASE5, ...BUSINESS, ...BUSINESS_MONEY, ...INFRA, ...PUSH, ...CRM, ...DISPATCH, ...CONTENT, reviewFacts, dataExportDomain, ...GAMIFICATION_STORE]);
+export const EXTRA_DOMAINS = checkDomains([...PHASE3, ...PHASE4, ...PHASE5, ...BUSINESS, ...BUSINESS_MONEY, ...INFRA, ...PUSH, ...CRM, ...DISPATCH, ...CONTENT, reviewFacts, dataExportDomain, ...GAMIFICATION_STORE, ...SUPPORT_REQUESTS]);

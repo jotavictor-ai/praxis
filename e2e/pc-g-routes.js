@@ -82,6 +82,7 @@ export const APP_ROUTE_SPECS = Object.freeze({
   '/revisao-semanal': { kind: 'app' },
   '/mais': { kind: 'redirect', expectedPath: '/' },
   '/perfil': { kind: 'app' },
+  '/ajuda': { kind: 'app' },
 });
 
 /**

@@ -29,6 +29,7 @@ const ROUTE_TITLES = [
   { prefix: '/configuracoes', title: 'Configurações' },
   { prefix: '/assinatura', title: 'Assinatura' },
   { prefix: '/conexoes', title: 'Conexões de IA', mobileTitle: 'Conexões' },
+  { prefix: '/ajuda', title: 'Ajuda' },
   { prefix: '/login', title: 'Entrar' },
 ];
 
