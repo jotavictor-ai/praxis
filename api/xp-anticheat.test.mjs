@@ -317,22 +317,23 @@ test('XP só por evento real do dia: data anterior a 2 dias não pontua (hábito
   assert.equal(twoDaysAgo.xp_sync?.awarded, 10);
   assert.equal((await gam()).xp_total, 10);
 
-  // Tarefa com data anterior a 2 dias (2026-10-12) não pontua
+  // Tarefa atrasada concluída hoje pontua ("Tarefa atrasada limpa hoje"): o XP é do dia da conclusão e entra no teto de hoje.
   const oldTask = await req('/api/tasks', {
     method: 'POST',
     body: { title: 'Tarefa velha', date: '2026-10-12', status: 'completed' },
   });
   assert.equal(oldTask.status, 'completed');
-  assert.equal(oldTask.xp_sync?.awarded ?? 0, 0);
-  assert.equal((await gam()).xp_total, 10);
+  assert.equal(oldTask.xp_sync?.awarded, 10);
+  assert.equal(oldTask.xp_sync?.reason, 'Tarefa atrasada limpa hoje');
+  assert.equal((await gam()).xp_total, 20);
+  assert.equal((await gam()).xp_today, 20, 'conta no teto de hoje');
 
-  // Tarefa dentro da janela (2026-10-13) pontua
   const recentTask = await req('/api/tasks', {
     method: 'POST',
     body: { title: 'Tarefa recente', date: '2026-10-13', status: 'completed' },
   });
   assert.equal(recentTask.xp_sync?.awarded, 10);
-  assert.equal((await gam()).xp_total, 20);
+  assert.equal((await gam()).xp_total, 30);
 
   // Sessão de foco com data anterior a 2 dias (2026-10-12) não pontua
   const oldFocus = await req('/api/focus', {
@@ -340,7 +341,7 @@ test('XP só por evento real do dia: data anterior a 2 dias não pontua (hábito
     body: { date: '2026-10-12', duration_seconds: 1500, task_title: 'Foco velho' },
   });
   assert.equal(oldFocus.xp_sync?.awarded ?? 0, 0);
-  assert.equal((await gam()).xp_total, 20);
+  assert.equal((await gam()).xp_total, 30);
 
   // Sessão de foco em 2026-10-14 (ontem) pontua
   const recentFocus = await req('/api/focus', {
@@ -348,7 +349,7 @@ test('XP só por evento real do dia: data anterior a 2 dias não pontua (hábito
     body: { date: '2026-10-14', duration_seconds: 1500, task_title: 'Foco ontem' },
   });
   assert.equal(recentFocus.xp_sync?.awarded, 25);
-  assert.equal((await gam()).xp_total, 45);
+  assert.equal((await gam()).xp_total, 55);
 });
 
 test('histórico parecido com o do João (3465 XP) preserva XP e nível exatamente iguais e não entra no teto de hoje', async (t) => {

@@ -311,7 +311,9 @@ export function createTasksService({
       plan.xp = {
         kind: 'award',
         plan: await planXp(tx, {
-          awards: [{ sourceType: 'task', sourceId: task.id, amount: 10, reason: plan.reason, eventDate: task.date || null, allowFuture: true }],
+          // Tarefa pontua no dia em que é concluída ("Tarefa atrasada limpa hoje" vale XP); o teto diário conta
+          // pelo dia em que o XP é ganho, então a data da tarefa não dá vantagem e não entra na trava de data antiga.
+          awards: [{ sourceType: 'task', sourceId: task.id, amount: 10, reason: plan.reason }],
         }, { today, dailyCap }),
       };
       plan.spawn = await planSpawn(tx, task, { completedDate: task.completed_date, today, top: await topWithTask(), ...deps });

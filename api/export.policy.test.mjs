@@ -16,6 +16,7 @@ import { isSensitiveName, exportableName } from './lib/exportPolicy.js';
 // Decisões independentes do filtro de produção. Um novo nome sensível no
 // manifesto OU no SQLite inicializado exige uma decisão explícita aqui.
 const excluidos = [
+  'praxis_ranking_entries.season_key',
   'alfred_payment_receipts.digest', 'alfred_payment_receipts.request_hash',
   'crm_campaigns.preview_nonce', 'crm_imports.file_hash',
   'finance_fixed_confirmation_requests.payload_hash', 'finance_obligation_confirmations.payload_hash',

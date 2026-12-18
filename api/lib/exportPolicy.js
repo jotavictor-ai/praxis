@@ -31,6 +31,8 @@ const controlTables = new Set([
   'praxis_oauth_grants',
   'praxis_mcp_audit',
   'praxis_mcp_daily_writes',
+  // Fase E: ranking da temporada vive no banco de controle (uma linha por conta que entrou).
+  'praxis_ranking_entries',
   'praxis_identities',
   'praxis_account_deletions',
   'praxis_pending_purges',
