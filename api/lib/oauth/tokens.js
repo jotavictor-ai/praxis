@@ -181,7 +181,9 @@ export function verifyAccessToken(db, token, { resource, now } = {}) {
     const demoExpMs = Date.parse(user.demo_expires_at);
     if (Number.isFinite(demoExpMs) && demoExpMs <= nowMs) return null;
   }
-  if (!isAccountAllowed(user)) return null;
+  // Na verificação de Bearer em /api/mcp, o aceite de termos é checado logo em seguida (403 terms_required,
+  // FROZEN 12.10), para que a IA não interprete termos vencidos como 401 invalid_token.
+  if (!isAccountAllowed(user, { requireTerms: false })) return null;
 
   const nowIso = new Date(nowMs).toISOString();
   db.prepare('UPDATE praxis_oauth_tokens SET last_used_at = ? WHERE token_hash = ?').run(nowIso, tokenHash);

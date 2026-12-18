@@ -13,6 +13,7 @@ import {
   upsertCimdClient,
 } from './lib/oauth/store.js';
 import { createOAuthRouter } from './routes/oauth.js';
+import { acceptTermsInDb } from './test-support/terms.mjs';
 
 const ORIGIN = 'https://onepraxis.app';
 const RESOURCE = `${ORIGIN}/api/mcp`;
@@ -45,6 +46,7 @@ function setupDb(t) {
   db.prepare(
     'INSERT INTO praxis_users (id, username, password_hash, display_name, legacy_owner, is_demo) VALUES (?, ?, ?, ?, ?, ?)',
   ).run('member-1', 'maria', 'h2', 'Maria', 0, 0);
+  acceptTermsInDb(db, 'member-1'); // conta inserida por SQL nasce sem o aceite dos termos (FROZEN 12.10)
   db.prepare(
     'INSERT INTO praxis_users (id, username, password_hash, display_name, legacy_owner, is_demo) VALUES (?, ?, ?, ?, ?, ?)',
   ).run('demo-1', 'visita-1234', 'h3', 'Visitante', 0, 1);

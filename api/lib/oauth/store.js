@@ -751,7 +751,8 @@ export function touchClientLastUsed(db, clientId, { now } = {}) {
 export function loadUserById(db, userId) {
   if (typeof userId !== 'string' || !userId) return null;
   const row = db.prepare(`
-    SELECT id, username, display_name, legacy_owner, is_demo, demo_expires_at
+    SELECT id, username, display_name, legacy_owner, is_demo, demo_expires_at,
+           terms_version, terms_accepted_at
     FROM praxis_users
     WHERE id = ?
   `).get(userId);
