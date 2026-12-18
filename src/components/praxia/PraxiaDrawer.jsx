@@ -265,7 +265,7 @@ export default function PraxiaDrawer({ open, onClose, onMascotStateChange = null
                 disabled={conversation.isSending}
                 onChange={(e) => conversation.setDraft(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Pergunte sobre seu dia ou peça para anotar..."
+                placeholder="Pergunte ou peça para anotar"
                 className="min-h-11 max-h-28 min-w-0 flex-1 resize-none overflow-y-auto rounded-xl border border-input bg-background/75 px-3.5 py-2.5 text-base leading-6 text-foreground placeholder:text-muted-foreground [scrollbar-width:none] [&::-webkit-scrollbar]:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ai disabled:opacity-60 sm:text-sm sm:leading-5"
               />
               <Button

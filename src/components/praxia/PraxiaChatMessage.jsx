@@ -13,6 +13,22 @@ import { cn } from '@/lib/utils';
 const shortDate = (date) => (date ? `${date.slice(8, 10)}/${date.slice(5, 7)}` : '');
 const countLabel = (value, singular, plural) => `${value} ${value === 1 ? singular : plural}`;
 
+const brl = (value) => Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const isCount = (value) => Number.isInteger(value) && value >= 0;
+
+/** Contagens simples das respostas locais, na ordem em que aparecem no texto. */
+export function buildSimpleFacts(facts) {
+  if (!facts || typeof facts !== 'object') return [];
+  const out = [];
+  if (isCount(facts.tasks_today)) out.push({ key: 'tasks-today', label: countLabel(facts.tasks_today, 'tarefa hoje', 'tarefas hoje') });
+  if (isCount(facts.overdue)) out.push({ key: 'overdue', label: countLabel(facts.overdue, 'atrasada', 'atrasadas') });
+  if (isCount(facts.habits_pending)) out.push({ key: 'habits-pending', label: countLabel(facts.habits_pending, 'hábito pendente', 'hábitos pendentes') });
+  if (isCount(facts.calendar_events)) out.push({ key: 'calendar', label: countLabel(facts.calendar_events, 'compromisso na agenda', 'compromissos na agenda') });
+  if (isCount(facts.goals)) out.push({ key: 'goals', label: countLabel(facts.goals, 'meta ativa', 'metas ativas') });
+  if (Number.isFinite(facts.safe_to_spend)) out.push({ key: 'safe', label: `${brl(facts.safe_to_spend)} livres` });
+  return out;
+}
+
 function LocalFactsStrip({ facts }) {
   if (!facts || typeof facts !== 'object') return null;
   const period = facts.week_start
@@ -20,7 +36,10 @@ function LocalFactsStrip({ facts }) {
     : facts.date
       ? `Hoje, ${shortDate(facts.date)}`
       : '';
-  const hasAnyFact = Boolean(facts.habits || facts.tasks || facts.focus || facts.streak_days != null);
+  // Contagens das respostas locais da Fase B (hoje, atrasadas, hábitos pendentes, agenda, metas, saldo):
+  // o cartão mostra a mesma base que o texto usou, nunca "sem registros" quando a resposta trouxe dado.
+  const simpleFacts = buildSimpleFacts(facts);
+  const hasAnyFact = Boolean(facts.habits || facts.tasks || facts.focus || facts.streak_days != null || simpleFacts.length);
 
   return (
     <div
@@ -64,6 +83,15 @@ function LocalFactsStrip({ facts }) {
               {facts.focus.minutes == null ? '' : ` · ${facts.focus.minutes} min`}
             </span>
           ) : null}
+          {simpleFacts.map((fact) => (
+            <span
+              key={fact.key}
+              data-testid={`fact-${fact.key}`}
+              className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-0.5 text-foreground/85"
+            >
+              {fact.label}
+            </span>
+          ))}
           {facts.streak_days != null ? (
             <span
               data-testid="fact-streak"
