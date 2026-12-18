@@ -572,13 +572,17 @@ export function createHabitsService({
 }
 
 export function createHabitLogsService({
-  storage, getLocalDateString, now = () => new Date(), newId = randomUUID, HABIT_OUTCOMES, SKIP_REASONS, dailyCap,
+  storage, getLocalDateString, now = () => new Date(), newId = randomUUID, HABIT_OUTCOMES, SKIP_REASONS, dailyCap, onProgressChange = null,
 }) {
   if (!storage?.habitLogs || !storage?.habits || typeof storage.transaction !== 'function') throw new TypeError('habit logs service requires storage');
   if (!HABIT_OUTCOMES || !SKIP_REASONS) throw new TypeError('habit logs service requires HABIT_OUTCOMES and SKIP_REASONS');
   const todayOf = () => (typeof getLocalDateString === 'function' ? getLocalDateString() : fortalezaDay(now()));
   const xpDeps = { now, newId, getLocalDateString: todayOf, dailyCap };
   const hasXpStorage = Boolean(storage?.xpEvents && storage?.gamification);
+  const notifyProgress = async (xpSync) => {
+    if (!xpSync || typeof onProgressChange !== 'function') return;
+    try { await onProgressChange(); } catch { /* melhor esforço */ }
+  };
 
   function normalizeHabitOutcome(body = {}) {
     const rawOutcome = body.outcome != null ? String(body.outcome).toLowerCase().trim() : null;
@@ -622,7 +626,7 @@ export function createHabitLogsService({
   async function save(body) {
     const { habit_id, date } = body || {};
     if (!habit_id || !date) return bad('habit_id and date required');
-    return storage.transaction(async (tx) => {
+    const res = await storage.transaction(async (tx) => {
       const habitKey = textKey(habit_id);
       const habit = await getHabit(tx, habit_id);
       if (!habit) return NOT_FOUND;
@@ -706,6 +710,8 @@ export function createHabitLogsService({
       }
       return { status, body: { ...saved, ...(xpSync ? { xp_sync: xpSync } : {}) } };
     });
+    if (res?.body?.xp_sync) await notifyProgress(res.body.xp_sync);
+    return res;
   }
 
   async function remove(id) {
@@ -725,6 +731,7 @@ export function createHabitLogsService({
       const reversed = out.results[0].reversed;
       return reversed > 0 ? { awarded: -reversed, reason: 'Hábito desmarcado', xp_total: out.xp_total, level: out.level } : null;
     });
+    if (xpSync) await notifyProgress(xpSync);
     return { status: 200, body: { success: true, ...(xpSync ? { xp_sync: xpSync } : {}) } };
   }
 

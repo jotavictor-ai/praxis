@@ -493,6 +493,16 @@ export const praxisApi = {
         method: 'POST',
         body: JSON.stringify({ item_id }),
       }),
+    ranking: () => request('/api/gamification/ranking', { fresh: true, cache: 'no-store' }),
+    joinRanking: (nickname) =>
+      request('/api/gamification/ranking/join', {
+        method: 'POST',
+        body: JSON.stringify({ nickname }),
+      }),
+    leaveRanking: () =>
+      request('/api/gamification/ranking', {
+        method: 'DELETE',
+      }),
   },
 
   // Insights

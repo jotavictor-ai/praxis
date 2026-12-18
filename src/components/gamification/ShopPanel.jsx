@@ -83,7 +83,7 @@ export default function ShopPanel({ displayName = 'Você', avatarUrl = null }) {
       }
     },
     onError: (err) => {
-      toast.error(err?.data?.error || err?.message || 'Não foi possível concluir a compra agora.');
+      toast.error(err?.body?.error || err?.message || 'Não foi possível concluir a compra agora.');
     },
   });
 
@@ -93,6 +93,7 @@ export default function ShopPanel({ displayName = 'Você', avatarUrl = null }) {
       if (res?.equipped?.theme) applyPraxisTheme(res.equipped.theme);
       queryClient.invalidateQueries({ queryKey: ['gamification-shop'] });
       queryClient.invalidateQueries({ queryKey: ['gamification'] });
+      queryClient.invalidateQueries({ queryKey: ['gamification-ranking'] });
       toast.success(`${res?.item?.name || 'Item'} equipado`);
     },
     onError: (err) => {

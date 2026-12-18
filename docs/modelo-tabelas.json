@@ -1235,5 +1235,18 @@
       "acquired_at"
     ],
     "fonte": "api/services/routine/gamification.js"
+  },
+  "praxis_ranking_entries": {
+    "finalidade": "Participação opt-in no ranking mensal por temporada (apenas apelido único, nível, moldura equipada e XP da temporada).",
+    "gravacao": "Serviço de ranking mensal no banco de controle, sob entrada explícita e removido ao sair ou excluir a conta.",
+    "principais": [
+      "owner_ref",
+      "nickname",
+      "season_key",
+      "season_xp",
+      "level",
+      "frame_id"
+    ],
+    "fonte": "api/lib/seasonRanking.js"
   }
 }

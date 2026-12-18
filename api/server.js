@@ -104,6 +104,7 @@ import { processPendingBillingCancels } from './lib/billing/cancelQueue.js';
 import { createAsaasClient } from './lib/billing/asaasClient.js';
 import { billingConfig } from './lib/billing/config.js';
 import { createAiUsage, initAiUsageSchema, setAiUsage } from './lib/aiUsage.js';
+import { createRankingService, initRankingSchema } from './lib/seasonRanking.js';
 
 // As pilhas de teste têm ambiente próprio e não abrem os arquivos de configuração da VPS.
 const envOnly = process.env.PRAXIS_ENV_ONLY === '1' || Boolean(process.env.NODE_TEST_CONTEXT);
@@ -267,6 +268,7 @@ ensureDefaultUser(controlDb);
 initAiUsageSchema(controlDb);
 const aiUsage = createAiUsage({ db: controlDb });
 setAiUsage(app, aiUsage);
+initRankingSchema(controlDb);
 
 // Um banco por pessoa: as rotas recebem `db`, que sempre aponta para o banco de quem o servidor
 // identificou na requisição. Enquanto o servidor sobe (sem requisição), aponta para o banco legado.
@@ -293,15 +295,17 @@ const storageRuntime = createStorageRuntime({
     prepare: (owner) => { tenant.dbFor(owner); },
   },
 });
+const ranking = createRankingService({ controlDb, storage: storageRuntime.storage, getLocalDateString });
+const syncRankingProgress = () => ranking.syncIfOptedIn(tenant.currentUserId());
 const weeklyReviews = createWeeklyReviewsService({ storage: storageRuntime.storage });
 const push = createPushService({ storage: storageRuntime.storage, config: vapid });
 const purchases = createPurchasesService({ storage: storageRuntime.storage });
-const focus = createFocusService({ storage: storageRuntime.storage, getLocalDateString });
+const focus = createFocusService({ storage: storageRuntime.storage, getLocalDateString, onProgressChange: syncRankingProgress });
 const wellness = createWellnessService({ storage: storageRuntime.storage });
 const goals = createGoalsService({ storage: storageRuntime.storage, getLocalDateString });
-const gamification = createGamificationService({ storage: storageRuntime.storage, getLocalDateString });
+const gamification = createGamificationService({ storage: storageRuntime.storage, getLocalDateString, onProgressChange: syncRankingProgress });
 const habits = createHabitsService({ storage: storageRuntime.storage, getLocalDateString, stripPriorityPrefix });
-const habitLogs = createHabitLogsService({ storage: storageRuntime.storage, getLocalDateString, HABIT_OUTCOMES, SKIP_REASONS });
+const habitLogs = createHabitLogsService({ storage: storageRuntime.storage, getLocalDateString, HABIT_OUTCOMES, SKIP_REASONS, onProgressChange: syncRankingProgress });
 
 /** Trabalho de relógio (sem requisição): roda uma vez para cada dono, um de cada vez, no banco dele. */
 async function forEachOwnerAsync(label, fn) {
@@ -461,6 +465,7 @@ const tasks = createTasksService({
   taskNeedsCalendarSync,
   calendarEnabled: isLegacyScope,
   scheduleCalendarDrain: () => setImmediate(() => { void calendarQueue.drain().catch((error) => console.error('[calendar-queue]', error.message)); }),
+  onProgressChange: syncRankingProgress,
 });
 
 // --- Domain routes ---
@@ -476,6 +481,7 @@ registerOpsRoutes(app, {
   planSummary: (req) => planExportSummary(req.praxisAuth?.user?.id ? findAccountRow.get(req.praxisAuth.user.id) : null),
   // A conta exporta só as próprias linhas do medidor da praxIA (Fase 5).
   aiUsage: (req) => aiUsage.exportRows(req.praxisOwner),
+  rankingRow: (req) => ranking.exportRow(req.praxisOwner),
 });
 app.use('/api/purchases', createPurchasesRouter({ purchases }));
 const projects = createProjectsService({ storage: storageRuntime.storage });
@@ -530,7 +536,7 @@ app.use('/api/insights', createInsightsRouter({ insights: insightsService, getLo
 registerPraxiaRoutes(app, { insights: insightsService, getLocalDateString, geminiApiKey: GEMINI_API_KEY, isDemoScope });
 // Franquia e medidor da praxIA (Fase 5): uso da própria conta e, para o titular, por conta.
 registerPraxiaUsageRoutes(app);
-app.use('/api/gamification', createGamificationRouter({ gamification }));
+app.use('/api/gamification', createGamificationRouter({ gamification, ranking }));
 app.use('/api/weekly-reviews', createWeeklyReviewsRouter({ weeklyReviews }));
 app.use('/api/review', createReviewSummaryRouter({ storage: storageRuntime.storage }));
 const services = {

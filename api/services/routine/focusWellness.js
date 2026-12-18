@@ -38,12 +38,16 @@ function dateFilter(date) {
   return bound;
 }
 
-export function createFocusService({ storage, getLocalDateString, now = () => new Date(), newId = randomUUID, dailyCap }) {
+export function createFocusService({ storage, getLocalDateString, now = () => new Date(), newId = randomUUID, dailyCap, onProgressChange = null }) {
   if (!storage?.focusSessions) throw new TypeError('focus service requires storage');
   const todayOf = () => (typeof getLocalDateString === 'function' ? getLocalDateString() : fortalezaDay(now()));
   const xpDeps = { now, newId, getLocalDateString: todayOf, dailyCap };
   const hasXpStorage = Boolean(storage?.xpEvents && storage?.gamification);
   const validId = (id) => { try { recordId(id); return true; } catch { return false; } };
+  const notifyProgress = async (xpSync) => {
+    if (!xpSync || typeof onProgressChange !== 'function') return;
+    try { await onProgressChange(); } catch { /* melhor esforço */ }
+  };
   return Object.freeze({
     list: ({ date } = {}) => storage.focusSessions.list({ date: dateFilter(date), limit: 50 }),
     daily: (date) => date == null
@@ -59,7 +63,7 @@ export function createFocusService({ storage, getLocalDateString, now = () => ne
       if (!isDateKey(day)) throw invalidFocus('Informe a data da sessão no formato AAAA-MM-DD.');
       const row = bindRow(FOCUS_INSERT, [newId(), task_id || null, task_title || null, day, duration_seconds]);
       const xpAmount = focusXpForDuration(duration_seconds);
-      return storage.transaction(async tx => {
+      const res = await storage.transaction(async tx => {
         const total = await tx.insightsRead.focusTotals(day, day);
         const available = Math.floor(MAX_DAY_SECONDS - total.total_seconds);
         if (duration_seconds > available) {
@@ -80,10 +84,12 @@ export function createFocusService({ storage, getLocalDateString, now = () => ne
         }
         return { ...created, ...(xpSync ? { xp_sync: xpSync } : {}) };
       });
+      await notifyProgress(res.xp_sync);
+      return res;
     },
     async remove(id) {
       if (!validId(id)) return { status: 404, body: { error: 'Sessão de foco não encontrada.' } };
-      return storage.transaction(async (tx) => {
+      const res = await storage.transaction(async (tx) => {
         const existing = await tx.focusSessions.get(id);
         if (!existing) return { status: 404, body: { error: 'Sessão de foco não encontrada.' } };
         const xpPlan = hasXpStorage
@@ -98,6 +104,8 @@ export function createFocusService({ storage, getLocalDateString, now = () => ne
         }
         return { status: 200, body: { success: true, ...(xpSync ? { xp_sync: xpSync } : {}) } };
       });
+      if (res?.body?.xp_sync) await notifyProgress(res.body.xp_sync);
+      return res;
     },
     async stats(daysParam) {
       const days = Number(daysParam) || 30;

@@ -28,6 +28,7 @@ import { SectionRead } from '@/components/shared/SectionRead';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { AvatarWithFrame, ProfileCover } from '@/components/gamification/ProfileVisuals';
 import ShopPanel from '@/components/gamification/ShopPanel';
+import RankingPanel from '@/components/gamification/RankingPanel';
 import { cn } from '@/lib/utils';
 
 const COLLECTION_GROUPS = [
@@ -76,6 +77,10 @@ export default function Profile() {
     queryKey: ['me'],
     queryFn: () => praxisApi.user.getSettings(),
   });
+  const rankingQuery = useQuery({
+    queryKey: ['gamification-ranking'],
+    queryFn: () => praxisApi.gamification.ranking(),
+  });
 
   const equipMutation = useMutation({
     mutationFn: (itemId) => praxisApi.gamification.equipItem(itemId),
@@ -83,10 +88,11 @@ export default function Profile() {
       if (res?.equipped?.theme) applyPraxisTheme(res.equipped.theme);
       queryClient.invalidateQueries({ queryKey: ['gamification'] });
       queryClient.invalidateQueries({ queryKey: ['gamification-shop'] });
+      queryClient.invalidateQueries({ queryKey: ['gamification-ranking'] });
       toast.success(`${res?.item?.name || 'Item'} equipado no perfil`);
     },
     onError: (err) => {
-      toast.error(err?.data?.error || err?.message || 'Não foi possível equipar agora.');
+      toast.error(err?.body?.error || err?.message || 'Não foi possível equipar agora.');
     },
   });
 
@@ -96,6 +102,7 @@ export default function Profile() {
 
   const equipped = gam?.equipped || DEFAULT_EQUIPPED;
   const displayName = resolveProfileDisplayName({
+    rankingNickname: rankingQuery.data?.me?.nickname,
     userSettings,
     authUser,
   });
@@ -119,6 +126,7 @@ export default function Profile() {
   const tabs = [
     { id: 'visao', label: 'Visão geral', icon: User },
     { id: 'loja', label: 'Loja', icon: ShoppingBag },
+    { id: 'ranking', label: 'Ranking', icon: Trophy },
   ];
 
   const handleTabChange = (nextTab) => {
@@ -212,13 +220,15 @@ export default function Profile() {
 
         <PillTabs
           tabs={tabs}
-          value={activeTab === 'loja' ? 'loja' : 'visao'}
+          value={activeTab}
           onChange={handleTabChange}
           ariaLabel="Seções do perfil"
         />
 
         {activeTab === 'loja' ? (
           <ShopPanel displayName={displayName} avatarUrl={avatarUrl} />
+        ) : activeTab === 'ranking' ? (
+          <RankingPanel />
         ) : (
           <div className="space-y-6">
             <section className="space-y-4" aria-label="Conquistas destacadas" data-testid="profile-featured">

@@ -164,6 +164,7 @@ export default function Achievements() {
         action={(
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant="outline" shape="pill"><Link to="/perfil">Abrir perfil</Link></Button>
+            <Button asChild variant="outline" shape="pill"><Link to="/perfil?aba=ranking">Ranking</Link></Button>
             <Button asChild variant="outline" shape="pill"><Link to="/habitos-tarefas">Ver minha rotina</Link></Button>
           </div>
         )}

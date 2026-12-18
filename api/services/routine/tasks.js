@@ -70,12 +70,16 @@ export function createTasksService({
   // Agenda: `taskNeedsCalendarSync(task)` decide se a tarefa pede sincronia (ausente = sempre);
   // `calendarEnabled()` diz se esta conta tem agenda (sem agenda a intenção não é gravada).
   taskNeedsCalendarSync = null, calendarEnabled = () => true, scheduleCalendarDrain = () => {},
-  now = () => new Date(), newId = randomUUID, log = console, dailyCap,
+  now = () => new Date(), newId = randomUUID, log = console, dailyCap, onProgressChange = null,
 }) {
   if (!storage?.tasks || !storage?.taskChecklistItems || typeof storage.transaction !== 'function') throw new TypeError('tasks service requires storage');
   for (const [name, fn] of Object.entries({ getLocalDateString, addDaysLocal, stripPriorityPrefix })) if (typeof fn !== 'function') throw new TypeError(`tasks service requires ${name}`);
   if (!SKIP_REASONS || typeof SKIP_REASONS.has !== 'function') throw new TypeError('tasks service requires SKIP_REASONS');
   const deps = { now, newId, getLocalDateString, dailyCap };
+  const notifyProgress = async (xpSync) => {
+    if (!xpSync || typeof onProgressChange !== 'function') return;
+    try { await onProgressChange(); } catch { /* melhor esforço */ }
+  };
 
   function failed(where, error, body = WRITE_FAILED) {
     log.error(`[${where === 'to-task' ? 'ideas' : 'tasks'}] ${where} falhou e foi desfeito:`, error?.message || error);
@@ -413,6 +417,7 @@ export function createTasksService({
       });
       if (outcome.early) return outcome.early;
       scheduleCalendarDrain();
+      await notifyProgress(outcome.xpSync);
       return { status: 201, body: { ...outcome.task, calendar_sync: outcome.calendarSync, next_occurrence: outcome.nextOccurrence, xp_sync: outcome.xpSync } };
     } catch (error) {
       return failed('POST', error);
@@ -489,6 +494,7 @@ export function createTasksService({
       });
       if (outcome.early) return outcome.early;
       scheduleCalendarDrain();
+      await notifyProgress(outcome.xpSync);
       return { status: 200, body: { ...outcome.task, calendar_sync: outcome.calendarSync, next_occurrence: outcome.nextOccurrence, xp_sync: outcome.xpSync } };
     } catch (error) {
       return failed('PUT', error);
@@ -522,6 +528,7 @@ export function createTasksService({
       });
       if (outcome.early) return outcome.early;
       scheduleCalendarDrain();
+      await notifyProgress(outcome.xpSync);
       return { status: 200, body: { success: true, calendar_sync: outcome.calendarSync, ...(outcome.xpSync ? { xp_sync: outcome.xpSync } : {}) } };
     } catch (error) {
       return failed('DELETE', error);

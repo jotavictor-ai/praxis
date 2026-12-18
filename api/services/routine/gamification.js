@@ -43,10 +43,14 @@ export function weekStartUtc(todayYmd) {
   return `${date.toISOString().slice(0, 10)} 03:00:00`;
 }
 
-export function createGamificationService({ storage, getLocalDateString, now = () => new Date(), newId = randomUUID, dailyCap }) {
+export function createGamificationService({ storage, getLocalDateString, now = () => new Date(), newId = randomUUID, dailyCap, onProgressChange = null }) {
   if (!storage?.xpEvents || !storage?.achievementFacts || typeof storage.transaction !== 'function') throw new TypeError('gamification service requires storage');
   if (typeof getLocalDateString !== 'function') throw new TypeError('gamification service requires getLocalDateString');
   const deps = { now, newId, getLocalDateString, dailyCap };
+  const notifyProgress = async () => {
+    if (typeof onProgressChange !== 'function') return;
+    try { await onProgressChange(); } catch { /* melhor esforço: não falha a gravação principal */ }
+  };
 
   /** Avalia e desbloqueia dentro da transação; devolve as linhas novas, por id. Só LÊ antes de gravar. */
   async function readUnlocks(tx) {
@@ -284,7 +288,7 @@ export function createGamificationService({ storage, getLocalDateString, now = (
     if (!item) {
       return { status: 404, body: { error: 'Item não encontrado na loja.', code: 'shop_item_not_found' } };
     }
-    return storage.transaction(async (tx) => {
+    const res = await storage.transaction(async (tx) => {
       const existingOwned = item.default ? true : Boolean(await tx.shopInventory.get(item.id));
       const profile = normalizeProfile(await tx.gamificationProfile.get());
       if (!existingOwned) {
@@ -316,6 +320,8 @@ export function createGamificationService({ storage, getLocalDateString, now = (
         },
       };
     });
+    if (res.status === 200) await notifyProgress();
+    return res;
   }
 
   /** `amount` e `reason` já validados pela rota (400). */
@@ -332,6 +338,7 @@ export function createGamificationService({ storage, getLocalDateString, now = (
       const unlocks = await readUnlocks(tx);
       return writeUnlocks(tx, unlocks);
     });
+    await notifyProgress();
     return {
       xp_total: award.xp_total,
       level: newLevelInfo.level,
@@ -343,7 +350,7 @@ export function createGamificationService({ storage, getLocalDateString, now = (
   }
 
   async function checkAchievements() {
-    return storage.transaction(async (tx) => {
+    const res = await storage.transaction(async (tx) => {
       const unlocks = await readUnlocks(tx);
       const awards = [...unlocks.fresh].sort((a, b) => compareSqlite(a.id, b.id)).map((a) => ({
         sourceType: 'achievement', sourceId: a.id, amount: a.xp_reward || 0, reason: `Conquista: ${a.name}`,
@@ -353,6 +360,8 @@ export function createGamificationService({ storage, getLocalDateString, now = (
       const out = await applyXp(tx, plan, deps);
       return { new_achievements, bonus_xp: out.results.reduce((sum, r) => sum + r.awarded, 0) };
     });
+    if (res.bonus_xp > 0) await notifyProgress();
+    return res;
   }
 
   return Object.freeze({ summary, addXp, checkAchievements, setFeaturedAchievements, shop, buyItem, equipItem });
