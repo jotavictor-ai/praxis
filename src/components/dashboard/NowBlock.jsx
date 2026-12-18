@@ -196,7 +196,12 @@ export default function NowBlock({
           >
             <ArrowRight className="h-3.5 w-3.5 shrink-0 text-primary/80" aria-hidden />
             <span className="shrink-0">Depois:</span>
-            <span className="min-w-0 truncate font-medium text-foreground/85">{cleanPriorityPrefix(next.title)}</span>
+            <span
+              title={cleanPriorityPrefix(next.title)}
+              className="min-w-0 truncate font-medium text-foreground/85"
+            >
+              {cleanPriorityPrefix(next.title)}
+            </span>
             {formatTaskTimeLabel(next) ? (
               <span className="shrink-0 font-mono text-xs tabular-nums">· {formatTaskTimeLabel(next)}</span>
             ) : null}

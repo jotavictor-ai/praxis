@@ -21,6 +21,7 @@ import {
   splitFallbackTasks,
 } from '@/lib/onboarding';
 import {
+  defaultSkipModulesMap,
   effectiveGoalIds,
   goalIdsToModulesMap,
 } from '@/lib/onboardingGoals';
@@ -237,7 +238,7 @@ export default function OnboardingGate() {
     setSkippingAll(true);
     setGlobalError('');
     try {
-      const defaultMap = goalIdsToModulesMap([]);
+      const defaultMap = defaultSkipModulesMap(user);
       writeEnabledModules(defaultMap);
       if (latestRelease?.id) markReleaseSeen(latestRelease.id);
       await updateOnboarding({ action: 'skip' });

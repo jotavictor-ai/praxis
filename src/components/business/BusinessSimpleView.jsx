@@ -449,25 +449,25 @@ export default function BusinessSimpleView({
                 <div
                   key={item.id}
                   data-testid={`receivable-row-${item.id}`}
-                  className="flex flex-wrap items-center justify-between gap-3 p-3.5 sm:px-4"
+                  className="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-4"
                 >
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="truncate text-sm font-medium text-foreground">
+                      <p className="min-w-0 break-words text-sm font-medium text-foreground">
                         {receivableDescription(item)}
                       </p>
                       <StatusBadge tone={isOverdueRow ? 'danger' : 'warning'}>
                         {isOverdueRow ? 'Atrasado' : 'A receber'}
                       </StatusBadge>
                     </div>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="break-words text-xs text-muted-foreground">
                       {item.deal?.title || 'Proposta'}
                       {item.client?.name ? ` · ${item.client.name}` : ''}
                       {' · '}
                       {receivableDateText(item, today)}
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 sm:justify-end">
                     <span className="font-mono text-sm font-semibold tabular-nums text-foreground">
                       {formatCents(item.amount_cents, hidden)}
                     </span>
@@ -490,23 +490,23 @@ export default function BusinessSimpleView({
               <div
                 key={item.id}
                 data-testid={`receivable-row-${item.id}`}
-                className="flex flex-wrap items-center justify-between gap-3 p-3.5 opacity-85 sm:px-4"
+                className="flex flex-col gap-2 p-3.5 opacity-85 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-4"
               >
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="truncate text-sm font-medium text-foreground">
+                    <p className="min-w-0 break-words text-sm font-medium text-foreground">
                       {receivableDescription(item)}
                     </p>
                     <StatusBadge tone="success">Recebido</StatusBadge>
                   </div>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="break-words text-xs text-muted-foreground">
                     {item.deal?.title || 'Proposta'}
                     {item.client?.name ? ` · ${item.client.name}` : ''}
                     {' · '}
                     {receivableDateText(item, today)}
                   </p>
                 </div>
-                <span className="font-mono text-sm font-semibold tabular-nums text-success-foreground">
+                <span className="shrink-0 font-mono text-sm font-semibold tabular-nums text-success-foreground">
                   {formatCents(item.amount_cents, hidden)}
                 </span>
               </div>
@@ -588,11 +588,11 @@ export default function BusinessSimpleView({
                   key={deal.id}
                   type="button"
                   onClick={() => onOpenDeal(deal)}
-                  className="flex min-h-14 w-full min-w-0 items-center justify-between gap-3 p-3.5 text-left transition-colors hover:bg-white/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4"
+                  className="flex min-h-14 w-full min-w-0 items-start justify-between gap-3 p-3.5 text-left transition-colors hover:bg-white/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:items-center sm:px-4"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-foreground">{deal.title}</p>
-                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                    <p className="break-words text-sm font-medium leading-snug text-foreground">{deal.title}</p>
+                    <p className="mt-0.5 break-words text-xs leading-snug text-muted-foreground">
                       {client ? client.name : 'Sem cliente'} · {stageLabel(deal.stage)}
                       {deal.next_step_due ? ` · retorno ${formatDueDate(deal.next_step_due, today)}` : ''}
                     </p>
@@ -643,7 +643,7 @@ export default function BusinessSimpleView({
                   className="flex min-h-[76px] min-w-0 flex-col justify-between rounded-xl border border-border/80 bg-card/70 p-3.5 text-left transition-colors hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className="truncate text-sm font-semibold text-foreground">{client.name}</span>
+                    <span className="min-w-0 break-words text-sm font-semibold leading-snug text-foreground">{client.name}</span>
                     <StatusBadge tone={client.status === 'ativo' ? 'success' : 'neutral'}>
                       {clientStatusLabel(client.status)}
                     </StatusBadge>

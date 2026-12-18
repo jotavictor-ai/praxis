@@ -8,6 +8,7 @@ import {
   NEVER_ONBOARDING_MODULES,
   ONBOARDING_GOALS,
   aiModeLabel,
+  defaultSkipModulesMap,
   effectiveGoalIds,
   getGoalPlanBadge,
   goalIdsToModulesMap,
@@ -143,4 +144,33 @@ test('modo de IA e resumo de módulos ativos normalizam valores inválidos sem t
   ].join('\n');
   assert.equal(/\b(mcp|api|token|endpoint|webhook|preset|firebase|asaas|json|oauth|402|entitlement)\b/i.test(allCopy), false);
   assert.equal(/[—–]/.test(allCopy), false);
+});
+
+test('pular onboarding liga Negócios e Conteúdo para conta Business e mantém rotina para Free', () => {
+  const freeUser = {
+    legacy_owner: false,
+    access: { plan: 'free', effective_plan: 'free', status: 'active', enforced: true, entitlements: ['core', 'praxia_basic'] },
+  };
+  const businessUser = {
+    legacy_owner: false,
+    access: {
+      plan: 'business',
+      effective_plan: 'business',
+      status: 'active',
+      enforced: true,
+      entitlements: ['core', 'praxia_basic', 'praxia_plus', 'voice', 'mcp', 'finance_full', 'reviews_smart', 'crm', 'content', 'business', 'governance'],
+    },
+  };
+
+  const freeMap = defaultSkipModulesMap(freeUser);
+  assert.equal(freeMap.foco, true);
+  assert.equal(freeMap.negocios, false);
+  assert.equal(freeMap.conteudo, false);
+
+  const bizMap = defaultSkipModulesMap(businessUser);
+  assert.equal(bizMap.foco, true);
+  assert.equal(bizMap.negocios, true);
+  assert.equal(bizMap.conteudo, true);
+  assert.equal(bizMap.crm, false);
+  assert.equal(bizMap.frentes, false);
 });

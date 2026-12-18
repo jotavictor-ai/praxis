@@ -88,7 +88,7 @@ export default function PillTabs({ label, items, value, onChange, panelId, tabId
           data-fade-left={fade.left ? 'true' : 'false'}
           data-fade-right={fade.right ? 'true' : 'false'}
           style={fadeMask(fade.left, fade.right)}
-          className="relative flex w-full items-center gap-1 overflow-x-auto overscroll-x-contain rounded-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="praxis-hide-scrollbar relative flex w-full items-center gap-1 overflow-x-auto overscroll-x-contain rounded-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {items.map((item) => {
             const selected = value === item.id;
