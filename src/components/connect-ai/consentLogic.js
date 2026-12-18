@@ -31,17 +31,18 @@ export const CONSENT_COPY = Object.freeze({
   brand: 'Praxis',
   title: (name) => `${name} quer acessar sua conta`,
   unverifiedTitle: 'Uma IA não verificada quer acessar sua conta',
+  verifiedBadge: 'Verificada',
   unverifiedBadge: 'Não verificada',
   unverifiedNotice: (name) =>
     `Ela se apresenta como ${name}, mas o Praxis não confirma quem ela é. Só permita se foi você que pediu essa conexão agora.`,
-  subtitle: 'Ela vai agir no seu Praxis em seu nome. Você desconecta quando quiser em Configurações.',
+  subtitle: 'Ela vai agir no seu Praxis em seu nome. Você desconecta quando quiser em Conexões de IA.',
   accountLine: (name) => `Conectando à conta de ${name}. Não é você?`,
   signOut: 'Sair',
   scopesHeading: 'O que ela vai poder fazer',
   forbiddenLine:
-    'Ela nunca vai aprovar conteúdo, disparar WhatsApp, confirmar dinheiro, exportar seus dados ou apagar limites de orçamento. Isso continua só com você.',
-  allow: 'Permitir acesso',
-  cancel: 'Cancelar',
+    'Ela nunca vai aprovar conteúdo, disparar WhatsApp, confirmar dinheiro, exportar seus dados ou apagar sua conta. Isso continua só com você.',
+  allow: 'Permitir',
+  cancel: 'Agora não',
   submitting: 'Conectando...',
   approved: (name) => `Pronto. Voltando para ${name}.`,
   cancelled: (name) => `Conexão cancelada. Voltando para ${name}.`,
@@ -77,6 +78,99 @@ export const CONSENT_COPY = Object.freeze({
     }),
   }),
 });
+
+/**
+ * Agrupa escopos concedidos por área em português claro para a tela de consentimento
+ * e para a lista de conexões ativas (sem jargão técnico).
+ */
+export function groupScopesByArea(scopes = []) {
+  const granted = new Set(Array.isArray(scopes) ? scopes : []);
+  const groups = [];
+
+  const hasRoutineRead = granted.has('routine:read');
+  const hasRoutineWrite = granted.has('routine:write');
+  if (hasRoutineRead || hasRoutineWrite) {
+    groups.push({
+      id: 'routine',
+      icon: 'routine',
+      title: hasRoutineRead && hasRoutineWrite
+        ? 'Ver e organizar suas tarefas e hábitos'
+        : hasRoutineRead
+          ? 'Ver suas tarefas e hábitos'
+          : 'Organizar suas tarefas e hábitos',
+      detail: 'Inclui agenda, foco, metas, ideias, compras e revisão.',
+      scopes: [hasRoutineRead && 'routine:read', hasRoutineWrite && 'routine:write'].filter(Boolean),
+    });
+  }
+
+  const hasFinanceRead = granted.has('finance:read');
+  const hasFinanceWrite = granted.has('finance:write');
+  if (hasFinanceRead || hasFinanceWrite) {
+    groups.push({
+      id: 'finance',
+      icon: 'finance',
+      title: hasFinanceRead && hasFinanceWrite
+        ? 'Ver e lançar suas finanças'
+        : hasFinanceRead
+          ? 'Ver suas finanças'
+          : 'Lançar movimentações nas suas finanças',
+      detail: hasFinanceWrite
+        ? 'Resumo do mês e lançamentos manuais.'
+        : 'Resumo do mês, contas e gastos por categoria.',
+      scopes: [hasFinanceRead && 'finance:read', hasFinanceWrite && 'finance:write'].filter(Boolean),
+    });
+  }
+
+  const hasBizRead = granted.has('business:read');
+  const hasBizWrite = granted.has('business:write');
+  if (hasBizRead || hasBizWrite) {
+    groups.push({
+      id: 'business',
+      icon: 'business',
+      title: hasBizRead && hasBizWrite
+        ? 'Ver e atualizar seus negócios e conteúdo'
+        : hasBizRead
+          ? 'Ver seus negócios e conteúdo'
+          : 'Atualizar seus negócios e conteúdo',
+      detail: hasBizWrite
+        ? 'Clientes, projetos, notas e peças até aprovação.'
+        : 'Clientes, projetos e quadro de conteúdo.',
+      scopes: [hasBizRead && 'business:read', hasBizWrite && 'business:write'].filter(Boolean),
+    });
+  }
+
+  if (granted.has('crm:read')) {
+    groups.push({
+      id: 'crm',
+      icon: 'crm',
+      title: 'Ver contas e metas do CRM',
+      detail: 'Carteira de contas e metas do mês.',
+      scopes: ['crm:read'],
+    });
+  }
+
+  if (granted.has('governance:read')) {
+    groups.push({
+      id: 'governance',
+      icon: 'governance',
+      title: 'Ver aprovações e atividade da conta',
+      detail: 'Aprovações pendentes e histórico recente.',
+      scopes: ['governance:read'],
+    });
+  }
+
+  if (granted.has('offline_access')) {
+    groups.push({
+      id: 'connection',
+      icon: 'connection',
+      title: 'Manter a conexão ativa',
+      detail: 'Sem pedir para você entrar de novo a cada conversa.',
+      scopes: ['offline_access'],
+    });
+  }
+
+  return groups;
+}
 
 /**
  * Calcula os escopos concedidos conforme FROZEN seção 6:

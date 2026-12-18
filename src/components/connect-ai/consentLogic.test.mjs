@@ -10,6 +10,7 @@ import {
   computeGrantedScopes,
   formatRedirectDestination,
   getClientInitial,
+  groupScopesByArea,
   isNavigableRedirect,
   resolveClientIdentity,
 } from './consentLogic.js';
@@ -404,8 +405,11 @@ test('todos os textos de C1 seguem COPY.md, sem travessão e sem pronome tu', ()
   assert.equal(CONSENT_COPY.approvedUnverified, 'Pronto. Voltando para a sua IA.');
   assert.equal(CONSENT_COPY.cancelledUnverified, 'Conexão cancelada. Voltando para a sua IA.');
 
+  const allGroups = groupScopesByArea(SCOPE_ORDER);
   const allStrings = [
     ...Object.values(SCOPE_COPY),
+    ...allGroups.flatMap((g) => [g.title, g.detail]),
+    CONSENT_COPY.verifiedBadge,
     CONSENT_COPY.title('ChatGPT'),
     CONSENT_COPY.unverifiedTitle,
     CONSENT_COPY.unverifiedBadge,
@@ -439,6 +443,39 @@ test('todos os textos de C1 seguem COPY.md, sem travessão e sem pronome tu', ()
 
   assert.equal(/[\u2014\u2013]/.test(allStrings), false, 'nenhum travessão permitido');
   assert.equal(/\btu\b/i.test(allStrings), false, 'nunca usar pronome tu');
+  assert.equal(CONSENT_COPY.allow, 'Permitir');
+  assert.equal(CONSENT_COPY.cancel, 'Agora não');
+});
+
+test('groupScopesByArea agrupa permissões por área em português claro sem jargão técnico', () => {
+  const full = groupScopesByArea([
+    'routine:read',
+    'routine:write',
+    'finance:read',
+    'finance:write',
+    'business:read',
+    'business:write',
+    'offline_access',
+  ]);
+  assert.deepEqual(
+    full.map((g) => [g.id, g.title]),
+    [
+      ['routine', 'Ver e organizar suas tarefas e hábitos'],
+      ['finance', 'Ver e lançar suas finanças'],
+      ['business', 'Ver e atualizar seus negócios e conteúdo'],
+      ['connection', 'Manter a conexão ativa'],
+    ],
+  );
+
+  const readOnly = groupScopesByArea(['routine:read', 'finance:read']);
+  assert.deepEqual(
+    readOnly.map((g) => [g.id, g.title]),
+    [
+      ['routine', 'Ver suas tarefas e hábitos'],
+      ['finance', 'Ver suas finanças'],
+    ],
+  );
+  assert.deepEqual(readOnly.flatMap((g) => g.scopes), ['routine:read', 'finance:read']);
 });
 
 test('isNavigableRedirect segue a tabela nova da FROZEN 12.8 e recusa x- e vnd.', () => {

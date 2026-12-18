@@ -181,7 +181,7 @@ for (const size of VIEWPORTS) {
       await expect(page.getByTestId('consent-unverified-badge')).toHaveCount(0);
       await expect(page.getByTestId('consent-unverified-notice')).toHaveCount(0);
       await expect(
-        page.getByText('Ela vai agir no seu Praxis em seu nome. Você desconecta quando quiser em Configurações.', { exact: true }),
+        page.getByText('Ela vai agir no seu Praxis em seu nome. Você desconecta quando quiser em Conexões de IA.', { exact: true }),
       ).toBeVisible();
       await expect(page.getByText('Conectando à conta de João Victor. Não é você?', { exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Sair', exact: true })).toBeVisible();
@@ -189,7 +189,7 @@ for (const size of VIEWPORTS) {
       await expect(
         page.getByTestId('consent-forbidden-line'),
       ).toHaveText(
-        'Ela nunca vai aprovar conteúdo, disparar WhatsApp, confirmar dinheiro, exportar seus dados ou apagar limites de orçamento. Isso continua só com você.',
+        'Ela nunca vai aprovar conteúdo, disparar WhatsApp, confirmar dinheiro, exportar seus dados ou apagar sua conta. Isso continua só com você.',
       );
       await expect(page.getByTestId('consent-redirect-destination')).toHaveText(
         'Depois de permitir, você volta para chatgpt.com.',
@@ -219,10 +219,10 @@ for (const size of VIEWPORTS) {
       // Foco visível por teclado em botão primário
       await page.getByRole('button', { name: 'Sair', exact: true }).focus();
       await page.keyboard.press('Tab');
-      const allowBtn = page.getByRole('button', { name: 'Permitir acesso', exact: true });
+      const allowBtn = page.getByRole('button', { name: 'Permitir', exact: true });
       await expect(allowBtn).toBeFocused();
       const focusRing = await allowBtn.evaluate((el) => getComputedStyle(el).boxShadow);
-      expect(focusRing, `foco visível em Permitir acesso (${size.name}px)`).not.toBe('none');
+      expect(focusRing, `foco visível em Permitir (${size.name}px)`).not.toBe('none');
 
       // Sair volta ao Login na mesma URL
       await page.getByRole('button', { name: 'Sair', exact: true }).click();
@@ -299,7 +299,7 @@ for (const size of VIEWPORTS) {
       await saveCapture(page, `autorizar-nao-verificada-${size.name}.png`);
 
       // Mensagem de fim usa "a sua IA" quando não verificada
-      await page.getByRole('button', { name: 'Permitir acesso', exact: true }).click();
+      await page.getByRole('button', { name: 'Permitir', exact: true }).click();
       await expect(page.getByRole('heading', { level: 1, name: 'Pronto. Voltando para a sua IA.' })).toBeVisible();
       await expect.poll(() => nav.visited.length).toBe(1);
       expect(nav.visited[0]).toBe(MCP.decisionApproveEvil.redirect);
@@ -378,7 +378,7 @@ for (const size of VIEWPORTS) {
         ).toBeVisible({ timeout: 30_000 });
         navigated.length = 0;
 
-        await page.getByRole('button', { name: 'Permitir acesso', exact: true }).click();
+        await page.getByRole('button', { name: 'Permitir', exact: true }).click();
 
         const alert = page.getByRole('alert');
         await expect(alert).toBeVisible();
@@ -397,7 +397,7 @@ for (const size of VIEWPORTS) {
             body: JSON.stringify(MCP.decisionBlockedSchemeDeny),
           }),
         );
-        await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
+        await page.getByRole('button', { name: 'Agora não', exact: true }).click();
         await expect(alert).toBeVisible();
         await expect(alert).toContainText('Não deu para concluir agora. Tente de novo em instantes.');
         await expect(page.getByRole('heading', { level: 1, name: /Conexão cancelada\./ })).toHaveCount(0);
@@ -426,6 +426,7 @@ test('C1: Permitir acesso envia escopos exatos nos quatro cenários da FROZEN se
         'routine:read',
         'routine:write',
         'finance:read',
+        'finance:write',
         'business:read',
         'business:write',
         'crm:read',
@@ -441,7 +442,7 @@ test('C1: Permitir acesso envia escopos exatos nos quatro cenários da FROZEN se
         ...MCP.requestNoScopes,
         account: { display_name: 'Ana Paula', is_owner: false },
       },
-      expectedScopes: ['routine:read', 'routine:write', 'finance:read', 'offline_access'],
+      expectedScopes: ['routine:read', 'routine:write', 'finance:read', 'finance:write', 'offline_access'],
     },
     {
       label: 'conta nova depois do onboarding (padrão sem finanças, não titular)',
@@ -511,11 +512,13 @@ test('C1: Permitir acesso envia escopos exatos nos quatro cenários da FROZEN se
       const renderedScopes = await page
         .getByTestId('consent-scopes-list')
         .locator('li')
-        .evaluateAll((items) => items.map((el) => el.getAttribute('data-scope')));
+        .evaluateAll((items) =>
+          items.flatMap((el) => String(el.getAttribute('data-scopes') || '').split(/\s+/).filter(Boolean)),
+        );
       expect(renderedScopes, `${scenario.label}: escopos exibidos`).toEqual(scenario.expectedScopes);
 
-      const allowButton = page.getByRole('button', { name: 'Permitir acesso', exact: true });
-      const cancelButton = page.getByRole('button', { name: 'Cancelar', exact: true });
+      const allowButton = page.getByRole('button', { name: 'Permitir', exact: true });
+      const cancelButton = page.getByRole('button', { name: 'Agora não', exact: true });
       await allowButton.click();
 
       if (scenario.verifyInFlight) {
@@ -566,7 +569,7 @@ test('E2/C1: destino loopback (DCR não verificado), Cancelar e pedido sem acess
         'Depois de permitir, você volta para um programa no seu computador.',
       );
 
-      await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
+      await page.getByRole('button', { name: 'Agora não', exact: true }).click();
       await expect(
         page.getByRole('heading', { level: 1, name: 'Conexão cancelada. Voltando para a sua IA.' }),
       ).toBeVisible();
@@ -735,7 +738,7 @@ test('C1: todos os estados de erro do COPY (demo, não liberada, expirado, usado
       });
 
       await page.goto('/conectar-ia/autorizar?pedido=req-retry-1');
-      await page.getByRole('button', { name: 'Permitir acesso', exact: true }).click();
+      await page.getByRole('button', { name: 'Permitir', exact: true }).click();
 
       const alert = page.getByRole('alert');
       await expect(alert).toContainText('Não deu para concluir agora. Tente de novo em instantes.');
@@ -1168,7 +1171,7 @@ for (const size of VIEWPORTS) {
 
       // Esquemas x- e vnd. recusados na tela: não navegam e mostram erro do COPY
       navigated.length = 0;
-      await page.getByRole('button', { name: 'Permitir acesso', exact: true }).click();
+      await page.getByRole('button', { name: 'Permitir', exact: true }).click();
       const alert = page.getByRole('alert');
       await expect(alert).toBeVisible();
       await expect(alert).toContainText('Não deu para concluir agora. Tente de novo em instantes.');
@@ -1183,7 +1186,7 @@ for (const size of VIEWPORTS) {
           body: JSON.stringify(MCP.decisionBlockedVndScheme),
         }),
       );
-      await page.getByRole('button', { name: 'Permitir acesso', exact: true }).click();
+      await page.getByRole('button', { name: 'Permitir', exact: true }).click();
       await expect(alert).toBeVisible();
       await expect(alert).toContainText('Não deu para concluir agora. Tente de novo em instantes.');
       expect(navigated, `sem navegação para vnd. (${size.name}px)`).toEqual([]);

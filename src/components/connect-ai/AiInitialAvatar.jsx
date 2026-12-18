@@ -1,4 +1,5 @@
 import React from 'react';
+import { Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getClientInitial } from './consentLogic';
 
@@ -8,20 +9,25 @@ const SIZE_CLASSES = {
 };
 
 /**
- * Círculo de identidade da IA externa (sem logo na V1, em roxo ametista).
+ * Círculo de identidade da IA externa (preto e dourado Praxis, sem baixar logo externo).
  */
 export default function AiInitialAvatar({ name, size = 'lg', className }) {
   return (
     <span
       aria-hidden="true"
       className={cn(
-        'inline-flex shrink-0 select-none items-center justify-center rounded-full border border-ai/40 bg-ai/15 font-display font-bold text-ai-foreground',
-        size === 'lg' && 'shadow-[0_0_24px_-8px_hsl(var(--ai)/0.45)]',
+        'relative inline-flex shrink-0 select-none items-center justify-center rounded-full border border-primary/40 bg-primary/12 font-display font-bold text-primary',
+        size === 'lg' && 'shadow-[0_0_28px_-8px_hsl(var(--primary)/0.45)]',
         SIZE_CLASSES[size] || SIZE_CLASSES.lg,
         className,
       )}
     >
-      {getClientInitial(name)}
+      <span>{getClientInitial(name)}</span>
+      {size === 'lg' ? (
+        <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border border-primary/45 bg-background text-primary">
+          <Sparkles className="h-3 w-3" />
+        </span>
+      ) : null}
     </span>
   );
 }

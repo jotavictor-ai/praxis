@@ -1,6 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertCircle, Check, Loader2, ShieldAlert, ShieldCheck } from 'lucide-react';
+import {
+  AlertCircle,
+  Briefcase,
+  Check,
+  CheckSquare,
+  Loader2,
+  RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  Users,
+  Wallet,
+} from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
 import { useAuth } from '@/lib/AuthContext';
 import { readEnabledModules, subscribeEnabledModules } from '@/lib/modules';
@@ -11,13 +22,22 @@ import PublicPageShell from './PublicPageShell';
 import AiInitialAvatar from '@/components/connect-ai/AiInitialAvatar';
 import {
   CONSENT_COPY,
-  SCOPE_COPY,
   classifyConsentError,
   computeGrantedScopes,
   formatRedirectDestination,
+  groupScopesByArea,
   isNavigableRedirect,
   resolveClientIdentity,
 } from '@/components/connect-ai/consentLogic';
+
+const AREA_ICONS = {
+  routine: CheckSquare,
+  finance: Wallet,
+  business: Briefcase,
+  crm: Users,
+  governance: ShieldCheck,
+  connection: RefreshCw,
+};
 
 function ConsentBrandMark() {
   return (
@@ -61,19 +81,31 @@ function ConsentIdentity({
           </span>
         )}
         {badge ? (
-          <p
-            data-testid={verified ? 'consent-client-host' : 'consent-unverified-badge'}
-            className={
-              verified
-                ? 'max-w-full break-all rounded-full border border-ai/25 bg-ai/10 px-3 py-0.5 font-mono text-xs text-ai-foreground'
-                : 'inline-flex max-w-full items-center gap-1.5 rounded-full border border-warning/35 bg-warning/12 px-3 py-0.5 text-xs font-medium text-warning-foreground'
-            }
-          >
-            {!verified ? (
+          verified ? (
+            <div className="flex flex-wrap items-center justify-center gap-1.5">
+              <span
+                data-testid="consent-verified-badge"
+                className="inline-flex items-center gap-1 rounded-full border border-primary/35 bg-primary/12 px-2.5 py-0.5 text-xs font-medium text-primary"
+              >
+                <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>{CONSENT_COPY.verifiedBadge}</span>
+              </span>
+              <p
+                data-testid="consent-client-host"
+                className="max-w-full break-all rounded-full border border-white/15 bg-white/[0.04] px-3 py-0.5 font-mono text-xs text-foreground"
+              >
+                <span>{badge}</span>
+              </p>
+            </div>
+          ) : (
+            <p
+              data-testid="consent-unverified-badge"
+              className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-warning/35 bg-warning/12 px-3 py-0.5 text-xs font-medium text-warning-foreground"
+            >
               <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />
-            ) : null}
-            <span>{badge}</span>
-          </p>
+              <span>{badge}</span>
+            </p>
+          )
         ) : null}
       </div>
       <h1 className="praxis-title text-2xl font-bold leading-[1.15] text-foreground [text-wrap:balance] sm:text-[1.65rem]">
@@ -93,7 +125,7 @@ function ConsentIdentity({
           data-testid="consent-redirect-destination"
           className={
             verified
-              ? 'max-w-full min-w-0 rounded-xl border border-ai/25 bg-ai/10 px-3.5 py-2 text-center text-xs font-medium leading-relaxed text-ai-foreground [overflow-wrap:anywhere] sm:text-sm'
+              ? 'max-w-full min-w-0 rounded-xl border border-primary/25 bg-primary/[0.08] px-3.5 py-2 text-center text-xs font-medium leading-relaxed text-foreground [overflow-wrap:anywhere] sm:text-sm'
               : 'max-w-full min-w-0 rounded-xl border border-warning/35 bg-warning/12 px-3.5 py-2 text-center text-xs font-medium leading-relaxed text-warning-foreground [overflow-wrap:anywhere] sm:text-sm'
           }
         >
@@ -178,6 +210,8 @@ export default function ConnectAiConsent() {
       requestedScopes: requestData.requested_scopes,
     });
   }, [enabledModules, requestData]);
+
+  const scopeGroups = useMemo(() => groupScopesByArea(grantedScopes), [grantedScopes]);
 
   const identity = useMemo(
     () => resolveClientIdentity(requestData?.client),
@@ -281,7 +315,7 @@ export default function ConnectAiConsent() {
             {redirectOutcome.message}
           </h1>
           <div className="flex justify-center pt-1">
-            <Loader2 className="h-5 w-5 animate-spin text-ai-foreground motion-reduce:animate-none" aria-hidden="true" />
+            <Loader2 className="h-5 w-5 animate-spin text-primary motion-reduce:animate-none" aria-hidden="true" />
           </div>
         </div>
       </PublicPageShell>
@@ -295,7 +329,7 @@ export default function ConnectAiConsent() {
         <PublicPageShell maxWidth="max-w-md">
           <div className="space-y-4 text-center">
             <ConsentBrandMark />
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-ai/35 bg-ai/12 text-ai-foreground">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-primary/35 bg-primary/12 text-primary">
               <AlertCircle className="h-6 w-6" aria-hidden="true" />
             </div>
             <h1 className="praxis-title text-xl font-bold leading-snug text-foreground [text-wrap:balance] sm:text-2xl">
@@ -316,7 +350,7 @@ export default function ConnectAiConsent() {
         <PublicPageShell maxWidth="max-w-md">
           <div className="space-y-4 text-center">
             <ConsentBrandMark />
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-ai/35 bg-ai/12 text-ai-foreground">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-primary/35 bg-primary/12 text-primary">
               <AlertCircle className="h-6 w-6" aria-hidden="true" />
             </div>
             <h1 className="praxis-title text-xl font-bold leading-snug text-foreground [text-wrap:balance] sm:text-2xl">
@@ -479,29 +513,38 @@ export default function ConnectAiConsent() {
         </h2>
         <ul
           data-testid="consent-scopes-list"
-          className="divide-y divide-white/[0.06] rounded-xl border border-ai/20 bg-background/45"
+          className="divide-y divide-white/[0.06] rounded-xl border border-primary/20 bg-background/50"
         >
-          {grantedScopes.map((scope) => (
-            <li
-              key={scope}
-              data-scope={scope}
-              className="flex items-start gap-3 px-3.5 py-3 text-sm leading-relaxed text-foreground/95"
-            >
-              <span
-                aria-hidden="true"
-                className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-ai/15 text-ai-foreground"
+          {scopeGroups.map((group) => {
+            const Icon = AREA_ICONS[group.icon] || Check;
+            return (
+              <li
+                key={group.id}
+                data-area={group.id}
+                data-scopes={group.scopes.join(' ')}
+                className="flex items-start gap-3 px-3.5 py-3 text-left"
               >
-                <Check className="h-3.5 w-3.5" />
-              </span>
-              <span className="min-w-0">{SCOPE_COPY[scope]}</span>
-            </li>
-          ))}
+                <span
+                  aria-hidden="true"
+                  className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-primary/25 bg-primary/12 text-primary"
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                </span>
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-sm font-medium leading-snug text-foreground">{group.title}</p>
+                  {group.detail ? (
+                    <p className="text-xs leading-relaxed text-muted-foreground">{group.detail}</p>
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       </section>
 
       <div
         data-testid="consent-forbidden-line"
-        className="flex items-start gap-2.5 rounded-xl border border-white/[0.08] bg-background/35 px-3.5 py-3 text-xs leading-relaxed text-secondary-foreground sm:text-sm"
+        className="flex items-start gap-2.5 rounded-xl border border-primary/20 bg-background/40 px-3.5 py-3 text-xs leading-relaxed text-secondary-foreground sm:text-sm"
       >
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
         <p className="min-w-0">{CONSENT_COPY.forbiddenLine}</p>
