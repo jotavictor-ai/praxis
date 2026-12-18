@@ -23,9 +23,9 @@ const PLAN_RANK = Object.freeze({
 });
 
 export const BILLING_TYPES = Object.freeze([
-  { id: 'PIX', label: 'Pix', hint: 'Confirmação mais rápida' },
-  { id: 'CREDIT_CARD', label: 'Cartão de crédito', hint: 'Renovação automática' },
-  { id: 'BOLETO', label: 'Boleto', hint: 'Compensa em até 2 dias úteis' },
+  { id: 'PIX', label: 'Pix', hint: 'QR Code e código copia e cola' },
+  { id: 'CREDIT_CARD', label: 'Cartão de crédito', hint: 'Você informa o cartão na página segura' },
+  { id: 'BOLETO', label: 'Boleto', hint: 'Linha digitável e link do boleto' },
 ]);
 
 /** Formata data ISO ou YYYY-MM-DD em dd/MM/yyyy no fuso America/Fortaleza. */
@@ -61,6 +61,56 @@ export function yearlyDiscountPercent(prices) {
   if (yearly >= fullYear) return null;
   const pct = Math.round(((fullYear - yearly) / fullYear) * 100);
   return pct > 0 ? pct : null;
+}
+
+/** Calcula economia em centavos do plano anual à vista sobre 12 mensalidades, sem hardcode. */
+export function yearlySavingsCents(prices) {
+  const monthly = Number(prices?.monthly_cents);
+  const yearly = Number(prices?.yearly_cents);
+  if (!Number.isFinite(monthly) || !Number.isFinite(yearly) || monthly <= 0 || yearly <= 0) return null;
+  const savings = monthly * 12 - yearly;
+  return savings > 0 ? savings : null;
+}
+
+/** Sanitiza imagem PNG base64 de QR Code Pix (rejeita SVG, URL externa ou conteúdo suspeito). */
+export function safePixQrDataUrl(encodedImage) {
+  if (typeof encodedImage !== 'string') return null;
+  const trimmed = encodedImage.trim();
+  if (!trimmed || trimmed.length > 500_000) return null;
+  let b64 = trimmed;
+  if (trimmed.startsWith('data:')) {
+    const prefix = 'data:image/png;base64,';
+    if (!trimmed.toLowerCase().startsWith(prefix)) return null;
+    b64 = trimmed.slice(prefix.length).trim();
+  }
+  const clean = b64.replace(/\s+/g, '');
+  if (!clean || !/^[A-Za-z0-9+/]+=*$/.test(clean)) return null;
+  return `data:image/png;base64,${clean}`;
+}
+
+export function paymentMethodLabel(billingType) {
+  const key = String(billingType || '').trim().toUpperCase();
+  if (key === 'PIX') return 'Pix';
+  if (key === 'CREDIT_CARD') return 'Cartão de crédito';
+  if (key === 'BOLETO') return 'Boleto';
+  return 'Pagamento';
+}
+
+export function paymentStatusMeta(status) {
+  const key = String(status || '').trim().toUpperCase();
+  if (key === 'CONFIRMED' || key === 'RECEIVED' || key === 'RECEIVED_IN_CASH') {
+    return { label: 'Pago', tone: 'success', paid: true };
+  }
+  if (key === 'PENDING') {
+    return { label: 'Aguardando', tone: 'warning', paid: false };
+  }
+  if (key === 'OVERDUE') {
+    return { label: 'Em atraso', tone: 'danger', paid: false };
+  }
+  if (key === 'REFUNDED' || key === 'CHARGEBACK_REQUESTED' || key === 'REFUND_REQUESTED') {
+    return { label: 'Estornado', tone: 'neutral', paid: false };
+  }
+  return { label: 'Registrado', tone: 'neutral', paid: false };
 }
 
 /** Fatura só abre se for https e do Asaas (asaas.com ou subdomínio), conforme a auditoria do Argos (I2). */
@@ -107,7 +157,10 @@ export function deriveSubscriptionViewState({
   const status = String(access?.status || 'active').toLowerCase();
   const readOnly = Array.isArray(access?.read_only) ? access.read_only : [];
 
-  if (recentCheckout?.invoice_url && effective === 'free') return 'awaiting_payment';
+  const hasRecentPayment = Boolean(
+    recentCheckout?.invoice_url || recentCheckout?.pix || recentCheckout?.boleto || recentCheckout?.payment_id,
+  );
+  if (hasRecentPayment && effective === 'free') return 'awaiting_payment';
   if (effective === 'free' && access?.pending_plan) return 'awaiting_payment';
 
   if (status === 'past_due' && effective !== 'free') return 'past_due';

@@ -21,6 +21,12 @@ export const ENTITLEMENTS_BUSINESS = [
 export const TERMS_VERSION = '2026-12-15-rascunho';
 
 export const F23_INVOICE_URL = 'https://sandbox.asaas.com/i/stub-001';
+export const F23_BOLETO_URL = 'https://sandbox.asaas.com/b/pdf/stub-001';
+export const F23_RECEIPT_URL = 'https://sandbox.asaas.com/comprovantes/h/stub-001';
+export const F23_BOLETO_LINE = '00190000090114971860168524522114675860000029900';
+export const F23_PIX_PAYLOAD = '00020101021226800014br.gov.bcb.pix2558pix.asaas.com/qr/v2/stub-0015204000053039865802BR5910PRAXIS APP6009FORTALEZA62070503***6304ABCD';
+// PNG 1x1 válido em base64 (imagem real carregável no Chromium sem rede).
+export const F23_PIX_QR_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 
 const BASE_PLANS = [
   {
@@ -121,6 +127,35 @@ export function buildBillingState(stateName = 'beta', { enforced = false } = {})
           can_change: false,
         },
         legacy_owner: true,
+      };
+    }
+
+    case 'founder': {
+      const access = makeAccess({
+        plan: 'business',
+        effective_plan: 'business',
+        status: 'active',
+        entitlements: [...ENTITLEMENTS_BUSINESS],
+        read_only: [],
+        paid_until: null,
+        reason: 'founder',
+      });
+      return {
+        billing_enabled: true,
+        prices_visible: true,
+        subscription: {
+          access,
+          is_founder: true,
+          billing_enabled: true,
+          cycle: null,
+          next_due_date: null,
+          invoice_url: null,
+          pending_payment: null,
+          can_cancel: false,
+          can_change: false,
+        },
+        legacy_owner: false,
+        is_founder: true,
       };
     }
 
@@ -381,12 +416,14 @@ export async function stubF23(page, options = {}) {
     preferences = { modules: null, ai_mode: null, goals: [] },
     userPatch = {},
     mcpEnabled = false,
+    payments = [],
     plan402Routes = {},
     overrides = {},
   } = options;
 
   const built = buildBillingState(billingState, { enforced });
   const isOwner = userPatch.legacy_owner ?? built.legacy_owner;
+  const isFounder = userPatch.is_founder ?? Boolean(built.is_founder);
   const effectivePricesVisible = pricesVisible ?? built.prices_visible;
 
   const state = {
@@ -395,12 +432,14 @@ export async function stubF23(page, options = {}) {
       pricesVisible: effectivePricesVisible,
     }),
     subscriptionResponse: structuredClone(built.subscription),
+    payments: structuredClone(payments),
     user: {
       id: isOwner ? 'stub-titular-0001' : 'stub-conta-f23-0001',
       username: isOwner ? 'jota' : 'maria',
       display_name: isOwner ? 'João Victor' : 'Maria Souza',
       legacy_owner: Boolean(isOwner),
       is_demo: false,
+      is_founder: Boolean(isFounder),
       mcp_enabled: Boolean(mcpEnabled),
       access: summaryAccessOf(built.subscription.access),
       onboarding: {
@@ -533,16 +572,44 @@ export async function stubF23(page, options = {}) {
       return json(route, 200, state.subscriptionResponse);
     }
 
+    if (path === '/api/billing/payments' && method === 'GET') {
+      const res = tryOverride('billingPayments');
+      if (res) return res;
+      record('billingPayments', req);
+      return json(route, 200, { payments: state.payments });
+    }
+
     if (path === '/api/billing/checkout' && method === 'POST') {
       const res = tryOverride('billingCheckout');
       if (res) return res;
       const entry = record('billingCheckout', req);
-      state.subscriptionResponse.access.pending_plan = entry.body?.plan || 'pro';
-      state.subscriptionResponse.cycle = entry.body?.cycle || 'monthly';
-      state.subscriptionResponse.invoice_url = F23_INVOICE_URL;
-      return json(route, 200, {
+      const planId = entry.body?.plan || 'pro';
+      const cycle = entry.body?.cycle || 'monthly';
+      const billingType = entry.body?.billing_type || 'PIX';
+      const planObj = BASE_PLANS.find((p) => p.id === planId) || BASE_PLANS[1];
+      const valueCents = cycle === 'yearly' ? planObj.prices.yearly_cents : planObj.prices.monthly_cents;
+      const pendingPayment = {
+        payment_id: 'pay_stub_001',
+        billing_type: billingType,
+        value_cents: valueCents,
+        due_date: '2027-01-15',
+        status: 'PENDING',
         invoice_url: F23_INVOICE_URL,
+        pix: billingType === 'PIX'
+          ? { encoded_image: F23_PIX_QR_BASE64, payload: F23_PIX_PAYLOAD, expiration_date: '2027-01-16' }
+          : null,
+        boleto: billingType === 'BOLETO'
+          ? { identification_field: F23_BOLETO_LINE, bank_slip_url: F23_BOLETO_URL }
+          : null,
+      };
+      state.subscriptionResponse.access.pending_plan = planId;
+      state.subscriptionResponse.cycle = cycle;
+      state.subscriptionResponse.invoice_url = F23_INVOICE_URL;
+      state.subscriptionResponse.pending_payment = pendingPayment;
+      return json(route, 200, {
+        ...pendingPayment,
         subscription_status: 'awaiting_payment',
+        idempotent: false,
       });
     }
 
@@ -557,9 +624,23 @@ export async function stubF23(page, options = {}) {
         || (targetPlan === currentPlan && entry.body?.cycle === 'yearly' && state.subscriptionResponse.cycle === 'monthly');
       state.subscriptionResponse.access.pending_plan = targetPlan;
       state.user.access = summaryAccessOf(state.subscriptionResponse.access);
+      const upgradePayment = isUpgrade ? {
+        payment_id: 'pay_upgrade_001',
+        billing_type: entry.body?.billing_type || 'PIX',
+        value_cents: 1500,
+        due_date: '2027-01-15',
+        status: 'PENDING',
+        invoice_url: F23_INVOICE_URL,
+        pix: { encoded_image: F23_PIX_QR_BASE64, payload: F23_PIX_PAYLOAD, expiration_date: '2027-01-16' },
+        boleto: null,
+      } : null;
+      if (upgradePayment) {
+        state.subscriptionResponse.pending_payment = upgradePayment;
+      }
       return json(route, 200, {
         access: state.subscriptionResponse.access,
         scheduled: isUpgrade ? 'now_after_payment' : 'at_period_end',
+        ...(upgradePayment || {}),
       });
     }
 

@@ -5,8 +5,12 @@ import {
   describePlanAction,
   formatBrlCents,
   formatFortalezaDate,
+  paymentMethodLabel,
+  paymentStatusMeta,
   safeInvoiceUrl,
+  safePixQrDataUrl,
   yearlyDiscountPercent,
+  yearlySavingsCents,
 } from './subscriptionLogic.js';
 
 test('formatFortalezaDate converte datas ISO e YYYY-MM-DD no fuso de Fortaleza', () => {
@@ -25,6 +29,30 @@ test('formatação de centavos e cálculo de desconto anual sem hardcode', () =>
 
   assert.equal(yearlyDiscountPercent({ monthly_cents: 2990, yearly_cents: 29900 }), 17);
   assert.equal(yearlyDiscountPercent(null), null);
+
+  assert.equal(yearlySavingsCents({ monthly_cents: 2990, yearly_cents: 29900 }), 5980);
+  assert.equal(yearlySavingsCents({ monthly_cents: 4990, yearly_cents: 49900 }), 9980);
+  assert.equal(yearlySavingsCents({ monthly_cents: 0, yearly_cents: 0 }), null);
+  assert.equal(yearlySavingsCents(null), null);
+});
+
+test('safePixQrDataUrl, paymentMethodLabel e paymentStatusMeta sanitizam dados de cobrança e recibo', () => {
+  assert.equal(safePixQrDataUrl('iVBORw0KGgo='), 'data:image/png;base64,iVBORw0KGgo=');
+  assert.equal(safePixQrDataUrl('data:image/png;base64,iVBORw0KGgo='), 'data:image/png;base64,iVBORw0KGgo=');
+  assert.equal(safePixQrDataUrl('data:image/svg+xml;base64,PHN2Zz4='), null);
+  assert.equal(safePixQrDataUrl('javascript:alert(1)'), null);
+  assert.equal(safePixQrDataUrl(''), null);
+
+  assert.equal(paymentMethodLabel('PIX'), 'Pix');
+  assert.equal(paymentMethodLabel('CREDIT_CARD'), 'Cartão de crédito');
+  assert.equal(paymentMethodLabel('BOLETO'), 'Boleto');
+  assert.equal(paymentMethodLabel('OUTRO'), 'Pagamento');
+
+  assert.deepEqual(paymentStatusMeta('CONFIRMED'), { label: 'Pago', tone: 'success', paid: true });
+  assert.deepEqual(paymentStatusMeta('RECEIVED'), { label: 'Pago', tone: 'success', paid: true });
+  assert.deepEqual(paymentStatusMeta('PENDING'), { label: 'Aguardando', tone: 'warning', paid: false });
+  assert.deepEqual(paymentStatusMeta('OVERDUE'), { label: 'Em atraso', tone: 'danger', paid: false });
+  assert.deepEqual(paymentStatusMeta('REFUNDED'), { label: 'Estornado', tone: 'neutral', paid: false });
 });
 
 test("safeInvoiceUrl aceita só https do Asaas", () => {
