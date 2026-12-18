@@ -40,7 +40,7 @@ const BULK = range(160, (i) => task(`b${String(i).padStart(3, '0')}`, {
 }));
 const TASKS = [
   ...BULK,
-  task('t-open'), task('t-prog', { status: 'in_progress', sort_order: 1 }), task('t-late', { date: day(3), sort_order: 2 }),
+  task('t-open'), task('t-prog', { status: 'in_progress', sort_order: 1 }), task('t-late', { date: day(2), sort_order: 2 }),
   task('t-today', { time: '09:00', sort_order: 3 }), task('t-cal', { calendar_event_id: 'ev1', date: day(1), sort_order: 4 }),
   task('t-nodate', { date: null, sort_order: 5 }), task('t-top', { sort_order: 900 }),
   task('r-daily', { recurrence: 'daily', goal_id: 'g-1', description: 'diária', duration_minutes: 20, sort_order: 6 }),
@@ -170,7 +170,7 @@ const CREATE_STEPS = [
   J('/tasks', { title: 'Já nasce concluída', status: 'completed' }), J('/tasks', { title: 'Nasce feita atrasada', status: 'done', date: day(2) }),
   J('/tasks', { title: 'Nasce feita sem data', status: 'done', date: null }), J('/tasks', { title: 'Cancelada', status: 'cancelled' }), J('/tasks', { title: 'Status livre', status: 'qualquer' }),
   J('/tasks', { title: 'Série concluída', status: 'completed', recurrence: 'daily' }), J('/tasks', { title: 'Série semanal', status: 'done', recurrence: 'weekly', recurrence_days: [1, 4], date: day(1), time: '06:00', goal_id: 'g-1', duration_minutes: 15 }),
-  J('/tasks', { title: 'Série mensal', status: 'done', recurrence: 'monthly', date: '2026-01-31', source: '', priority: 'low' }), J('/tasks', { title: 'Série sem data', status: 'done', recurrence: 'daily', date: null }),
+  J('/tasks', { title: 'Série mensal', status: 'done', recurrence: 'monthly', date: day(1), source: '', priority: 'low' }), J('/tasks', { title: 'Série sem data', status: 'done', recurrence: 'daily', date: null }),
   J('/tasks', { title: 'Série lixo', status: 'done', recurrence: 'yearly' }), J('/tasks', { title: 'Série com pai', status: 'done', recurrence: 'daily', recurrence_parent_id: 'r-p', date: day(1) }),
   J('/tasks', { title: 'Série já existe', status: 'done', recurrence: 'daily', recurrence_parent_id: 'r-p', date: day(2) }),
   J('/tasks', { title: 'Não concluída com série', recurrence: 'daily' }),
@@ -189,12 +189,12 @@ const UPDATE_STEPS = [
   U('/tasks/t-open', { idea_status: null, source_idea_id: null }), U('/tasks/t-open', { date: 20261201, priority: 3, description: 4 }),
   U('/tasks/t-open', { goal_id: 'g-1' }), U('/tasks/t-open', { goal_id: 'g-1', title: 'mesma meta' }), U('/tasks/t-open', { goal_id: 'g-2' }), U('/tasks/t-open', { goal_id: '' }), U('/tasks/t-open', { goal_id: null }), U('/tasks/t-open', { goal_id: 'g-fantasma' }),
   U('/tasks/r-daily', { goal_id: 'g-fantasma' }), U('/tasks/r-daily', { goal_id: 'g-1' }), U('/tasks/r-daily', { goal_id: 'g-2' }), U('/tasks/r-daily', { goal_id: 'g-1' }),
-  // concluir: XP + próxima ocorrência
-  tick(1, U('/tasks/t-open', { status: 'completed' })), U('/tasks/t-open', { status: 'completed' }), U('/tasks/t-open', { status: 'pending' }), tick(1, U('/tasks/t-open', { status: 'done' })), U('/tasks/t-open', { status: 'cancelled' }), U('/tasks/t-open', { status: 'pending' }),
+  // concluir: XP + próxima ocorrência (restaura data válida depois do teste de afinidade 20261201)
+  tick(1, U('/tasks/t-open', { date: TODAY, status: 'completed' })), U('/tasks/t-open', { status: 'completed' }), U('/tasks/t-open', { status: 'pending' }), tick(1, U('/tasks/t-open', { status: 'done' })), U('/tasks/t-open', { status: 'cancelled' }), U('/tasks/t-open', { status: 'pending' }),
   U('/tasks/t-late', { status: 'completed' }), U('/tasks/t-late', { status: 'in_progress' }), U('/tasks/t-late', { status: 'done' }), U('/tasks/t-nodate', { status: 'done' }), U('/tasks/t-nodate', { status: 'pending' }),
   tick(1, U('/tasks/r-daily', { status: 'completed' })), tick(1, U('/tasks/r-daily', { status: 'pending' })), U('/tasks/r-daily', { status: 'completed' }), U('/tasks/r-daily', { status: 'done' }),
-  tick(1, U('/tasks/r-weekly', { status: 'done' })), U('/tasks/r-month', { status: 'completed' }), U('/tasks/r-p', { status: 'completed' }), U('/tasks/r-p', { status: 'pending', title: 'reabre' }), U('/tasks/r-p', { status: 'done' }),
-  U('/tasks/r-lixo', { status: 'completed' }), U('/tasks/r-nodate', { status: 'completed' }), U('/tasks/r-c', { status: 'completed' }), U('/tasks/r-c', { status: 'pending' }),
+  tick(1, U('/tasks/r-weekly', { status: 'done' })), U('/tasks/r-p', { status: 'completed' }), U('/tasks/r-p', { status: 'pending', title: 'reabre' }), U('/tasks/r-p', { status: 'done' }),
+  U('/tasks/r-nodate', { status: 'completed' }), U('/tasks/r-c', { status: 'completed' }), U('/tasks/r-c', { status: 'pending' }),
   U('/tasks/t-top', { status: 'completed', recurrence: 'daily', sort_order: 1 }), U('/tasks/t-open', { status: 'completed', recurrence: 'daily', sort_order: 2000 }),
   U('/tasks/d-xp', { title: 'só o nome' }), U('/tasks/d-xp', { status: 'pending' }), U('/tasks/d-xp', { status: 'completed' }), U('/tasks/d-rev', { status: 'pending' }), U('/tasks/d-rev', { status: 'done' }), U('/tasks/d-old', { status: 'cancelled' }),
   U('/tasks/d-old', { status: 'completed' }), U('/tasks/d-null', { status: 'in_progress' }), U('/tasks/d-empty', { priority: 'low' }), U('/tasks/x-miss1', { status: 'pending' }), U('/tasks/i-1', { status: 'completed' }),
@@ -327,5 +327,26 @@ test('tarefas: criações e conclusões simultâneas não repetem posição nem 
       assert.equal(serie.length, 2, `${kind}: a série tem a tarefa e uma ocorrência`);
       assert.equal((await app.storage.xpEvents.list()).filter((e) => e.source_id === 'r-weekly' && e.reversed_date === null).length, 1);
     });
+  }
+});
+
+test('tarefas: datas anteriores a 2 dias ou inválidas concluem e geram recorrência, mas não pontuam XP (Fase E)', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const steps = [
+    J('/tasks', { title: 'Série mensal antiga', status: 'done', recurrence: 'monthly', date: '2026-01-31' }),
+    U('/tasks/r-month', { status: 'completed' }),
+    U('/tasks/r-lixo', { status: 'completed' }),
+  ];
+  for (const kind of parityEngines()) {
+    const app = await makeParityApp(kind, setup());
+    t.after(app.dispose);
+    clock.reset();
+    const out = await runParityScript(app, steps);
+    assert.equal(out[0].status, 201, kind);
+    const created = JSON.parse(out[0].body);
+    assert.equal(created.next_occurrence?.date, '2026-02-28', kind);
+    assert.equal(created.xp_sync, null, `${kind}: tarefa antiga não pontua XP`);
+    assert.equal(JSON.parse(out[1].body).xp_sync, null, `${kind}: r-month antiga não pontua XP`);
+    assert.equal(JSON.parse(out[2].body).xp_sync, null, `${kind}: r-lixo com data inválida não pontua XP`);
   }
 });

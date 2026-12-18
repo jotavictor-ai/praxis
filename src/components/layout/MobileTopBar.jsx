@@ -23,6 +23,7 @@ const ROUTE_TITLES = [
   { prefix: '/foco', title: 'Modo Foco' },
   { prefix: '/metas', title: 'Metas' },
   { prefix: '/conquistas', title: 'Conquistas' },
+  { prefix: '/perfil', title: 'Perfil' },
   { prefix: '/revisao-semanal', title: 'Revisão' },
   { prefix: '/historico', title: 'Histórico' },
   { prefix: '/configuracoes', title: 'Configurações' },

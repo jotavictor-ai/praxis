@@ -11879,6 +11879,322 @@
       "foreignKeys": [],
       "cutoverPolicy": "preserve IDs, values, dates, links and receipts; reconcile before enabling writes",
       "firestoreIndexDesign": "derive from complete query matrix; SQL index metadata is not deployable Firestore index config"
+    },
+    {
+      "table": "gamification_profile",
+      "group": "routine",
+      "presentAtCapture": false,
+      "optionalLazy": false,
+      "target": "users/{uid}/gamificationProfile/{stableId}",
+      "columns": [
+        {
+          "name": "id",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 1,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "featured_achievements_json",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": "'[]'",
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "equipped_theme",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": "'theme_ouro'",
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "equipped_frame",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": "'frame_none'",
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "equipped_cover",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": "'cover_obsidian'",
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "updated_date",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        }
+      ],
+      "indexes": [],
+      "foreignKeys": [],
+      "cutoverPolicy": "preserve IDs, values, dates, links and receipts; reconcile before enabling writes",
+      "firestoreIndexDesign": "derive from complete query matrix; SQL index metadata is not deployable Firestore index config"
+    },
+    {
+      "table": "coin_events",
+      "group": "routine",
+      "presentAtCapture": false,
+      "optionalLazy": false,
+      "target": "users/{uid}/coinEvents/{stableId}",
+      "columns": [
+        {
+          "name": "id",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 1,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "kind",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "source_type",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "source_id",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "amount",
+          "sqlType": "INTEGER",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "reason",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "created_date",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "reversed_date",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_coin_events_active_source",
+          "unique": true,
+          "partial": true,
+          "columns": [
+            "source_type",
+            "source_id"
+          ],
+          "sql": "CREATE UNIQUE INDEX idx_coin_events_active_source ON coin_events(source_type, source_id) WHERE reversed_date IS NULL"
+        }
+      ],
+      "foreignKeys": [],
+      "cutoverPolicy": "preserve IDs, values, dates, links and receipts; reconcile before enabling writes",
+      "firestoreIndexDesign": "derive from complete query matrix; SQL index metadata is not deployable Firestore index config"
+    },
+    {
+      "table": "shop_inventory",
+      "group": "routine",
+      "presentAtCapture": false,
+      "optionalLazy": false,
+      "target": "users/{uid}/shopInventory/{stableId}",
+      "columns": [
+        {
+          "name": "id",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 1,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "item_id",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "category",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "price_paid",
+          "sqlType": "INTEGER",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "acquired_at",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        }
+      ],
+      "indexes": [],
+      "foreignKeys": [],
+      "cutoverPolicy": "preserve IDs, values, dates, links and receipts; reconcile before enabling writes",
+      "firestoreIndexDesign": "derive from complete query matrix; SQL index metadata is not deployable Firestore index config"
+    },
+    {
+      "table": "praxis_ranking_entries",
+      "group": "identity",
+      "presentAtCapture": false,
+      "optionalLazy": false,
+      "target": "rankingEntries/{ownerRef}",
+      "columns": [
+        {
+          "name": "owner_ref",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 1,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "nickname",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "nickname_norm",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "season_key",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "season_xp",
+          "sqlType": "INTEGER",
+          "nullable": false,
+          "defaultSql": "0",
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "level",
+          "sqlType": "INTEGER",
+          "nullable": false,
+          "defaultSql": "1",
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "frame_id",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": "'frame_none'",
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "joined_at",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "updated_at",
+          "sqlType": "TEXT",
+          "nullable": false,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_praxis_ranking_season_xp",
+          "unique": false,
+          "partial": false,
+          "columns": [
+            "season_key",
+            "season_xp"
+          ],
+          "sql": "CREATE INDEX idx_praxis_ranking_season_xp ON praxis_ranking_entries(season_key, season_xp DESC)"
+        },
+        {
+          "name": "sqlite_autoindex_praxis_ranking_entries_2",
+          "unique": true,
+          "partial": false,
+          "columns": [
+            "nickname_norm"
+          ],
+          "sql": null
+        },
+        {
+          "name": "sqlite_autoindex_praxis_ranking_entries_1",
+          "unique": true,
+          "partial": false,
+          "columns": [
+            "owner_ref"
+          ],
+          "sql": null
+        }
+      ],
+      "foreignKeys": [],
+      "cutoverPolicy": "preserve IDs, values, dates, links and receipts; reconcile before enabling writes",
+      "firestoreIndexDesign": "derive from complete query matrix; SQL index metadata is not deployable Firestore index config"
     }
   ],
   "externalState": [

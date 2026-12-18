@@ -489,6 +489,32 @@ export const praxisApi = {
       request('/api/gamification/check-achievements', {
         method: 'POST',
       }),
+    setFeaturedAchievements: (achievement_ids) =>
+      request('/api/gamification/featured-achievements', {
+        method: 'PUT',
+        body: JSON.stringify({ achievement_ids }),
+      }),
+    shop: () => request('/api/gamification/shop'),
+    buyItem: (item_id) =>
+      request('/api/gamification/shop/buy', {
+        method: 'POST',
+        body: JSON.stringify({ item_id }),
+      }),
+    equipItem: (item_id) =>
+      request('/api/gamification/shop/equip', {
+        method: 'POST',
+        body: JSON.stringify({ item_id }),
+      }),
+    ranking: () => request('/api/gamification/ranking', { fresh: true, cache: 'no-store' }),
+    joinRanking: (nickname) =>
+      request('/api/gamification/ranking/join', {
+        method: 'POST',
+        body: JSON.stringify({ nickname }),
+      }),
+    leaveRanking: () =>
+      request('/api/gamification/ranking', {
+        method: 'DELETE',
+      }),
   },
 
   // Insights

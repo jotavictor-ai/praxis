@@ -20,6 +20,9 @@ import { bindPositional, applyAffinity } from '../../storage/sqliteSemantics.js'
 import { bindRow, unsupported, sqliteError, sqlStamp } from './affinity.js';
 import { fortalezaDay, isDateKey, shiftDay } from '../../lib/dayStreak.js';
 import { MAX_DAY_SECONDS, MAX_SESSION_SECONDS, splitFocusByFortalezaDay } from '../../lib/focusLimits.js';
+import { focusXpForDuration } from '../../lib/xpRules.js';
+import { recordId } from '../../storage/contract.js';
+import { planXp, applyXp } from './xp.js';
 
 function invalidFocus(message) { return Object.assign(new Error(message), { status: 400 }); }
 
@@ -35,8 +38,16 @@ function dateFilter(date) {
   return bound;
 }
 
-export function createFocusService({ storage, now = () => new Date(), newId = randomUUID }) {
+export function createFocusService({ storage, getLocalDateString, now = () => new Date(), newId = randomUUID, dailyCap, onProgressChange = null }) {
   if (!storage?.focusSessions) throw new TypeError('focus service requires storage');
+  const todayOf = () => (typeof getLocalDateString === 'function' ? getLocalDateString() : fortalezaDay(now()));
+  const xpDeps = { now, newId, getLocalDateString: todayOf, dailyCap };
+  const hasXpStorage = Boolean(storage?.xpEvents && storage?.gamification);
+  const validId = (id) => { try { recordId(id); return true; } catch { return false; } };
+  const notifyProgress = async (xpSync) => {
+    if (!xpSync || typeof onProgressChange !== 'function') return;
+    try { await onProgressChange(); } catch { /* melhor esforço */ }
+  };
   return Object.freeze({
     list: ({ date } = {}) => storage.focusSessions.list({ date: dateFilter(date), limit: 50 }),
     daily: (date) => date == null
@@ -64,7 +75,7 @@ export function createFocusService({ storage, now = () => new Date(), newId = ra
         slice,
         row: bindRow(FOCUS_INSERT, [newId(), task_id || null, task_title || null, slice.date, slice.duration_seconds]),
       }));
-      return storage.transaction(async tx => {
+      const res = await storage.transaction(async tx => {
         const totals = [];
         for (const { slice } of prepared) {
           totals.push(await tx.insightsRead.focusTotals(slice.date, slice.date));
@@ -77,6 +88,16 @@ export function createFocusService({ storage, now = () => new Date(), newId = ra
             throw invalidFocus(`O limite é de 24 h de foco por dia. Você tem ${balance} nessa data.`);
           }
         }
+        // XP por fatia (Fase E + Fase A): cada linha gravada tem o seu evento, e apagar uma fatia estorna só ela.
+        const awards = prepared
+          .map(({ slice, row }) => ({
+            sourceType: 'focus', sourceId: row.id, amount: focusXpForDuration(slice.duration_seconds),
+            reason: 'Sessão de foco concluída', eventDate: slice.date, allowFuture: false,
+          }))
+          .filter((award) => award.amount > 0);
+        const xpPlan = hasXpStorage && awards.length
+          ? await planXp(tx, { awards }, { today: todayOf(), dailyCap })
+          : null;
         const token = prepared.length > 1 ? await tx.focusSessions.nextRow() : null;
         const stamp = sqlStamp(instant);
         const created = [];
@@ -89,9 +110,37 @@ export function createFocusService({ storage, now = () => new Date(), newId = ra
             created.push(await tx.focusSessions.createAt(fullRow, token === null ? null : token + i));
           }
         }
-        if (created.length === 1) return created[0];
-        return { ...created[0], split_across_midnight: true, slices: created };
+        let xpSync = null;
+        if (xpPlan) {
+          const out = await applyXp(tx, xpPlan, xpDeps);
+          const awarded = out.results.reduce((sum, r) => sum + (r.awarded || 0), 0);
+          if (awarded > 0) xpSync = { awarded, reason: 'Sessão de foco concluída', xp_total: out.xp_total, level: out.level, leveled_up: out.leveled_up };
+        }
+        const base = created.length === 1 ? created[0] : { ...created[0], split_across_midnight: true, slices: created };
+        return { ...base, ...(xpSync ? { xp_sync: xpSync } : {}) };
       });
+      await notifyProgress(res.xp_sync);
+      return res;
+    },
+    async remove(id) {
+      if (!validId(id)) return { status: 404, body: { error: 'Sessão de foco não encontrada.' } };
+      const res = await storage.transaction(async (tx) => {
+        const existing = await tx.focusSessions.get(id);
+        if (!existing) return { status: 404, body: { error: 'Sessão de foco não encontrada.' } };
+        const xpPlan = hasXpStorage
+          ? await planXp(tx, { reverses: [{ sourceType: 'focus', sourceId: id }] }, { today: todayOf(), dailyCap })
+          : null;
+        await tx.focusSessions.remove(id);
+        let xpSync = null;
+        if (xpPlan) {
+          const out = await applyXp(tx, xpPlan, xpDeps);
+          const reversed = out.results[0].reversed;
+          if (reversed > 0) xpSync = { awarded: -reversed, reason: 'Sessão de foco removida', xp_total: out.xp_total, level: out.level };
+        }
+        return { status: 200, body: { success: true, ...(xpSync ? { xp_sync: xpSync } : {}) } };
+      });
+      if (res?.body?.xp_sync) await notifyProgress(res.body.xp_sync);
+      return res;
     },
     async stats(daysParam) {
       const days = Number(daysParam) || 30;

@@ -9,9 +9,10 @@ export const MAX_MANUAL_XP = 5000;
  * Regras no serviço (`services/routine/gamification.js`); envelope igual ao da rota antiga, congelada em
  * `test-support/oracles/gamification.bcbadad.js` para a prova de paridade.
  */
-export function createGamificationRouter({ gamification }) {
+export function createGamificationRouter({ gamification, ranking = null }) {
   if (!gamification) throw new TypeError('createGamificationRouter: informe o serviço gamification');
   const router = Router();
+  const ownerOf = (req) => req?.praxisOwner ?? req?.praxisAuth?.user?.id ?? null;
 
   router.get('/', asyncRoute(async (req, res) => {
     try {
@@ -46,6 +47,83 @@ export function createGamificationRouter({ gamification }) {
       res.json(await gamification.checkAchievements());
     } catch (error) {
       console.error('Check achievements error:', error);
+      res.status(500).json(publicServerError(error));
+    }
+  }));
+
+  router.put('/featured-achievements', asyncRoute(async (req, res) => {
+    try {
+      const ids = req.body?.achievement_ids;
+      const out = await gamification.setFeaturedAchievements(ids);
+      res.status(out.status).json(out.body);
+    } catch (error) {
+      console.error('Featured achievements PUT error:', error);
+      res.status(500).json(publicServerError(error));
+    }
+  }));
+
+  router.get('/shop', asyncRoute(async (req, res) => {
+    try {
+      res.json(await gamification.shop());
+    } catch (error) {
+      console.error('Shop GET error:', error);
+      res.status(500).json(publicServerError(error));
+    }
+  }));
+
+  router.post('/shop/buy', asyncRoute(async (req, res) => {
+    try {
+      const itemId = req.body?.item_id;
+      const out = await gamification.buyItem(itemId);
+      res.status(out.status).json(out.body);
+    } catch (error) {
+      console.error('Shop buy error:', error);
+      res.status(500).json(publicServerError(error));
+    }
+  }));
+
+  router.post('/shop/equip', asyncRoute(async (req, res) => {
+    try {
+      const itemId = req.body?.item_id;
+      const out = await gamification.equipItem(itemId);
+      res.status(out.status).json(out.body);
+    } catch (error) {
+      console.error('Shop equip error:', error);
+      res.status(500).json(publicServerError(error));
+    }
+  }));
+
+  router.get('/ranking', asyncRoute(async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    if (!ranking) return res.status(503).json({ error: 'Ranking indisponível no momento.' });
+    try {
+      res.json(await ranking.getBoard(ownerOf(req)));
+    } catch (error) {
+      console.error('Ranking GET error:', error);
+      res.status(500).json(publicServerError(error));
+    }
+  }));
+
+  router.post('/ranking/join', asyncRoute(async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    if (!ranking) return res.status(503).json({ error: 'Ranking indisponível no momento.' });
+    try {
+      const out = await ranking.join(ownerOf(req), req.body?.nickname);
+      res.status(out.status).json(out.body);
+    } catch (error) {
+      console.error('Ranking join error:', error);
+      res.status(500).json(publicServerError(error));
+    }
+  }));
+
+  router.delete('/ranking', asyncRoute(async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    if (!ranking) return res.status(503).json({ error: 'Ranking indisponível no momento.' });
+    try {
+      const out = await ranking.leave(ownerOf(req));
+      res.status(out.status).json(out.body);
+    } catch (error) {
+      console.error('Ranking leave error:', error);
       res.status(500).json(publicServerError(error));
     }
   }));

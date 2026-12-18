@@ -114,6 +114,7 @@ const api = spawn(process.env.PRAXIS_API_NODE || process.execPath, ['server.js']
     } : {}),
     ...(process.env.PRAXIS_MCP ? { PRAXIS_MCP: process.env.PRAXIS_MCP } : {}),
     ...(process.env.PRAXIS_MCP_ACCOUNTS ? { PRAXIS_MCP_ACCOUNTS: process.env.PRAXIS_MCP_ACCOUNTS } : {}),
+    ...(process.env.PRAXIS_COMMUNITY_URL ? { PRAXIS_COMMUNITY_URL: process.env.PRAXIS_COMMUNITY_URL } : {}),
   },
 });
 const apiLogPath = path.join(sandbox, 'api.log');
@@ -314,6 +315,8 @@ web.listen(webPort, '127.0.0.1', async () => {
       PRAXIS_E2E_LOCAL_STACK: '1',
       ...(useFirebase ? { PRAXIS_E2E_FIREBASE_EMULATOR: firebaseHost, PRAXIS_E2E_FIREBASE_PROJECT: firebaseProject } : {}),
       ...(testDispatch ? {PRAXIS_TEST_CLOCK_FILE:clockFile} : {}),
+      ...(process.env.PRAXIS_COMMUNITY_URL ? { PRAXIS_EXPECT_COMMUNITY_URL: process.env.PRAXIS_COMMUNITY_URL } : {}),
+      ...(process.env.PRAXIS_PC_E_SHOTS ? { PRAXIS_PC_E_SHOTS: process.env.PRAXIS_PC_E_SHOTS } : {}),
     },
   });
   child.on('exit', (code) => stopStack(code ?? 1));

@@ -31,6 +31,7 @@ export const routeLoaders = {
   '/capturas': () => import('@/pages/CaptureInbox'),
   '/conquistas': () => import('@/pages/Achievements'),
   '/revisao-semanal': () => import('@/pages/WeeklyReview'),
+  '/perfil': () => import('@/pages/Profile'),
 };
 
 const started = new Map();

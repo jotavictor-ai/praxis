@@ -38,6 +38,9 @@ import { GOAL_NOT_FOUND } from '../../lib/goalLinks.js';
 import { readHabitQuantity } from '../../lib/habitQuantity.js';
 import { bindPositional } from '../../storage/sqliteSemantics.js';
 import { bindRow, nextSort, sqlStamp, unsupported } from './affinity.js';
+import { fortalezaDay } from '../../lib/dayStreak.js';
+import { HABIT_XP } from '../../lib/xpRules.js';
+import { planXp, applyXp } from './xp.js';
 
 const HABIT_KINDS = new Set(['simple', 'compound']);
 const HABIT_STATUSES = new Set(['active', 'paused', 'archived']);
@@ -569,10 +572,17 @@ export function createHabitsService({
 }
 
 export function createHabitLogsService({
-  storage, now = () => new Date(), newId = randomUUID, HABIT_OUTCOMES, SKIP_REASONS,
+  storage, getLocalDateString, now = () => new Date(), newId = randomUUID, HABIT_OUTCOMES, SKIP_REASONS, dailyCap, onProgressChange = null,
 }) {
   if (!storage?.habitLogs || !storage?.habits || typeof storage.transaction !== 'function') throw new TypeError('habit logs service requires storage');
   if (!HABIT_OUTCOMES || !SKIP_REASONS) throw new TypeError('habit logs service requires HABIT_OUTCOMES and SKIP_REASONS');
+  const todayOf = () => (typeof getLocalDateString === 'function' ? getLocalDateString() : fortalezaDay(now()));
+  const xpDeps = { now, newId, getLocalDateString: todayOf, dailyCap };
+  const hasXpStorage = Boolean(storage?.xpEvents && storage?.gamification);
+  const notifyProgress = async (xpSync) => {
+    if (!xpSync || typeof onProgressChange !== 'function') return;
+    try { await onProgressChange(); } catch { /* melhor esforço */ }
+  };
 
   function normalizeHabitOutcome(body = {}) {
     const rawOutcome = body.outcome != null ? String(body.outcome).toLowerCase().trim() : null;
@@ -616,7 +626,7 @@ export function createHabitLogsService({
   async function save(body) {
     const { habit_id, date } = body || {};
     if (!habit_id || !date) return bad('habit_id and date required');
-    return storage.transaction(async (tx) => {
+    const res = await storage.transaction(async (tx) => {
       const habitKey = textKey(habit_id);
       const habit = await getHabit(tx, habit_id);
       if (!habit) return NOT_FOUND;
@@ -662,21 +672,67 @@ export function createHabitLogsService({
         note = '';
       }
 
+      const isDone = completedFlag === 1;
+      const xpSource = { sourceType: 'habit', sourceId: `${habit.id}:${dateKey}` };
+      const xpPlan = hasXpStorage
+        ? await planXp(
+          tx,
+          isDone
+            ? { awards: [{ ...xpSource, amount: HABIT_XP, reason: 'Hábito concluído', eventDate: dateKey, allowFuture: false }] }
+            : { reverses: [xpSource] },
+          { today: todayOf(), dailyCap },
+        )
+        : null;
+
+      let saved;
+      let status;
       if (existing) {
         const fields = bindRow(LOG_UPDATE, [completedFlag, logValue, outcome, skipReason, note, existing.id]);
         delete fields.id;
         await tx.habitLogs.patch(existing.id, fields);
-        return { status: 200, body: { ...existing, ...fields } };
+        saved = { ...existing, ...fields };
+        status = 200;
+      } else {
+        const row = bindRow(LOG_INSERT, [newId(), habit_id, date, completedFlag, logValue, outcome, skipReason, note]);
+        saved = await tx.habitLogs.create(habitLogRow(row, now));
+        status = 201;
       }
-      const row = bindRow(LOG_INSERT, [newId(), habit_id, date, completedFlag, logValue, outcome, skipReason, note]);
-      const created = await tx.habitLogs.create(habitLogRow(row, now));
-      return { status: 201, body: created };
+
+      let xpSync = null;
+      if (xpPlan) {
+        const out = await applyXp(tx, xpPlan, xpDeps);
+        if (isDone) {
+          const awarded = out.results[0].awarded;
+          if (awarded > 0) xpSync = { awarded, reason: 'Hábito concluído', xp_total: out.xp_total, level: out.level, leveled_up: out.leveled_up };
+        } else if (out.results[0].reversed > 0) {
+          xpSync = { awarded: -out.results[0].reversed, reason: 'Hábito desmarcado', xp_total: out.xp_total, level: out.level };
+        }
+      }
+      return { status, body: { ...saved, ...(xpSync ? { xp_sync: xpSync } : {}) } };
     });
+    if (res?.body?.xp_sync) await notifyProgress(res.body.xp_sync);
+    return res;
   }
 
   async function remove(id) {
-    if (validId(id)) await storage.habitLogs.remove(id);
-    return { status: 200, body: { success: true } };
+    if (!validId(id)) return { status: 200, body: { success: true } };
+    if (!hasXpStorage) {
+      await storage.habitLogs.remove(id);
+      return { status: 200, body: { success: true } };
+    }
+    const xpSync = await storage.transaction(async (tx) => {
+      const existing = await tx.habitLogs.get(id);
+      if (!existing) return null;
+      const xpPlan = await planXp(tx, {
+        reverses: [{ sourceType: 'habit', sourceId: `${existing.habit_id}:${existing.date}` }],
+      }, { today: todayOf(), dailyCap });
+      await tx.habitLogs.remove(id);
+      const out = await applyXp(tx, xpPlan, xpDeps);
+      const reversed = out.results[0].reversed;
+      return reversed > 0 ? { awarded: -reversed, reason: 'Hábito desmarcado', xp_total: out.xp_total, level: out.level } : null;
+    });
+    if (xpSync) await notifyProgress(xpSync);
+    return { status: 200, body: { success: true, ...(xpSync ? { xp_sync: xpSync } : {}) } };
   }
 
   return Object.freeze({ list, save, remove });

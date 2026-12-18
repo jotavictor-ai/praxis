@@ -81,6 +81,21 @@ export function firestoreXpEvents(userDoc, transaction, client) {
       };
       if (transaction) await run(transaction); else await client.runTransaction(run, { maxAttempts: 5 });
     },
+    /** Estorno puro de escrita quando a linha ativa já foi lida antes (`planXp`). */
+    async reverseActive(id, type, sourceId, stamp) {
+      const ref = col.doc(documentId(id));
+      const sentinel = keyRef(type, sourceId);
+      if (transaction) {
+        transaction.update(ref, { reversed_date: stamp });
+        transaction.delete(sentinel);
+        released.add(sentinel.path);
+      } else {
+        const batch = client.batch();
+        batch.update(ref, { reversed_date: stamp });
+        batch.delete(sentinel);
+        await batch.commit();
+      }
+    },
   };
 }
 

@@ -1207,5 +1207,57 @@
       "updated_at"
     ],
     "fonte": "api/lib/mcp/auth.js"
+  },
+  "gamification_profile": {
+    "finalidade": "Preferências de perfil da gamificação por conta: conquistas destacadas e tema, moldura e capa equipados.",
+    "gravacao": "Serviço de gamificação ao destacar conquistas ou equipar itens da coleção.",
+    "principais": [
+      "id",
+      "featured_achievements_json",
+      "equipped_theme",
+      "equipped_frame",
+      "equipped_cover",
+      "updated_date"
+    ],
+    "fonte": "api/lib/gamificationSchema.js"
+  },
+  "coin_events": {
+    "finalidade": "Registro de moedas por conta (ganho por XP líquido, estorno e compras na loja); o saldo sempre sai da soma dos registros ativos.",
+    "gravacao": "Serviços de XP e loja de gamificação dentro da mesma transação.",
+    "principais": [
+      "id",
+      "kind",
+      "source_type",
+      "source_id",
+      "amount",
+      "created_date",
+      "reversed_date"
+    ],
+    "fonte": "api/services/routine/coins.js"
+  },
+  "shop_inventory": {
+    "finalidade": "Coleção de itens da loja comprados pela conta (temas, molduras e capas).",
+    "gravacao": "Serviço de gamificação na compra idempotente de itens da loja.",
+    "principais": [
+      "id",
+      "item_id",
+      "category",
+      "price_paid",
+      "acquired_at"
+    ],
+    "fonte": "api/services/routine/gamification.js"
+  },
+  "praxis_ranking_entries": {
+    "finalidade": "Participação opt-in no ranking mensal por temporada (apenas apelido único, nível, moldura equipada e XP da temporada).",
+    "gravacao": "Serviço de ranking mensal no banco de controle, sob entrada explícita e removido ao sair ou excluir a conta.",
+    "principais": [
+      "owner_ref",
+      "nickname",
+      "season_key",
+      "season_xp",
+      "level",
+      "frame_id"
+    ],
+    "fonte": "api/lib/seasonRanking.js"
   }
 }

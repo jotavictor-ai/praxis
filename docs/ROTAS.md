@@ -48,6 +48,7 @@ A raiz mostra a apresentação para quem chega e o Hoje para quem já entrou. As
 | `/conquistas` | `Achievements` | Aplicativo |
 | `/revisao-semanal` | `WeeklyReview` | Aplicativo |
 | `/mais` | Redireciona para `/` | Aplicativo |
+| `/perfil` | `Profile` | Aplicativo |
 | `*` | `PageNotFound` | Aplicativo |
 
 <!-- docs-gen:fim telas -->
@@ -81,6 +82,7 @@ O menu lateral junta as opções principais às ferramentas. O celular tem uma b
 | Ferramentas | Jota Fit | `/jota-fit` | `https://jota-fit.web.app` |
 | Ferramentas | Conquistas | `/conquistas` | Com conquista desbloqueada |
 | Ferramentas | Configurações | `/configuracoes` |  |
+| Ferramentas | Perfil | `/perfil` |  |
 
 <!-- docs-gen:fim menu -->
 
@@ -252,11 +254,19 @@ Nas integrações financeiras, `POST /api/finance/ingest/pluggy` aceita a sessã
 | PATCH | `/api/finance/transactions/:id` | Sessão ou chave de agente | [api/routes/finance.js](../api/routes/finance.js) |
 | GET | `/api/focus` | Sessão ou chave de agente | [api/routes/focus.js](../api/routes/focus.js) |
 | POST | `/api/focus` | Sessão ou chave de agente | [api/routes/focus.js](../api/routes/focus.js) |
+| DELETE | `/api/focus/:id` | Sessão ou chave de agente | [api/routes/focus.js](../api/routes/focus.js) |
 | GET | `/api/focus/daily` | Sessão ou chave de agente | [api/routes/focus.js](../api/routes/focus.js) |
 | GET | `/api/focus/stats` | Sessão ou chave de agente | [api/routes/focus.js](../api/routes/focus.js) |
 | GET | `/api/gamification` | Sessão ou chave de agente | [api/routes/gamification.js](../api/routes/gamification.js) |
 | POST | `/api/gamification/add-xp` | Sessão ou chave de agente | [api/routes/gamification.js](../api/routes/gamification.js) |
 | POST | `/api/gamification/check-achievements` | Sessão ou chave de agente | [api/routes/gamification.js](../api/routes/gamification.js) |
+| PUT | `/api/gamification/featured-achievements` | Sessão ou chave de agente | [api/routes/gamification.js](../api/routes/gamification.js) |
+| DELETE | `/api/gamification/ranking` | Sessão ou chave de agente | [api/routes/gamification.js](../api/routes/gamification.js) |
+| GET | `/api/gamification/ranking` | Sessão ou chave de agente | [api/routes/gamification.js](../api/routes/gamification.js) |
+| POST | `/api/gamification/ranking/join` | Sessão ou chave de agente | [api/routes/gamification.js](../api/routes/gamification.js) |
+| GET | `/api/gamification/shop` | Sessão ou chave de agente | [api/routes/gamification.js](../api/routes/gamification.js) |
+| POST | `/api/gamification/shop/buy` | Sessão ou chave de agente | [api/routes/gamification.js](../api/routes/gamification.js) |
+| POST | `/api/gamification/shop/equip` | Sessão ou chave de agente | [api/routes/gamification.js](../api/routes/gamification.js) |
 | GET | `/api/goals` | Sessão ou chave de agente | [api/routes/goals.js](../api/routes/goals.js) |
 | POST | `/api/goals` | Sessão ou chave de agente | [api/routes/goals.js](../api/routes/goals.js) |
 | DELETE | `/api/goals/:id` | Sessão ou chave de agente | [api/routes/goals.js](../api/routes/goals.js) |

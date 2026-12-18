@@ -17,6 +17,7 @@ import {
   Clapperboard,
   UsersRound,
   Sparkles,
+  User,
 } from "lucide-react";
 
 export const JOTA_FIT_URL = "https://jota-fit.web.app";
@@ -60,6 +61,7 @@ export const secondaryNavItems = [
   { path: "/jota-fit", label: "Jota Fit", icon: Dumbbell, external: JOTA_FIT_URL, group: "Sistema", moduleId: "jota-fit" },
   { path: "/conquistas", label: "Conquistas", icon: Trophy, requiresUnlockedAchievements: true, group: "Sistema" },
   { path: "/configuracoes", label: "Configurações", icon: Settings, group: "Sistema", moduleId: "configuracoes" },
+  { path: "/perfil", label: "Perfil", icon: User, group: "Sistema" },
 ];
 
 export function filterSecondaryNav(items, ctx = {}) {

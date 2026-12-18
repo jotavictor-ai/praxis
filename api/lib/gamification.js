@@ -1,28 +1,97 @@
 import { getStreaks, streaksFromLogs } from './habitStreaks.js';
 import { StorageError } from '../storage/contract.js';
 
+export const MAX_FEATURED_ACHIEVEMENTS = 3;
+
+export const LEVELS = Object.freeze([
+  { level: 1, name: 'Iniciante', xp: 0 },
+  { level: 2, name: 'Aprendiz', xp: 100 },
+  { level: 3, name: 'Disciplinado', xp: 300 },
+  { level: 4, name: 'Focado', xp: 600 },
+  { level: 5, name: 'Praticante', xp: 1000 },
+  { level: 6, name: 'Disciplinado', xp: 1500 },
+  { level: 7, name: 'Lenda da Praxis', xp: 2500 },
+  { level: 8, name: 'Constante', xp: 4000 },
+  { level: 9, name: 'Estrategista', xp: 5750 },
+  { level: 10, name: 'Referência', xp: 7750 },
+  { level: 11, name: 'Mestre do Dia', xp: 10000 },
+  { level: 12, name: 'Força Diária', xp: 12500 },
+  { level: 13, name: 'Inabalável', xp: 15500 },
+  { level: 14, name: 'Mentor', xp: 19000 },
+  { level: 15, name: 'Guardião', xp: 23000 },
+  { level: 16, name: 'Pioneiro', xp: 27500 },
+  { level: 17, name: 'Arquiteto', xp: 32500 },
+  { level: 18, name: 'Soberano', xp: 38000 },
+  { level: 19, name: 'Visionário', xp: 44000 },
+  { level: 20, name: 'Ícone da Praxis', xp: 51000 },
+]);
+
 export function getLevel(xp) {
-  const levels = [
-    { level: 1, name: 'Iniciante', xp: 0 },
-    { level: 2, name: 'Aprendiz', xp: 100 },
-    { level: 3, name: 'Disciplinado', xp: 300 },
-    { level: 4, name: 'Focado', xp: 600 },
-    { level: 5, name: 'Praticante', xp: 1000 },
-    { level: 6, name: 'Disciplinado', xp: 1500 },
-    { level: 7, name: 'Lenda da Praxis', xp: 2500 },
-  ];
-  let current = levels[0];
-  for (const l of levels) {
+  let current = LEVELS[0];
+  for (const l of LEVELS) {
     if (xp >= l.xp) current = l;
   }
-  const idx = levels.indexOf(current);
-  const next = idx < levels.length - 1 ? levels[idx + 1] : null;
+  const idx = LEVELS.indexOf(current);
+  const next = idx < LEVELS.length - 1 ? LEVELS[idx + 1] : null;
   return {
     level: current.level,
     name: current.name,
     current_xp: current.xp,
     next_level_xp: next ? next.xp : null,
   };
+}
+
+export function parseFeaturedAchievementIds(raw) {
+  if (!raw) return [];
+  try {
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set();
+    const clean = [];
+    for (const item of parsed) {
+      if (typeof item !== 'string' || !item.trim() || seen.has(item)) continue;
+      seen.add(item);
+      clean.push(item);
+      if (clean.length >= MAX_FEATURED_ACHIEVEMENTS) break;
+    }
+    return clean;
+  } catch {
+    return [];
+  }
+}
+
+export function validateFeaturedAchievements(requestedIds, achievements) {
+  if (!Array.isArray(requestedIds)) {
+    return { error: 'Envie uma lista de conquistas para destacar.', code: 'invalid_featured_list' };
+  }
+  const unique = [];
+  const seen = new Set();
+  for (const raw of requestedIds) {
+    if (typeof raw !== 'string' || !raw.trim()) {
+      return { error: 'Identificador de conquista inválido.', code: 'invalid_achievement_id' };
+    }
+    const id = raw.trim();
+    if (seen.has(id)) continue;
+    seen.add(id);
+    unique.push(id);
+  }
+  if (unique.length > MAX_FEATURED_ACHIEVEMENTS) {
+    return {
+      error: `Você pode destacar no máximo ${MAX_FEATURED_ACHIEVEMENTS} conquistas no perfil.`,
+      code: 'featured_limit_exceeded',
+    };
+  }
+  const byId = new Map((achievements || []).map((a) => [a.id, a]));
+  for (const id of unique) {
+    const row = byId.get(id);
+    if (!row || !row.unlocked_date) {
+      return {
+        error: 'Só é possível destacar conquistas que você já desbloqueou.',
+        code: 'achievement_not_unlocked',
+      };
+    }
+  }
+  return { ok: true, ids: unique };
 }
 
 /**

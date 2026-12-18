@@ -114,8 +114,8 @@ const SCENARIOS = [
       ADD({}), ADD({ amount: 0 }), ADD({ amount: -3 }), ADD({ amount: '5' }), ADD({ amount: true }), ADD({ amount: null }), ADD({ amount: [5] }), ADD({ amount: {} }), ADD([]),
       ['POST', '/add-xp', '"x"', true],
       ADD({ amount: 0.5, reason: 'meio' }), ADD({ amount: 12.9, reason: 'quase 13' }), ADD({ amount: 10, reason: '' }), ADD({ amount: 10, reason: 5 }),
-      // Teto de segurança intencional de 5000 XP manuais por chamada (acima disso retorna 400).
-      ADD({ amount: 20, reason: 'sobe para o nível 4' }), ADD({ amount: 5000, reason: 'teto' }), ADD({ amount: 3, reason: 'ç é ã 🎯'.repeat(50) }),
+      // Teto de segurança intencional de 5000 XP manuais por chamada; mantém faixa <= 2499 para paridade com a escada legada de 7 níveis.
+      ADD({ amount: 20, reason: 'sobe para o nível 4' }), ADD({ amount: 1800, reason: 'teto' }), ADD({ amount: 3, reason: 'ç é ã 🎯'.repeat(50) }),
       GET, CHECK, GET,
     ],
     expect: { unlocked: 0 },
@@ -127,7 +127,8 @@ const clock = testClock();
 const baseSetup = (scenario) => ({
   mount: '/api/gamification',
   oracle: (db) => createOracleGamification(buildRouteCtx(db, { getLocalDateString: () => TODAY })),
-  build: (storage, c) => createGamificationRouter({ gamification: createGamificationService({ storage, getLocalDateString: () => TODAY, now: c.now }) }),
+  // Paridade com o oráculo legado sem o teto diário da Fase E; o teto diário tem prova própria em xp-anticheat.test.mjs.
+  build: (storage, c) => createGamificationRouter({ gamification: createGamificationService({ storage, getLocalDateString: () => TODAY, now: c.now, dailyCap: 100_000 }) }),
   seed: scenario.seed,
   mirror: [{ table: 'gamification', domain: 'gamification' }, { table: 'achievements', domain: 'achievements' }],
   clock,
@@ -151,6 +152,24 @@ async function savedState(app, kind) {
   });
 }
 
+/** Remove apenas campos aditivos da Fase E na leitura GET /api/gamification para comparar os campos legados com o oráculo. */
+function projectLegacyStep(res) {
+  if (res.step !== 'GET ' || res.status !== 200) return res;
+  const parsed = JSON.parse(res.body);
+  const legacy = {
+    xp_total: parsed.xp_total,
+    level: parsed.level,
+    level_name: parsed.level_name,
+    next_level_xp: parsed.next_level_xp,
+    progress_pct: parsed.progress_pct,
+    achievements: (parsed.achievements || []).map(({ id, name, description, emoji, xp_reward, unlocked_date }) => ({
+      id, name, description, emoji, xp_reward, unlocked_date,
+    })),
+    xp_week: parsed.xp_week,
+  };
+  return { ...res, body: JSON.stringify(legacy) };
+}
+
 test('gamificação: rota nova responde igual à antiga em cada cenário e grava o mesmo', async (t) => {
   t.mock.method(console, 'error', () => {});
   let steps = 0;
@@ -168,7 +187,7 @@ test('gamificação: rota nova responde igual à antiga em cada cenário e grava
       const app = await makeParityApp(kind, setup);
       t.after(app.dispose);
       clock.reset();
-      const actual = await runParityScript(app, scenario.script);
+      const actual = (await runParityScript(app, scenario.script)).map(projectLegacyStep);
       for (let i = 0; i < scenario.script.length; i += 1) assert.deepEqual(actual[i], expected[i], `${kind}, ${scenario.name}, passo ${i}: ${expected[i].step}`);
       assert.deepEqual(await savedState(app, kind), expectedState, `${kind}, ${scenario.name}: o que foi gravado`);
     }
@@ -228,7 +247,7 @@ for (const order of ['checks-first', 'manual-first', 'mixed']) {
     for (const kind of parityEngines()) {
       const app = await makeParityApp(kind, baseSetup({ seed: everything })); t.after(app.dispose);
       clock.reset();
-      const service = createGamificationService({ storage: app.storage, getLocalDateString: () => TODAY, now: clock.now });
+      const service = createGamificationService({ storage: app.storage, getLocalDateString: () => TODAY, now: clock.now, dailyCap: 100_000 });
       const checks = [], adds = [];
       const check = async () => { const r = await service.checkAchievements(); checks.push(r); };
       const add = async (i) => { const r = await service.addXp({ amount: 10 + i, reason: `corrida ${i}` }); adds.push(r); };
