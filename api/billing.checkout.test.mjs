@@ -210,6 +210,46 @@ test('Troca: upgrade cobra a diferença e só libera após pagamento; downgrade 
   assert.equal(cancelAnual.json.access.effective_plan, 'pro', 'segue liberado até paid_until');
 });
 
+test('PCF-1 (Argos): Pro anual não sobe para Business mensal pelo mínimo; sobe para Business anual pagando a diferença proporcional', async (t) => {
+  const ctx = await montarCobranca(t, { now: NOW });
+  const anual = await ctx.call('u-bia', 'POST', '/api/billing/checkout', checkout({ plan: 'pro', cycle: 'yearly', billing_type: 'PIX' }));
+  assert.equal(anual.status, 200, anual.text);
+  await confirmarNoWebhook(ctx, anual.json.payment_id);
+  assert.equal(ctx.conta('u-bia').billing_cycle, 'yearly');
+  const paidUntilAntes = ctx.conta('u-bia').paid_until;
+  const pagamentosAntes = ctx.fake.count('POST', '/payments');
+
+  // O furo: Business mensal a partir do Pro anual cobrava o mínimo (R$ 5) e mantinha 12 meses de Business.
+  const mensal = await ctx.call('u-bia', 'POST', '/api/billing/change', { plan: 'business', cycle: 'monthly', billing_type: 'PIX' });
+  assert.equal(mensal.status, 409, mensal.text);
+  assert.equal(mensal.json.code, 'annual_upgrade_only');
+  assert.equal(ctx.fake.count('POST', '/payments'), pagamentosAntes, 'nenhuma cobrança criada');
+  assert.equal(ctx.conta('u-bia').plan, 'pro');
+
+  // O caminho certo: Business anual, diferença do tempo que falta (perto de R$ 200 com o ano inteiro pela frente).
+  const certo = await ctx.call('u-bia', 'POST', '/api/billing/change', { plan: 'business', cycle: 'yearly', billing_type: 'PIX' });
+  assert.equal(certo.status, 200, certo.text);
+  assert.ok(certo.json.value_cents >= 19000 && certo.json.value_cents <= 20000, `diferença proporcional: ${certo.json.value_cents}`);
+  await confirmarNoWebhook(ctx, certo.json.payment_id);
+  assert.equal(ctx.conta('u-bia').plan, 'business');
+  assert.equal(ctx.conta('u-bia').paid_until, paidUntilAntes, 'a diferença não estica o período pago');
+});
+
+test('PCF-2 (Argos): cancelar durante uma compra em andamento cancela o que a compra criou', async (t) => {
+  const ctx = await montarCobranca(t, { now: NOW });
+  ctx.fake.setDelay(150);
+  const compra = ctx.call('u-bia', 'POST', '/api/billing/checkout', checkout({ plan: 'pro', cycle: 'monthly', billing_type: 'PIX' }));
+  await new Promise((resolve) => setTimeout(resolve, 60)); // a compra já está em voo, esperando o Asaas
+  const cancela = ctx.call('u-bia', 'POST', '/api/billing/cancel');
+  const [c1, c2] = await Promise.all([compra, cancela]);
+  assert.equal(c1.status, 200, c1.text);
+  assert.equal(c2.status, 200, c2.text);
+  ctx.fake.setDelay(0);
+  const conta = ctx.conta('u-bia');
+  assert.equal(conta.asaas_subscription_id, null, 'nenhuma assinatura sobra viva depois do cancelamento');
+  assert.equal(conta.asaas_pending_payment_id, null);
+});
+
 test('Recibo: GET /api/billing/payments devolve só as cobranças da própria conta, nunca de outra conta', async (t) => {
   const ctx = await montarCobranca(t, { now: NOW });
   const bia = await ctx.call('u-bia', 'POST', '/api/billing/checkout', checkout({ plan: 'pro', cycle: 'monthly', billing_type: 'PIX' }));

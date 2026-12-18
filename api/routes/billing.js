@@ -690,6 +690,13 @@ export function createBillingRouter({
 
     const upgrade = planRank(plan) > planRank(currentPlan)
       || (planRank(plan) === planRank(currentPlan) && cycle === 'yearly' && currentCycle === 'monthly');
+    // PCF-1 (Argos): quem está no anual só sobe para outro anual. Subir para um plano mensal a partir do anual
+    // fazia a diferença cair no mínimo (o mensal de cima custa menos que o anual de baixo) e o pagamento manter
+    // o período anual inteiro. A diferença é sempre calculada dentro do ciclo atual da pessoa.
+    if (upgrade && currentCycle === 'yearly' && cycle === 'monthly') {
+      return fail(res, 409, 'annual_upgrade_only',
+        'No plano anual, a troca de plano é no anual: você paga só a diferença do tempo que falta.');
+    }
     const idempotencyKey = readIdempotencyKey(req);
     const intent = `change|${plan}|${cycle}|${upgrade ? billingType : 'downgrade'}`;
 
@@ -824,6 +831,15 @@ export function createBillingRouter({
   router.post('/cancel', async (req, res) => {
     const row = purchaseAccount(req, res);
     if (!row) return undefined;
+    // PCF-2 (Argos): cancelar no meio de uma compra ou troca em andamento esperava "sem assinatura" e a
+    // assinatura nascia logo depois. Espera a operação em voo terminar e cancela sobre o estado novo.
+    const flying = inFlightOps.get(row.id);
+    if (flying) {
+      try { await flying.promise; } catch { /* o resultado da compra não muda o pedido de cancelamento */ }
+      const fresh = findAccount.get(row.id);
+      if (!fresh) return fail(res, 404, 'not_found', 'Conta não encontrada.');
+      return cancelSubscription(fresh, res);
+    }
     return cancelSubscription(row, res);
   });
 

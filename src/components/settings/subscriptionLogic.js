@@ -184,6 +184,10 @@ export function describePlanAction({ targetPlanId, currentPlanId, targetCycle, c
     if (targetPlanId === currentPlanId) {
       return targetCycle === 'yearly' ? 'Mudar para anual' : 'Mudar para mensal';
     }
+    // PCF-1: no anual, subir de plano é só no anual (a diferença é do tempo que falta no ano).
+    if (currentCycle === 'yearly' && targetCycle === 'monthly' && planRankOf(targetPlanId) > planRankOf(currentPlanId)) {
+      return `Subir para ${targetName} no anual`;
+    }
     return planRankOf(targetPlanId) > planRankOf(currentPlanId)
       ? `Subir para ${targetName}`
       : `Mudar para ${targetName}`;

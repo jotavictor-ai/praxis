@@ -627,7 +627,9 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
     setChangeNotice('');
     if (viewState === 'active' || viewState === 'past_due') {
       if (subscription?.can_change === false) return;
-      changeMutation.mutate({ plan: plan.id, cycle });
+      // PCF-1: no anual, subir de plano é sempre no anual (o servidor recusa o mensal).
+      const upgradeFromYearly = subscription?.cycle === 'yearly' && planRankOf(plan.id) > planRankOf(effectivePlanId);
+      changeMutation.mutate({ plan: plan.id, cycle: upgradeFromYearly ? 'yearly' : cycle });
       return;
     }
     setCheckoutPlan(plan);

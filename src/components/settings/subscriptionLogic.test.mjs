@@ -160,4 +160,13 @@ test('deriveSubscriptionViewState cobre todos os 8 estados da seção 8 do FROZE
     describePlanAction({ targetPlanId: 'pro', currentPlanId: 'pro', targetCycle: 'monthly', currentCycle: 'monthly', viewState: 'canceled' }),
     'Reativar Pro',
   );
+  // PCF-1: quem está no anual sobe de plano só no anual.
+  assert.equal(
+    describePlanAction({ targetPlanId: 'business', currentPlanId: 'pro', targetCycle: 'monthly', currentCycle: 'yearly', viewState: 'active' }),
+    'Subir para Business no anual',
+  );
+  assert.equal(
+    describePlanAction({ targetPlanId: 'pro', currentPlanId: 'pro', targetCycle: 'monthly', currentCycle: 'monthly', viewState: 'canceled' }),
+    'Reativar Pro',
+  );
 });
