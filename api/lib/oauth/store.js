@@ -15,7 +15,7 @@ import {
 } from './cimd.js';
 import { isAccountAllowed, mcpResource, publicOrigin, SCOPES_SUPPORTED } from './config.js';
 import { verifyPkceS256 } from './pkce.js';
-import { classifyRedirectUri, formatRedirectDisplay } from './redirects.js';
+import { classifyRedirectUri, formatRedirectDisplay, matchRedirectUri } from './redirects.js';
 import { constantTimeEqual, hashToken, issueTokenPair, revokeFamily, revokeUserClient } from './tokens.js';
 
 const CONTROL_CHARS_RE = /\p{Cc}+/gu;
@@ -338,13 +338,8 @@ export async function resolveClientWithMeta(
     const hasCached = Boolean(cached && cached.kind === 'cimd');
 
     if (hasCached) {
-      const fetchedMs = cached.fetched_at ? Date.parse(cached.fetched_at) : NaN;
-      const ageMs = Number.isFinite(fetchedMs) ? nowMs - fetchedMs : Infinity;
-      if (!forceRefresh && ageMs < CIMD_CACHE_TTL_MS) {
-        return { client: cached, fromCache: true };
-      }
-
-      // I-2 (reteste 2): rebusca do mesmo client_id já em voo → espera a mesma busca em vez de usar a reserva.
+      // I-2 (reteste 2): rebusca do mesmo client_id já em voo → espera a mesma busca em vez de usar a reserva
+      // (vale tanto para cache vencido quanto para forceRefresh em voo).
       let inFlight = cimdRefetchInFlight.get(db);
       if (!inFlight) {
         inFlight = new Map();
@@ -352,6 +347,12 @@ export async function resolveClientWithMeta(
       }
       const running = inFlight.get(clientId);
       if (running) return running;
+
+      const fetchedMs = cached.fetched_at ? Date.parse(cached.fetched_at) : NaN;
+      const ageMs = Number.isFinite(fetchedMs) ? nowMs - fetchedMs : Infinity;
+      if (!forceRefresh && ageMs < CIMD_CACHE_TTL_MS) {
+        return { client: cached, fromCache: true };
+      }
 
       // FROZEN 12.4 (N1): rebusca de client_id já em cache não gasta teto global;
       // respeita só o intervalo de 5 min por client_id e o cache negativo de 5 min.
@@ -617,10 +618,28 @@ export function registerDcrClient(
           AND c.created_at >= ?
           AND NOT EXISTS (SELECT 1 FROM praxis_oauth_grants g WHERE g.client_id = c.client_id)
       `).pluck().get(sixHoursCutoff);
-      // R2: o 429 duro do total não vale para retorno que já tem concessão viva (quem já conectou reconecta).
+      // R2: o 429 duro não barra quem já tem concessão viva com o mesmo retorno (todos os redirect_uris
+      // do pedido precisam bater com uma concessão viva de conta real, evitando carona de URI maliciosa).
       const liveGrant = () => {
-        const marks = redirectUris.map(() => '?').join(', ');
-        return Boolean(db.prepare(`SELECT 1 FROM praxis_oauth_grants WHERE redirect_uri IN (${marks}) LIMIT 1`).get(...redirectUris));
+        const hasUsersTable = Boolean(
+          db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'praxis_users'").get(),
+        );
+        const grantedUris = hasUsersTable
+          ? db.prepare(`
+              SELECT DISTINCT g.redirect_uri
+              FROM praxis_oauth_grants g
+              INNER JOIN praxis_users u ON u.id = g.user_id
+              WHERE u.is_demo = 0
+                AND g.redirect_uri IS NOT NULL
+            `).pluck().all()
+          : db.prepare(`
+              SELECT DISTINCT redirect_uri
+              FROM praxis_oauth_grants
+              WHERE redirect_uri IS NOT NULL
+            `).pluck().all();
+        if (grantedUris.length === 0) return false;
+        const exact = new Set(grantedUris);
+        return redirectUris.every((uri) => exact.has(uri) || grantedUris.some((gUri) => matchRedirectUri(gUri, uri)));
       };
       const heavyVisitor = Number.isInteger(visitor?.recentRegistrations)
         && Number.isInteger(hardMaxDcrClientsPerVisitor)
@@ -863,7 +882,7 @@ export function createAuthorizationRequest(
           DELETE FROM praxis_oauth_requests
           WHERE id IN (
             SELECT id FROM praxis_oauth_requests
-            WHERE client_id = ? AND user_id IS NULL AND id != ? AND created_at <= ?
+            WHERE client_id = ? AND user_id IS NULL AND id != ? AND created_at < ?
             ORDER BY created_at ASC, rowid ASC
             LIMIT ?
           )
@@ -876,7 +895,7 @@ export function createAuthorizationRequest(
           DELETE FROM praxis_oauth_requests
           WHERE id IN (
             SELECT id FROM praxis_oauth_requests
-            WHERE user_id IS NULL AND id != ? AND created_at <= ?
+            WHERE user_id IS NULL AND id != ? AND created_at < ?
             ORDER BY created_at ASC, rowid ASC
             LIMIT ?
           )

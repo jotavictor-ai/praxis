@@ -264,14 +264,15 @@ export function isNavigableRedirect(url) {
   }
 
   if (ALLOWED_APP_SCHEMES.has(scheme)) {
-    return true;
+    // I-4 (reteste 2): userinfo (`user@`) em esquema de app é recusado, como no https.
+    return !parsed.username && !parsed.password;
   }
 
   if (FORBIDDEN_REVERSE_DOMAIN_PREFIXES.some((prefix) => scheme.startsWith(prefix))) {
     return false;
   }
 
-  return REVERSE_DOMAIN_SCHEME_RE.test(scheme);
+  return REVERSE_DOMAIN_SCHEME_RE.test(scheme) && !parsed.username && !parsed.password;
 }
 
 /** Primeira letra maiúscula do nome da IA para o círculo de identidade (sem logo na V1). */

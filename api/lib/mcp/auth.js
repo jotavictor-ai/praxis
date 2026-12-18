@@ -187,6 +187,26 @@ function pruneWindow(timestamps, cutoff) {
   if (i > 0) timestamps.splice(0, i);
 }
 
+export function countAllowedMcpAccounts(controlDb, env = process.env) {
+  const raw = String(env?.PRAXIS_MCP_ACCOUNTS ?? '').trim();
+  const mode = raw || 'owner';
+  const normalized = mode.toLowerCase();
+  if (normalized === 'owner') return 1;
+  if (normalized === 'all') {
+    if (!controlDb || typeof controlDb.prepare !== 'function') return 1;
+    try {
+      const count = Number(
+        controlDb.prepare('SELECT COUNT(*) FROM praxis_users WHERE is_demo = 0').pluck().get() ?? 1,
+      );
+      return Number.isFinite(count) && count >= 1 ? count : 1;
+    } catch {
+      return 1;
+    }
+  }
+  const ids = mode.split(',').map((item) => item.trim()).filter(Boolean);
+  return Math.max(1, new Set(ids).size);
+}
+
 export function createMcpRateLimiter({
   windowMs = DEFAULT_MCP_WINDOW_MS,
   maxReads = DEFAULT_MCP_READ_LIMIT,
@@ -194,6 +214,7 @@ export function createMcpRateLimiter({
   maxTrackedKeys = DEFAULT_MCP_MAX_TRACKED_KEYS,
   maxTrackedKeysPerAccount = DEFAULT_MCP_MAX_TRACKED_KEYS_PER_ACCOUNT,
   reservedPerAccount = DEFAULT_MCP_RESERVED_KEYS_PER_ACCOUNT,
+  accountCount = null,
   maxAccountReads = DEFAULT_MCP_ACCOUNT_READ_LIMIT,
   maxAccountWrites = DEFAULT_MCP_ACCOUNT_WRITE_LIMIT,
   now = () => Date.now(),
@@ -204,6 +225,18 @@ export function createMcpRateLimiter({
   const accountWindows = new Map();
   const reserved = Math.max(0, Math.min(Number(reservedPerAccount) || 0, maxTrackedKeysPerAccount));
   let totalEntries = 0;
+
+  // I-3 (reteste 2): além da vaga mínima por conta, limita cada conta a <= total/(contas+1)
+  // quando o número de contas liberadas é conhecido.
+  function effectivePerAccountLimit() {
+    if (accountCount === null || accountCount === undefined) return maxTrackedKeysPerAccount;
+    const raw = typeof accountCount === 'function' ? accountCount() : accountCount;
+    const count = Number.isFinite(Number(raw)) && Number(raw) >= 0 ? Math.floor(Number(raw)) : 0;
+    const fairCap = Math.floor(maxTrackedKeys / (count + 1));
+    const floor = reserved > 0 ? Math.min(reserved, maxTrackedKeysPerAccount) : 0;
+    if (fairCap >= floor) return Math.min(maxTrackedKeysPerAccount, fairCap);
+    return floor;
+  }
 
   function accountKeyOf(userId) {
     return String(userId ?? '');
@@ -249,12 +282,13 @@ export function createMcpRateLimiter({
   }
 
   function ensureCapacityFor(acctKey, cutoff) {
-    if (maxTrackedKeys <= 0 || maxTrackedKeysPerAccount <= 0) return false;
+    const perAccountCap = effectivePerAccountLimit();
+    if (maxTrackedKeys <= 0 || perAccountCap <= 0) return false;
 
     const acctMap = accounts.get(acctKey);
-    if (acctMap && acctMap.size >= maxTrackedKeysPerAccount) {
+    if (acctMap && acctMap.size >= perAccountCap) {
       sweepAccountExpired(acctKey, cutoff);
-      while ((accounts.get(acctKey)?.size ?? 0) >= maxTrackedKeysPerAccount) {
+      while ((accounts.get(acctKey)?.size ?? 0) >= perAccountCap) {
         if (!evictOldestFromAccount(acctKey)) break;
       }
     }
@@ -418,7 +452,7 @@ export function createMcpRateLimiter({
     totalEntries = 0;
   }
 
-  return { consume, reset, sizeForAccount, size };
+  return { consume, reset, sizeForAccount, size, effectivePerAccountLimit };
 }
 
 /**

@@ -6,6 +6,7 @@ import { Router } from 'express';
 import { requireMcpEnabled } from '../lib/oauth/config.js';
 import {
   MCP_WRITE_TOOLS,
+  countAllowedMcpAccounts,
   createMcpBearerAuth,
   createMcpDailyWriteLimiter,
   createMcpRateLimiter,
@@ -56,14 +57,24 @@ export function createMcpRouter({
       effectiveWriteTools.add(tool.name);
     }
   }
-  const limiter = createMcpRateLimiter({ writeTools: effectiveWriteTools, ...rateLimits, now });
+  const resolvedAccountCount = () => countAllowedMcpAccounts(controlDb);
+  const limiterOptions = {
+    writeTools: effectiveWriteTools,
+    ...(rateLimits?.reservedPerAccount === 0 ? {} : { accountCount: resolvedAccountCount }),
+    ...rateLimits,
+    now,
+  };
+  const limiter = createMcpRateLimiter(limiterOptions);
   const dailyWriteLimiter = createMcpDailyWriteLimiter({
     controlDb,
     now,
     limit: rateLimits?.dailyWriteLimit,
     writeTools: rateLimits?.writeTools ?? effectiveWriteTools,
   });
-  const resolvedIdempotency = idempotency ?? createMcpIdempotencyStore({ now });
+  const resolvedIdempotency = idempotency ?? createMcpIdempotencyStore({
+    now,
+    accountCount: resolvedAccountCount,
+  });
   const resolvedAuditor = auditor ?? createMcpAuditor({ controlDb, now });
 
   router.get('/', methodNotAllowed);

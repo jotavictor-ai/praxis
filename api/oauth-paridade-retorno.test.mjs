@@ -43,6 +43,10 @@ const CASES = [
   ['vnd.youtube://watch', null],
   ['com.example.app:/cb?x=1', 'app'],
   ['https://evil.example:8443/cb', 'https'],
+  // I-4 (reteste 2 do Argos): userinfo em esquema de app recusado no servidor e na tela
+  ['com.evil.app://user@chatgpt.com/cb', null],
+  ['com.evil.app://user:senha@chatgpt.com/cb', null],
+  ['cursor://user@chatgpt.com/cb', null],
 ];
 
 function withCode(uri) {
