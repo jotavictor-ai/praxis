@@ -40,7 +40,7 @@ import {
 export default function AcceptInvite() {
   const { token } = useParams();
   const navigate = useNavigate();
-  const { isAuthenticated, authConfig, acceptInvite, onLoginSuccess, logout } = useAuth();
+  const { isAuthenticated, isLoadingAuth, authConfig, acceptInvite, onLoginSuccess, logout } = useAuth();
   const { demoEnabled, demoLoading, demoError, triggerDemo } = usePublicDemo();
 
   const firebaseConfig = authConfig?.firebase || null;
@@ -105,9 +105,9 @@ export default function AcceptInvite() {
   }, [token]);
 
   useEffect(() => {
-    if (isAuthenticated) return;
+    if (isLoadingAuth || isAuthenticated) return;
     loadInvite();
-  }, [isAuthenticated, loadInvite]);
+  }, [isLoadingAuth, isAuthenticated, loadInvite]);
 
   const handleDisplayNameChange = (value) => {
     setDisplayName(value);

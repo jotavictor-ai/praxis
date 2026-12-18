@@ -111,6 +111,11 @@ import { createTodaySummaryService } from './services/personal/todaySummary.js';
 import { createTodayRouter } from './routes/today.js';
 import { createOwnerOnlyNotFound } from './lib/ownerOnly.js';
 import { createRankingService, initRankingSchema } from './lib/seasonRanking.js';
+import { createSupportService, initSupportSchema } from './lib/support.js';
+import { supportRequestsDomain } from './storage/domains/supportRequests.js';
+import { createSupportRouter } from './routes/support.js';
+import { createStorage } from './storage/index.js';
+import { createSqliteDriver } from './storage/sqlite/driver.js';
 
 // As pilhas de teste têm ambiente próprio e não abrem os arquivos de configuração da VPS.
 const envOnly = process.env.PRAXIS_ENV_ONLY === '1' || Boolean(process.env.NODE_TEST_CONTEXT);
@@ -275,6 +280,7 @@ initAiUsageSchema(controlDb);
 const aiUsage = createAiUsage({ db: controlDb });
 setAiUsage(app, aiUsage);
 initRankingSchema(controlDb);
+initSupportSchema(controlDb);
 
 // Um banco por pessoa: as rotas recebem `db`, que sempre aponta para o banco de quem o servidor
 // identificou na requisição. Enquanto o servidor sobe (sem requisição), aponta para o banco legado.
@@ -302,6 +308,12 @@ const storageRuntime = createStorageRuntime({
   },
 });
 const ranking = createRankingService({ controlDb, storage: storageRuntime.storage, getLocalDateString });
+const supportStorage = createStorage({
+  driver: createSqliteDriver({ open: () => controlDb, domains: [supportRequestsDomain] }),
+  currentOwner: () => LEGACY_OWNER,
+  domains: [supportRequestsDomain],
+});
+const support = createSupportService({ controlDb, storage: supportStorage });
 const syncRankingProgress = () => ranking.syncIfOptedIn(tenant.currentUserId());
 const weeklyReviews = createWeeklyReviewsService({ storage: storageRuntime.storage });
 const push = createPushService({ storage: storageRuntime.storage, config: vapid });
@@ -428,6 +440,7 @@ const { requireEntitlement } = planGate;
 app.use(planGate.attach);
 registerAccountRoutes(app, { controlDb, firebase, secureCookie: COOKIE_SECURE, deletion: deletionDeps });
 app.use('/api/access', createAccessRouter({ controlDb }));
+app.use('/api/support', createSupportRouter({ support }));
 app.post('/api/billing/webhook/asaas', billingWebhook.handler);
 // Cobrança (FROZEN LF2/3 seção 6): sem PRAXIS_BILLING=1 e as duas chaves do Asaas, as compras dão 503 e nada sai para a rede.
 app.use('/api/billing', createBillingRouter({ controlDb }));
@@ -491,6 +504,7 @@ registerOpsRoutes(app, {
   // A conta exporta só as próprias linhas do medidor da PraxIA (Fase 5).
   aiUsage: (req) => aiUsage.exportRows(req.praxisOwner),
   rankingRow: (req) => ranking.exportRow(req.praxisOwner),
+  supportRequests: (req) => support.exportRows(req.praxisOwner),
 });
 app.use('/api/purchases', createPurchasesRouter({ purchases }));
 const projects = createProjectsService({ storage: storageRuntime.storage });

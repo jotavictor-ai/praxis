@@ -135,6 +135,8 @@ export function deleteAccountRecords(controlDb, userId, { now = Date.now(), back
     if (hasTable('praxis_ai_usage')) controlDb.prepare('DELETE FROM praxis_ai_usage WHERE owner_ref = ?').run(userId);
     // Fase E: participação no ranking opt-in sai com a conta.
     if (hasTable('praxis_ranking_entries')) controlDb.prepare('DELETE FROM praxis_ranking_entries WHERE owner_ref = ?').run(userId);
+    // Fase G: pedidos de suporte da conta saem com ela.
+    if (hasTable('praxis_support_requests')) controlDb.prepare('DELETE FROM praxis_support_requests WHERE user_id = ? OR owner_ref = ?').run(userId, userId);
     const removed = controlDb.prepare('DELETE FROM praxis_users WHERE id = ? AND legacy_owner = 0 AND is_demo = 0').run(userId);
     if (removed.changes !== 1) throw new Error('a conta mudou durante a exclusão');
 

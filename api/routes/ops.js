@@ -72,7 +72,7 @@ export function readBackupMeta(backupDir, { owner, now = Date.now() } = {}) {
  * Sem a função, a exportação fica como antes.
  * aiUsage(req): linhas do medidor da PraxIA da própria conta (Fase 5); sem a função, nada muda.
  */
-export function registerOpsRoutes(app, { apiDir, storage, firebaseMode = 'off', planSummary = null, aiUsage = null, rankingRow = null }) {
+export function registerOpsRoutes(app, { apiDir, storage, firebaseMode = 'off', planSummary = null, aiUsage = null, rankingRow = null, supportRequests = null }) {
   app.get('/api/health', (req, res) => {
     res.json({
       status: 'ok',
@@ -111,7 +111,11 @@ export function registerOpsRoutes(app, { apiDir, storage, firebaseMode = 'off', 
     if (typeof rankingRow === 'function') {
       try { ranking = rankingRow(req) ?? null; } catch { ranking = null; }
     }
-    res.json({ format_version: 1, exported_at, owner: req.praxisOwner, ...(plan !== undefined && { plan }), ...(ai_usage !== undefined && { ai_usage }), ...(ranking !== undefined && { ranking }), tables });
+    let support_requests;
+    if (typeof supportRequests === 'function') {
+      try { support_requests = (await supportRequests(req)) ?? []; } catch { support_requests = []; }
+    }
+    res.json({ format_version: 1, exported_at, owner: req.praxisOwner, ...(plan !== undefined && { plan }), ...(ai_usage !== undefined && { ai_usage }), ...(ranking !== undefined && { ranking }), ...(support_requests !== undefined && { support_requests }), tables });
   }));
 
   app.get('/api/ops/backup-meta', (req, res) => {

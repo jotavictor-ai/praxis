@@ -72,7 +72,7 @@ export default function SinceHabitCard({
             <Clock3 className="h-4 w-4" aria-hidden />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[15px] font-medium leading-snug text-stone-100">
+            <span className="block break-words text-[15px] font-medium leading-snug text-stone-100">
               {habit.title || "Sem pornografia"}
             </span>
             <span className="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-xs leading-none">

@@ -44,6 +44,7 @@ const CaptureInbox = lazy(routeLoaders['/capturas']);
 const Achievements = lazy(routeLoaders['/conquistas']);
 const WeeklyReview = lazy(routeLoaders['/revisao-semanal']);
 const Profile = lazy(routeLoaders['/perfil']);
+const Help = lazy(routeLoaders['/ajuda']);
 const JotaFitRedirect = lazy(() => import('@/components/jota-fit/JotaFitRedirect'));
 
 /** Página pública: enquanto o chunk chega, fica o fundo escuro do index.html (sem splash, sem branco). */
@@ -210,6 +211,7 @@ const AuthenticatedApp = () => {
           <Route path="/revisao-semanal" element={<WeeklyReview />} />
           <Route path="/mais" element={<Navigate to="/" replace />} />
           <Route path="/perfil" element={<Profile />} />
+          <Route path="/ajuda" element={<Help />} />
         </Route>
         <Route path="*" element={<PageNotFound />} />
       </Routes>

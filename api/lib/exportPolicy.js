@@ -42,6 +42,8 @@ const controlTables = new Set([
   'praxis_pending_billing_cancels',
   // Medidor da PraxIA (Fase 5): fora da exportação genérica; a conta exporta só as próprias linhas (ai_usage).
   'praxis_ai_usage',
+  // Pedidos de suporte (Fase G): tabela de controle; a conta exporta só os próprios pedidos (support_requests).
+  'praxis_support_requests',
 ]);
 
 export function exportableName(table, column) {

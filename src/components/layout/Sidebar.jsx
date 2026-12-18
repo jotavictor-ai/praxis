@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/AuthContext';
 import { primaryNavItems, secondaryNavItems } from '@/lib/praxisNav';
 import { readEnabledModules, subscribeEnabledModules } from '@/lib/modules';
-import { resolveNavItemsWithAccess, resolvePreferredModules } from '@/lib/planAccess';
+import { hiddenBusinessModules, resolveNavItemsWithAccess, resolvePreferredModules } from '@/lib/planAccess';
 import PraxisBrand from '@/components/brand/PraxisBrand';
 import { prefetchHandlers } from '@/lib/routePrefetch';
 
@@ -227,6 +227,8 @@ export default function Sidebar({ open, onClose }) {
     enabledModules,
     user,
   });
+  const missingBusinessModules = hiddenBusinessModules(enabledModules, user);
+  const missingBusinessLabels = missingBusinessModules.map((id) => (id === 'negocios' ? 'Negócios' : 'Conteúdo'));
 
   return (
     <>
@@ -283,7 +285,8 @@ export default function Sidebar({ open, onClose }) {
 
             {SECONDARY_GROUPS.map((group) => {
               const items = secondary.filter((item) => item.group === group);
-              if (!items.length) return null;
+              const showBusinessInvite = group === 'Trabalho e negócios' && missingBusinessLabels.length > 0;
+              if (!items.length && !showBusinessInvite) return null;
               return (
                 <section key={group} aria-label={group} className="mt-5 border-t border-sidebar-border/60 pt-4">
                   <h2 className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{group}</h2>
@@ -298,6 +301,21 @@ export default function Sidebar({ open, onClose }) {
                       />
                     ))}
                   </div>
+                  {showBusinessInvite ? (
+                    <Link
+                      to="/configuracoes#settings-modulos"
+                      onClick={onClose}
+                      data-testid="sidebar-business-modules-invite"
+                      className="mt-2 block rounded-xl border border-primary/25 bg-primary/[0.06] px-3 py-2.5 text-xs leading-relaxed text-sidebar-foreground/90 transition-colors hover:border-primary/45 hover:bg-primary/[0.11] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <span className="block font-medium text-foreground">
+                        Ativar {missingBusinessLabels.join(' e ')}
+                      </span>
+                      <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                        Incluído no seu plano Business.
+                      </span>
+                    </Link>
+                  ) : null}
                 </section>
               );
             })}

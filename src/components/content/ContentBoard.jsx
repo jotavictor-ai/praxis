@@ -122,7 +122,7 @@ export default function ContentBoard({
   return <div className="min-w-0 space-y-4">
     {!cards.length && empty}
     <PillTabs className="md:hidden" label="Etapas do conteúdo" items={tabs} value={active.id} onChange={chooseStage} tabId={tabId} panelId="pecas-da-etapa"/>
-    <div className="hidden max-w-full overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:block">
+    <div className="praxis-hide-scrollbar hidden max-w-full overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:block">
       <div className={stage ? 'space-y-3' : simple ? 'grid grid-cols-4 items-start gap-3' : 'grid grid-cols-[repeat(7,minmax(9rem,1fr))] items-start gap-2'}>
         {visible.map(group => {
           const isOver = dropStage === group.id;

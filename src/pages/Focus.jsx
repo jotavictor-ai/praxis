@@ -916,7 +916,7 @@ export default function Focus() {
                     return (
                       <div key={s.task_id} className="space-y-1">
                         <div className="flex items-center justify-between text-xs">
-                          <span className="truncate pr-2">{s.task_title || '(sem tarefa)'}</span>
+                          <span title={s.task_title || '(sem tarefa)'} className="truncate pr-2">{s.task_title || '(sem tarefa)'}</span>
                           <span className="shrink-0 font-mono font-medium text-muted-foreground tabular-nums">
                             {hrs > 0 ? `${hrs}h${mins ? ` ${mins}m` : ''}` : `${mins}m`} · {s.sessions}x
                           </span>

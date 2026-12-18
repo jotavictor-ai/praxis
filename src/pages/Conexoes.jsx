@@ -17,7 +17,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { fortalezaStamp } from '@/lib/financeClock';
 import { isPlanEnforced } from '@/lib/planAccess';
 import { buildSectionRead } from '@/lib/readState';
-import { PageHero } from '@/components/layout/PraxisPage';
+import { PageHero, PraxisEmptyState } from '@/components/layout/PraxisPage';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -647,12 +647,25 @@ export default function Conexoes() {
           ) : null}
 
           {connections.length === 0 ? (
-            <p
-              data-testid="ai-connections-empty"
-              className="rounded-xl border border-dashed border-border/70 bg-card/40 px-4 py-4 text-sm leading-relaxed text-muted-foreground"
-            >
-              {CONNECTIONS_COPY.empty}
-            </p>
+            <PraxisEmptyState
+              compact
+              icon={Plug}
+              title={<span data-testid="ai-connections-empty">{CONNECTIONS_COPY.empty}</span>}
+              description="Copie o endereço acima e cole no ChatGPT, Claude ou Muse para conectar sua conta."
+              action={(
+                <Button
+                  type="button"
+                  variant="outline"
+                  shape="pill"
+                  disabled={!endpoint}
+                  onClick={handleCopyEndpoint}
+                  className="praxis-touch-target"
+                >
+                  <Copy className="h-4 w-4" aria-hidden="true" />
+                  <span>{CONNECTIONS_COPY.copyButton}</span>
+                </Button>
+              )}
+            />
           ) : null}
 
           {/* Grade 2x2 com ChatGPT, Claude, Muse (Meta) e Outra IA */}

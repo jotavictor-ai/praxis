@@ -3,7 +3,7 @@
  * Sem React e só imports relativos com extensão .js para rodar direto no Node.
  */
 import { MODULE_CATALOG } from './modules.js';
-import { getModulePlanState } from './planAccess.js';
+import { BUSINESS_INCLUDED_MODULE_IDS, getModulePlanState, isBusinessPlanUser } from './planAccess.js';
 
 export const ALWAYS_ON_ONBOARDING_MODULES = Object.freeze([
   'hoje',
@@ -148,6 +148,20 @@ export function goalIdsToModulesMap(rawGoals) {
       map[mod.id] = false;
     } else {
       map[mod.id] = turnedOn.has(mod.id);
+    }
+  }
+  return map;
+}
+
+/**
+ * Mapa padrão aplicado quando a conta pula a apresentação inicial.
+ * Contas no plano Business já entram com Negócios e Conteúdo ligados no menu.
+ */
+export function defaultSkipModulesMap(userOrAccess) {
+  const map = goalIdsToModulesMap([]);
+  if (isBusinessPlanUser(userOrAccess)) {
+    for (const modId of BUSINESS_INCLUDED_MODULE_IDS) {
+      map[modId] = true;
     }
   }
   return map;

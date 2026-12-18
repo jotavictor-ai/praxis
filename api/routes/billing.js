@@ -159,7 +159,7 @@ export function createBillingRouter({
     if (!row) return null;
     if (isOwner(row)) { fail(res, 409, 'internal_plan', 'A conta principal não usa assinatura.'); return null; }
     if (isFounder(row)) { fail(res, 409, 'founder_plan', 'Sua conta Founders já tem tudo liberado sem cobrança.'); return null; }
-    if (!config().enabled) { fail(res, 503, 'billing_disabled', 'Os planos pagos abrem em breve.'); return null; }
+    if (!config().enabled) { fail(res, 503, 'billing_disabled', 'A assinatura ainda não está aberta. Sua conta segue liberada no beta.'); return null; }
     return row;
   }
 

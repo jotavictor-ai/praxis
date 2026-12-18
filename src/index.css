@@ -644,21 +644,13 @@
   }
 }
 
-.praxis-sidebar-scroll {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-.praxis-sidebar-scroll::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
-}
-
+.praxis-sidebar-scroll,
 .praxis-hide-scrollbar,
 .praxis-scroll-x {
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
+.praxis-sidebar-scroll::-webkit-scrollbar,
 .praxis-hide-scrollbar::-webkit-scrollbar,
 .praxis-scroll-x::-webkit-scrollbar {
   display: none;
@@ -666,32 +658,38 @@
   height: 0;
 }
 
-.praxis-app,
-.praxis-app * {
-  scrollbar-width: thin;
-  scrollbar-color: hsl(var(--border)) transparent;
+@layer base {
+  .praxis-app,
+  .praxis-app * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border)) transparent;
+  }
+  .praxis-app *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .praxis-app *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .praxis-app *::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--border));
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  .praxis-app *::-webkit-scrollbar-thumb:hover {
+    background-color: hsl(var(--muted-foreground) / 0.45);
+  }
+  .praxis-app *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
 }
-.praxis-app *::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-.praxis-app *::-webkit-scrollbar-track {
-  background: transparent;
-}
-.praxis-app *::-webkit-scrollbar-thumb {
-  background-color: hsl(var(--border));
-  border-radius: 999px;
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
-.praxis-app *::-webkit-scrollbar-thumb:hover {
-  background-color: hsl(var(--muted-foreground) / 0.45);
-}
-.praxis-app *::-webkit-scrollbar-corner {
-  background: transparent;
-}
+
+.praxis-app .praxis-sidebar-scroll,
 .praxis-app .praxis-hide-scrollbar,
 .praxis-app .praxis-scroll-x,
+[role="dialog"],
+[role="dialog"] *,
 .praxis-app [role="dialog"],
 .praxis-app [role="dialog"] *,
 .praxis-app .praxis-panel,
@@ -699,8 +697,11 @@
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
+.praxis-app .praxis-sidebar-scroll::-webkit-scrollbar,
 .praxis-app .praxis-hide-scrollbar::-webkit-scrollbar,
 .praxis-app .praxis-scroll-x::-webkit-scrollbar,
+[role="dialog"]::-webkit-scrollbar,
+[role="dialog"] *::-webkit-scrollbar,
 .praxis-app [role="dialog"]::-webkit-scrollbar,
 .praxis-app [role="dialog"] *::-webkit-scrollbar,
 .praxis-app .praxis-panel::-webkit-scrollbar,

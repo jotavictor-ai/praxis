@@ -6,11 +6,12 @@ import DayStreakPill from './DayStreakPill';
 
 const ROUTE_TITLES = [
   { prefix: '/praxis-ia', title: 'PraxIA' },
-  { prefix: '/habitos-tarefas', title: 'Hábitos e tarefas' },
+  { prefix: '/habitos-tarefas', title: 'Hábitos e tarefas', mobileTitle: 'Rotina' },
   { prefix: '/habitos', title: 'Hábitos' },
   { prefix: '/tarefas', title: 'Tarefas' },
-  { prefix: '/capturas', title: 'Revisar capturas' },
-  { prefix: '/captura', title: 'Captura por voz' },
+  { prefix: '/capturas', title: 'Revisar capturas', mobileTitle: 'Capturas' },
+  { prefix: '/captura', title: 'Captura por voz', mobileTitle: 'Captura' },
+  { prefix: '/compartilhar', title: 'Compartilhar' },
   { prefix: '/ideias', title: 'Ideias' },
   { prefix: '/compras', title: 'Compras' },
   { prefix: '/financas', title: 'Finanças' },
@@ -19,7 +20,7 @@ const ROUTE_TITLES = [
   { prefix: '/conteudo', title: 'Conteúdo' },
   { prefix: '/frentes', title: 'Frentes' },
   { prefix: '/projetos', title: 'Frentes' },
-  { prefix: '/foco', title: 'Modo Foco' },
+  { prefix: '/foco', title: 'Modo Foco', mobileTitle: 'Foco' },
   { prefix: '/metas', title: 'Metas' },
   { prefix: '/conquistas', title: 'Conquistas' },
   { prefix: '/perfil', title: 'Perfil' },
@@ -27,7 +28,8 @@ const ROUTE_TITLES = [
   { prefix: '/historico', title: 'Histórico' },
   { prefix: '/configuracoes', title: 'Configurações' },
   { prefix: '/assinatura', title: 'Assinatura' },
-  { prefix: '/conexoes', title: 'Conexões de IA' },
+  { prefix: '/conexoes', title: 'Conexões de IA', mobileTitle: 'Conexões' },
+  { prefix: '/ajuda', title: 'Ajuda' },
   { prefix: '/login', title: 'Entrar' },
 ];
 
@@ -37,16 +39,23 @@ export function titleForPath(pathname) {
   return match?.title ?? 'Praxis';
 }
 
+export function mobileTitleForPath(pathname) {
+  if (pathname === '/') return 'Hoje';
+  const match = ROUTE_TITLES.find((r) => pathname.startsWith(r.prefix));
+  return match?.mobileTitle ?? match?.title ?? 'Praxis';
+}
+
 export default function MobileTopBar({ onOpenMenu, onSearch, menuOpen, streakQuery, menuRef, searchRef }) {
   const { pathname } = useLocation();
-  const title = titleForPath(pathname);
+  const title = mobileTitleForPath(pathname);
+  const compactTitle = title.length > 11;
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border/90 bg-background/90 px-3 backdrop-blur-xl pt-[env(safe-area-inset-top)] lg:hidden">
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-1.5 border-b border-border/90 bg-background/90 px-3 backdrop-blur-xl pt-[env(safe-area-inset-top)] lg:hidden">
       <button
         type="button"
         onClick={onOpenMenu}
-        className="praxis-touch-target -ml-1 flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
+        className="praxis-touch-target -ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
         aria-label="Menu"
         aria-expanded={menuOpen}
         aria-controls="praxis-menu"
@@ -55,8 +64,12 @@ export default function MobileTopBar({ onOpenMenu, onSearch, menuOpen, streakQue
         <Menu className="h-5 w-5" />
       </button>
       <PraxisBrand compact markClassName="h-8 w-8 rounded-lg" />
-      <p className="praxis-title min-w-0 truncate text-lg font-semibold">{title}</p>
-      <div className="ml-auto flex shrink-0 items-center gap-1">
+      <p
+        className={`praxis-title min-w-0 whitespace-nowrap font-semibold ${compactTitle ? 'text-[15px] leading-tight sm:text-base' : 'text-base sm:text-lg'}`}
+      >
+        {title}
+      </p>
+      <div className="ml-auto flex shrink-0 items-center gap-0.5">
         <button
           type="button"
           onClick={onSearch}

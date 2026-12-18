@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom';
 import { useReducedMotion } from 'framer-motion';
 import {
+  HelpCircle,
   Mic,
   Plug,
   RotateCcw,
@@ -15,6 +16,7 @@ import PraxiaChatMessage from '@/components/praxia/PraxiaChatMessage';
 import PraxiaThinking from '@/components/praxia/PraxiaThinking';
 import PraxiaUnavailableState from '@/components/praxia/PraxiaUnavailableState';
 import { PageHero } from '@/components/layout/PraxisPage';
+import { SectionLoadError } from '@/components/shared/SectionRead';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { usePraxiaAccess } from '@/hooks/usePraxiaAccess';
@@ -146,6 +148,12 @@ export default function PraxisIa() {
                 <span>Captura por voz</span>
               </Link>
             </Button>
+            <Button asChild variant="outline" shape="pill" className="min-h-11 px-3.5 sm:px-4">
+              <Link to="/ajuda">
+                <HelpCircle className="h-4 w-4 text-primary" aria-hidden="true" />
+                <span>Ajuda</span>
+              </Link>
+            </Button>
             {praxiaAccess.allowed && conversation.messages.length > 0 ? (
               <Button
                 type="button"
@@ -168,6 +176,14 @@ export default function PraxisIa() {
         </section>
       ) : (
         <>
+          {conversation.usageRead?.status === 'error' ? (
+            <SectionLoadError
+              what="o status da PraxIA"
+              read={conversation.usageRead}
+              testId="praxia-usage-error"
+            />
+          ) : null}
+
           {/* Área principal da conversa */}
           <section
             aria-label="Conversa com a PraxIA"

@@ -94,6 +94,26 @@ export function isDemoAccess(userOrAccess) {
   return access?.plan === 'demo' || access?.effective_plan === 'demo';
 }
 
+export const BUSINESS_INCLUDED_MODULE_IDS = Object.freeze(['negocios', 'conteudo']);
+
+/** True para conta de cliente com plano Business ativo (exclui titular e demo). */
+export function isBusinessPlanUser(userOrAccess) {
+  if (!userOrAccess || typeof userOrAccess !== 'object') return false;
+  if (isLegacyOwnerUser(userOrAccess) || isDemoAccess(userOrAccess)) return false;
+  const access = extractAccess(userOrAccess);
+  if (!access) return false;
+  const effective = String(access.effective_plan || '').trim().toLowerCase();
+  const plan = String(access.plan || '').trim().toLowerCase();
+  return effective === 'business' || (plan === 'business' && access.status === 'active');
+}
+
+/** Módulos do plano Business (Negócios e Conteúdo) que ainda estão desligados no menu da conta. */
+export function hiddenBusinessModules(enabledModules, userOrAccess) {
+  if (!isBusinessPlanUser(userOrAccess)) return [];
+  const normalized = normalizeModulesMap(enabledModules);
+  return BUSINESS_INCLUDED_MODULE_IDS.filter((id) => !normalized[id]);
+}
+
 export function isFounderUser(userOrAccess) {
   if (!userOrAccess || typeof userOrAccess !== 'object') return false;
   if (isDemoAccess(userOrAccess) || isLegacyOwnerUser(userOrAccess)) return false;

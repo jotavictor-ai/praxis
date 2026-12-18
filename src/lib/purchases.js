@@ -5,7 +5,7 @@ export const PURCHASE_HORIZON_LABELS = {
 };
 
 export const PURCHASE_HORIZON_HINTS = {
-  short: 'Preciso em breve',
+  short: 'Preciso logo',
   medium: 'Quando der',
   long: 'Um dia',
 };

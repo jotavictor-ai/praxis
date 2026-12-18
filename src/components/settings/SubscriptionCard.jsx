@@ -692,7 +692,7 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
                   Plano atual: {effectivePlanName}
                 </p>
                 <p className="text-sm leading-relaxed text-muted-foreground">
-                  A assinatura abre em breve; no beta, quem tem convite usa tudo sem pagar.
+                  A assinatura ainda não está aberta. No beta, quem tem convite usa tudo sem pagar.
                 </p>
               </div>
             ) : null}
@@ -829,7 +829,7 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
                       <span>{subscription?.cycle === 'yearly' ? 'Válido até' : 'Próxima cobrança'}</span>
                     </p>
                     <p className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">
-                      {nextDueFormatted || 'Em breve'}
+                      {nextDueFormatted || 'Sem cobrança agendada'}
                     </p>
                   </div>
                 </div>

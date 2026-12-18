@@ -5,6 +5,8 @@ import {
   getEntitlementAccess,
   getModulePlanState,
   getPlanRequiredInfo,
+  hiddenBusinessModules,
+  isBusinessPlanUser,
   isLegacyOwnerUser,
   isPlanEnforced,
   isPlanRequiredError,
@@ -236,4 +238,25 @@ test('detecção e leitura de erro 402 plan_required', () => {
   });
 
   assert.equal(isPlanRequiredError({ status: 500 }), false);
+});
+
+test('plano Business identifica conta ativa e lista módulos Business ocultos no menu', () => {
+  assert.equal(isBusinessPlanUser(BUSINESS_ENFORCED_USER), true);
+  assert.equal(isBusinessPlanUser(FREE_ENFORCED_USER), false);
+  assert.equal(isBusinessPlanUser(PRO_ENFORCED_USER), false);
+  assert.equal(isBusinessPlanUser(LEGACY_OWNER_USER), false);
+
+  assert.deepEqual(hiddenBusinessModules(DEFAULT_ENABLED_MODULES, BUSINESS_ENFORCED_USER), []);
+  assert.deepEqual(
+    hiddenBusinessModules({ ...DEFAULT_ENABLED_MODULES, negocios: false, conteudo: false }, BUSINESS_ENFORCED_USER),
+    ['negocios', 'conteudo'],
+  );
+  assert.deepEqual(
+    hiddenBusinessModules({ ...DEFAULT_ENABLED_MODULES, negocios: false, conteudo: true }, BUSINESS_ENFORCED_USER),
+    ['negocios'],
+  );
+  assert.deepEqual(
+    hiddenBusinessModules({ ...DEFAULT_ENABLED_MODULES, negocios: false, conteudo: false }, FREE_ENFORCED_USER),
+    [],
+  );
 });

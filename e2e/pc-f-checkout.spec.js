@@ -240,7 +240,7 @@ test('Founders e Beta: avisos honestos e zero botão de pagar', async ({ page })
   await page.goto('/assinatura');
   await expect(card).toHaveAttribute('data-subscription-state', 'beta');
   await expect(card.getByTestId('subscription-beta-banner')).toContainText(
-    'A assinatura abre em breve; no beta, quem tem convite usa tudo sem pagar.',
+    'A assinatura ainda não está aberta. No beta, quem tem convite usa tudo sem pagar.',
   );
   await expect(card.getByRole('button', { name: /Assinar|Pagar|Reativar|Cancelar|Mudar|Gerar cobrança/i })).toHaveCount(0);
   await assertCleanSurface(page, 'beta-honesto');
