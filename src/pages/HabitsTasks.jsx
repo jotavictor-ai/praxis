@@ -97,6 +97,7 @@ import TaskWeekStrip from '@/components/habits-tasks/TaskWeekStrip';
 import TaskLensSwitch from '@/components/habits-tasks/TaskLensSwitch';
 import TaskDetailPanel from '@/components/habits-tasks/TaskDetailPanel';
 import HabitRowCard from '@/components/habits-tasks/HabitRowCard';
+import HabitMonthGrid from '@/components/habits-tasks/HabitMonthGrid';
 import {
   TaskCardMeta,
   TaskPriorityRuler,
@@ -124,6 +125,7 @@ export default function HabitsTasks({ destination = null }) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [viewState, setView] = useState(() => habitTasksTabFromSearchParams(searchParams));
+  const [habitMonthMode, setHabitMonthMode] = useState(() => searchParams.get('modo') === 'mes' || searchParams.get('tab') === 'month');
   const view = destination || viewState;
   // Filtro por área, modos de planejamento e ações em lote: fechados até pedir.
   const [optionsOpen, setOptionsOpen] = useState(false);
@@ -158,6 +160,7 @@ export default function HabitsTasks({ destination = null }) {
 
   useEffect(() => {
     setView(habitTasksTabFromSearchParams(searchParams));
+    setHabitMonthMode(searchParams.get('modo') === 'mes' || searchParams.get('tab') === 'month');
     setTaskScope(taskScopeFromSearchParams(searchParams));
     setLens(preferredTaskLens(searchParams));
     // ?day= (vindo da semana do Hoje) escolhe o dia uma vez e sai da URL.
@@ -214,10 +217,34 @@ export default function HabitsTasks({ destination = null }) {
     setSearchParams((prev) => setTaskIdInSearchParams(prev, null), { replace: true });
   };
 
+  const handleHabitMonthMode = (isMonth) => {
+    setHabitMonthMode(isMonth);
+    const next = new URLSearchParams(searchParams);
+    if (destination === 'habits') {
+      if (isMonth) next.set('modo', 'mes');
+      else next.delete('modo');
+    } else if (isMonth) {
+      next.set('tab', 'month');
+      next.delete('modo');
+    } else {
+      next.delete('modo');
+      if (next.get('tab') === 'month') next.delete('tab');
+    }
+    setSearchParams(next, { replace: true });
+  };
+
   const handleViewChange = (next) => {
+    if (next === 'month') {
+      setLens('list');
+      handleHabitMonthMode(true);
+      return;
+    }
+    setHabitMonthMode(false);
     setView(next);
     if (next === 'habits') setLens('list');
-    setSearchParams(setHabitTasksTabInSearchParams(searchParams, next), { replace: true });
+    const updated = setHabitTasksTabInSearchParams(searchParams, next);
+    updated.delete('modo');
+    setSearchParams(updated, { replace: true });
   };
 
   const tasksQuery = useQuery({
@@ -877,11 +904,12 @@ export default function HabitsTasks({ destination = null }) {
       {!destination && lens !== 'board' && lens !== 'week' && (
         <section className="praxis-panel rounded-2xl p-3 sm:p-4 space-y-3">
           <div className="flex items-center gap-2">
-            <PillTabs label="Tipo de item" value={view} onChange={handleViewChange}
+            <PillTabs label="Tipo de item" value={habitMonthMode ? 'month' : view} onChange={handleViewChange}
               items={[
                 { id: 'all', label: 'Todos' },
                 { id: 'tasks', label: isReadable(tasksRead) ? `Tarefas (${filteredTasks.length})` : 'Tarefas' },
                 { id: 'habits', label: isReadable(habitsRead) ? `Hábitos (${habits.length})` : 'Hábitos' },
+                { id: 'month', label: 'Mês' },
               ]}
             />
             {optionsToggle('Área', habitOptionsVisible)}
@@ -891,7 +919,28 @@ export default function HabitsTasks({ destination = null }) {
         </section>
       )}
 
-      {lens === 'board' ? (
+      {destination === 'habits' && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <PillTabs
+            label="Visão de hábitos"
+            className="w-fit"
+            value={habitMonthMode ? 'month' : 'list'}
+            onChange={(next) => handleHabitMonthMode(next === 'month')}
+            items={[
+              { id: 'list', label: 'Hoje' },
+              { id: 'month', label: 'Mês' },
+            ]}
+          />
+        </div>
+      )}
+
+      {habitMonthMode && (destination === 'habits' || !destination) ? (
+        <HabitMonthGrid
+          habits={filteredHabits}
+          today={today}
+          onCreateHabit={() => { setEditingHabit(null); setShowHabitForm(true); }}
+        />
+      ) : lens === 'board' ? (
         <section className="min-w-0 space-y-3 pt-1">
           {!destination && <DestinationHeader title="Tarefas" count={isReadable(tasksRead) ? boardTasksCount : null} icon={ListTodo}>
             <Button shape="pill" onClick={() => handleOpenCreateTask(null)} className="rounded-full">
