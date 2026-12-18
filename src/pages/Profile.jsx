@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
   Coins,
+  ExternalLink,
   Palette,
   Settings,
   ShoppingBag,
@@ -213,6 +214,14 @@ export default function Profile() {
                 <Button asChild variant="outline" shape="pill" className="min-h-11">
                   <Link to="/conquistas">Conquistas</Link>
                 </Button>
+                {gam?.community_url ? (
+                  <Button asChild variant="outline" shape="pill" className="min-h-11 gap-1.5" data-testid="community-link">
+                    <a href={gam.community_url} target="_blank" rel="noopener noreferrer">
+                      <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                      <span>Entrar na comunidade</span>
+                    </a>
+                  </Button>
+                ) : null}
               </div>
             </div>
           </CardContent>

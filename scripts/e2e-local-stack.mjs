@@ -114,6 +114,7 @@ const api = spawn(process.env.PRAXIS_API_NODE || process.execPath, ['server.js']
     } : {}),
     ...(process.env.PRAXIS_MCP ? { PRAXIS_MCP: process.env.PRAXIS_MCP } : {}),
     ...(process.env.PRAXIS_MCP_ACCOUNTS ? { PRAXIS_MCP_ACCOUNTS: process.env.PRAXIS_MCP_ACCOUNTS } : {}),
+    ...(process.env.PRAXIS_COMMUNITY_URL ? { PRAXIS_COMMUNITY_URL: process.env.PRAXIS_COMMUNITY_URL } : {}),
   },
 });
 const apiLogPath = path.join(sandbox, 'api.log');

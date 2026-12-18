@@ -8,7 +8,7 @@ import { Progress } from '@/components/ui/progress';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { praxisApi } from '@/api/praxisClient';
 import { Card, CardContent } from '@/components/ui/card';
-import { Trophy, Calendar, Lock, Star } from 'lucide-react';
+import { Trophy, Calendar, ExternalLink, Lock, Star } from 'lucide-react';
 import { PageHero, PraxisEmptyState, SectionHeading, StatTile } from '@/components/layout/PraxisPage';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
@@ -165,6 +165,14 @@ export default function Achievements() {
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant="outline" shape="pill"><Link to="/perfil">Abrir perfil</Link></Button>
             <Button asChild variant="outline" shape="pill"><Link to="/perfil?aba=ranking">Ranking</Link></Button>
+            {data?.community_url ? (
+              <Button asChild variant="outline" shape="pill" className="gap-1.5" data-testid="community-link">
+                <a href={data.community_url} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                  <span>Entrar na comunidade</span>
+                </a>
+              </Button>
+            ) : null}
             <Button asChild variant="outline" shape="pill"><Link to="/habitos-tarefas">Ver minha rotina</Link></Button>
           </div>
         )}

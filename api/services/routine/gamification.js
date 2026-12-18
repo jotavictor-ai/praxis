@@ -29,6 +29,7 @@ import {
 import { GAMIFICATION_PROFILE_DEFAULT, GAMIFICATION_PROFILE_ID } from '../../lib/gamificationSchema.js';
 import { DEFAULT_EQUIPPED, SHOP_ITEMS, coinsForNetXp, getShopItem } from '../../lib/shopCatalog.js';
 import { fortalezaDay } from '../../lib/dayStreak.js';
+import { resolveCommunityUrl } from '../../lib/community.js';
 import { earnedXpOnDay, resolveXpDailyCap } from '../../lib/xpRules.js';
 import { compareSqlite } from '../../storage/sqliteOrder.js';
 import { sqlStamp } from './affinity.js';
@@ -43,7 +44,7 @@ export function weekStartUtc(todayYmd) {
   return `${date.toISOString().slice(0, 10)} 03:00:00`;
 }
 
-export function createGamificationService({ storage, getLocalDateString, now = () => new Date(), newId = randomUUID, dailyCap, onProgressChange = null }) {
+export function createGamificationService({ storage, getLocalDateString, now = () => new Date(), newId = randomUUID, dailyCap, onProgressChange = null, env = process.env }) {
   if (!storage?.xpEvents || !storage?.achievementFacts || typeof storage.transaction !== 'function') throw new TypeError('gamification service requires storage');
   if (typeof getLocalDateString !== 'function') throw new TypeError('gamification service requires getLocalDateString');
   const deps = { now, newId, getLocalDateString, dailyCap };
@@ -152,6 +153,7 @@ export function createGamificationService({ storage, getLocalDateString, now = (
       coins_spent_total: ledger.spent,
       equipped: equippedFrom(profile),
       owned_item_ids,
+      community_url: resolveCommunityUrl(env),
     };
   }
 
