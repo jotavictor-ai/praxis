@@ -78,6 +78,20 @@ export function resolveAccess(account, { now = Date.now(), enforcement = false, 
   if (account?.is_demo === true || Number(account?.is_demo) === 1) {
     return { ...baseAccess(null, 'demo', enforced), entitlements: [...ENTITLEMENTS], reason: 'demo' };
   }
+  // 2.5. Founders: Business grátis sem prazo (por convite marcado pelo titular). Nunca expira por cobrança.
+  if (account?.is_founder === true || Number(account?.is_founder) === 1) {
+    return {
+      ...baseAccess(account, 'business', enforced),
+      plan: 'business',
+      effective_plan: 'business',
+      status: 'active',
+      entitlements: planEntitlements('business'),
+      read_only: [],
+      paid_until: null,
+      cancel_at_period_end: false,
+      reason: 'founder',
+    };
+  }
 
   // 12.3: interno/demo gravado numa conta que não é titular nem demo vale como free.
   const plan = normalizePlan(account?.plan === 'interno' || account?.plan === 'demo' ? 'free' : account?.plan);

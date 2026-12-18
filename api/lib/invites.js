@@ -54,12 +54,13 @@ export function serializeInviteRow(row, now = Date.now()) {
     used_at: row.used_at ?? null,
     used_by_username: row.used_by_username ?? null,
     request_id: row.request_id ?? null,
+    is_founder: Boolean(row.is_founder),
   };
 }
 
 export function listInvites(controlDb, { now = Date.now() } = {}) {
   const rows = controlDb.prepare(`
-    SELECT i.id, i.name_hint, i.created_at, i.expires_at, i.used_at, i.used_by, i.revoked_at, i.request_id,
+    SELECT i.id, i.name_hint, i.created_at, i.expires_at, i.used_at, i.used_by, i.revoked_at, i.request_id, i.is_founder,
            u.username AS used_by_username
     FROM praxis_invites i
     LEFT JOIN praxis_users u ON u.id = i.used_by
@@ -79,12 +80,18 @@ export function createInvite(controlDb, {
   nameHint = '',
   requestId = null,
   expiresInDays = 7,
+  isFounder = false,
   now = Date.now(),
 } = {}) {
   if (nameHint !== undefined && nameHint !== null && typeof nameHint !== 'string') {
     throw new InviteFlowError(400, 'invalid_name_hint', 'O nome sugerido precisa ser texto.');
   }
   const cleanHint = String(nameHint ?? '').trim().slice(0, 80);
+
+  if (isFounder !== undefined && typeof isFounder !== 'boolean') {
+    throw new InviteFlowError(400, 'invalid_is_founder', 'O marcador Founders deve ser verdadeiro ou falso.');
+  }
+  const founderFlag = isFounder ? 1 : 0;
 
   let days = 7;
   if (expiresInDays !== undefined && expiresInDays !== null) {
@@ -118,9 +125,9 @@ export function createInvite(controlDb, {
 
     controlDb.prepare(`
       INSERT INTO praxis_invites (
-        id, token_hash, name_hint, created_by, created_at, expires_at, request_id
-      ) VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(id, tokenHash, cleanHint, createdBy, createdAt, expiresAt, cleanRequestId);
+        id, token_hash, name_hint, created_by, created_at, expires_at, request_id, is_founder
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(id, tokenHash, cleanHint, createdBy, createdAt, expiresAt, cleanRequestId, founderFlag);
 
     if (cleanRequestId && hasAccessRequestsTable(controlDb)) {
       controlDb.prepare(`
@@ -132,7 +139,7 @@ export function createInvite(controlDb, {
   }).immediate();
 
   const row = controlDb.prepare(`
-    SELECT i.id, i.name_hint, i.created_at, i.expires_at, i.used_at, i.used_by, i.revoked_at, i.request_id,
+    SELECT i.id, i.name_hint, i.created_at, i.expires_at, i.used_at, i.used_by, i.revoked_at, i.request_id, i.is_founder,
            u.username AS used_by_username
     FROM praxis_invites i
     LEFT JOIN praxis_users u ON u.id = i.used_by
@@ -165,7 +172,7 @@ export function findOpenInviteByToken(controlDb, token, { now = Date.now() } = {
   const tokenHash = hashInviteToken(token.trim());
   const nowIso = new Date(now).toISOString();
   return controlDb.prepare(`
-    SELECT id, name_hint, expires_at
+    SELECT id, name_hint, expires_at, is_founder
     FROM praxis_invites
     WHERE token_hash = ?
       AND used_at IS NULL
@@ -227,7 +234,9 @@ export async function acceptInviteToken(controlDb, token, payload, {
       throw new InviteFlowError(409, 'username_taken', 'Este nome de usuário já está em uso.');
     }
 
-    insertInvitedUser(controlDb, { userId, username, passwordHash, displayName, passwordLogin: 1, nowIso });
+    insertInvitedUser(controlDb, {
+      userId, username, passwordHash, displayName, passwordLogin: 1, isFounder: Boolean(invite.is_founder), nowIso,
+    });
     return finishInviteAccept(controlDb, {
       inviteId: invite.id, userId, displayName, nowIso, sessionId, sessionToken, sessionExpiresAt,
       provisionUserDb, cleanupFailedProvision,
@@ -244,7 +253,7 @@ export async function acceptInviteToken(controlDb, token, payload, {
 
 function lockOpenInvite(controlDb, tokenHash, nowIso) {
   const invite = controlDb.prepare(`
-    SELECT id FROM praxis_invites
+    SELECT id, is_founder FROM praxis_invites
     WHERE token_hash = ?
       AND used_at IS NULL
       AND revoked_at IS NULL
@@ -254,8 +263,19 @@ function lockOpenInvite(controlDb, tokenHash, nowIso) {
   return invite;
 }
 
-function insertInvitedUser(controlDb, { userId, username, passwordHash, displayName, passwordLogin, nowIso }) {
+function insertInvitedUser(controlDb, { userId, username, passwordHash, displayName, passwordLogin, isFounder = false, nowIso }) {
   // O aceite dos termos já foi conferido (assertInviteAcceptable) e é gravado na mesma transação da conta.
+  if (isFounder) {
+    controlDb.prepare(`
+      INSERT INTO praxis_users (
+        id, username, password_hash, display_name, legacy_owner, is_demo,
+        onboarding_status, onboarding_completed_at, first_steps_dismissed_at, demo_expires_at,
+        terms_version, terms_accepted_at, password_login,
+        is_founder, plan, plan_status, paid_until, had_paid_plan, highest_paid_plan, plan_changed_at
+      ) VALUES (?, ?, ?, ?, 0, 0, 'pending', NULL, NULL, NULL, ?, ?, ?, 1, 'business', 'active', NULL, 1, 'business', ?)
+    `).run(userId, username, passwordHash, displayName, TERMS_VERSION, nowIso, passwordLogin, nowIso);
+    return;
+  }
   controlDb.prepare(`
     INSERT INTO praxis_users (
       id, username, password_hash, display_name, legacy_owner, is_demo,
@@ -290,7 +310,7 @@ function finishInviteAccept(controlDb, {
   }
 
   return controlDb.prepare(`
-    SELECT id, username, display_name, legacy_owner, is_demo,
+    SELECT id, username, display_name, legacy_owner, is_demo, is_founder,
            onboarding_status, onboarding_completed_at, first_steps_dismissed_at, demo_expires_at,
            terms_version, terms_accepted_at, password_login
     FROM praxis_users
@@ -342,7 +362,9 @@ export async function acceptInviteWithFirebase(controlDb, token, claims, payload
     }
     const locked = lockOpenInvite(controlDb, tokenHash, nowIso);
     const username = generatedUsername(controlDb);
-    insertInvitedUser(controlDb, { userId, username, passwordHash, displayName, passwordLogin: 0, nowIso });
+    insertInvitedUser(controlDb, {
+      userId, username, passwordHash, displayName, passwordLogin: 0, isFounder: Boolean(locked.is_founder), nowIso,
+    });
     insertFirebaseIdentity(controlDb, { userId, claims, nowIso, lastLoginAt: nowIso });
     return finishInviteAccept(controlDb, {
       inviteId: locked.id, userId, displayName, nowIso, sessionId, sessionToken, sessionExpiresAt,
@@ -352,4 +374,44 @@ export async function acceptInviteWithFirebase(controlDb, token, claims, payload
 
   const user = commit.immediate();
   return { user, sessionToken, maxAgeSeconds: SESSION_DAYS * 24 * 60 * 60 };
+}
+
+/** Lista contas ativas com selo Founders (uso exclusivo do titular em /api/access/founders). */
+export function listFounderAccounts(controlDb) {
+  return controlDb.prepare(`
+    SELECT id, username, display_name, created_date, plan_changed_at
+    FROM praxis_users
+    WHERE is_founder = 1 AND legacy_owner = 0 AND is_demo = 0
+    ORDER BY COALESCE(plan_changed_at, created_date) DESC, username ASC
+  `).all().map((row) => ({
+    id: row.id,
+    username: row.username,
+    display_name: row.display_name || '',
+    created_date: row.created_date || null,
+    plan_changed_at: row.plan_changed_at || null,
+  }));
+}
+
+/**
+ * Remove o selo Founders de uma conta: volta para Free mantendo todos os módulos anteriores
+ * em modo só leitura (had_paid_plan = 1, highest_paid_plan = 'business'). Nunca mexe no titular nem na demo.
+ */
+export function revokeFounderStatus(controlDb, userId, { now = Date.now() } = {}) {
+  const cleanId = typeof userId === 'string' ? userId.trim() : '';
+  if (!cleanId) return false;
+  const nowIso = new Date(now).toISOString();
+  const updated = controlDb.prepare(`
+    UPDATE praxis_users
+    SET is_founder = 0,
+        plan = 'free',
+        plan_status = 'active',
+        paid_until = NULL,
+        pending_plan = NULL,
+        pending_plan_cycle = NULL,
+        had_paid_plan = 1,
+        highest_paid_plan = 'business',
+        plan_changed_at = ?
+    WHERE id = ? AND is_founder = 1 AND legacy_owner = 0 AND is_demo = 0
+  `).run(nowIso, cleanId);
+  return updated.changes === 1;
 }

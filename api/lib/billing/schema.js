@@ -30,6 +30,8 @@ export const BILLING_USER_COLUMNS = Object.freeze([
   ['pending_checkout_ref', 'TEXT'],
   // Fase F (Unidade 3): maior plano pago que a conta já teve, para preservar modo só leitura na descida Business → Pro → Free.
   ['highest_paid_plan', 'TEXT'],
+  // Fase F (Unidade 4): conta Founders (Business grátis sem prazo por convite do titular).
+  ['is_founder', 'INTEGER NOT NULL DEFAULT 0'],
 ]);
 
 /**

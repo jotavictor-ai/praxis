@@ -100,6 +100,8 @@ Nas integrações financeiras, `POST /api/finance/ingest/pluggy` aceita a sessã
 | GET | `/.well-known/oauth-protected-resource` | Sem sessão | [api/routes/wellKnown.js](../api/routes/wellKnown.js) |
 | GET | `/.well-known/oauth-protected-resource/api/mcp` | Sem sessão | [api/routes/wellKnown.js](../api/routes/wellKnown.js) |
 | GET | `/.well-known/openid-configuration` | Sem sessão | [api/routes/wellKnown.js](../api/routes/wellKnown.js) |
+| GET | `/api/access/founders` | Sessão obrigatória | [api/routes/access.js](../api/routes/access.js) |
+| DELETE | `/api/access/founders/:id` | Sessão obrigatória | [api/routes/access.js](../api/routes/access.js) |
 | GET | `/api/access/invites` | Sessão obrigatória | [api/routes/access.js](../api/routes/access.js) |
 | POST | `/api/access/invites` | Sessão obrigatória | [api/routes/access.js](../api/routes/access.js) |
 | DELETE | `/api/access/invites/:id` | Sessão obrigatória | [api/routes/access.js](../api/routes/access.js) |

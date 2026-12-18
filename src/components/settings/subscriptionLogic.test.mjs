@@ -49,6 +49,20 @@ test('deriveSubscriptionViewState cobre todos os 8 estados da seção 8 do FROZE
   );
   assert.equal(
     deriveSubscriptionViewState({
+      user: { legacy_owner: false, is_founder: true },
+      subscription: { billing_enabled: false, is_founder: true, access: { plan: 'business', effective_plan: 'business', status: 'active', reason: 'founder' } },
+    }),
+    'founder',
+  );
+  assert.equal(
+    deriveSubscriptionViewState({
+      user: { legacy_owner: false },
+      subscription: { billing_enabled: true, is_founder: true, access: { plan: 'business', effective_plan: 'business', status: 'active', reason: 'founder' } },
+    }),
+    'founder',
+  );
+  assert.equal(
+    deriveSubscriptionViewState({
       user: { legacy_owner: false },
       subscription: { billing_enabled: false, access: { plan: 'free', effective_plan: 'free', status: 'active' } },
     }),

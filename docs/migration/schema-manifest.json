@@ -5447,6 +5447,14 @@
           "defaultSql": null,
           "pkPosition": 0,
           "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "is_founder",
+          "sqlType": "INTEGER",
+          "nullable": false,
+          "defaultSql": "0",
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
         }
       ],
       "indexes": [
@@ -6634,6 +6642,14 @@
           "sqlType": "TEXT",
           "nullable": true,
           "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "is_founder",
+          "sqlType": "INTEGER",
+          "nullable": false,
+          "defaultSql": "0",
           "pkPosition": 0,
           "targetEncoding": "preserve_value_and_null_semantics"
         }

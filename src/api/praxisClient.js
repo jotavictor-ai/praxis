@@ -283,12 +283,21 @@ export const praxisApi = {
     deleteAccount: (body) => request('/api/auth/account', { method: 'DELETE', body: JSON.stringify(body || {}) }),
   },
 
-  // Planos e assinatura (Launch Foundation Fase 3, FROZEN seção 6).
+  // Planos e assinatura (Launch Foundation Fase 3, FROZEN seção 6 + Fase F).
   billing: {
     plans: () => request('/api/billing/plans', { fresh: true, cache: 'no-store' }),
     subscription: () => request('/api/billing/subscription', { fresh: true, cache: 'no-store' }),
-    checkout: (payload) => request('/api/billing/checkout', { method: 'POST', body: JSON.stringify(payload || {}) }),
-    change: (payload) => request('/api/billing/change', { method: 'POST', body: JSON.stringify(payload || {}) }),
+    payments: () => request('/api/billing/payments', { fresh: true, cache: 'no-store' }),
+    checkout: (payload, { idempotencyKey } = {}) => request('/api/billing/checkout', {
+      method: 'POST',
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {},
+      body: JSON.stringify(payload || {}),
+    }),
+    change: (payload, { idempotencyKey } = {}) => request('/api/billing/change', {
+      method: 'POST',
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {},
+      body: JSON.stringify(payload || {}),
+    }),
     cancel: () => request('/api/billing/cancel', { method: 'POST', body: '{}' }),
   },
 
@@ -299,6 +308,8 @@ export const praxisApi = {
     listInvites: () => request('/api/access/invites', { fresh: true }),
     createInvite: (payload) => request('/api/access/invites', { method: 'POST', body: JSON.stringify(payload || {}) }),
     revokeInvite: (id) => request(`/api/access/invites/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    listFounders: () => request('/api/access/founders', { fresh: true }),
+    revokeFounder: (id) => request(`/api/access/founders/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   },
 
   // Conexões de IA (OAuth/MCP): rotas autenticadas pela sessão web da conta.

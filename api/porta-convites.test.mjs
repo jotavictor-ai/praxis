@@ -183,6 +183,7 @@ test('A3: ciclo completo de convite (criar, hash no banco, listar sem token, rev
     used_at: null,
     used_by_username: null,
     request_id: null,
+    is_founder: false,
   });
 
   // No banco só fica o sha256 do token, nunca o token em claro
@@ -199,6 +200,7 @@ test('A3: ciclo completo de convite (criar, hash no banco, listar sem token, rev
     valid: true,
     name_hint: 'Maria',
     expires_at: '2099-05-08T12:00:00.000Z',
+    is_founder: false,
   });
 
   // Cria convite 2 (1 dia) 1 segundo depois para conferir ordenação mais novo primeiro

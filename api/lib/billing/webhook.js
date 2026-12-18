@@ -32,6 +32,7 @@ const SUBSCRIPTION_OVER = new Set(['INACTIVE', 'EXPIRED']);
 
 const isOwner = (row) => Number(row?.legacy_owner) === 1 || row?.legacy_owner === true;
 const isDemo = (row) => Number(row?.is_demo) === 1 || row?.is_demo === true;
+const isFounder = (row) => Number(row?.is_founder) === 1 || row?.is_founder === true;
 const safeId = (value) => (typeof value === 'string' && ID_PATTERN.test(value) ? value : null);
 const iso = (ms) => new Date(ms).toISOString();
 
@@ -183,7 +184,7 @@ export function createAsaasWebhook({
     if (typeof externalReference === 'string' && externalReference && externalReference !== row.id) {
       return { reason: 'reference_mismatch' };
     }
-    if (isOwner(row) || isDemo(row)) return { reason: 'internal_account' };
+    if (isOwner(row) || isDemo(row) || isFounder(row)) return { reason: 'internal_account' };
     return { row };
   }
 
@@ -191,7 +192,7 @@ export function createAsaasWebhook({
   function refundOwner(paymentId, customerId) {
     const ext = paymentId ? q.extending.get(paymentId) : null;
     const row = ext?.user_id ? q.userById.get(ext.user_id) : null;
-    if (!row || !customerId || row.asaas_customer_id !== customerId || isOwner(row) || isDemo(row)) return null;
+    if (!row || !customerId || row.asaas_customer_id !== customerId || isOwner(row) || isDemo(row) || isFounder(row)) return null;
     return { row };
   }
 

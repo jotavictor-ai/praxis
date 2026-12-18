@@ -2,7 +2,7 @@
  * Regras puras de exibição e estados da tela de Assinatura (FROZEN seções 6 e 8).
  * Sem React e só imports relativos com extensão .js para rodar direto no Node.
  */
-import { isDemoAccess, isLegacyOwnerUser, planDisplayName } from '../../lib/planAccess.js';
+import { isDemoAccess, isFounderUser, isLegacyOwnerUser, planDisplayName } from '../../lib/planAccess.js';
 
 const FORTALEZA_DATE = new Intl.DateTimeFormat('pt-BR', {
   timeZone: 'America/Fortaleza',
@@ -98,6 +98,7 @@ export function deriveSubscriptionViewState({
 
   if (isDemoAccess(user) || isDemoAccess(access)) return 'demo';
   if (isLegacyOwnerUser(user) || isLegacyOwnerUser(access)) return 'interno';
+  if (isFounderUser(user) || subscription?.is_founder === true || access?.reason === 'founder') return 'founder';
 
   const billingEnabled = subscription?.billing_enabled ?? plansData?.billing_enabled ?? false;
   if (!billingEnabled) return 'beta';

@@ -9,7 +9,9 @@ import { Router } from 'express';
 import {
   createInvite,
   InviteFlowError,
+  listFounderAccounts,
   listInvites,
+  revokeFounderStatus,
   revokeInvite,
 } from '../lib/invites.js';
 import {
@@ -55,12 +57,13 @@ export function createAccessRouter({ controlDb, now = () => Date.now() }) {
 
   router.post('/invites', (req, res) => {
     try {
-      const { name_hint: nameHint, request_id: requestId, expires_in_days: expiresInDays } = req.body || {};
+      const { name_hint: nameHint, request_id: requestId, expires_in_days: expiresInDays, is_founder: isFounder } = req.body || {};
       const result = createInvite(controlDb, {
         createdBy: req.praxisAuth.user.id,
         nameHint,
         requestId,
         expiresInDays,
+        isFounder,
         now: now(),
       });
       return res.status(201).json(result);
@@ -77,6 +80,18 @@ export function createAccessRouter({ controlDb, now = () => Date.now() }) {
     const revoked = revokeInvite(controlDb, req.params.id, { now: now() });
     if (!revoked) {
       return res.status(404).json({ error: 'Convite não encontrado.', code: 'not_found' });
+    }
+    return res.json({ ok: true });
+  });
+
+  router.get('/founders', (_req, res) => {
+    return res.json({ founders: listFounderAccounts(controlDb) });
+  });
+
+  router.delete('/founders/:id', (req, res) => {
+    const revoked = revokeFounderStatus(controlDb, req.params.id, { now: now() });
+    if (!revoked) {
+      return res.status(404).json({ error: 'Conta Founders não encontrada.', code: 'not_found' });
     }
     return res.json({ ok: true });
   });

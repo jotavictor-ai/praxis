@@ -69,6 +69,7 @@ export function serializeAuthUser(user, now = Date.now()) {
     display_name: user.display_name,
     legacy_owner: Boolean(user.legacy_owner),
     is_demo: isDemo,
+    is_founder: !isDemo && Boolean(user.is_founder),
     // A conta pode conectar a própria IA: PRAXIS_MCP ligada e conta liberada em PRAXIS_MCP_ACCOUNTS.
     // A tela usa isso para nem chamar /api/oauth/* quando não pode (sem 404/403 no console).
     mcp_enabled: !isDemo && mcpEnabled() && isAccountAllowed({ ...user, id: user.user_id || user.id }),
@@ -162,7 +163,8 @@ export function initAuthSchema(db) {
       used_at TEXT,
       used_by TEXT,
       revoked_at TEXT,
-      request_id TEXT
+      request_id TEXT,
+      is_founder INTEGER NOT NULL DEFAULT 0
     );
     CREATE INDEX IF NOT EXISTS idx_praxis_invites_created_at ON praxis_invites(created_at);
     CREATE INDEX IF NOT EXISTS idx_praxis_invites_request_id ON praxis_invites(request_id);
@@ -222,6 +224,11 @@ export function initAuthSchema(db) {
       queued_at TEXT NOT NULL
     );
   `);
+  // Fase F (Unidade 4): coluna aditiva is_founder em praxis_invites para convites Founders.
+  const inviteColumns = new Set(db.prepare('PRAGMA table_info(praxis_invites)').all().map((column) => column.name));
+  if (!inviteColumns.has('is_founder')) {
+    db.exec('ALTER TABLE praxis_invites ADD COLUMN is_founder INTEGER NOT NULL DEFAULT 0');
+  }
   // Fases 2 e 3 do Launch Foundation: plano, cobrança e preferências do onboarding (só acrescenta).
   initBillingSchema(db);
 }
@@ -327,7 +334,7 @@ export function getSessionFromRequest(db, req) {
   if (!token) return null;
   const row = db.prepare(`
     SELECT s.id AS session_id, s.user_id, s.expires_at,
-           u.username, u.display_name, u.legacy_owner, u.is_demo,
+           u.username, u.display_name, u.legacy_owner, u.is_demo, u.is_founder,
            u.onboarding_status, u.onboarding_completed_at, u.first_steps_dismissed_at, u.demo_expires_at,
            u.terms_version, u.terms_accepted_at, u.password_login
     FROM praxis_sessions s
@@ -341,7 +348,7 @@ export function getSessionFromRequest(db, req) {
     const expiresMs = Date.parse(row.demo_expires_at);
     if (Number.isFinite(expiresMs) && expiresMs <= Date.now()) return null;
   }
-  return { ...row, legacy_owner: Boolean(row.legacy_owner), is_demo: Boolean(row.is_demo) };
+  return { ...row, legacy_owner: Boolean(row.legacy_owner), is_demo: Boolean(row.is_demo), is_founder: !row.is_demo && Boolean(row.is_founder) };
 }
 
 /**
@@ -647,6 +654,7 @@ export function registerAuthRoutes(app, db, {
     const user = serializeAuthUser(session);
     // FROZEN LF2/3 6.8: plano resolvido (resumo) e preferências do onboarding, lidos da própria conta.
     const account = db.prepare('SELECT * FROM praxis_users WHERE id = ?').get(session.user_id) ?? session;
+    user.is_founder = !user.is_demo && Boolean(account?.is_founder);
     user.access = summarizeAccess(resolveAccess(account, { enforcement: planEnforcementEnabled(), graceDays: graceDaysFrom() }));
     user.onboarding = { ...user.onboarding, preferences: readPreferences(account) };
     res.json({

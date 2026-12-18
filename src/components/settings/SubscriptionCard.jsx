@@ -508,6 +508,37 @@ export default function SubscriptionCard({ standalone = false, highlightPlan = n
     );
   }
 
+  // Founders: Business grátis sem prazo, sem botões de cobrança (Fase F Unidade 4).
+  if (viewState === 'founder') {
+    return (
+      <Card
+        role="region"
+        aria-labelledby="titulo-assinatura"
+        data-testid="subscription-card"
+        data-subscription-state="founder"
+        className="praxis-panel min-w-0 border-primary/30 bg-primary/[0.04]"
+      >
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle id="titulo-assinatura" className="flex items-center gap-2 text-base">
+              <Crown className="h-4 w-4 text-primary" aria-hidden="true" />
+              <span>Assinatura</span>
+            </CardTitle>
+            <StatusBadge tone="gold" icon={Sparkles}>Founders</StatusBadge>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          <p className="text-base font-semibold text-foreground" data-testid="subscription-founder-banner">
+            Founders · tudo liberado
+          </p>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            Seu convite Founders garante o plano Business completo sem cobrança e sem prazo de vencimento.
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
   const openCheckoutForPlanId = (planId) => {
     const found = plans.find((p) => p.id === planId) || { id: planId, name: planDisplayName(planId), prices: null };
     setActionError('');

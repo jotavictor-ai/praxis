@@ -42,6 +42,7 @@ const INSTALLMENT_KEYS = [
 
 const isOwner = (user) => user?.legacy_owner === true || Number(user?.legacy_owner) === 1;
 const isDemo = (user) => user?.is_demo === true || Number(user?.is_demo) === 1;
+const isFounder = (user) => user?.is_founder === true || Number(user?.is_founder) === 1;
 export const accountRef = (userId) => (userId ? createHash('sha256').update(String(userId)).digest('hex').slice(0, 12) : null);
 
 function fail(res, status, code, error) {
@@ -152,11 +153,12 @@ export function createBillingRouter({
     return row;
   }
 
-  /** Compra (checkout, troca, cancelamento): titular 409 e cobrança desligada 503 antes de qualquer validação. */
+  /** Compra (checkout, troca, cancelamento): titular e Founders 409 e cobrança desligada 503 antes de qualquer validação. */
   function purchaseAccount(req, res) {
     const row = sessionAccount(req, res);
     if (!row) return null;
     if (isOwner(row)) { fail(res, 409, 'internal_plan', 'A conta principal não usa assinatura.'); return null; }
+    if (isFounder(row)) { fail(res, 409, 'founder_plan', 'Sua conta Founders já tem tudo liberado sem cobrança.'); return null; }
     if (!config().enabled) { fail(res, 503, 'billing_disabled', 'Os planos pagos abrem em breve.'); return null; }
     return row;
   }
@@ -360,22 +362,25 @@ export function createBillingRouter({
     if (!row) return undefined;
     const cfg = config();
     const owner = isOwner(row);
+    const founder = !owner && isFounder(row);
+    const exemptFromBilling = owner || founder;
     let nextDue = null;
     let invoiceUrl = null;
     let pendingPayment = null;
-    if (!owner && cfg.enabled && (row.asaas_subscription_id || row.asaas_pending_payment_id)) {
+    if (!exemptFromBilling && cfg.enabled && (row.asaas_subscription_id || row.asaas_pending_payment_id)) {
       pendingPayment = await cachedPendingPayment(row);
       nextDue = pendingPayment?.due_date ?? null;
       invoiceUrl = pendingPayment?.invoice_url ?? null;
-    } else if (!owner) {
+    } else if (!exemptFromBilling) {
       nextDue = controlDb.prepare(`SELECT due_date FROM praxis_billing_events WHERE user_id = ? AND due_date IS NOT NULL
         ORDER BY received_at DESC LIMIT 1`).pluck().get(row.id) ?? null;
     }
-    const activeManageable = !owner && cfg.enabled && (Boolean(row.asaas_subscription_id) || hasActiveAnnualOrPaidPeriod(row));
+    const activeManageable = !exemptFromBilling && cfg.enabled && (Boolean(row.asaas_subscription_id) || hasActiveAnnualOrPaidPeriod(row));
     return res.json({
       access: accessOf(row),
+      is_founder: founder,
       billing_enabled: Boolean(cfg.enabled),
-      cycle: owner ? null : (row.billing_cycle ?? null),
+      cycle: exemptFromBilling ? null : (row.billing_cycle ?? null),
       next_due_date: nextDue,
       invoice_url: invoiceUrl,
       pending_payment: pendingPayment,
@@ -388,7 +393,7 @@ export function createBillingRouter({
   router.get('/payments', async (req, res) => {
     const row = sessionAccount(req, res);
     if (!row) return undefined;
-    if (isOwner(row)) return res.json({ payments: [] });
+    if (isOwner(row) || isFounder(row)) return res.json({ payments: [] });
     const cfg = config();
     if (!cfg.enabled || !row.asaas_customer_id) {
       return res.json({ payments: localPaymentsFor(row.id) });

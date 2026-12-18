@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Copy, Link2, Mail, MessageSquare, Plus, Ticket, Trash2, UserPlus, X } from 'lucide-react';
+import { Check, Copy, Crown, Link2, Mail, MessageSquare, Plus, Ticket, Trash2, UserPlus, X } from 'lucide-react';
 import { praxisApi } from '@/api/praxisClient';
 import { SectionHeading } from '@/components/layout/PraxisPage';
 import { SectionLoadError, SectionLoading, StaleCopyNote } from '@/components/shared/SectionRead';
@@ -99,6 +99,7 @@ export default function AccessInvitesCard() {
   const queryClient = useQueryClient();
   const [showNewForm, setShowNewForm] = useState(false);
   const [nameHint, setNameHint] = useState('');
+  const [isFounderInvite, setIsFounderInvite] = useState(false);
   const [createdInvite, setCreatedInvite] = useState(null);
   const [copyStatus, setCopyStatus] = useState('');
   const [copiedKind, setCopiedKind] = useState(null);
@@ -106,6 +107,7 @@ export default function AccessInvitesCard() {
   const [mutationError, setMutationError] = useState('');
   const [pendingDismiss, setPendingDismiss] = useState(null);
   const [pendingRevoke, setPendingRevoke] = useState(null);
+  const [pendingRevokeFounder, setPendingRevokeFounder] = useState(null);
 
   const createdBoxRef = useRef(null);
   const linkInputRef = useRef(null);
@@ -123,15 +125,24 @@ export default function AccessInvitesCard() {
     retry: false,
   });
 
+  const foundersQuery = useQuery({
+    queryKey: ['access', 'founders'],
+    queryFn: () => praxisApi.access.listFounders(),
+    retry: false,
+  });
+
   const requestsRead = buildSectionRead([requestsQuery]);
   const invitesRead = buildSectionRead([invitesQuery]);
+  const foundersRead = buildSectionRead([foundersQuery]);
 
   const requests = Array.isArray(requestsQuery.data?.requests) ? requestsQuery.data.requests : [];
   const invites = Array.isArray(invitesQuery.data?.invites) ? invitesQuery.data.invites : [];
+  const founders = Array.isArray(foundersQuery.data?.founders) ? foundersQuery.data.founders : [];
 
   const reloadLists = () => {
     queryClient.invalidateQueries({ queryKey: ['access', 'requests'] });
     queryClient.invalidateQueries({ queryKey: ['access', 'invites'] });
+    queryClient.invalidateQueries({ queryKey: ['access', 'founders'] });
   };
 
   const createInviteMutation = useMutation({
@@ -145,6 +156,7 @@ export default function AccessInvitesCard() {
         id: invite.id || null,
         nameHint: invite.name_hint || variables?.name_hint || '',
         expiresAt: invite.expires_at || null,
+        isFounder: Boolean(invite.is_founder ?? variables?.is_founder),
         path,
         fullUrl,
       });
@@ -153,6 +165,7 @@ export default function AccessInvitesCard() {
       setFallbackMessage('');
       setMutationError('');
       setNameHint('');
+      setIsFounderInvite(false);
       setShowNewForm(false);
       reloadLists();
     },
@@ -188,6 +201,17 @@ export default function AccessInvitesCard() {
     },
   });
 
+  const revokeFounderMutation = useMutation({
+    mutationFn: (id) => praxisApi.access.revokeFounder(id),
+    onSuccess: () => {
+      setMutationError('');
+      reloadLists();
+    },
+    onError: (err) => {
+      setMutationError(err?.body?.error || 'Não deu para tirar o selo Founders agora. Tente de novo.');
+    },
+  });
+
   useEffect(() => {
     if (!createdInvite || !createdBoxRef.current) return;
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
@@ -200,7 +224,11 @@ export default function AccessInvitesCard() {
   const handleCreateSubmit = (event) => {
     event.preventDefault();
     const trimmed = nameHint.trim();
-    createInviteMutation.mutate(trimmed ? { name_hint: trimmed } : {});
+    const payload = {
+      ...(trimmed ? { name_hint: trimmed } : {}),
+      ...(isFounderInvite ? { is_founder: true } : {}),
+    };
+    createInviteMutation.mutate(payload);
   };
 
   const copyWithFallback = async (text, kind, successMessage) => {
@@ -291,9 +319,12 @@ export default function AccessInvitesCard() {
           <CardHeader className="pb-3">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 space-y-1">
-                <CardTitle className="flex items-center gap-2 text-base text-foreground">
+                <CardTitle className="flex flex-wrap items-center gap-2 text-base text-foreground">
                   <Link2 className="h-4 w-4 text-primary" aria-hidden="true" />
                   <span>Convite criado</span>
+                  {createdInvite.isFounder ? (
+                    <StatusBadge tone="gold" icon={Crown}>Founders</StatusBadge>
+                  ) : null}
                 </CardTitle>
                 <p className="text-xs leading-relaxed text-secondary-foreground">
                   O link aparece só agora. Se perder, gere outro.
@@ -542,6 +573,21 @@ export default function AccessInvitesCard() {
                   className="h-11 bg-secondary/50 text-base sm:text-sm"
                 />
               </div>
+              <label className="flex min-h-11 cursor-pointer items-start gap-2.5 rounded-xl border border-white/[0.08] bg-card/45 px-3 py-2.5 text-sm">
+                <input
+                  type="checkbox"
+                  checked={isFounderInvite}
+                  onChange={(e) => setIsFounderInvite(e.target.checked)}
+                  data-testid="invite-founder-checkbox"
+                  className="mt-1 h-4 w-4 shrink-0 accent-primary"
+                />
+                <span className="min-w-0 space-y-0.5">
+                  <span className="block font-medium text-foreground">Convite Founders</span>
+                  <span className="block text-xs text-muted-foreground">
+                    Libera o plano Business grátis e sem prazo para esta conta.
+                  </span>
+                </span>
+              </label>
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="submit"
@@ -559,6 +605,7 @@ export default function AccessInvitesCard() {
                   onClick={() => {
                     setShowNewForm(false);
                     setNameHint('');
+                    setIsFounderInvite(false);
                   }}
                 >
                   Cancelar
@@ -591,6 +638,9 @@ export default function AccessInvitesCard() {
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="truncate text-sm font-medium text-foreground">{displayName}</p>
+                        {invite.is_founder ? (
+                          <StatusBadge tone="gold" icon={Crown}>Founders</StatusBadge>
+                        ) : null}
                         <StatusBadge tone={badge.tone} className="tabular-nums">
                           {badge.label}
                         </StatusBadge>
@@ -625,6 +675,71 @@ export default function AccessInvitesCard() {
                   </li>
                 );
               })}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Bloco Contas Founders */}
+      <Card role="region" aria-labelledby="titulo-contas-founders" className="praxis-panel min-w-0">
+        <CardHeader className="pb-3">
+          <CardTitle id="titulo-contas-founders" className="flex items-center gap-2 text-base">
+            <Crown className="h-4 w-4 text-primary" aria-hidden="true" />
+            <span>
+              Contas Founders
+              {isReadable(foundersRead) ? (
+                <>
+                  {' '}
+                  <span className="font-sans text-sm font-medium tabular-nums text-muted-foreground">
+                    ({founders.length})
+                  </span>
+                </>
+              ) : null}
+            </span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <StaleCopyNote read={foundersRead} />
+          {foundersRead.status === 'loading' ? (
+            <SectionLoading className="h-20" label="Carregando contas Founders" />
+          ) : foundersRead.status === 'error' ? (
+            <SectionLoadError what="as contas Founders" read={foundersRead} />
+          ) : founders.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border/70 bg-background/35 px-4 py-4 text-sm leading-relaxed text-muted-foreground">
+              Nenhuma conta Founders ativa ainda. Marque a opção Convite Founders ao gerar um novo link.
+            </p>
+          ) : (
+            <ul className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.06] bg-background/35">
+              {founders.map((account) => (
+                <li
+                  key={account.id}
+                  data-testid={`founder-account-${account.username}`}
+                  className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="truncate text-sm font-medium text-foreground">
+                        {account.display_name || account.username}
+                      </p>
+                      <StatusBadge tone="gold">Business grátis</StatusBadge>
+                    </div>
+                    <p className="truncate text-xs text-muted-foreground">@{account.username}</p>
+                  </div>
+                  <div className="flex shrink-0 items-center">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      shape="pill"
+                      className="min-h-11 border-destructive/25 px-4 text-xs text-destructive hover:bg-destructive/10"
+                      disabled={revokeFounderMutation.isPending}
+                      onClick={() => setPendingRevokeFounder(account)}
+                    >
+                      Tirar selo
+                    </Button>
+                  </div>
+                </li>
+              ))}
             </ul>
           )}
         </CardContent>
@@ -687,6 +802,40 @@ export default function AccessInvitesCard() {
               }}
             >
               Revogar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Confirmação: Tirar selo Founders */}
+      <AlertDialog
+        open={Boolean(pendingRevokeFounder)}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setPendingRevokeFounder(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {pendingRevokeFounder
+                ? `Tirar o selo Founders de ${pendingRevokeFounder.display_name || pendingRevokeFounder.username}?`
+                : 'Tirar selo Founders?'}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              A conta passa para o plano Free. Os dados já salvos nos módulos pagos continuam guardados em modo só leitura.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="min-h-11 rounded-full">Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className={buttonVariants({ variant: 'destructive', shape: 'pill' })}
+              onClick={() => {
+                const target = pendingRevokeFounder;
+                setPendingRevokeFounder(null);
+                if (target) revokeFounderMutation.mutate(target.id);
+              }}
+            >
+              Tirar selo
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
