@@ -384,7 +384,8 @@ test('U3: catálogo expandido inclui todas as 35 ferramentas esperadas e cobre t
   // Duplicado com pequena variação (mesma regra da API -> conflito 409)
   const dupHabit = await callTool(tok, 'praxis.habits.create', { title: 'ler 20 paginas', frequency: 'daily' });
   assert.equal(dupHabit.isError, true);
-  assert.equal(dupHabit.data.error.code, 'conflict');
+  // Fase A: o serviço devolve o código específico da regra de duplicado e o MCP repassa.
+  assert.equal(dupHabit.data.error.code, 'duplicate_habit');
   assert.match(dupHabit.data.error.message, /hábito ativo/i);
 
   // 2. Tarefas: editar (update) + rejeita status em update + arquivar (archive)
