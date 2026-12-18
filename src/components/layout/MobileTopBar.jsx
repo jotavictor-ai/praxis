@@ -6,7 +6,7 @@ import DayStreakPill from './DayStreakPill';
 
 const ROUTE_TITLES = [
   { prefix: '/praxis-ia', title: 'PraxIA' },
-  { prefix: '/habitos-tarefas', title: 'Hábitos e tarefas', mobileTitle: 'Rotina' },
+  { prefix: '/habitos-tarefas', title: 'Hábitos e tarefas', mobileTitle: 'Hábitos e tarefas' },
   { prefix: '/habitos', title: 'Hábitos' },
   { prefix: '/tarefas', title: 'Tarefas' },
   { prefix: '/capturas', title: 'Revisar capturas', mobileTitle: 'Capturas' },
@@ -39,15 +39,21 @@ export function titleForPath(pathname) {
   return match?.title ?? 'Praxis';
 }
 
-export function mobileTitleForPath(pathname) {
+export function mobileTitleForPath(pathname, search = '') {
   if (pathname === '/') return 'Hoje';
+  // Tela conjunta: o topo diz a aba aberta, com o mesmo nome do menu de baixo (Hábitos, Tarefas).
+  if (pathname.startsWith('/habitos-tarefas')) {
+    const tab = new URLSearchParams(search).get('tab');
+    if (tab === 'tasks') return 'Tarefas';
+    if (tab === 'habits' || tab === 'month') return 'Hábitos';
+  }
   const match = ROUTE_TITLES.find((r) => pathname.startsWith(r.prefix));
   return match?.mobileTitle ?? match?.title ?? 'Praxis';
 }
 
 export default function MobileTopBar({ onOpenMenu, onSearch, menuOpen, streakQuery, menuRef, searchRef }) {
-  const { pathname } = useLocation();
-  const title = mobileTitleForPath(pathname);
+  const { pathname, search } = useLocation();
+  const title = mobileTitleForPath(pathname, search);
   const compactTitle = title.length > 11;
 
   return (

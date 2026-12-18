@@ -13,6 +13,7 @@ const manifesto = JSON.parse(fs.readFileSync(new URL('../docs/migration/schema-m
 const tabelas = manifesto.tables.map(t => t.table).filter(t => ![
   'praxis_users',
   'praxis_ranking_entries',
+  'praxis_support_requests',
   'praxis_sessions',
   'praxis_invites',
   'praxis_access_requests',
