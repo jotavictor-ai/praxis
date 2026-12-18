@@ -349,6 +349,7 @@ export default function Negocios() {
   return (
     <div className="praxis-page space-y-6">
       <PageHero data-testid="negocios-cabecalho" title="Negócios" kicker="Controle de Missão" kickerIcon={Briefcase}
+        description="Clientes, oportunidades, dinheiro e infra num só lugar."
         accessory={<HideMoneyButton hide={hide} className="order-1 ml-auto sm:order-2" />}
         action={(
           <>

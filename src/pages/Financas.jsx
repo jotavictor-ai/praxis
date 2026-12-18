@@ -407,7 +407,7 @@ export default function Financas() {
   if (read.status === 'error' || !overview) {
     return (
       <div className="praxis-page">
-        <PageHero title="Finanças" kicker="Dinheiro" kickerIcon={Wallet} />
+        <PageHero title="Finanças" kicker="Dinheiro" kickerIcon={Wallet} description="Acompanhe caixa livre, movimentações e compromissos do mês." />
         <SectionLoadError what="as finanças" read={read} />
       </div>
     );
@@ -415,7 +415,7 @@ export default function Financas() {
 
   return (
     <div className="praxis-page space-y-8">
-      <PageHero title="Finanças" kicker="Dinheiro" kickerIcon={Wallet} action={(
+      <PageHero title="Finanças" kicker="Dinheiro" kickerIcon={Wallet} description="Acompanhe caixa livre, movimentações e compromissos do mês." action={(
           <div className="flex shrink-0 items-center gap-1.5">
             <Button shape="pill"
               type="button"

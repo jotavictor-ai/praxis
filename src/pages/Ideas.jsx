@@ -201,14 +201,9 @@ export default function Ideas() {
                 actionLabel={search.trim() && !linkedId ? 'Limpar busca' : 'Ver todas as ideias'}
                 onAction={() => search.trim() && !linkedId ? setSearch('') : setStatusFilter('all')}
                 action={!ideas.length && !search.trim() && (
-                  <>
-                    <Button type="button" className="rounded-full praxis-touch-target" onClick={() => setShowIdeaForm(true)}>
-                      <Plus className="mr-1.5 h-4 w-4" /> Nova ideia
-                    </Button>
-                    <Button asChild variant="outline" className="rounded-full">
-                      <Link to="/revisao-semanal">Revisão semanal</Link>
-                    </Button>
-                  </>
+                  <Button type="button" shape="pill" className="rounded-full praxis-touch-target" onClick={() => setShowIdeaForm(true)}>
+                    <Plus className="mr-1.5 h-4 w-4" aria-hidden /> Nova ideia
+                  </Button>
                 )}
               />
             </div>

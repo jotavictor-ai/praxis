@@ -18,10 +18,7 @@ import GoalWizard from '@/components/goals/GoalWizard';
 import GoalQuickForm from '@/components/goals/GoalQuickForm';
 import { computeGoalProgress, goalProgressDetail } from '@/lib/goalProgress';
 import { fortalezaDateKey } from '@/lib/dates';
-import {
-  GOAL_STARTER_TEMPLATES,
-  goalPayloadFromStarter,
-} from '@/lib/goalStarterTemplates';
+import { goalPayloadFromStarter } from '@/lib/goalStarterTemplates';
 import { PageHero, StatGrid, StatTile, PraxisListSkeleton, PraxisEmptyState } from '@/components/layout/PraxisPage';
 
 const timeframeLabels = { short: 'Curto prazo', medium: 'Médio prazo', long: 'Longo prazo' };
@@ -153,6 +150,7 @@ export default function Goals() {
         kicker="Planejamento"
         kickerIcon={Target}
         title="Metas pessoais"
+        description="Defina o que importa, ligue sua rotina e acompanhe o ritmo."
         action={(
           <>
             <Button
@@ -179,11 +177,14 @@ export default function Goals() {
         {isReadable(read) && featuredGoal && <StatGrid className="grid-cols-1 sm:grid-cols-4">
           <StatTile emphasis="hero" tone="gold" label={featuredGoal.title} value={`${featuredProgress}%`}
             period={featuredGoal.deadline ? `Até ${format(new Date(`${featuredGoal.deadline}T12:00:00`), 'dd/MM/yyyy')}` : 'Sem prazo definido'} />
-          <div data-testid="goal-projection" className="praxis-stat-tile">
-            <p className="praxis-stat-label">Projeção no prazo</p>
-            <p className="praxis-stat-value text-info-foreground tabular-nums">{projection == null ? 'Sem projeção' : `${projection}%`}</p>
-            <p className="text-xs text-muted-foreground">Ritmo desde a criação</p>
-          </div>
+          <StatTile
+            data-testid="goal-projection"
+            label="Projeção no prazo"
+            value={projection == null ? 'Sem projeção' : `${projection}%`}
+            period="Ritmo desde a criação"
+            tone="info"
+            valueClassName="tabular-nums"
+          />
           <StatTile label="Metas ativas" value={String(activeGoals.length)} tone="success" valueClassName="tabular-nums" className="hidden sm:block" />
         </StatGrid>}
       </PageHero>
@@ -205,31 +206,9 @@ export default function Goals() {
               actionLabel="Ver todas as metas"
               onAction={() => setFilter('all')}
               action={!goals.length && (
-                <>
-                  <Button onClick={openQuick} className="min-h-11 rounded-full">
-                    <Plus className="mr-1.5 h-4 w-4" /> Escrever meta
-                  </Button>
-                  {GOAL_STARTER_TEMPLATES.map((t) => (
-                    <Button
-                      key={t.id}
-                      variant="outline"
-                      className="min-h-11 rounded-full"
-                      onClick={() => {
-                        setWizardPreset(goalPayloadFromStarter(t.id));
-                        setShowWizard(true);
-                      }}
-                    >
-                      {t.emoji} {t.label}
-                    </Button>
-                  ))}
-                  <Button
-                    variant="outline"
-                    onClick={() => { setWizardPreset(null); setShowWizard(true); }}
-                    className="min-h-11 rounded-full"
-                  >
-                    <Wand2 className="mr-1.5 h-4 w-4" /> Meta guiada
-                  </Button>
-                </>
+                <Button onClick={openQuick} shape="pill" className="min-h-11 rounded-full">
+                  <Plus className="mr-1.5 h-4 w-4" aria-hidden /> Escrever meta
+                </Button>
               )}
             />
           </div>
