@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { praxisApi } from '@/api/praxisClient';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -97,9 +98,16 @@ async function compressAvatar(file) {
 
 export default function Settings() {
   const queryClient = useQueryClient();
+  const { hash } = useLocation();
   const { logout, user: authUser } = useAuth();
   const isOwner = Boolean(authUser?.legacy_owner);
   const isDemo = isDemoUser(authUser);
+
+  useEffect(() => {
+    if (!hash) return;
+    const target = document.getElementById(hash.slice(1));
+    target?.scrollIntoView({ block: 'start' });
+  }, [hash]);
 
   const userQuery = useQuery({ queryKey: ['me'], queryFn: () => praxisApi.user.getSettings() });
   const { data: user } = userQuery;

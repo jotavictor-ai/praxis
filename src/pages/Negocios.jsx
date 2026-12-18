@@ -18,7 +18,8 @@ import { useInfraOverview, useNow } from '@/components/business/infra/InfraBits'
 import { useHideMoney } from '@/hooks/useHideMoney';
 import { useAuth } from '@/lib/AuthContext';
 import { buildSectionRead, isReadable } from '@/lib/readState';
-import { isLegacyOwnerUser, isPlanRequiredError } from '@/lib/planAccess';
+import { isLegacyOwnerUser, isPlanRequiredError, shouldShowBusinessShowcase } from '@/lib/planAccess';
+import BusinessModuleShowcase from '@/components/shared/BusinessModuleShowcase';
 import {
   DEFAULT_BUSINESS_TAB,
   OPPORTUNITY_STAGES,
@@ -212,6 +213,7 @@ function CommandHero({ overview, activeDeals, infraRead, infraOverview, boardRea
 export default function Negocios() {
   const { user } = useAuth();
   const isOwner = isLegacyOwnerUser(user);
+  const showShowcase = shouldShowBusinessShowcase(user, 'business');
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = resolveBusinessTab(searchParams.get('aba'), { isLegacyOwner: isOwner });
   const hide = useHideMoney();
@@ -220,19 +222,29 @@ export default function Negocios() {
   const [panel, setPanel] = useState(null);
   const [archiveOpen, setArchiveOpen] = useState(false);
 
-  const overviewQuery = useQuery({ queryKey: ['business', 'overview'], queryFn: () => praxisApi.business.overview(), enabled: isOwner });
-  const clientsQuery = useQuery({ queryKey: ['business', 'clients'], queryFn: () => praxisApi.business.clients.list(), enabled: isOwner });
-  const infraQuery = useInfraOverview({ enabled: isOwner });
+  const overviewQuery = useQuery({
+    queryKey: ['business', 'overview'],
+    queryFn: () => praxisApi.business.overview(),
+    enabled: isOwner && !showShowcase,
+    retry: (count, err) => !isPlanRequiredError(err) && count < 1,
+  });
+  const clientsQuery = useQuery({
+    queryKey: ['business', 'clients'],
+    queryFn: () => praxisApi.business.clients.list(),
+    enabled: isOwner && !showShowcase,
+    retry: (count, err) => !isPlanRequiredError(err) && count < 1,
+  });
+  const infraQuery = useInfraOverview({ enabled: isOwner && !showShowcase });
   const boardQuery = useQuery({
     queryKey: ['ops', 'agent-board'],
     queryFn: () => praxisApi.ops.agentBoard(),
-    enabled: isOwner,
-    refetchInterval: isOwner ? 60_000 : false,
+    enabled: isOwner && !showShowcase,
+    refetchInterval: isOwner && !showShowcase ? 60_000 : false,
   });
   const archiveQuery = useQuery({
     queryKey: ['business', 'deals', 'todos'],
     queryFn: () => praxisApi.business.deals.list(),
-    enabled: archiveOpen && tab === 'portfolio',
+    enabled: isOwner && !showShowcase && archiveOpen && tab === 'portfolio',
   });
   const read = buildSectionRead([overviewQuery, clientsQuery]);
   const infraRead = buildSectionRead([infraQuery]);
@@ -288,6 +300,11 @@ export default function Negocios() {
   const newDeal = (preset = { stage: 'implantacao' }) => setPanel({ view: 'newDeal', preset });
   const newProposal = () => newDeal({ stage: 'negociacao' });
   const newOpportunity = (stage = 'potencial') => newDeal({ stage });
+
+  // Free e Pro (com enforcement): vitrine honesta com dados de exemplo, sem nenhuma chamada que dê 402.
+  if (showShowcase) {
+    return <BusinessModuleShowcase module="negocios" />;
+  }
 
   // Conta cliente (Business / Demo): uma tela visual única, sem abas de infra ou agentes.
   if (!isOwner) {

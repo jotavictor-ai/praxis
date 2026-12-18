@@ -20,7 +20,9 @@ import { Input } from '@/components/ui/input';
 import { PraxisEmptyState, SectionHeading, StatGrid, StatTile } from '@/components/layout/PraxisPage';
 import { SectionLoadError, SectionLoading } from '@/components/shared/SectionRead';
 import { StatusBadge } from '@/components/shared/StatusBadge';
+import BusinessModuleShowcase from '@/components/shared/BusinessModuleShowcase';
 import { buildSectionRead } from '@/lib/readState';
+import { isPlanRequiredError } from '@/lib/planAccess';
 import {
   businessErrorMessage,
   centsToInput,
@@ -289,10 +291,11 @@ export default function BusinessSimpleView({
   const [proposalFilter, setProposalFilter] = useState('abertas');
   const [addingReceivable, setAddingReceivable] = useState(false);
 
-  const clientsQuery = useQuery({ queryKey: ['business', 'clients'], queryFn: () => praxisApi.business.clients.list() });
-  const dealsQuery = useQuery({ queryKey: ['business', 'deals'], queryFn: () => praxisApi.business.deals.list() });
-  const receivablesQuery = useQuery({ queryKey: ['business', 'money', 'receivables'], queryFn: () => praxisApi.businessMoney.receivables() });
-  const goalQuery = useQuery({ queryKey: ['business', 'money', 'goal'], queryFn: () => praxisApi.businessMoney.getGoal() });
+  const no402Retry = (count, err) => !isPlanRequiredError(err) && count < 1;
+  const clientsQuery = useQuery({ queryKey: ['business', 'clients'], queryFn: () => praxisApi.business.clients.list(), retry: no402Retry });
+  const dealsQuery = useQuery({ queryKey: ['business', 'deals'], queryFn: () => praxisApi.business.deals.list(), retry: no402Retry });
+  const receivablesQuery = useQuery({ queryKey: ['business', 'money', 'receivables'], queryFn: () => praxisApi.businessMoney.receivables(), retry: no402Retry });
+  const goalQuery = useQuery({ queryKey: ['business', 'money', 'goal'], queryFn: () => praxisApi.businessMoney.getGoal(), retry: no402Retry });
 
   const read = buildSectionRead([clientsQuery, dealsQuery, receivablesQuery, goalQuery]);
 
@@ -333,6 +336,9 @@ export default function BusinessSimpleView({
   const proposals = useMemo(() => summarizeProposals(deals), [deals]);
   const recSummary = useMemo(() => summarizeReceivables(receivables, month, today), [receivables, month, today]);
 
+  if (read.status === 'error' && isPlanRequiredError(read.error)) {
+    return <BusinessModuleShowcase module="negocios" />;
+  }
   if (read.status === 'error') {
     return <SectionLoadError what="os negócios" read={read} testId="negocios-erro" />;
   }

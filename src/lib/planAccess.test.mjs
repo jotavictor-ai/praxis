@@ -197,11 +197,11 @@ test('resolveNavItemsWithAccess direciona módulo ligado sem direito para /assin
   const enabledModules = resolvePreferredModules({ user: FREE_ENFORCED_USER });
   const nav = resolveNavItemsWithAccess(items, { enabledModules, user: FREE_ENFORCED_USER });
 
-  // financas e conteudo estão desligados -> somem; crm é só da conta legacy -> some; negocios ligado sem direito -> leva para /assinatura
+  // financas e conteudo estão desligados -> somem; crm é só da conta legacy -> some; negocios abre a vitrine honesta em /negocios com selo Business
   assert.deepEqual(nav.map((i) => i.moduleId), ['negocios']);
   assert.equal(nav[0].isPlanLocked, true);
   assert.equal(nav[0].planState.badgeLabel, 'Business');
-  assert.equal(nav[0].targetPath, '/assinatura?plano=business&modulo=negocios');
+  assert.equal(nav[0].targetPath, '/negocios');
 
   // Titular mantém caminhos reais
   const ownerNav = resolveNavItemsWithAccess(items, { enabledModules: DEFAULT_ENABLED_MODULES, user: LEGACY_OWNER_USER });

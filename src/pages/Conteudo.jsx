@@ -5,7 +5,8 @@ import { CalendarDays, Clapperboard, Columns3, Plus, Search } from 'lucide-react
 import { toast } from 'sonner';
 import { praxisApi } from '@/api/praxisClient';
 import { useAuth } from '@/lib/AuthContext';
-import { isDemoAccess, isLegacyOwnerUser } from '@/lib/planAccess';
+import { isDemoAccess, isLegacyOwnerUser, isPlanRequiredError, shouldShowBusinessShowcase } from '@/lib/planAccess';
+import BusinessModuleShowcase from '@/components/shared/BusinessModuleShowcase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PageHero, PraxisEmptyState, SectionHeading } from '@/components/layout/PraxisPage';
@@ -31,6 +32,7 @@ export default function Conteudo() {
   const { user } = useAuth();
   const isOwner = isLegacyOwnerUser(user);
   const isDemo = isDemoAccess(user);
+  const showShowcase = shouldShowBusinessShowcase(user, 'content');
   const [params, setParams] = useSearchParams();
 
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Fortaleza', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -57,6 +59,8 @@ export default function Conteudo() {
   const list = useQuery({
     queryKey: ['content', 'list', profile],
     queryFn: () => praxisApi.content.list({ profile }),
+    enabled: !showShowcase,
+    retry: (count, err) => !isPlanRequiredError(err) && count < 1,
   });
 
   function navigate(fields, replace = false) {
@@ -117,6 +121,10 @@ export default function Conteudo() {
   const startCreate = canCreate
     ? (date = '') => { creation.reset(); setCreateDate(typeof date === 'string' ? date : ''); setCreating(true); }
     : undefined;
+
+  if (showShowcase || isPlanRequiredError(list.error)) {
+    return <BusinessModuleShowcase module="conteudo" />;
+  }
 
   if (list.isPending) return <ConteudoSkeleton />;
 
