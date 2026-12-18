@@ -119,6 +119,8 @@ export default function HabitMonthGrid({ habits = [], today, onCreateHabit }) {
   const todayWeekIdx = useMemo(() => weekIndexContaining(weeks, today), [weeks, today]);
   const [visibleWeek, setVisibleWeek] = useState(todayWeekIdx);
   const visibleWeekRef = useRef(todayWeekIdx);
+  // Celular: ao passar da primeira/última semana, o mês muda e a grade abre na ponta certa.
+  const pendingWeekRef = useRef(null);
 
   const sevenDaysAgo = useMemo(() => shiftDay(today, -7), [today]);
   const queryFrom = range.from < sevenDaysAgo ? range.from : sevenDaysAgo;
@@ -154,7 +156,11 @@ export default function HabitMonthGrid({ habits = [], today, onCreateHabit }) {
     if (!gridMounted) return undefined;
     const el = weekScrollRef.current;
     if (!el) return undefined;
-    const targetIdx = monthKey === currentMonthKey ? todayWeekIdx : 0;
+    const pending = pendingWeekRef.current;
+    pendingWeekRef.current = null;
+    const targetIdx = pending === 'last' ? Math.max(0, weeks.length - 1)
+      : pending === 'first' ? 0
+        : monthKey === currentMonthKey ? todayWeekIdx : 0;
     visibleWeekRef.current = targetIdx;
     let ignoringScroll = false;
 
@@ -349,7 +355,7 @@ export default function HabitMonthGrid({ habits = [], today, onCreateHabit }) {
                     1 toque marca feito. Toque de novo para desfazer ou registrar Não rolou.
                   </p>
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="hidden items-center gap-1 lg:flex">
                   <Button
                     type="button"
                     variant="ghost"
@@ -464,8 +470,12 @@ export default function HabitMonthGrid({ habits = [], today, onCreateHabit }) {
                       size="icon"
                       className="praxis-touch-target h-11 w-11 rounded-full"
                       aria-label="Semana anterior"
-                      disabled={visibleWeek <= 0}
-                      onClick={() => scrollToWeek(visibleWeek - 1)}
+                      onClick={() => {
+                        if (visibleWeek > 0) return scrollToWeek(visibleWeek - 1);
+                        pendingWeekRef.current = 'last';
+                        setMonthKey((k) => shiftMonth(k, -1));
+                        return undefined;
+                      }}
                     >
                       <ChevronLeft className="h-4 w-4" aria-hidden />
                     </Button>
@@ -475,8 +485,13 @@ export default function HabitMonthGrid({ habits = [], today, onCreateHabit }) {
                       size="icon"
                       className="praxis-touch-target h-11 w-11 rounded-full"
                       aria-label="Próxima semana"
-                      disabled={visibleWeek >= weeks.length - 1}
-                      onClick={() => scrollToWeek(visibleWeek + 1)}
+                      disabled={visibleWeek >= weeks.length - 1 && !canGoNextMonth}
+                      onClick={() => {
+                        if (visibleWeek < weeks.length - 1) return scrollToWeek(visibleWeek + 1);
+                        pendingWeekRef.current = 'first';
+                        setMonthKey((k) => shiftMonth(k, 1));
+                        return undefined;
+                      }}
                     >
                       <ChevronRight className="h-4 w-4" aria-hidden />
                     </Button>

@@ -47,6 +47,9 @@ test('grade Mês destaca hoje, trava futuro, marca em 1 toque, abre escolha no 2
 
   // Mobile 390: sem overflow lateral da página e bolinha de hoje realmente dentro da viewport ao abrir.
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  // Correção 1: uma navegação só no celular (semanas); as setas do mês ficam no desktop.
+  const navVisiveis = page.getByTestId('habit-month-grid').locator('button[aria-label$="anterior"]:visible, button[aria-label^="Próxim"]:visible');
+  await expect(navVisiveis).toHaveCount(2);
   const simpleTodayMobile = page.locator(
     `[data-testid="habit-month-dot"][data-habit-id="${simple.id}"][data-today="true"]:visible`,
   ).first();

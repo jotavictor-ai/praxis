@@ -107,6 +107,16 @@ test('painel Hoje em 360, 390 e 1440 tem todos os cards, sem overflow e sem tít
       expect(Math.abs(fin.y - wel.y)).toBeLessThanOrEqual(2);
       expect(Math.abs(fin.y - foc.y)).toBeLessThanOrEqual(2);
       expect(fin.width).toBeGreaterThan(wel.width * 1.6);
+      // Correção 1 (QA da A.N.A.): as duas colunas do bloco de cima terminam perto da mesma altura.
+      const cols = await page.evaluate(() => {
+        const leftCol = document.querySelector('[data-testid="dashboard-col-left"]');
+        const rightCol = document.querySelector('[data-testid="dashboard-col-right"]');
+        if (!leftCol || !rightCol) return null;
+        const bottom = (col) => Math.max(...[...col.children].map((el) => el.getBoundingClientRect().bottom));
+        return { left: bottom(leftCol), right: bottom(rightCol) };
+      });
+      expect(cols, 'duas colunas presentes').toBeTruthy();
+      expect(Math.abs(cols.left - cols.right), 'colunas do topo equilibradas').toBeLessThan(120);
     }
 
     await page.screenshot({ path: `${PRINT_DIR}/pc-a-painel-${vp.width}.png`, fullPage: true });

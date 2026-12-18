@@ -415,6 +415,34 @@ export default function Dashboard() {
     </div>
   );
 
+  // PC: esquerda = Agora + Semana; direita = Hábitos + Ferramentas + Consistência; a trilha do dia ocupa a
+  // largura toda logo abaixo. Assim as duas colunas terminam perto da mesma altura (QA da A.N.A.: sobravam
+  // ~300 px vazios à direita) e semana e mapa continuam antes da trilha.
+  const weekBlock = (
+    <div className="praxis-rise grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-1" data-testid="dashboard-week-block" style={{ "--rise-delay": "80ms" }}>
+      <WeekPanel today={today} />
+      {twoColumns ? null : <YearHeatmap today={today} compact />}
+    </div>
+  );
+
+  const dayTrail = (
+  <div id="trilha-do-dia" className="praxis-dashboard-reveal praxis-rise scroll-mt-20" style={{ "--rise-delay": "90ms" }}>
+      <DayTrack
+        tasks={tasks}
+        today={today}
+        clock={clock}
+        read={tasksRead}
+        behind={nowPlan.behind}
+        onToggleComplete={toggleTaskStatus}
+        onEditTask={setEditingTask}
+        onDeleteTask={setTaskPendingDelete}
+        onNotToday={(t) => notTodayTaskMutation.mutate(t.id)}
+        notTodayBusy={notTodayTaskMutation.isPending}
+        onSnooze15={handleSnooze15}
+      />
+    </div>
+  );
+
   return (
     <div
       className="praxis-page praxis-dashboard flex flex-col gap-4 space-y-0 sm:gap-5"
@@ -442,7 +470,7 @@ export default function Dashboard() {
       ) : null}
 
       <div className="grid grid-cols-1 items-start gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(380px,0.6fr)] xl:gap-6">
-        <div className="min-w-0 space-y-4 sm:space-y-5">
+        <div className="min-w-0 space-y-4 sm:space-y-5" data-testid="dashboard-col-left">
           <div className="praxis-dashboard-reveal praxis-rise" data-tour="hoje-agora" style={{ "--rise-delay": "30ms" }}>
             <NowBlock
               task={nowPlan.now}
@@ -461,30 +489,12 @@ export default function Dashboard() {
           {/* Celular: o primeiro hábito fica marcável sem rolar, logo abaixo do Agora. */}
           {twoColumns ? null : habitsGlance}
 
-          <div className="praxis-rise grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-1" style={{ "--rise-delay": "80ms" }}>
-            <WeekPanel today={today} />
-            <YearHeatmap today={today} compact />
-          </div>
-
-          <div id="trilha-do-dia" className="praxis-dashboard-reveal praxis-rise scroll-mt-20" style={{ "--rise-delay": "90ms" }}>
-            <DayTrack
-              tasks={tasks}
-              today={today}
-              clock={clock}
-              read={tasksRead}
-              behind={nowPlan.behind}
-              onToggleComplete={toggleTaskStatus}
-              onEditTask={setEditingTask}
-              onDeleteTask={setTaskPendingDelete}
-              onNotToday={(t) => notTodayTaskMutation.mutate(t.id)}
-              notTodayBusy={notTodayTaskMutation.isPending}
-              onSnooze15={handleSnooze15}
-            />
-          </div>
+          {weekBlock}
+          {twoColumns ? null : dayTrail}
         </div>
 
         {/* Segunda coluna: hábitos com bolinhas da semana e atalhos extras. */}
-        <div className="min-w-0 space-y-4 sm:space-y-5">
+        <div className="min-w-0 space-y-4 sm:space-y-5" data-testid="dashboard-col-right">
           {twoColumns ? habitsGlance : null}
         <Collapsible defaultOpen={false} asChild>
         <aside
@@ -500,7 +510,7 @@ export default function Dashboard() {
                 <ChevronDown className="size-4" aria-hidden />
               </Button>
             </CollapsibleTrigger>
-            <Button shape="pill" asChild variant="ai" className="min-h-11 shrink-0 rounded-full"><Link to="/praxis-ia">Praxis IA</Link></Button>
+            <Button shape="pill" asChild variant="ai" className="min-h-11 shrink-0 rounded-full"><Link to="/praxis-ia">PraxIA</Link></Button>
           </div>
           <CollapsibleContent className="space-y-3" data-testid="tools-grid">
             <ToolsPanel
@@ -514,8 +524,15 @@ export default function Dashboard() {
           </CollapsibleContent>
         </aside>
         </Collapsible>
+          {twoColumns ? (
+            <div className="praxis-rise" style={{ "--rise-delay": "140ms" }}>
+              <YearHeatmap today={today} compact />
+            </div>
+          ) : null}
         </div>
       </div>
+
+      {twoColumns ? dayTrail : null}
 
       <TodayPulseGrid
         today={today}
