@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useReducedMotion } from 'framer-motion';
 import { Maximize2, RotateCcw, SendHorizontal, X } from 'lucide-react';
@@ -11,7 +11,8 @@ import PraxiaThinking from './PraxiaThinking';
 import PraxiaUnavailableState from './PraxiaUnavailableState';
 import { usePraxiaAccess } from '@/hooks/usePraxiaAccess';
 import { usePraxiaConversation } from '@/hooks/usePraxiaConversation';
-import { MAX_MESSAGE_LENGTH, PRAXIA_SHORTCUTS } from '@/lib/praxiaChat';
+import { MAX_MESSAGE_LENGTH } from '@/lib/praxiaChat';
+import { buildPraxiaQuestionChips } from '@/lib/praxiaChips';
 
 const MASCOT_STATUS_LABEL = {
   parado: 'Pronta para ajudar com sua rotina',
@@ -26,6 +27,10 @@ const MASCOT_STATUS_LABEL = {
 export default function PraxiaDrawer({ open, onClose, onMascotStateChange = null, openerRef = null }) {
   const reduced = Boolean(useReducedMotion());
   const praxiaAccess = usePraxiaAccess();
+  const questionChips = useMemo(
+    () => buildPraxiaQuestionChips({ user: praxiaAccess.user, enabledModules: praxiaAccess.enabledModules }),
+    [praxiaAccess.user, praxiaAccess.enabledModules],
+  );
   const conversation = usePraxiaConversation({
     enabled: open && praxiaAccess.allowed,
     onMascotStateChange,
@@ -203,16 +208,17 @@ export default function PraxiaDrawer({ open, onClose, onMascotStateChange = null
                 aria-label="Perguntas prontas da PraxIA"
                 className="flex flex-wrap gap-2"
               >
-                {PRAXIA_SHORTCUTS.map((shortcut) => (
+                {questionChips.map((chip) => (
                   <Button
-                    key={shortcut.id}
+                    key={chip.id}
                     type="button"
-                    variant={shortcut.featured ? 'ai' : 'subtle'}
+                    data-praxia-chip={chip.id}
+                    variant={chip.featured ? 'ai' : 'subtle'}
                     shape="pill"
-                    onClick={() => handleShortcutClick(shortcut)}
-                    className="praxis-interactive min-h-11 max-w-full px-3.5 text-xs font-medium active:scale-[0.97] motion-reduce:active:scale-100"
+                    onClick={() => handleShortcutClick(chip)}
+                    className="praxis-interactive h-auto min-h-11 max-w-full whitespace-normal px-3.5 py-2 text-left text-xs font-medium leading-snug active:scale-[0.97] motion-reduce:active:scale-100"
                   >
-                    <span className="truncate">{shortcut.label}</span>
+                    <span>{chip.label}</span>
                   </Button>
                 ))}
               </div>

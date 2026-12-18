@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useReducedMotion } from 'framer-motion';
 import {
@@ -18,10 +18,8 @@ import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { usePraxiaAccess } from '@/hooks/usePraxiaAccess';
 import { usePraxiaConversation } from '@/hooks/usePraxiaConversation';
-import {
-  MAX_MESSAGE_LENGTH,
-  PRAXIA_SHORTCUTS,
-} from '@/lib/praxiaChat';
+import { MAX_MESSAGE_LENGTH } from '@/lib/praxiaChat';
+import { buildPraxiaQuestionChips } from '@/lib/praxiaChips';
 import { cn } from '@/lib/utils';
 
 export default function PraxisIa() {
@@ -29,6 +27,10 @@ export default function PraxisIa() {
   const isDemo = isDemoUser(user);
   const reduced = Boolean(useReducedMotion());
   const praxiaAccess = usePraxiaAccess();
+  const questionChips = useMemo(
+    () => buildPraxiaQuestionChips({ user: praxiaAccess.user, enabledModules: praxiaAccess.enabledModules }),
+    [praxiaAccess.user, praxiaAccess.enabledModules],
+  );
   const conversation = usePraxiaConversation({ enabled: praxiaAccess.allowed });
 
   const [keyboardOpen, setKeyboardOpen] = useState(false);
@@ -198,16 +200,17 @@ export default function PraxisIa() {
                   aria-label="Atalhos da conversa"
                   className="mt-4 flex w-full max-w-2xl flex-wrap justify-center gap-2 sm:mt-6"
                 >
-                  {PRAXIA_SHORTCUTS.map((shortcut) => (
+                  {questionChips.map((chip) => (
                     <Button
-                      key={shortcut.id}
+                      key={chip.id}
                       type="button"
-                      variant={shortcut.featured ? 'ai' : 'subtle'}
+                      data-praxia-chip={chip.id}
+                      variant={chip.featured ? 'ai' : 'subtle'}
                       shape="pill"
-                      onClick={() => handleShortcutClick(shortcut)}
-                      className="praxis-interactive min-h-11 max-w-full px-3.5 text-xs font-medium active:scale-[0.97] motion-reduce:active:scale-100 sm:px-4 sm:text-sm"
+                      onClick={() => handleShortcutClick(chip)}
+                      className="praxis-interactive h-auto min-h-11 max-w-full whitespace-normal px-3.5 py-2 text-center text-xs font-medium leading-snug active:scale-[0.97] motion-reduce:active:scale-100 sm:px-4 sm:text-sm"
                     >
-                      <span className="truncate">{shortcut.label}</span>
+                      <span>{chip.label}</span>
                     </Button>
                   ))}
                 </div>
@@ -249,15 +252,16 @@ export default function PraxisIa() {
                 aria-label="Atalhos rápidos"
                 className="praxis-scroll-x mb-2 flex items-center gap-1.5 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               >
-                {PRAXIA_SHORTCUTS.map((shortcut) => (
+                {questionChips.map((chip) => (
                   <button
-                    key={shortcut.id}
+                    key={chip.id}
                     type="button"
+                    data-praxia-chip={chip.id}
                     disabled={conversation.isSending}
-                    onClick={() => handleShortcutClick(shortcut)}
+                    onClick={() => handleShortcutClick(chip)}
                     className="praxis-interactive inline-flex min-h-11 shrink-0 items-center rounded-full border border-white/[0.08] bg-background/60 px-3 text-xs font-medium text-secondary-foreground transition-colors duration-150 hover:border-ai/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 motion-reduce:transition-none"
                   >
-                    {shortcut.label}
+                    {chip.label}
                   </button>
                 ))}
               </div>
