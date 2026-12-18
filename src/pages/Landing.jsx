@@ -122,7 +122,7 @@ export default function Landing() {
             <PraxisBrand taglineClassName="hidden sm:block" />
           </a>
 
-          <nav className="hidden items-center gap-7 text-sm text-muted-foreground md:flex" aria-label="Navegação principal">
+          <nav className="hidden items-center gap-6 whitespace-nowrap text-sm text-muted-foreground lg:flex xl:gap-7" aria-label="Navegação principal">
             <a className="landing-pressable inline-flex min-h-11 items-center hover:text-foreground focus-visible:rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href="#como-funciona">
               Como funciona
             </a>

@@ -2,7 +2,7 @@ import { useDuplicateChoice } from '@/components/shared/DuplicateChoice';
 import { buildSectionRead } from '@/lib/readState';
 import { SectionRead } from '@/components/shared/SectionRead';
 import { StatusBadge } from '@/components/shared/StatusBadge';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bot, Layers } from 'lucide-react';
 import { toast } from 'sonner';
@@ -32,8 +32,13 @@ export default function Projects() {
   const focusedCount = projectsQuery.data?.filter((project) => Boolean(project.focus)).length;
   const read = buildSectionRead([projectsQuery]);
   const linkedId = params.get('project');
+  // O link ?project= abre a frente uma vez só: se a lista recarregar antes de o parâmetro sair da URL,
+  // o painel não reabre depois que a pessoa fechou (Escape).
+  const handledLinkRef = useRef(null);
   useEffect(() => {
-    if (!linkedId || !projectsQuery.data) return;
+    if (!linkedId) { handledLinkRef.current = null; return; }
+    if (!projectsQuery.data || handledLinkRef.current === linkedId) return;
+    handledLinkRef.current = linkedId;
     const project = projectsQuery.data.find((row) => row.id === linkedId);
     if (project) setOpenProject(project);
     else toast.error('Não encontrei essa frente.');

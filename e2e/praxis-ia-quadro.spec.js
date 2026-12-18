@@ -100,16 +100,22 @@ for (const width of [390, 1440]) {
       await shot(page, 'busca');
       await search.getByRole('option', { name: new RegExp(task) }).click();
       await expect(page.getByRole('dialog').getByLabel('Título da tarefa')).toHaveValue(task);
+      // A busca global ainda está saindo da tela por alguns ms; o Escape tem de ir para o painel aberto.
+      await expect(page.getByRole('dialog', { name: 'Busca global' })).toHaveCount(0);
       await page.keyboard.press('Escape');
       await page.goto('/praxis-ia');
       await expect(page.getByRole('heading', { name: 'PraxIA', exact: true })).toBeVisible();
       search = await openSearch();
       await search.getByRole('option', { name: new RegExp(habit) }).click();
       await expect(page.getByRole('dialog').getByPlaceholder('Ex.: Beber água')).toHaveValue(habit);
+      // A busca global ainda está saindo da tela por alguns ms; o Escape tem de ir para o painel aberto.
+      await expect(page.getByRole('dialog', { name: 'Busca global' })).toHaveCount(0);
       await page.keyboard.press('Escape');
       search = await openSearch();
       await search.getByRole('option', { name: new RegExp(project, 'i') }).click();
       await expect(page.getByRole('dialog').getByRole('heading', { name: project })).toBeVisible();
+      // A busca global ainda está saindo da tela por alguns ms; o Escape tem de ir para o painel aberto.
+      await expect(page.getByRole('dialog', { name: 'Busca global' })).toHaveCount(0);
       await page.keyboard.press('Escape');
       search = await openSearch();
       await search.getByRole('option', { name: new RegExp(idea) }).click();
