@@ -17,7 +17,12 @@ export function sqliteFocusSessions(db) {
         FROM focus_sessions WHERE created_date >= ?`).all(since);
       return focusStats(rows, limit);
     },
+    async nextRow() { return null; },
     async create(row) {
+      db.prepare(`INSERT INTO focus_sessions (${columns()}) VALUES (${FOCUS_FIELDS.map(() => '?').join(', ')})`).run(...FOCUS_FIELDS.map((field) => row[field]));
+      return structuredClone(row);
+    },
+    async createAt(row) {
       db.prepare(`INSERT INTO focus_sessions (${columns()}) VALUES (${FOCUS_FIELDS.map(() => '?').join(', ')})`).run(...FOCUS_FIELDS.map((field) => row[field]));
       return structuredClone(row);
     },

@@ -32,7 +32,7 @@ test('dia vazio atravessa a sequência; hoje aberto preserva ontem e soma assim 
   tasks[3].status = 'completed';
   assert.equal(summarizeStreak(routineDays({ tasks, today })).current, 4);
   const empty = summarizeStreak(routineDays({ today }));
-  assert.deepEqual([empty.current, empty.today_closed, empty.today_total, empty.next_milestone], [0, false, 0, 3]);
+  assert.deepEqual([empty.current, empty.today_closed, empty.today_total, empty.next_milestone, empty.days_to_next_milestone], [0, false, 0, 1, 1]);
 });
 
 test('conta folhas devidas desde a criação local; registro parcial fica aberto, pausa preserva evidência', () => {

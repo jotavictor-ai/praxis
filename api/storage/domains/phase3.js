@@ -246,8 +246,10 @@ export const DOMAINS = [
       get: ['read', (id) => [recordId(id)]],
       list: ['read', (query) => [listQuery(50)(query)]],
       stats: ['read', (query) => [statsQuery(query)]],
+      nextRow: ['read', () => []],
       // Firestore lê a sequência (ordem de inserção) antes de gravar: mesma regra nos dois motores.
       create: ['readwrite', (row) => [focusRows.row(row)]],
+      createAt: ['write', (row, token) => [focusRows.row(row), rowToken(token)]],
     }),
     sqlite: sqliteFocusSessions,
     firestore: (userDoc, transaction, client) => firestoreFocusSessions(userDoc, transaction, client),
