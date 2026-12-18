@@ -339,10 +339,10 @@ export function createTasksService({
     return { id: plan.spawn.id, date: plan.spawn.date, created: plan.spawn.created };
   }
 
-  async function creationConflict(tx, task, allowDuplicate) {
+  async function creationConflict(tx, task, allowDuplicate, excludeId = null) {
     if (task.category === 'ideias' || allowDuplicate === true) return null;
     const day = String(task.date || '').slice(0, 10);
-    const candidates = (await tx.tasks.all()).filter(row => row.category !== 'ideias'
+    const candidates = (await tx.tasks.all()).filter(row => row.category !== 'ideias' && row.id !== excludeId
       && !isClosed(row.status) && String(row.date || '').slice(0, 10) === day);
     return duplicateConflict(candidates, task.title, 'task');
   }
@@ -465,6 +465,13 @@ export function createTasksService({
         fields.completed_at = values.completed_at;
         fields.updated_date = sqlStamp(clockNow);
         const task = { ...existing, ...fields };
+        // Renomear ou mudar o dia não pode criar uma equivalente de outra tarefa aberta (I1 do Argos, Fase A).
+        const renamedOrMoved = (title !== undefined && task.title !== existing.title)
+          || (date !== undefined && String(task.date || '').slice(0, 10) !== String(existing.date || '').slice(0, 10));
+        if (renamedOrMoved && !isClosed(task.status)) {
+          const conflict = await creationConflict(tx, task, body.allow_duplicate, id);
+          if (conflict) return { early: conflict };
+        }
 
         const queue = queueIntents();
         // Status, XP e próxima ocorrência valem juntos ou nenhum vale.

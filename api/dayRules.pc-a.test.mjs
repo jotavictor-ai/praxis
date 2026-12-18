@@ -251,6 +251,24 @@ test('1c: duplicado equivalente devolve 409 com code duplicate_habit/duplicate_t
   const tForced = await agentPost('/tasks', { title: 'revisar orcamento', date: today, allow_duplicate: true });
   assert.equal(tForced.status, 201);
 
+  // Edição (I1 do Argos): renomear ou mudar o dia para virar equivalente de outra aberta também é 409.
+  const agentPut = (path, body) => fetch(base + '/api' + path, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify(body),
+  });
+  const other = await (await agentPost('/tasks', { title: 'Ligar para fornecedor', date: today })).json();
+  const renamed = await agentPut(`/tasks/${other.id}`, { title: 'REVISAR orcamento' });
+  assert.equal(renamed.status, 409);
+  assert.equal((await renamed.json()).code, 'duplicate_task');
+  const otherDay = await tOtherDay.json();
+  const moved = await agentPut(`/tasks/${otherDay.id}`, { date: today });
+  assert.equal(moved.status, 409, 'mudar para um dia onde já existe a equivalente');
+  const selfRename = await agentPut(`/tasks/${other.id}`, { title: '  ligar para FORNECEDOR ' });
+  assert.equal(selfRename.status, 200, 'renomear a própria tarefa não conflita consigo');
+  const forcedRename = await agentPut(`/tasks/${other.id}`, { title: 'revisar orcamento', allow_duplicate: true });
+  assert.equal(forcedRename.status, 200);
+
   // MCP também cai no creationConflict com título normalizado e não duplica
   const mcpRes = await app.as(() => WRITE_TOOLS_IMPL['praxis.tasks.create'].handler(
     { title: 'REVISAR   orçamento', date: today },
