@@ -123,18 +123,18 @@ for (const vp of [
       await assertNoTechnicalTerms(page, `Assinatura ${billingState} (${vp.name})`);
     }
 
-    // 5. Rota direta com 402 plan_required
+    // 5. Rota direta com 402 plan_required (o CRM é só da conta do João desde a Fase C; usa Finanças completa)
     await page.unroute('**/api/**');
     await stubF23(page, {
       billingState: 'free_billing',
       enforced: true,
       plan402Routes: {
-        '/api/crm': { entitlement: 'crm', required_plan: 'business' },
+        '/api/finance': { entitlement: 'finance_full', required_plan: 'pro' },
       },
     });
-    await page.goto('/crm');
+    await page.goto('/financas');
     await expect(page.getByTestId('plan-required-card')).toBeVisible();
-    await assertNoTechnicalTerms(page, `Rota 402 CRM (${vp.name})`);
+    await assertNoTechnicalTerms(page, `Rota 402 Finanças (${vp.name})`);
 
     // 6. PraxIA em conversa aberta (/praxis-ia)
     await page.unroute('**/api/**');
