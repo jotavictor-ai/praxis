@@ -123,6 +123,7 @@ Nas integrações financeiras, `POST /api/finance/ingest/pluggy` aceita a sessã
 | POST | `/api/billing/cancel` | Sessão ou chave de agente | [api/routes/billing.js](../api/routes/billing.js) |
 | POST | `/api/billing/change` | Sessão ou chave de agente | [api/routes/billing.js](../api/routes/billing.js) |
 | POST | `/api/billing/checkout` | Sessão ou chave de agente | [api/routes/billing.js](../api/routes/billing.js) |
+| GET | `/api/billing/payments` | Sessão ou chave de agente | [api/routes/billing.js](../api/routes/billing.js) |
 | GET | `/api/billing/plans` | Sessão ou chave de agente | [api/routes/billing.js](../api/routes/billing.js) |
 | GET | `/api/billing/reconciliation` | Sessão ou chave de agente | [api/routes/billing.js](../api/routes/billing.js) |
 | GET | `/api/billing/subscription` | Sessão ou chave de agente | [api/routes/billing.js](../api/routes/billing.js) |

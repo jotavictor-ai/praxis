@@ -35,6 +35,28 @@ function safeId(id) {
   return id;
 }
 
+/** URL vinda do Asaas só passa se for https de asaas.com ou subdomínio, sem credenciais. */
+export function safeAsaasUrl(url) {
+  if (typeof url !== 'string' || !url.trim()) return null;
+  let parsed;
+  try { parsed = new URL(url.trim()); } catch { return null; }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return null;
+  const host = parsed.hostname.toLowerCase();
+  return host === 'asaas.com' || host.endsWith('.asaas.com') ? parsed.href : null;
+}
+
+const FORBIDDEN_INSTALLMENT_FIELDS = ['installmentCount', 'installmentValue', 'totalValue'];
+
+/** Trava de contrato: cobrança anual e avulsa da Praxis NUNCA é parcelada. */
+function assertNoInstallments(fields) {
+  if (!fields || typeof fields !== 'object') return;
+  for (const key of FORBIDDEN_INSTALLMENT_FIELDS) {
+    if (fields[key] !== undefined && fields[key] !== null) {
+      throw new AsaasError('client', 400);
+    }
+  }
+}
+
 const cents = (value) => Math.round(Number(value) * 100);
 export const reaisFromCents = (value) => Math.round(value) / 100;
 export const centsFromReais = cents;
@@ -71,11 +93,29 @@ export function createAsaasClient({ fetch: fetchImpl = globalThis.fetch, config 
     request,
     createCustomer: ({ name, cpfCnpj, externalReference }) => request('POST', '/customers', { name, cpfCnpj, externalReference }),
     deleteCustomer: (id) => request('DELETE', `/customers/${safeId(id)}`),
-    createSubscription: (fields) => request('POST', '/subscriptions', fields),
+    createSubscription: async (fields) => {
+      assertNoInstallments(fields);
+      return request('POST', '/subscriptions', fields);
+    },
     getSubscription: (id) => request('GET', `/subscriptions/${safeId(id)}`),
-    updateSubscription: (id, fields) => request('POST', `/subscriptions/${safeId(id)}`, fields),
+    updateSubscription: async (id, fields) => {
+      assertNoInstallments(fields);
+      return request('POST', `/subscriptions/${safeId(id)}`, fields);
+    },
     deleteSubscription: (id) => request('DELETE', `/subscriptions/${safeId(id)}`),
     listSubscriptionPayments: (id) => request('GET', `/subscriptions/${safeId(id)}/payments`),
+    createPayment: async (fields) => {
+      assertNoInstallments(fields);
+      return request('POST', '/payments', fields);
+    },
     getPayment: (id) => request('GET', `/payments/${safeId(id)}`),
+    deletePayment: (id) => request('DELETE', `/payments/${safeId(id)}`),
+    getPixQrCode: (id) => request('GET', `/payments/${safeId(id)}/pixQrCode`),
+    getBoletoIdentificationField: (id) => request('GET', `/payments/${safeId(id)}/identificationField`),
+    listCustomerPayments: (customerId, { limit = 50, offset = 0 } = {}) => {
+      const safeLimit = Math.max(1, Math.min(100, Number.isInteger(limit) ? limit : 50));
+      const safeOffset = Math.max(0, Number.isInteger(offset) ? offset : 0);
+      return request('GET', `/payments?customer=${encodeURIComponent(safeId(customerId))}&limit=${safeLimit}&offset=${safeOffset}`);
+    },
   };
 }

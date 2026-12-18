@@ -25,12 +25,36 @@ export function createFakeAsaas({ apiKey = FAKE_KEY, baseUrl = 'https://api-sand
     const id = nextId('pay');
     const payment = {
       object: 'payment', id, customer: sub.customer, subscription: sub.id, value, netValue: value,
-      billingType: sub.billingType, status: 'PENDING', dueDate, invoiceUrl: `https://sandbox.asaas.com/i/${id}`,
+      billingType: sub.billingType, status: 'PENDING', dueDate,
+      paymentDate: null, confirmedDate: null,
+      description: sub.description ?? null,
+      invoiceUrl: `https://sandbox.asaas.com/i/${id}`,
+      bankSlipUrl: sub.billingType === 'BOLETO' ? `https://sandbox.asaas.com/b/pdf/${id}` : null,
+      transactionReceiptUrl: null,
       externalReference: sub.externalReference, deleted: false,
     };
     payments.set(id, payment);
     return payment;
   }
+
+  function newStandalonePayment(body) {
+    const id = nextId('pay');
+    const payment = {
+      object: 'payment', id, customer: body.customer, subscription: null, value: body.value, netValue: body.value,
+      billingType: body.billingType, status: 'PENDING', dueDate: body.dueDate,
+      paymentDate: null, confirmedDate: null,
+      description: body.description ?? null,
+      invoiceUrl: `https://sandbox.asaas.com/i/${id}`,
+      bankSlipUrl: body.billingType === 'BOLETO' ? `https://sandbox.asaas.com/b/pdf/${id}` : null,
+      transactionReceiptUrl: null,
+      externalReference: body.externalReference ?? null, deleted: false,
+      ...(body.installmentCount !== undefined ? { installmentCount: body.installmentCount } : {}),
+    };
+    payments.set(id, payment);
+    return payment;
+  }
+
+  const extraLeakedPayments = [];
 
   async function handle(method, path, body, query) {
     let m;
@@ -75,6 +99,44 @@ export function createFakeAsaas({ apiKey = FAKE_KEY, baseUrl = 'https://api-sand
         sub.status = 'INACTIVE';
         return json(200, { deleted: true, id: sub.id });
       }
+    }
+    if (method === 'POST' && path === '/payments') {
+      if (!customers.has(body.customer)) return json(400, { errors: [{ code: 'invalid_customer', description: 'Cliente inexistente.' }] });
+      return json(200, newStandalonePayment(body));
+    }
+    if (method === 'GET' && path === '/payments') {
+      const cus = query.get('customer');
+      const limit = Math.max(1, Math.min(100, Number(query.get('limit') || 50)));
+      const offset = Math.max(0, Number(query.get('offset') || 0));
+      let data = [...payments.values()].filter((p) => !p.deleted && (!cus || p.customer === cus));
+      if (extraLeakedPayments.length > 0) data = [...data, ...extraLeakedPayments];
+      const slice = data.slice(offset, offset + limit);
+      return json(200, { object: 'list', hasMore: offset + limit < data.length, totalCount: data.length, data: slice });
+    }
+    if ((m = path.match(/^\/payments\/([^/]+)\/pixQrCode$/)) && method === 'GET') {
+      const payment = payments.get(m[1]);
+      if (!payment || payment.deleted) return json(404, { errors: [{ code: 'not_found' }] });
+      return json(200, {
+        success: true,
+        encodedImage: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+        payload: `00020126360014br.gov.bcb.pix0114praxis${payment.id}5204000053039865802BR5913PRAXIS6009FORTALEZA6304ABCD`,
+        expirationDate: `${payment.dueDate} 23:59:59`,
+      });
+    }
+    if ((m = path.match(/^\/payments\/([^/]+)\/identificationField$/)) && method === 'GET') {
+      const payment = payments.get(m[1]);
+      if (!payment || payment.deleted) return json(404, { errors: [{ code: 'not_found' }] });
+      return json(200, {
+        identificationField: `23793.38128 60000.000003 00000.000400 1 999900000${String(Math.round(payment.value * 100)).padStart(5, '0')}`,
+        nossoNumero: `0000${payment.id.replace(/\D/g, '')}`,
+        barCode: `23791999900000${String(Math.round(payment.value * 100)).padStart(5, '0')}33812600000000030000000040`,
+      });
+    }
+    if ((m = path.match(/^\/payments\/([^/]+)$/)) && method === 'DELETE') {
+      const payment = payments.get(m[1]);
+      if (!payment || payment.deleted) return json(404, { errors: [{ code: 'not_found' }] });
+      payment.deleted = true;
+      return json(200, { deleted: true, id: payment.id });
     }
     if ((m = path.match(/^\/payments\/([^/]+)$/)) && method === 'GET') {
       const payment = payments.get(m[1]);
@@ -139,7 +201,19 @@ export function createFakeAsaas({ apiKey = FAKE_KEY, baseUrl = 'https://api-sand
     maxInFlight: () => maxInFlight,
     resetInFlight() { maxInFlight = inFlight; },
     /** "No painel": muda o status (e opcionalmente o valor) de um pagamento. */
-    setPayment(id, fields) { Object.assign(payments.get(id), fields); return payments.get(id); },
+    setPayment(id, fields) {
+      const p = payments.get(id);
+      Object.assign(p, fields);
+      if (['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH'].includes(p.status)) {
+        p.confirmedDate ??= p.dueDate;
+        p.paymentDate ??= p.dueDate;
+        p.transactionReceiptUrl ??= `https://sandbox.asaas.com/comprovantes/h/${p.id}`;
+      }
+      return p;
+    },
+    /** Simula vazamento no retorno de GET /payments para testar filtro de isolamento do servidor. */
+    injectLeakedPayment(payment) { extraLeakedPayments.push(payment); },
+    clearLeakedPayments() { extraLeakedPayments.length = 0; },
     /** Cria um pagamento novo para a assinatura (próximo ciclo). */
     addPayment(subscriptionId, dueDate, fields = {}) {
       const payment = newPayment(subscriptions.get(subscriptionId), dueDate);

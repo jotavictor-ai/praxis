@@ -10,7 +10,7 @@
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
 import express from 'express';
-import { AsaasError, createAsaasClient } from './asaasClient.js';
+import { AsaasError, createAsaasClient, reaisFromCents, safeAsaasUrl } from './asaasClient.js';
 import { billingConfig } from './config.js';
 import { addMonths, dateInFortaleza, endOfDayFortaleza } from './dates.js';
 import { planRank, priceFor, PURCHASABLE_PLANS } from '../plans.js';
@@ -94,6 +94,8 @@ export function createAsaasWebhook({
       user_id = @user_id, payment_id = COALESCE(@payment_id, payment_id), subscription_id = COALESCE(@subscription_id, subscription_id),
       customer_id = COALESCE(@customer_id, customer_id), value_cents = @value_cents, payment_status = @payment_status,
       due_date = @due_date, extended_until = @extended_until, paid_until_before = @paid_until_before, plan_before = @plan_before,
+      billing_type = COALESCE(@billing_type, billing_type), invoice_url = COALESCE(@invoice_url, invoice_url),
+      receipt_url = COALESCE(@receipt_url, receipt_url), cycle_before = @cycle_before,
       next_retry_at = NULL WHERE event_id = @event_id`),
     fail: controlDb.prepare(`UPDATE praxis_billing_events SET status = 'failed', reason = ?, attempts = attempts + 1,
       next_retry_at = ? WHERE event_id = ? RETURNING attempts`),
@@ -146,7 +148,7 @@ export function createAsaasWebhook({
     q.finish.run({
       event_id: eventId, status, reason, processed_at: iso(now()), user_id: null, payment_id: null, subscription_id: null,
       customer_id: null, value_cents: null, payment_status: null, due_date: null, extended_until: null, paid_until_before: null,
-      plan_before: null, ...fields,
+      plan_before: null, billing_type: null, invoice_url: null, receipt_url: null, cycle_before: null, ...fields,
     });
     return { status, reason };
   }
@@ -199,8 +201,19 @@ export function createAsaasWebhook({
     const valueCents = Number.isFinite(Number(payment.value)) ? Math.round(Number(payment.value) * 100) : null;
     const dueDate = typeof payment.dueDate === 'string' && YMD.test(payment.dueDate) ? payment.dueDate : null;
     const status = typeof payment.status === 'string' ? payment.status : null;
-    const base = { payment_id: safeId(payment.id), subscription_id: subscriptionId, customer_id: customerId,
-      value_cents: valueCents, payment_status: status, due_date: dueDate };
+    const billingType = typeof payment.billingType === 'string' ? payment.billingType : null;
+    const invoiceUrl = safeAsaasUrl(payment.invoiceUrl);
+    const receiptUrl = safeAsaasUrl(payment.transactionReceiptUrl) ?? invoiceUrl ?? safeAsaasUrl(payment.bankSlipUrl);
+    const base = {
+      payment_id: safeId(payment.id), subscription_id: subscriptionId, customer_id: customerId,
+      value_cents: valueCents, payment_status: status, due_date: dueDate,
+      billing_type: billingType, invoice_url: invoiceUrl, receipt_url: receiptUrl,
+    };
+
+    // Anual da Praxis nunca é parcelado: ignora qualquer cobrança com parcelamento.
+    if (Boolean(payment.installment) || (Number.isFinite(Number(payment.installmentCount)) && Number(payment.installmentCount) > 1)) {
+      return finish(eventId, 'ignored', 'installment_not_allowed', base);
+    }
 
     // 12.7: conta apagada com a assinatura na fila de cancelamento. Pagamento confirmado = reembolso manual.
     if (subscriptionId && CONFIRMED.has(status) && !q.bySubscription.get(subscriptionId) && q.pendingCancel.get(subscriptionId)) {
@@ -224,10 +237,36 @@ export function createAsaasWebhook({
       const currentCycle = row.billing_cycle === 'yearly' ? 'yearly' : 'monthly';
       const pendingPlan = PAID.has(row.pending_plan) && CYCLES.has(row.pending_plan_cycle) ? row.pending_plan : null;
       const paidUntilMs = row.paid_until ? Date.parse(row.paid_until) : NaN;
+      const isMatchedPending = Boolean(base.payment_id && row.asaas_pending_payment_id && row.asaas_pending_payment_id === base.payment_id);
+      const pendingKind = isMatchedPending ? row.pending_payment_kind : null;
       let plan = current;
       let cycle = row.billing_cycle ?? null;
       let promoted = false;
-      if (pendingPlan) {
+      let postAction = null;
+      let clearSubId = false;
+
+      if (pendingPlan && isMatchedPending && (pendingKind === 'upgrade_diff' || pendingKind === 'annual_upgrade')) {
+        const pendingCycle = row.pending_plan_cycle;
+        const expectedCents = Number.isInteger(row.pending_payment_cents) && row.pending_payment_cents > 0
+          ? row.pending_payment_cents
+          : priceFor(pendingPlan, pendingCycle);
+        if (Number.isInteger(expectedCents) && valueCents >= expectedCents) {
+          plan = pendingPlan;
+          cycle = pendingCycle;
+          promoted = true;
+          if (pendingKind === 'annual_upgrade' && row.asaas_subscription_id) {
+            clearSubId = true;
+            postAction = { cancelSubscriptionId: row.asaas_subscription_id };
+          } else if (pendingKind === 'upgrade_diff' && row.asaas_subscription_id && pendingCycle === 'monthly') {
+            postAction = {
+              updateSubscription: {
+                id: row.asaas_subscription_id,
+                fields: { value: reaisFromCents(priceFor(pendingPlan, 'monthly')), cycle: 'MONTHLY', updatePendingPayments: false },
+              },
+            };
+          }
+        }
+      } else if (pendingPlan) {
         const pendingCycle = row.pending_plan_cycle;
         const price = priceFor(pendingPlan, pendingCycle);
         const upgrade = !current || planRank(pendingPlan) > planRank(current)
@@ -252,24 +291,53 @@ export function createAsaasWebhook({
         const planPrice = lockedPrice ?? priceFor(plan, currentCycle);
         if (!Number.isInteger(planPrice) || valueCents < planPrice) return finish(eventId, 'ignored', 'value_below_price', fields);
       }
-      // 12.4: período pelo ciclo da assinatura rebuscada, e 1 ano só se o valor pagar o anual.
-      const yearlyPrice = priceFor(plan, 'yearly');
-      const yearly = subscription?.cycle === 'YEARLY' && Number.isInteger(yearlyPrice) && valueCents >= yearlyPrice;
-      const candidate = endOfDayFortaleza(addMonths(dueDate, yearly ? 12 : 1));
+
       const before = Number.isFinite(paidUntilMs) ? paidUntilMs : -Infinity;
+      let candidate;
+      if (promoted && pendingKind === 'upgrade_diff') {
+        // Diferença proporcional no mesmo ciclo preserva o paid_until já pago (ou estende se já vencido).
+        const fallbackEnd = endOfDayFortaleza(addMonths(dueDate, cycle === 'yearly' ? 12 : 1));
+        candidate = Number.isFinite(paidUntilMs) && paidUntilMs > now() ? paidUntilMs : fallbackEnd;
+      } else if (promoted && pendingKind === 'annual_upgrade') {
+        candidate = endOfDayFortaleza(addMonths(dueDate, 12));
+      } else {
+        // 12.4: período pelo ciclo da assinatura rebuscada ou cobrança única anual à vista; 1 ano só se pagar o anual.
+        const yearlyPrice = priceFor(plan, 'yearly');
+        const isOneShotAnnual = !subscriptionId && (cycle === 'yearly' || pendingKind === 'annual');
+        const yearly = (subscription?.cycle === 'YEARLY' || isOneShotAnnual) && Number.isInteger(yearlyPrice) && valueCents >= yearlyPrice;
+        candidate = endOfDayFortaleza(addMonths(dueDate, yearly ? 12 : 1));
+      }
+
       const newPaidUntil = Math.max(before, candidate);
       const extended = candidate > before;
       const changedAt = promoted ? iso(now()) : row.plan_changed_at;
+      const clearPending = promoted || isMatchedPending;
       controlDb.prepare(`UPDATE praxis_users SET plan = ?, billing_cycle = ?, pending_plan = ?, pending_plan_cycle = ?,
-        paid_until = ?, plan_status = 'active', overdue_since = NULL, had_paid_plan = 1, plan_changed_at = ? WHERE id = ?`)
-        .run(plan, cycle, promoted ? null : row.pending_plan, promoted ? null : row.pending_plan_cycle, iso(newPaidUntil), changedAt, row.id);
+        paid_until = ?, plan_status = 'active', overdue_since = NULL, had_paid_plan = 1, plan_changed_at = ?,
+        asaas_subscription_id = ?, asaas_pending_payment_id = ?, pending_payment_cents = ?,
+        pending_payment_kind = ?, pending_billing_type = ?, pending_checkout_ref = ? WHERE id = ?`)
+        .run(
+          plan, cycle,
+          promoted ? null : row.pending_plan,
+          promoted ? null : row.pending_plan_cycle,
+          iso(newPaidUntil), changedAt,
+          clearSubId ? null : row.asaas_subscription_id,
+          clearPending ? null : row.asaas_pending_payment_id,
+          clearPending ? null : row.pending_payment_cents,
+          clearPending ? null : row.pending_payment_kind,
+          clearPending ? null : row.pending_billing_type,
+          clearPending ? null : row.pending_checkout_ref,
+          row.id,
+        );
       const moved = extended || promoted;
-      return finish(eventId, 'processed', promoted ? 'promoted' : (extended ? 'extended' : 'already_covered'), {
+      const result = finish(eventId, 'processed', promoted ? 'promoted' : (extended ? 'extended' : 'already_covered'), {
         ...fields,
         extended_until: moved ? iso(newPaidUntil) : null,
         paid_until_before: moved ? (row.paid_until ?? null) : null,
         plan_before: moved ? (row.plan ?? null) : null,
+        cycle_before: moved ? (row.billing_cycle ?? null) : null,
       });
+      return postAction ? { ...result, postAction } : result;
     }
 
     if (status === 'OVERDUE') {
@@ -288,14 +356,15 @@ export function createAsaasWebhook({
       // A234-1: a assinatura segue ativa no Asaas e vai cobrar de novo. O plano estornado fica como troca pendente para
       // o próximo pagamento confirmado com valor pelo menos igual ao preço promover outra vez (a troca já pendente vale).
       const restoredPlan = ext.plan_before ?? null;
+      const restoredCycle = ext.cycle_before ?? row.billing_cycle;
       const refundedPlan = PAID.has(row.plan) ? row.plan : null;
       const subscriptionActive = Boolean(subscriptionId) && row.asaas_subscription_id === subscriptionId
         && subscription?.deleted !== true && !SUBSCRIPTION_OVER.has(subscription?.status);
       const keepPending = PAID.has(row.pending_plan) && CYCLES.has(row.pending_plan_cycle);
       const schedule = subscriptionActive && refundedPlan && refundedPlan !== restoredPlan && !keepPending;
-      controlDb.prepare(`UPDATE praxis_users SET paid_until = ?, plan = ?, plan_status = 'refunded', overdue_since = NULL,
+      controlDb.prepare(`UPDATE praxis_users SET paid_until = ?, plan = ?, billing_cycle = ?, plan_status = 'refunded', overdue_since = NULL,
         pending_plan = ?, pending_plan_cycle = ? WHERE id = ?`).run(
-        ext.paid_until_before ?? null, restoredPlan,
+        ext.paid_until_before ?? null, restoredPlan, restoredCycle,
         schedule ? refundedPlan : row.pending_plan, schedule ? (row.billing_cycle === 'yearly' ? 'yearly' : 'monthly') : row.pending_plan_cycle,
         row.id,
       );
@@ -341,7 +410,28 @@ export function createAsaasWebhook({
             if (!(err instanceof AsaasError && err.kind === 'not_found')) return failEvent(eventId, err);
           }
         }
-        return controlDb.transaction(() => applyPayment(eventId, payment ?? {}, subscription))();
+        const applied = controlDb.transaction(() => applyPayment(eventId, payment ?? {}, subscription))();
+        if (applied?.postAction?.cancelSubscriptionId) {
+          try {
+            await client.deleteSubscription(applied.postAction.cancelSubscriptionId);
+          } catch (err) {
+            if (!(err instanceof AsaasError && err.kind === 'not_found')) {
+              log.warn(`[billing] cancelamento da assinatura antiga após anual falhou (${err instanceof AsaasError ? err.code : 'erro'}); enfileirado.`);
+              try {
+                controlDb.prepare(`INSERT INTO praxis_pending_billing_cancels (subscription_id, customer_id, created_at, attempts)
+                  VALUES (?, NULL, ?, 0)`).run(applied.postAction.cancelSubscriptionId, iso(now()));
+              } catch { /* melhor esforço */ }
+            }
+          }
+        }
+        if (applied?.postAction?.updateSubscription) {
+          try {
+            await client.updateSubscription(applied.postAction.updateSubscription.id, applied.postAction.updateSubscription.fields);
+          } catch (err) {
+            log.warn(`[billing] ajuste da assinatura mensal após upgrade falhou (${err instanceof AsaasError ? err.code : 'erro'}).`);
+          }
+        }
+        return applied;
       }
       if (eventType.startsWith('SUBSCRIPTION_')) {
         if (!ids.subscription) return finish(eventId, 'ignored', 'missing_id');
