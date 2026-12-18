@@ -20,7 +20,7 @@ Ao mudar o esquema, atualize o manifesto e a ficha da tabela. Rode `node scripts
 
 <!-- docs-gen:inicio tabelas -->
 
-O manifesto contém 98 tabelas e 1037 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
+O manifesto contém 98 tabelas e 1038 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
 
 ### Rotina
 
@@ -228,7 +228,7 @@ O manifesto contém 98 tabelas e 1037 colunas. O registro de storage também ofe
 
 | Tabela | Colunas e tipos |
 | --- | --- |
-| `content_cards` | `id TEXT`, `title TEXT`, `profile TEXT`, `format TEXT`, `origin TEXT`, `reference_url TEXT`, `stage TEXT`, `owner TEXT`, `target_date TEXT`, `script_text TEXT`, `script_url TEXT`, `produced_url TEXT`, `published_url TEXT`, `published_at TEXT`, `result TEXT`, `learning TEXT`, `revision INTEGER`, `created_at TEXT`, `updated_at TEXT` |
+| `content_cards` | `id TEXT`, `title TEXT`, `profile TEXT`, `format TEXT`, `origin TEXT`, `reference_url TEXT`, `stage TEXT`, `owner TEXT`, `target_date TEXT`, `script_text TEXT`, `script_url TEXT`, `produced_url TEXT`, `published_url TEXT`, `published_at TEXT`, `result TEXT`, `learning TEXT`, `ai_draft TEXT`, `revision INTEGER`, `created_at TEXT`, `updated_at TEXT` |
 | `content_events` | `id TEXT`, `card_id TEXT`, `actor TEXT`, `kind TEXT`, `from_stage TEXT`, `to_stage TEXT`, `comment TEXT`, `created_at TEXT` |
 
 </details>

@@ -7,13 +7,14 @@ import { cn } from '@/lib/utils';
 
 const dateTime = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Fortaleza', dateStyle: 'short', timeStyle: 'short' });
 const dateLabel = (iso) => dateTime.format(new Date(iso));
-const authors = { ...OWNERS, ana: 'A.N.A.' };
+const authors = { ...OWNERS, ana: 'A.N.A.', cliente: 'Você' };
 const eventLabels = {
   criado: 'Peça criada',
   aprovou: 'Peça aprovada',
   reprovou: 'Reprovada e devolvida à Pauta',
   pediu_ajuste: 'Ajuste pedido no Roteiro',
   resultado: 'Resultado registrado',
+  rascunho_ia: 'Rascunho salvo pela PraxIA',
   nota: 'Ficha editada',
 };
 

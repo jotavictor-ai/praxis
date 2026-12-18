@@ -17,7 +17,7 @@ export default function ContentPanel({ title, description, close, children, scro
         <SheetTitle className="praxis-card-title break-words text-xl">{title}</SheetTitle>
         <SheetDescription className="text-sm">{description}</SheetDescription>
       </SheetHeader>
-      <div key={scrollKey} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5 sm:px-6">
+      <div key={scrollKey} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:px-6">
         {children}
       </div>
     </SheetContent>

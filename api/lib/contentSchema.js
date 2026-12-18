@@ -8,7 +8,7 @@ export const CONTENT_TABLES = {
   contentCards: table('content_cards', [
     'id', 'title', 'profile', 'format', 'origin', 'reference_url', 'stage', 'owner', 'target_date',
     'script_text', 'script_url', 'produced_url', 'published_url', 'published_at', 'result', 'learning',
-    'revision', 'created_at', 'updated_at',
+    'ai_draft', 'revision', 'created_at', 'updated_at',
   ], ['id', 'title', 'profile', 'format', 'origin', 'stage', 'owner', 'revision', 'created_at', 'updated_at'],
   ['profile', 'stage', 'owner', 'format'], [{ col: 'target_date', isNull: true }, { col: 'target_date' }, { col: 'created_at' }]),
   contentEvents: table('content_events', [
@@ -23,6 +23,10 @@ export function initContentSchema(db) {
       name === 'revision' && 'DEFAULT 0',
     ].filter(Boolean).join(' '));
     db.exec('CREATE TABLE IF NOT EXISTS ' + def.table + ' (' + columns.join(', ') + ')');
+  }
+  const existingCols = db.pragma('table_info(content_cards)').map(c => c.name);
+  if (!existingCols.includes('ai_draft')) {
+    db.exec('ALTER TABLE content_cards ADD COLUMN ai_draft TEXT');
   }
   db.exec('CREATE INDEX IF NOT EXISTS idx_content_cards_profile_stage ON content_cards(profile, stage)');
   db.exec('CREATE INDEX IF NOT EXISTS idx_content_events_card ON content_events(card_id, created_at)');

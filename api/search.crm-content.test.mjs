@@ -29,7 +29,7 @@ test('busca contas CRM e peças do dono com links diretos, sem resultados de out
     await storage.contentCards.create({ id: `card-${owner}`, title: `Peça ${name}`, profile: 'jotav.fit', format: 'reels',
       origin: 'radar', reference_url: null, stage: 'ideia', owner: 'iris', target_date: null, script_text: null,
       script_url: null, produced_url: null, published_url: null, published_at: null, result: null, learning: null,
-      revision: 0, created_at: stamp, updated_at: stamp });
+      ai_draft: null, revision: 0, created_at: stamp, updated_at: stamp });
   });
   await seed('conta-a', 'Alfa');
   await seed('conta-b', 'Segredo');

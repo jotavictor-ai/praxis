@@ -11,7 +11,7 @@ for (const motor of ['sqlite', 'firestore']) {
       const hora = '2026-12-01T12:00:00.000Z';
       const card = { id: 'peca', title: 'Rotina de corrida', profile: 'jotav.fit', format: 'reels', origin: 'radar',
         stage: 'ideia', owner: 'iris', target_date: null, reference_url: null, script_url: null, script_text: null,
-        produced_url: null, published_url: null, published_at: null, result: null, learning: null,
+        produced_url: null, published_url: null, published_at: null, result: null, learning: null, ai_draft: null,
         revision: 0, created_at: hora, updated_at: hora };
       const evento = { id: 'inicio', card_id: card.id, kind: 'criado', actor: 'iris', from_stage: null,
         to_stage: 'ideia', comment: null, created_at: hora };

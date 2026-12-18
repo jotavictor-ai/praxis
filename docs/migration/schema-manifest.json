@@ -11266,6 +11266,14 @@
           "targetEncoding": "preserve_value_and_null_semantics"
         },
         {
+          "name": "ai_draft",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
           "name": "revision",
           "sqlType": "INTEGER",
           "nullable": false,

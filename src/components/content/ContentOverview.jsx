@@ -1,11 +1,66 @@
 import React from 'react';
-import { ArrowUpRight, CalendarDays, CheckCircle2, Clapperboard, FilterX, ShieldAlert, Sparkles } from 'lucide-react';
+import { ArrowUpRight, BarChart3, CalendarDays, CheckCircle2, Clapperboard, Clock, FilterX, ShieldAlert, Sparkles } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { SectionHeading, StatGrid, StatTile } from '@/components/layout/PraxisPage';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { boardStages, displayDate, stageColor } from '@/lib/content';
 import { cn } from '@/lib/utils';
+
+export function ContentClientMetrics({ metrics, monthLabel }) {
+  const { annotatedResult } = metrics;
+  const hasResult = annotatedResult.count > 0;
+  const resultValue = !hasResult
+    ? 'Sem dado'
+    : annotatedResult.views != null
+      ? annotatedResult.views.toLocaleString('pt-BR')
+      : annotatedResult.comments.toLocaleString('pt-BR');
+  const resultParts = [];
+  if (annotatedResult.views != null) resultParts.push(`${annotatedResult.views.toLocaleString('pt-BR')} visualizações`);
+  if (annotatedResult.comments != null) resultParts.push(`${annotatedResult.comments.toLocaleString('pt-BR')} comentários`);
+  const resultPeriod = hasResult
+    ? resultParts.join(' · ')
+    : 'Anote visualizações no post';
+
+  return (
+    <div data-testid="content-client-metrics" className="mt-3">
+      <StatGrid className="mt-0 grid-cols-2 gap-2.5 lg:grid-cols-4">
+        <StatTile
+          icon={CalendarDays}
+          tone="gold"
+          label="Posts no mês"
+          value={metrics.postsInMonth}
+          period={monthLabel}
+          className="min-w-0"
+        />
+        <StatTile
+          icon={CheckCircle2}
+          tone="success"
+          label="Postados"
+          value={metrics.posted}
+          period="Publicados e medidos"
+          className="min-w-0"
+        />
+        <StatTile
+          icon={Clock}
+          tone="ai"
+          label="Próximos 7 dias"
+          value={metrics.next7Days}
+          period="Com data marcada"
+          className="min-w-0"
+        />
+        <StatTile
+          icon={BarChart3}
+          tone={hasResult ? 'success' : 'neutral'}
+          label="Resultado anotado"
+          value={resultValue}
+          period={resultPeriod}
+          className="min-w-0"
+        />
+      </StatGrid>
+    </div>
+  );
+}
 
 export function ContentPipeline({ cards, stage, chooseStage }) {
   const groups = boardStages(cards);
