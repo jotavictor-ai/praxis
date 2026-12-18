@@ -12,12 +12,14 @@ const FIVE_MINUTES = 5 * 60_000;
  * Visão geral da infra, a mesma consulta para a aba e o bloco da visão geral (um cache só).
  * Refaz a cada 5 minutos e ao voltar para a janela; o "lido há X" anda sozinho com useNow.
  */
-export function useInfraOverview() {
+export function useInfraOverview(options = {}) {
+  const { enabled = true } = options;
   return useQuery({
     queryKey: INFRA_OVERVIEW_KEY,
     queryFn: () => praxisApi.infra.overview(),
-    refetchInterval: FIVE_MINUTES,
-    refetchOnWindowFocus: true,
+    enabled,
+    refetchInterval: enabled ? FIVE_MINUTES : false,
+    refetchOnWindowFocus: enabled,
   });
 }
 

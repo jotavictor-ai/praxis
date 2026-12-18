@@ -1,14 +1,15 @@
 import React, { useMemo } from 'react';
 import PillTabs from '@/components/layout/PillTabs';
-import { BUSINESS_TABS } from '@/lib/business';
+import { visibleBusinessTabs } from '@/lib/business';
 
 export const BUSINESS_PANEL_ID = 'negocios-painel';
 export const businessTabId = (id) => `negocios-aba-${id}`;
 
-export default function BusinessTabs({ tab, onChange, badges }) {
+export default function BusinessTabs({ tab, onChange, badges, isLegacyOwner = true, tabs: customTabs = null }) {
+  const sourceTabs = customTabs || visibleBusinessTabs({ isLegacyOwner });
   const items = useMemo(
     () =>
-      BUSINESS_TABS.map((item) => {
+      sourceTabs.map((item) => {
         const badge = badges?.[item.id];
         const hasBadge = badge !== undefined && badge !== null && badge !== '';
         return {
@@ -20,7 +21,7 @@ export default function BusinessTabs({ tab, onChange, badges }) {
           },
         };
       }),
-    [badges],
+    [sourceTabs, badges],
   );
 
   return (

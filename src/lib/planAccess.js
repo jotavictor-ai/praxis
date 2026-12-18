@@ -2,7 +2,7 @@
  * Regras puras dos planos, direitos (entitlements) e menu enxuto da Praxis.
  * Sem React e só imports relativos com extensão .js para rodar direto no Node.
  */
-import { DEFAULT_ENABLED_MODULES, MODULE_CATALOG } from './modules.js';
+import { DEFAULT_ENABLED_MODULES, MODULE_CATALOG, isOwnerOnlyModule } from './modules.js';
 
 export const PLAN_NAMES = Object.freeze({
   free: 'Free',
@@ -219,7 +219,9 @@ export function resolveMenuAccess(enabledModules, userOrAccess) {
   const readOnly = [];
   const locked = [];
 
+  const isOwner = isLegacyOwnerUser(userOrAccess);
   for (const mod of MODULE_CATALOG) {
+    if (mod.ownerOnly && !isOwner) continue;
     if (!normalized[mod.id]) continue;
     const state = getModulePlanState(mod.id, userOrAccess);
     if (state.access === 'locked') {
@@ -242,7 +244,9 @@ export function resolveNavItemsWithAccess(items, { enabledModules = null, user =
   const list = Array.isArray(items) ? items : [];
   const resolved = [];
 
+  const isOwner = isLegacyOwnerUser(user);
   for (const item of list) {
+    if ((item.ownerOnly || isOwnerOnlyModule(item.moduleId)) && !isOwner) continue;
     if (item.requiresUnlockedAchievements && unlockedAchievementCount <= 0) continue;
     if (enabledModules && item.moduleId && Object.prototype.hasOwnProperty.call(enabledModules, item.moduleId)) {
       if (!enabledModules[item.moduleId]) continue;

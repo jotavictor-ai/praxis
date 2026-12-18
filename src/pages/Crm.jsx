@@ -17,7 +17,8 @@ import CrmDialog from '@/components/crm/CrmDialog';
 import { fortalezaDateKey } from '@/lib/dates';
 import { crmLastImportLabel } from '@/lib/crmLastImport';
 import { isDemoUser } from '@/lib/demoUser';
-import { isPlanRequiredError } from '@/lib/planAccess';
+import { isLegacyOwnerUser, isPlanRequiredError } from '@/lib/planAccess';
+import PageNotFound from '@/lib/PageNotFound';
 import PlanRequiredCard from '@/components/shared/PlanRequiredCard';
 import { CrmSkeleton } from '@/components/layout/PageSkeletons';
 
@@ -121,9 +122,10 @@ function Summary({ query: q, allAccounts, isDemo }) {
 
 export default function Crm() {
   const { user } = useAuth();
+  const isOwner = isLegacyOwnerUser(user);
   const isDemo = isDemoUser(user);
-  const summary = useQuery({ queryKey: ['crm', 'summary'], queryFn: praxisApi.crm.summary });
-  const allAccountsQuery = useQuery({ queryKey: ['crm', 'accounts', {}], queryFn: () => praxisApi.crm.accounts({}) });
+  const summary = useQuery({ queryKey: ['crm', 'summary'], queryFn: praxisApi.crm.summary, enabled: isOwner });
+  const allAccountsQuery = useQuery({ queryKey: ['crm', 'accounts', {}], queryFn: () => praxisApi.crm.accounts({}), enabled: isOwner });
   const [params, setParams] = useSearchParams();
   const [dialog, setDialog] = useState(null);
   const selected = params.get('aba');
@@ -162,6 +164,7 @@ export default function Crm() {
   const open = (value) => navigate({ conta: value });
   const go = (value) => navigate({ aba: value, conta: null, campanha: null });
   const newLead = () => setDialog({ type: 'novo' });
+  if (!isOwner) return <PageNotFound />;
   if (summary.isPending) return <CrmSkeleton />;
   if (isPlanRequiredError(summary.error)) {
     return (

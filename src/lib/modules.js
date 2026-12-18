@@ -15,7 +15,7 @@ export const MODULE_CATALOG = [
   { id: 'compras', path: '/compras', label: 'Compras', group: 'Vida pessoal', core: false, defaultOn: true },
   { id: 'jota-fit', path: '/jota-fit', label: 'Jota Fit', group: 'Vida pessoal', core: false, defaultOn: true, externalApp: true },
   { id: 'negocios', path: '/negocios', label: 'Negócios (Controle de Missão)', group: 'Trabalho e negócios', core: false, defaultOn: true },
-  { id: 'crm', path: '/crm', label: 'CRM', group: 'Trabalho e negócios', core: false, defaultOn: true },
+  { id: 'crm', path: '/crm', label: 'CRM', group: 'Trabalho e negócios', core: false, defaultOn: true, ownerOnly: true },
   { id: 'conteudo', path: '/conteudo', label: 'Conteúdo', group: 'Trabalho e negócios', core: false, defaultOn: true },
   // Decisão do João (10/12): Frentes sai do menu padrão e segue ativa como memória operacional dos agentes.
   { id: 'frentes', path: '/frentes', label: 'Frentes (memória dos agentes)', group: 'Trabalho e negócios', core: false, defaultOn: false },
@@ -23,6 +23,25 @@ export const MODULE_CATALOG = [
   { id: 'historico', path: '/historico', label: 'Histórico', group: 'Sistema', core: false, defaultOn: true },
   { id: 'configuracoes', path: '/configuracoes', label: 'Configurações', group: 'Sistema', core: true, defaultOn: true },
 ];
+
+export const OWNER_ONLY_MODULE_IDS = Object.freeze(
+  MODULE_CATALOG.filter((m) => m.ownerOnly).map((m) => m.id),
+);
+
+export function isOwnerOnlyModule(moduleId) {
+  return OWNER_ONLY_MODULE_IDS.includes(String(moduleId || '').trim());
+}
+
+/** Módulos exibidos em Configurações › Módulos para esta conta (oculta recursos exclusivos do dono). */
+export function visibleModulesForUser(catalog = MODULE_CATALOG, user = null) {
+  const isOwner = Boolean(
+    user?.legacy_owner === true
+    || user?.access?.plan === 'interno'
+    || user?.access?.effective_plan === 'interno',
+  );
+  if (isOwner) return catalog;
+  return catalog.filter((mod) => !mod.ownerOnly && mod.id !== 'frentes');
+}
 
 export const DEFAULT_ENABLED_MODULES = Object.freeze(
   Object.fromEntries(MODULE_CATALOG.map((m) => [m.id, m.defaultOn])),

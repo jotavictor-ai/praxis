@@ -46,7 +46,7 @@ export function filterMobileNav(items, enabledModules = null) {
 /** Ferramentas modulares na aba lateral (sidebar / menu hambúrguer) */
 export const secondaryNavItems = [
   { path: "/negocios", label: "Negócios", icon: Briefcase, group: "Trabalho e negócios", moduleId: "negocios" },
-  { path: "/crm", label: "CRM", icon: UsersRound, group: "Trabalho e negócios", moduleId: "crm" },
+  { path: "/crm", label: "CRM", icon: UsersRound, group: "Trabalho e negócios", moduleId: "crm", ownerOnly: true },
   { path: "/conteudo", label: "Conteúdo", icon: Clapperboard, group: "Trabalho e negócios", moduleId: "conteudo" },
   // Decisão do João (10/12): Frentes oculta do menu padrão (dados e rotas /api/projects* intactos para agentes).
   { path: "/frentes", label: "Frentes", icon: Layers, group: "Trabalho e negócios", moduleId: "frentes", hiddenByDefault: true },
@@ -66,8 +66,14 @@ export function filterSecondaryNav(items, ctx = {}) {
   const {
     unlockedAchievementCount = 0,
     enabledModules = null,
+    user = null,
+    legacyOwner = null,
   } = ctx;
+  const isOwner = legacyOwner !== null
+    ? Boolean(legacyOwner)
+    : Boolean(user?.legacy_owner === true || user?.access?.plan === 'interno' || user?.access?.effective_plan === 'interno');
   return items.filter((item) => {
+    if (item.ownerOnly && !isOwner) return false;
     if (item.requiresUnlockedAchievements) return unlockedAchievementCount > 0;
     if (enabledModules && item.moduleId && Object.prototype.hasOwnProperty.call(enabledModules, item.moduleId)) {
       return Boolean(enabledModules[item.moduleId]);

@@ -409,14 +409,13 @@ test('infra pela API: envio do Argos, autor, tudo ou nada, limites, concorrênci
     assert.equal(tables().monitors.find((m) => m.key === 'site:cdl-balsas').sort_order, 1, 'o envio não toca sort_order');
   });
 
-  await t.test('segunda conta não alcança os monitores da primeira e vê tudo vazio', async () => {
+  await t.test('segunda conta não alcança a infra (404 em todas as rotas de /api/infra)', async () => {
     const res = await ingest({ generated_at: ago(0), readings: [{ monitor_key: 'servidor:hermes', status: 'falha', summary: 'invasão', checked_at: ago(1) }] }, { cookie: B });
-    assert.equal(res.status, 400, 'o monitor da outra conta não existe aqui');
-    assert.equal(res.json.problems[0].list, 'readings');
+    assert.equal(res.status, 404, 'infra só existe na conta legacy');
+    assert.equal(res.json.error, 'not_found');
     assert.equal(tables().readings.some((r) => r.summary === 'invasão'), false);
-    const o = (await call('GET', '/api/infra/overview', { cookie: B })).json;
-    assert.deepEqual([o.available, o.counts, o.worst, o.groups], [false, { ok: 0, atencao: 0, falha: 0, sem_leitura: 0 }, null, []]);
-    assert.deepEqual((await call('GET', '/api/infra/monitors', { cookie: B })).json, []);
+    assert.equal((await call('GET', '/api/infra/overview', { cookie: B })).status, 404);
+    assert.equal((await call('GET', '/api/infra/monitors', { cookie: B })).status, 404);
     assert.equal((await call('GET', '/api/infra/monitors/servidor:hermes/readings', { cookie: B })).status, 404);
     assert.equal((await call('PATCH', '/api/infra/monitors/servidor:hermes', { cookie: B, body: { active: 0 } })).status, 404);
     assert.equal(tables().monitors.find((m) => m.key === 'servidor:hermes').active, 1);

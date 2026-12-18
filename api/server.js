@@ -104,6 +104,7 @@ import { processPendingBillingCancels } from './lib/billing/cancelQueue.js';
 import { createAsaasClient } from './lib/billing/asaasClient.js';
 import { billingConfig } from './lib/billing/config.js';
 import { createAiUsage, initAiUsageSchema, setAiUsage } from './lib/aiUsage.js';
+import { createOwnerOnlyNotFound } from './lib/ownerOnly.js';
 
 // As pilhas de teste têm ambiente próprio e não abrem os arquivos de configuração da VPS.
 const envOnly = process.env.PRAXIS_ENV_ONLY === '1' || Boolean(process.env.NODE_TEST_CONTEXT);
@@ -328,6 +329,9 @@ const legacyOnly = (code, message) => (req, res, next) => {
   if (isLegacyScope()) return next();
   return res.status(404).json({ error: message, code });
 };
+const ownerOnlyNotFound = createOwnerOnlyNotFound({
+  isLegacy: (req) => isLegacyScope() && !isDemoScope(req),
+});
 
 const closeAccountConnections = (userId) => {
   if (!userId || userId === LEGACY_OWNER) return;
@@ -467,7 +471,7 @@ const tasks = createTasksService({
 app.use('/api/search', createSearchRouter(storageRuntime.storage));
 app.use('/api/categories', createCategoriesRouter(CATEGORIES));
 const findAccountRow = controlDb.prepare('SELECT * FROM praxis_users WHERE id = ?');
-app.use(['/api/ops/governance', '/api/ops/agent-board'], requireEntitlement('governance'));
+app.use(['/api/ops/governance', '/api/ops/agent-board'], ownerOnlyNotFound, requireEntitlement('governance'));
 registerOpsRoutes(app, {
   apiDir: __dirname,
   storage: storageRuntime.storage,
@@ -491,8 +495,8 @@ const crmRuntime = {
   ...dispatchTime(),
 };
 const dispatchClock = createDispatchClock({...crmRuntime,forEachOwnerAsync,run:createDispatchRunner(crmRuntime)});
-app.use('/api/crm', requireEntitlement('crm'), createCrmRouter({...crmRuntime,onQueueChange:dispatchClock.wake,getLastClockRun:dispatchClock.lastRunAt}));
-app.use('/api/infra', requireEntitlement('business'), createInfraRouter({ infra: createInfraService({ storage: storageRuntime.storage }) }));
+app.use('/api/crm', ownerOnlyNotFound, requireEntitlement('crm'), createCrmRouter({...crmRuntime,onQueueChange:dispatchClock.wake,getLastClockRun:dispatchClock.lastRunAt}));
+app.use('/api/infra', ownerOnlyNotFound, requireEntitlement('business'), createInfraRouter({ infra: createInfraService({ storage: storageRuntime.storage }) }));
 app.post('/api/finance/sync', legacyOnly('bank_not_linked', 'Banco não ligado a esta conta'));
 app.use('/api/finance/ingest', requireEntitlement('finance_full'));
 app.use('/api/finance', createFinanceRouter({ db, getLocalDateString, storage: storageRuntime.storage }));

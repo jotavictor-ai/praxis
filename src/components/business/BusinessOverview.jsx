@@ -247,22 +247,22 @@ function OpportunitiesPreview({ overview, today, hidden, onOpenDeal, onNewDeal }
   );
 }
 
-export function OverviewReadings({ hidden, onGoTab, onOpenDeal }) {
+export function OverviewReadings({ hidden, onGoTab, onOpenDeal, isOwner = true }) {
   return (
-    <section className="grid grid-cols-1 items-start gap-4 md:grid-cols-2" aria-label="Dinheiro e Infra">
+    <section className={cn('grid grid-cols-1 items-start gap-4', isOwner && 'md:grid-cols-2')} aria-label={isOwner ? 'Dinheiro e Infra' : 'Dinheiro'}>
       <BusinessMoneyBlock hidden={hidden} onGoTab={onGoTab} noReading={<NoReadingBlock title="Dinheiro" sentence={MONEY_NO_READING} icon={Wallet} testId="visao-dinheiro" onOpen={() => onGoTab('dinheiro')} />} />
-      <InfraOverviewBlock onGoTab={onGoTab} onOpenDeal={onOpenDeal} empty={<NoReadingBlock title="Infra" sentence={INFRA_NO_READING} icon={Server} testId="visao-infra" onOpen={() => onGoTab('infra')} />} />
+      {isOwner ? <InfraOverviewBlock onGoTab={onGoTab} onOpenDeal={onOpenDeal} empty={<NoReadingBlock title="Infra" sentence={INFRA_NO_READING} icon={Server} testId="visao-infra" onOpen={() => onGoTab('infra')} />} /> : null}
     </section>
   );
 }
 
-export default function BusinessOverview({ overview, today, hidden, onOpenDeal, onOpenClient, onGoTab, onNewDeal }) {
+export default function BusinessOverview({ overview, today, hidden, onOpenDeal, onOpenClient, onGoTab, onNewDeal, isOwner = true }) {
   const counts = overview?.counts;
   return (
     <div className="space-y-6">
-      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.8fr)]">
+      <div className={cn('grid min-w-0 items-start gap-4', isOwner && 'lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.8fr)]')}>
         <ActivityChart today={today} onNewDeal={onNewDeal} />
-        <AgentFronts overview={overview} onOpenDeal={onOpenDeal} onNewDeal={onNewDeal} />
+        {isOwner ? <AgentFronts overview={overview} onOpenDeal={onOpenDeal} onNewDeal={onNewDeal} /> : null}
       </div>
       <CountsStrip counts={counts} />
       <ActivityBlock hidden={hidden} onOpenDeal={onOpenDeal} onOpenClient={onOpenClient} />
@@ -291,7 +291,7 @@ export default function BusinessOverview({ overview, today, hidden, onOpenDeal, 
         <OpportunitiesPreview overview={overview} today={today} hidden={hidden} onOpenDeal={onOpenDeal} onNewDeal={onNewDeal} />
       </section>
 
-      <OverviewReadings hidden={hidden} onGoTab={onGoTab} onOpenDeal={onOpenDeal} />
+      <OverviewReadings hidden={hidden} onGoTab={onGoTab} onOpenDeal={onOpenDeal} isOwner={isOwner} />
       <Funnel hidden={hidden} />
     </div>
   );

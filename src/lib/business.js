@@ -11,12 +11,21 @@ export const BUSINESS_TABS = Object.freeze([
   { id: 'quadro', label: 'Quadro' },
 ]);
 
+export const OWNER_ONLY_BUSINESS_TABS = Object.freeze(['infra', 'quadro']);
+
 export const DEFAULT_BUSINESS_TAB = 'visao';
 
-/** Aba a partir de ?aba=. Valor desconhecido (ou ausente) cai na visão geral. */
-export function resolveBusinessTab(value) {
+/** Abas visíveis de Negócios conforme o tipo de conta (Infra e Quadro são exclusivos da conta legacy). */
+export function visibleBusinessTabs({ isLegacyOwner = true } = {}) {
+  if (isLegacyOwner) return BUSINESS_TABS;
+  return BUSINESS_TABS.filter((tab) => !OWNER_ONLY_BUSINESS_TABS.includes(tab.id));
+}
+
+/** Aba a partir de ?aba=. Valor desconhecido, ausente ou exclusivo do dono cai na visão geral. */
+export function resolveBusinessTab(value, { isLegacyOwner = true } = {}) {
   const v = String(value ?? '').trim().toLowerCase();
-  return BUSINESS_TABS.some((tab) => tab.id === v) ? v : DEFAULT_BUSINESS_TAB;
+  const allowed = visibleBusinessTabs({ isLegacyOwner });
+  return allowed.some((tab) => tab.id === v) ? v : DEFAULT_BUSINESS_TAB;
 }
 
 // --- Estágios ---

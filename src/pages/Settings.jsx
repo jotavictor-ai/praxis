@@ -46,7 +46,7 @@ const FOCUS_GOAL_MAX = 3000;
 const SETTINGS_SECTIONS = [
   { id: 'perfil', label: 'Perfil e Aparência' },
   { id: 'modulos', label: 'Módulos' },
-  { id: 'agentes', label: 'Agentes' },
+  { id: 'agentes', label: 'Agentes', ownerOnly: true },
   { id: 'notificacoes', label: 'Notificações' },
   { id: 'privacidade', label: 'Privacidade e Dados' },
   { id: 'conta', label: 'Conta', nonDemoOnly: true },
@@ -210,7 +210,9 @@ export default function Settings() {
             Últimas atualizações
           </Button>
         }
-        description="Personalize sua rotina, escolha quais módulos ficam visíveis no menu e acompanhe as permissões dos agentes."
+        description={isOwner
+          ? 'Personalize sua rotina, escolha quais módulos ficam visíveis no menu e acompanhe as permissões dos agentes.'
+          : 'Personalize sua rotina, escolha quais módulos ficam visíveis no menu e gerencie sua conta.'}
       />
 
       {/* Atalhos para as seções da página: links comuns, sem papel de aba. */}
@@ -443,10 +445,12 @@ export default function Settings() {
         <ModulesCard />
       </section>
 
-      {/* 3. Central de Agentes e Permissões */}
-      <section id="settings-agentes" className="scroll-mt-20 space-y-4">
-        <AgentsGovernanceCard />
-      </section>
+      {/* 3. Central de Agentes e Permissões (exclusivo do titular) */}
+      {isOwner ? (
+        <section id="settings-agentes" className="scroll-mt-20 space-y-4">
+          <AgentsGovernanceCard />
+        </section>
+      ) : null}
 
       {/* 4. Notificações (Push) */}
       <section id="settings-notificacoes" className="scroll-mt-20 space-y-4">

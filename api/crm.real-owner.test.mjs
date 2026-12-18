@@ -37,8 +37,8 @@ test('campanha em modo real: convidado 409 real_locked, titular 201, pela compos
   }).then(async (res) => ({ status: res.status, json: await res.json() }));
 
   const denied = await create(guest);
-  assert.equal(denied.status, 409, JSON.stringify(denied.json));
-  assert.equal(denied.json.error, 'real_locked');
+  assert.equal(denied.status, 404, JSON.stringify(denied.json));
+  assert.equal(denied.json.error, 'not_found');
   const accepted = await create(owner);
   assert.equal(accepted.status, 201, JSON.stringify(accepted.json));
   assert.equal(accepted.json.mode, 'real');

@@ -104,7 +104,7 @@ test('sem enforcement tudo o que está ligado fica ativo sem selo', () => {
   assert.equal(isPlanEnforced(userOff), false);
   const menu = resolveMenuAccess(DEFAULT_ENABLED_MODULES, userOff);
   assert.equal(menu.locked.length, 0);
-  assert.ok(menu.active.includes('crm'));
+  assert.equal(menu.active.includes('crm'), false, 'CRM é exclusivo da conta legacy');
   assert.ok(menu.active.includes('negocios'));
   assert.ok(menu.active.includes('conteudo'));
 });
@@ -116,7 +116,7 @@ test('com enforcement ligado separa módulos ligados com direito, só leitura e 
   assert.equal(planDisplayName('business'), 'Business');
   assert.equal(planDisplayName('pro'), 'Pro');
 
-  // Free com enforcement: negocios e crm ligados viram locked com selo Business
+  // Free com enforcement: negocios ligado vira locked com selo Business; crm é exclusivo da conta legacy e não entra.
   const freeMenu = resolveMenuAccess(
     { ...DEFAULT_ENABLED_MODULES, negocios: true, crm: true, conteudo: false },
     FREE_ENFORCED_USER,
@@ -128,7 +128,6 @@ test('com enforcement ligado separa módulos ligados com direito, só leitura e 
     freeMenu.locked.map((item) => [item.moduleId, item.badgeLabel]),
     [
       ['negocios', 'Business'],
-      ['crm', 'Business'],
     ],
   );
 
@@ -137,10 +136,10 @@ test('com enforcement ligado separa módulos ligados com direito, só leitura e 
   assert.equal(getEntitlementAccess(PRO_ENFORCED_USER, 'mcp'), 'allowed');
   assert.equal(getEntitlementAccess(PRO_ENFORCED_USER, 'crm'), 'locked');
 
-  // Business com enforcement: tudo liberado
+  // Business com enforcement: negócios e conteúdo liberados; crm segue oculto (só conta legacy)
   const bizMenu = resolveMenuAccess(DEFAULT_ENABLED_MODULES, BUSINESS_ENFORCED_USER);
   assert.equal(bizMenu.locked.length, 0);
-  assert.ok(bizMenu.active.includes('crm'));
+  assert.equal(bizMenu.active.includes('crm'), false);
   assert.ok(bizMenu.active.includes('conteudo'));
   assert.ok(bizMenu.active.includes('negocios'));
 });
@@ -198,12 +197,11 @@ test('resolveNavItemsWithAccess direciona módulo ligado sem direito para /assin
   const enabledModules = resolvePreferredModules({ user: FREE_ENFORCED_USER });
   const nav = resolveNavItemsWithAccess(items, { enabledModules, user: FREE_ENFORCED_USER });
 
-  // financas e conteudo estão desligados -> somem; negocios e crm ligados sem direito -> levam para /assinatura
-  assert.deepEqual(nav.map((i) => i.moduleId), ['negocios', 'crm']);
+  // financas e conteudo estão desligados -> somem; crm é só da conta legacy -> some; negocios ligado sem direito -> leva para /assinatura
+  assert.deepEqual(nav.map((i) => i.moduleId), ['negocios']);
   assert.equal(nav[0].isPlanLocked, true);
   assert.equal(nav[0].planState.badgeLabel, 'Business');
   assert.equal(nav[0].targetPath, '/assinatura?plano=business&modulo=negocios');
-  assert.equal(nav[1].targetPath, '/assinatura?plano=business&modulo=crm');
 
   // Titular mantém caminhos reais
   const ownerNav = resolveNavItemsWithAccess(items, { enabledModules: DEFAULT_ENABLED_MODULES, user: LEGACY_OWNER_USER });
