@@ -161,7 +161,12 @@ export default function Achievements() {
         kickerIcon={Trophy}
         kickerClassName="text-primary"
         title="Conquistas"
-        action={<Button asChild variant="outline" shape="pill"><Link to="/habitos-tarefas">Ver minha rotina</Link></Button>}
+        action={(
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="outline" shape="pill"><Link to="/perfil">Abrir perfil</Link></Button>
+            <Button asChild variant="outline" shape="pill"><Link to="/habitos-tarefas">Ver minha rotina</Link></Button>
+          </div>
+        )}
         description={unlockedCount ? `${unlockedCount} de ${achievements.length} conquistas desbloqueadas.` : 'Suas tarefas, hábitos e blocos de foco somam XP e liberam medalhas.'}
       />
 

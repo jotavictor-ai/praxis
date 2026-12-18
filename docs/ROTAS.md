@@ -48,6 +48,7 @@ A raiz mostra a apresentação para quem chega e o Hoje para quem já entrou. As
 | `/conquistas` | `Achievements` | Aplicativo |
 | `/revisao-semanal` | `WeeklyReview` | Aplicativo |
 | `/mais` | Redireciona para `/` | Aplicativo |
+| `/perfil` | `Profile` | Aplicativo |
 | `*` | `PageNotFound` | Aplicativo |
 
 <!-- docs-gen:fim telas -->
@@ -81,6 +82,7 @@ O menu lateral junta as opções principais às ferramentas. O celular tem uma b
 | Ferramentas | Jota Fit | `/jota-fit` | `https://jota-fit.web.app` |
 | Ferramentas | Conquistas | `/conquistas` | Com conquista desbloqueada |
 | Ferramentas | Configurações | `/configuracoes` |  |
+| Ferramentas | Perfil | `/perfil` |  |
 
 <!-- docs-gen:fim menu -->
 
