@@ -1,4 +1,7 @@
-import { execFileSync } from 'child_process';
+import { execFile, execFileSync } from 'child_process';
+import { promisify } from 'util';
+
+const execFileAsync = promisify(execFile);
 import { Router } from 'express';
 
 /**
@@ -232,6 +235,20 @@ export function createCalendarServices({ db, getLocalDateString }) {
     ensureTodayTasksOnCalendar();
   }
 
+  function mapTodayEvents(parsed) {
+    return (parsed.events || []).map(ev => ({
+      id: ev.id || null,
+      title: ev.summary || '(Sem título)',
+      start: ev.start?.dateTime || ev.start?.date || null,
+      end: ev.end?.dateTime || ev.end?.date || null,
+      all_day: Boolean(ev.start?.date && !ev.start?.dateTime),
+      location: ev.location || null,
+      htmlLink: ev.htmlLink || null,
+      // Evento criado pela Praxis carrega "Task ID: <id>" na descrição (espelho da tarefa).
+      task_id: taskIdFromEventDescription(ev.description),
+    }));
+  }
+
   function getTodayEvents() {
     if (!FORJA_CALENDAR_SYNC_ENABLED) return [];
     const now = new Date();
@@ -254,29 +271,52 @@ export function createCalendarServices({ db, getLocalDateString }) {
       '--to', toTime,
       '--json', '--no-input',
     ], 15000);
-    const events = (parsed.events || []).map(ev => ({
-      id: ev.id || null,
-      title: ev.summary || '(Sem título)',
-      start: ev.start?.dateTime || ev.start?.date || null,
-      end: ev.end?.dateTime || ev.end?.date || null,
-      all_day: Boolean(ev.start?.date && !ev.start?.dateTime),
-      location: ev.location || null,
-      htmlLink: ev.htmlLink || null,
-      // Evento criado pela Praxis carrega "Task ID: <id>" na descrição (espelho da tarefa).
-      task_id: taskIdFromEventDescription(ev.description),
-    }));
+    const events = mapTodayEvents(parsed);
 
     calendarCache = { data: events, date: todayDate, timestamp: now.getTime() };
     return events;
+  }
+
+  // I2 do Argos (Fase B): a leitura da agenda roda fora da linha principal, para o servidor não travar
+  // enquanto o Google responde. Usa o mesmo cache de 5 minutos e junta chamadas simultâneas numa só.
+  let todayInFlight = null;
+  async function getTodayEventsAsync() {
+    if (!FORJA_CALENDAR_SYNC_ENABLED) return [];
+    const now = new Date();
+    const todayDate = now.toLocaleDateString('en-CA', { timeZone: 'America/Fortaleza' });
+    if (
+      calendarCache.data
+      && calendarCache.date === todayDate
+      && (now.getTime() - calendarCache.timestamp) < CALENDAR_CACHE_TTL
+    ) {
+      return calendarCache.data;
+    }
+    if (todayInFlight) return todayInFlight;
+    todayInFlight = (async () => {
+      const { stdout } = await execFileAsync('gog', [
+        'calendar', 'list', FORJA_CALENDAR_ID,
+        '--from', `${todayDate}T00:00:00-03:00`,
+        '--to', `${todayDate}T23:59:59-03:00`,
+        '--json', '--no-input',
+      ], { encoding: 'utf-8', timeout: 15000, env: gogEnv(), maxBuffer: 4 * 1024 * 1024 });
+      const events = mapTodayEvents(JSON.parse(stdout || '{}'));
+      calendarCache = { data: events, date: todayDate, timestamp: Date.now() };
+      return events;
+    })();
+    try {
+      return await todayInFlight;
+    } finally {
+      todayInFlight = null;
+    }
   }
 
   /** Router mounted at /api/calendar */
   function createCalendarRouter() {
     const router = Router();
 
-    router.get('/today', (req, res) => {
+    router.get('/today', async (req, res) => {
       try {
-        return res.json(getTodayEvents());
+        return res.json(await getTodayEventsAsync());
       } catch (error) {
         console.error('Calendar fetch error:', error.message);
         if (
@@ -301,6 +341,7 @@ export function createCalendarServices({ db, getLocalDateString }) {
     shouldSyncTaskToCalendar,
     taskNeedsCalendarSync,
     getTodayEvents,
+    getTodayEventsAsync,
     createCalendarRouter,
   };
 }
