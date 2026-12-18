@@ -7,7 +7,7 @@ import { fortalezaDisplayDate } from '@/lib/dates';
 import PraxiaAvatar from '@/components/praxia/PraxiaAvatar';
 
 /**
- * Faixa do dia compacta: data/hora uma única vez, saudação, atalho praxIA,
+ * Faixa do dia compacta: data/hora uma única vez, saudação, atalho PraxIA,
  * contador de passos restantes e barra fina dourada num único bloco sem card aninhado.
  */
 export default function DayStrip({ greeting, clock, userName, left = 0, total = 0, unknown = false, onOpenPraxia }) {
@@ -45,19 +45,19 @@ export default function DayStrip({ greeting, clock, userName, left = 0, total = 
             type="button"
             onClick={onOpenPraxia}
             className={praxiaPillClass}
-            aria-label="Abrir praxIA para conversar sobre hoje"
+            aria-label="Abrir PraxIA para conversar sobre hoje"
           >
             <PraxiaAvatar state="disponivel" size="xs" />
-            <span>praxIA</span>
+            <span>PraxIA</span>
           </button>
         ) : (
           <Link
             to="/praxis-ia"
             className={praxiaPillClass}
-            aria-label="Abrir Praxis IA"
+            aria-label="Abrir PraxIA"
           >
             <PraxiaAvatar state="disponivel" size="xs" />
-            <span>praxIA</span>
+            <span>PraxIA</span>
           </Link>
         )}
       </div>

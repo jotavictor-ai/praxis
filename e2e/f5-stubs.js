@@ -72,7 +72,7 @@ export const F5_CHAT_ERRORS = {
   ai_unavailable: {
     status: 503,
     body: {
-      error: 'A praxIA está indisponível agora.',
+      error: 'A PraxIA está indisponível agora.',
       code: 'ai_unavailable',
     },
   },
@@ -233,7 +233,7 @@ export function makeChatResponses(usage = F5_USAGE.default) {
           status: 'blocked',
           tool: 'praxia.limit',
           label: 'Limite diário atingido',
-          summary: 'Veja os planos para ampliar suas conversas diárias com a praxIA.',
+          summary: 'Veja os planos para ampliar suas conversas diárias com a PraxIA.',
           link: '/assinatura',
         },
       ],

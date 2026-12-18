@@ -56,7 +56,7 @@ export const secondaryNavItems = [
   { path: "/ideias", label: "Ideias", icon: Lightbulb, group: "Organização", moduleId: "ideias" },
   { path: "/compras", label: "Compras", icon: ShoppingBag, group: "Organização", moduleId: "compras" },
   { path: "/historico", label: "Histórico", icon: BarChart3, group: "Organização", moduleId: "historico" },
-  { path: "/praxis-ia", label: "Praxis IA", icon: Sparkles, group: "Sistema", moduleId: "praxis-ia", accent: "ai" },
+  { path: "/praxis-ia", label: "PraxIA", icon: Sparkles, group: "Sistema", moduleId: "praxis-ia", accent: "ai" },
   // Jota Fit segue produto independente (link externo oficial).
   { path: "/jota-fit", label: "Jota Fit", icon: Dumbbell, external: JOTA_FIT_URL, group: "Sistema", moduleId: "jota-fit" },
   { path: "/conquistas", label: "Conquistas", icon: Trophy, requiresUnlockedAchievements: true, group: "Sistema" },

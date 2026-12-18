@@ -46,7 +46,7 @@ test.describe('Fase 4 · Vitrine · Movimento, momento-chave e contratos DFIT r2
 
     // Botao Ver de novo reinicia e fecha novamente no valor final 3
     await page.getByTestId('key-moment-replay').click();
-    await expect(page.getByTestId('key-moment-status')).toHaveText('praxIA organizando', { timeout: 2500 });
+    await expect(page.getByTestId('key-moment-status')).toHaveText('PraxIA organizando', { timeout: 2500 });
     await expect(page.getByTestId('key-moment-count-number')).toHaveText('3', { timeout: 6000 });
     await expect(page.getByTestId('key-moment-status')).toHaveText('Pronto', { timeout: 6000 });
     await expect(page.getByTestId('km-timeline-item-carla')).toHaveAttribute('data-checked', 'true', { timeout: 6000 });

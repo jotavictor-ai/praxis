@@ -233,7 +233,7 @@ export default function FirstStepsCard() {
                   progress.praxia ? 'text-muted-foreground line-through' : 'text-foreground',
                 )}
               >
-                Faça uma pergunta à praxIA
+                Faça uma pergunta à PraxIA
               </span>
               {progress.praxia ? (
                 <span className="sr-only">concluído</span>

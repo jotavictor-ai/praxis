@@ -1,5 +1,5 @@
 /**
- * Franquia e medidor da praxIA (FROZEN Fase 5, seção 3, com 8.5 e 8.11).
+ * Franquia e medidor da PraxIA (FROZEN Fase 5, seção 3, com 8.5 e 8.11).
  * - GET /api/praxia/usage: a própria conta (sessão web ou chave dos agentes, que é o titular).
  * - GET /api/praxia/usage/owners?from&to: só o titular (sessão dele ou chave dos agentes); por conta com
  *   account_ref = o mesmo hash curto da conciliação da Fase 3, chamadas, tokens e custo por dia e modelo.

@@ -37,7 +37,7 @@ const BASE_PLANS = [
     highlights: [
       'Hoje, hábitos, tarefas, foco e metas',
       'Finanças manuais e lista de compras',
-      'praxIA básica no dia a dia',
+      'PraxIA básica no dia a dia',
     ],
     prices: { monthly_cents: 0, yearly_cents: 0 },
   },
@@ -47,7 +47,7 @@ const BASE_PLANS = [
     tagline: 'Mais agilidade com voz, conexões e revisão inteligente.',
     entitlements: ENTITLEMENTS_PRO,
     highlights: [
-      'Tudo do Free com praxIA ampliada',
+      'Tudo do Free com PraxIA ampliada',
       'Captura por voz e revisão inteligente',
       'Conexões com sua própria IA e finanças automáticas',
     ],
@@ -59,7 +59,7 @@ const BASE_PLANS = [
     tagline: 'Para quem toca clientes, projetos e conteúdo no mesmo lugar.',
     entitlements: ENTITLEMENTS_BUSINESS,
     highlights: [
-      'Tudo do Pro com limite ampliado da praxIA',
+      'Tudo do Pro com limite ampliado da PraxIA',
       'Negócios, carteira de clientes e quadro de conteúdo',
       'Central de permissões dos agentes',
     ],

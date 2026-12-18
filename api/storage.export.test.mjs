@@ -31,7 +31,7 @@ const tabelas = manifesto.tables.map(t => t.table).filter(t => ![
   // Fases 2 e 3 (FROZEN LF2/3 2.2): eventos de cobrança só no controle; a conta exporta só o resumo do plano.
   'praxis_billing_events',
   'praxis_pending_billing_cancels',
-  // Fase 5: medidor da praxIA só no controle; a conta exporta só as próprias linhas (ai_usage).
+  // Fase 5: medidor da PraxIA só no controle; a conta exporta só as próprias linhas (ai_usage).
   'praxis_ai_usage',
   'push_subscriptions',
 ].includes(t)).sort();

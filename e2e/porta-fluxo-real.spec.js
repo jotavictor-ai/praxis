@@ -127,7 +127,7 @@ test('convite real: titular gera o link, convidado cria acesso, passa o onboardi
     await guest.getByRole('checkbox').click();
     await guest.getByRole('button', { name: 'Criar meu acesso' }).click();
 
-    // 3. Onboarding em 5 etapas com a praxIA, criando dado de verdade.
+    // 3. Onboarding em 5 etapas com a PraxIA, criando dado de verdade.
     const gate = guest.getByTestId('onboarding-gate');
     await expect(gate).toContainText('Oi, Maria.', { timeout: 30_000 });
     const meBefore = await (await guest.request.get('/api/auth/me')).json();
@@ -140,7 +140,7 @@ test('convite real: titular gera o link, convidado cria acesso, passa o onboardi
     await gate.getByRole('button', { name: 'Continuar' }).click();
 
     await expect(gate.getByRole('heading', { name: 'Como você quer usar IA?' })).toBeVisible();
-    await gate.getByRole('radio', { name: /Com a praxIA/ }).click();
+    await gate.getByRole('radio', { name: /Com a PraxIA/ }).click();
     await gate.getByRole('button', { name: 'Continuar' }).click();
 
     await expect(gate.getByRole('heading', { name: 'Sua primeira conquista' })).toBeVisible();

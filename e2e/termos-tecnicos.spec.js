@@ -136,7 +136,7 @@ for (const vp of [
     await expect(page.getByTestId('plan-required-card')).toBeVisible();
     await assertNoTechnicalTerms(page, `Rota 402 CRM (${vp.name})`);
 
-    // 6. praxIA em conversa aberta (/praxis-ia)
+    // 6. PraxIA em conversa aberta (/praxis-ia)
     await page.unroute('**/api/**');
     const f5Responses = makeChatResponses(F5_USAGE.default);
     await stubF5(page, {
@@ -150,18 +150,18 @@ for (const vp of [
       },
     });
     await page.goto('/praxis-ia');
-    await expect(page.getByRole('heading', { name: 'Praxis IA', level: 1 })).toBeVisible();
-    await assertNoTechnicalTerms(page, `Praxis IA vazio (${vp.name})`);
+    await expect(page.getByRole('heading', { name: 'PraxIA', level: 1 })).toBeVisible();
+    await assertNoTechnicalTerms(page, `PraxIA vazio (${vp.name})`);
 
     await page.locator('#praxia-chat-input').fill('conclui tarefa');
     await page.locator('#praxia-chat-input').press('Enter');
     await expect(page.getByTestId('praxia-action-pending')).toBeVisible();
-    await assertNoTechnicalTerms(page, `Praxis IA pending (${vp.name})`);
+    await assertNoTechnicalTerms(page, `PraxIA pending (${vp.name})`);
 
     await page.locator('#praxia-chat-input').fill('limite');
     await page.locator('#praxia-chat-input').press('Enter');
     await expect(page.getByTestId('praxia-limit-card')).toBeVisible();
-    await assertNoTechnicalTerms(page, `Praxis IA limite (${vp.name})`);
+    await assertNoTechnicalTerms(page, `PraxIA limite (${vp.name})`);
 
     // 7. Central de conexões (/conexoes) habilitada e com trava de plano
     await page.goto('/conexoes');

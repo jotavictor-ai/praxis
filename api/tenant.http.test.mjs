@@ -201,7 +201,7 @@ test('duas contas: cada uma só vê e só mexe no que é seu', async (t) => {
     const other = new Database(fileB, { readonly: true });
     t.after(() => { control.close(); other.close(); });
     // Tabelas só do banco de controle (CONTROL_ONLY_TABLES); a Fase 1 acrescentou identidades e recibos de exclusão
-    // e as Fases 2 e 3, os eventos de cobrança; a Fase 5, o medidor da praxIA.
+    // e as Fases 2 e 3, os eventos de cobrança; a Fase 5, o medidor da PraxIA.
     const CONTROL_ONLY = "'praxis_users','praxis_sessions','praxis_invites','praxis_access_requests','praxis_identities','praxis_account_deletions','praxis_pending_purges','praxis_devices','praxis_billing_events','praxis_pending_billing_cancels','praxis_ai_usage'";
     const shape = (db) => db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT IN (${CONTROL_ONLY}) ORDER BY name`)
       .pluck().all().map((name) => `${name}(${db.prepare(`PRAGMA table_info("${name}")`).all().map((c) => c.name).sort().join(',')})`);

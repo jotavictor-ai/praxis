@@ -1,6 +1,6 @@
 /* Estilos exclusivos da Landing (Fase 4 · Vitrine no padrao DFIT r2).
    Identidade Praxis: obsidian (preto quente), dourado (--primary / --gold) nas acoes e enfases,
-   roxo (--ai) SOMENTE para o que e praxIA.
+   roxo (--ai) SOMENTE para o que e PraxIA.
    Apenas transform e opacity nas animacoes (excecoes: stroke-dashoffset e grid-template-rows em acordeao).
    Hover elevado somente em ponteiro fino e estado final pronto em prefers-reduced-motion: reduce. */
 
@@ -424,7 +424,7 @@
 }
 
 /* =========================================================================
-   Momento-chave roteirizado da praxIA (o ponto alto da pagina)
+   Momento-chave roteirizado da PraxIA (o ponto alto da pagina)
    ========================================================================= */
 
 @keyframes landing-km-blink {
@@ -483,7 +483,7 @@
   animation-fill-mode: both;
 }
 
-/* Chips saindo do cartao da praxIA para voar ate o Hoje */
+/* Chips saindo do cartao da PraxIA para voar ate o Hoje */
 .landing-km-source-chip {
   transition:
     transform 360ms var(--landing-ease-out),

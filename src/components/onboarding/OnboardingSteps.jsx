@@ -98,7 +98,7 @@ export function StepWelcome({ firstName, titleId, reduced }) {
       >
         <p className="inline-flex items-center gap-1.5 rounded-full border border-ai/30 bg-ai/10 px-3 py-1 text-xs font-medium text-ai-foreground">
           <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>praxIA</span>
+          <span>PraxIA</span>
         </p>
 
         <h2

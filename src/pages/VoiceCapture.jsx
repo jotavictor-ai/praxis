@@ -483,10 +483,10 @@ export default function VoiceCapture() {
       <div className="praxis-page max-w-2xl space-y-6">
         <PageHero
           accent="ai"
-          kicker="Voz & praxIA"
+          kicker="Voz & PraxIA"
           kickerIcon={Mic}
           title="Descarregar meu dia em áudio"
-          description="Fale sem se preocupar em organizar. A praxIA separa tarefas e hábitos para você revisar antes de salvar."
+          description="Fale sem se preocupar em organizar. A PraxIA separa tarefas e hábitos para você revisar antes de salvar."
           action={(
             <Button asChild variant="outline" shape="pill" size="sm" className="relative praxis-touch-target shrink-0 rounded-full px-4">
               <Link to="/capturas">
@@ -515,10 +515,10 @@ export default function VoiceCapture() {
     <div className="praxis-page max-w-2xl">
       <PageHero
         accent="ai"
-        kicker={`Voz & praxIA · ${praxiaStateLabel(avatarState)}`}
+        kicker={`Voz & PraxIA · ${praxiaStateLabel(avatarState)}`}
         kickerIcon={Mic}
         title="Descarregar meu dia em áudio"
-        description="Fale sem se preocupar em organizar. A praxIA separa tarefas e hábitos para você revisar antes de salvar."
+        description="Fale sem se preocupar em organizar. A PraxIA separa tarefas e hábitos para você revisar antes de salvar."
         accessory={<PraxiaAvatar state={avatarState} size="lg" showStatusDot />}
         action={(
           <Button asChild variant="outline" shape="pill" size="sm" className="relative praxis-touch-target shrink-0 rounded-full px-4">

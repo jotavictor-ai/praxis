@@ -1,5 +1,5 @@
 /**
- * Preço por modelo para o medidor de custo da praxIA (FROZEN Fase 5, seção 3). Função pura, sem I/O.
+ * Preço por modelo para o medidor de custo da PraxIA (FROZEN Fase 5, seção 3). Função pura, sem I/O.
  *
  * US$ por milhão de tokens de entrada e de saída, no endpoint pago da API Gemini.
  * Data desta tabela: 2026-12-15. Fonte: https://ai.google.dev/gemini-api/docs/pricing

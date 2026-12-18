@@ -43,7 +43,7 @@ export const ENTITLEMENT_HUMAN_LABELS = Object.freeze({
   mcp: 'Conexões de IA',
   finance_full: 'Finanças automáticas',
   reviews_smart: 'Revisão inteligente',
-  praxia_plus: 'praxIA ampliada',
+  praxia_plus: 'PraxIA ampliada',
 });
 
 const PLAN_RANK = Object.freeze({

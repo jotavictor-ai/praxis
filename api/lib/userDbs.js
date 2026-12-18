@@ -25,7 +25,7 @@ const CONTROL_ONLY_TABLES = new Set([
   // Fases 2 e 3: eventos de cobrança (Asaas) só no controle.
   'praxis_billing_events',
   'praxis_pending_billing_cancels',
-  // Fase 5: medidor da praxIA (contagens e tokens por dono), só no controle.
+  // Fase 5: medidor da PraxIA (contagens e tokens por dono), só no controle.
   'praxis_ai_usage',
 ]);
 const quote = (name) => `"${String(name).replace(/"/g, '""')}"`;

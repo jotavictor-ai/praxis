@@ -10,10 +10,10 @@ export const changelog = [
   {
     id: '2026-12-praxia-conversa',
     date: '2026-12-15',
-    title: 'praxIA em conversa e conexões de IA',
+    title: 'PraxIA em conversa e conexões de IA',
     items: [
-      'A praxIA virou conversa: pergunte do seu jeito ou peça para anotar. O que dá para responder com os seus dados vem na hora.',
-      'Quando a praxIA vai mudar algo que já existe, como concluir uma tarefa, ela mostra um cartão e só faz depois que você confirma.',
+      'A PraxIA virou conversa: pergunte do seu jeito ou peça para anotar. O que dá para responder com os seus dados vem na hora.',
+      'Quando a PraxIA vai mudar algo que já existe, como concluir uma tarefa, ela mostra um cartão e só faz depois que você confirma.',
       'Nova tela Conexões de IA, com o passo a passo para ligar o ChatGPT, o Claude e outras IAs na sua conta, e o botão para desligar.',
       'Um contador discreto mostra quantas conversas você já usou no dia.',
     ],
@@ -23,11 +23,11 @@ export const changelog = [
     date: '2026-12-15',
     title: 'Primeiro minuto e planos',
     items: [
-      'Conta nova começa com a praxIA: você escolhe o que quer organizar e como quer usar IA, e o menu já vem com a sua cara.',
+      'Conta nova começa com a PraxIA: você escolhe o que quer organizar e como quer usar IA, e o menu já vem com a sua cara.',
       'Logo no começo, você escreve o que precisa fazer hoje, conclui a primeira e ganha os primeiros pontos.',
       'Configurações ganhou Assinatura: mostra o seu plano e compara Free, Pro e Business. No beta, tudo segue liberado.',
       'O que você escolhe mostrar no menu agora vale em todos os aparelhos da sua conta.',
-      'Página inicial nova, com a praxIA organizando um dia de exemplo na sua frente e os planos explicados.',
+      'Página inicial nova, com a PraxIA organizando um dia de exemplo na sua frente e os planos explicados.',
     ],
   },
   {
@@ -48,8 +48,8 @@ export const changelog = [
     date: '2026-12-11',
     title: 'Praxis de cara nova',
     items: [
-      'Visual novo em todas as telas: preto, dourado e roxo para a praxIA e o Modo Foco.',
-      'A praxIA ganhou um atalho no topo: abra as perguntas sem sair da tela em que você está.',
+      'Visual novo em todas as telas: preto, dourado e roxo para a PraxIA e o Modo Foco.',
+      'A PraxIA ganhou um atalho no topo: abra as perguntas sem sair da tela em que você está.',
       'Em Configurações, escolha quais módulos aparecem no menu. Frentes sai do menu padrão e volta por lá quando quiser.',
       'Negócios e CRM dizem de onde vem cada número: data da última carga e aviso quando o quadro dos agentes não foi lido.',
       'Finanças: carteira em grade no computador e formulários para dívida, assinatura, orçamento e meta.',
@@ -144,9 +144,9 @@ export const changelog = [
   {
     id: '2026-12-praxis-ia-quadro',
     date: '2026-12-05',
-    title: 'Pergunte à Praxis IA sobre a sua rotina',
+    title: 'Pergunte à PraxIA sobre a sua rotina',
     items: [
-      'A Praxis IA responde sobre sua semana, hábitos, tarefas adiadas e foco com os registros da sua conta.',
+      'A PraxIA responde sobre sua semana, hábitos, tarefas adiadas e foco com os registros da sua conta.',
       'Tarefas lembra se você prefere lista, quadro ou linha do tempo.',
       'Ao criar um hábito ou uma tarefa repetida, você pode usar o item que já existe.',
       'Busque tarefas, hábitos, frentes e ideias com Ctrl+K ou pela lupa no celular.',

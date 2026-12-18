@@ -1,5 +1,5 @@
 /**
- * Sobe o server.js de verdade numa cópia isolada da pasta api/ para os testes da Fase 5 (praxIA).
+ * Sobe o server.js de verdade numa cópia isolada da pasta api/ para os testes da Fase 5 (PraxIA).
  * Regras do contrato (TASK, regra 4): ambiente mínimo montado aqui (não herda o env do terminal),
  * PRAXIS_ENV_ONLY=1, GEMINI_API_KEY vazio, agenda desligada e porta própria. Nada de banco real nem rede.
  * A cópia pode ser parada e subida de novo na MESMA pasta (prova de reinício).

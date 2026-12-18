@@ -72,7 +72,7 @@ export function praxiaStateLabel(state) {
 }
 
 /**
- * Identidade visual original da praxIA: emblema luminoso feminino em obsidian, dourado champanhe e ametista.
+ * Identidade visual original da PraxIA: emblema luminoso feminino em obsidian, dourado champanhe e ametista.
  * Respeita prefers-reduced-motion automaticamente via CSS.
  */
 export default function PraxiaAvatar({ state = 'disponivel', size = 'md', showStatusDot = false, className }) {
@@ -123,7 +123,7 @@ export default function PraxiaAvatar({ state = 'disponivel', size = 'md', showSt
           <circle cx="32" cy="9" r="2.2" fill="hsl(40 62% 72%)" />
         </g>
 
-        {/* Crescente interno e núcleo luminoso (assinatura praxIA) */}
+        {/* Crescente interno e núcleo luminoso (assinatura PraxIA) */}
         <g className={meta.coreClass} style={{ transformOrigin: '32px 32px' }}>
           <path
             d="M32 16 C34.2 25.4 38.6 29.8 48 32 C38.6 34.2 34.2 38.6 32 48 C29.8 38.6 25.4 34.2 16 32 C25.4 29.8 29.8 25.4 32 16 Z"

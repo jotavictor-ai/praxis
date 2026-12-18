@@ -49,7 +49,7 @@ export const CONNECTIONS_COPY = Object.freeze({
   noAccessClosedBadge: 'Acesso fechado',
   noAccessClosedTitle: 'Conexão externa desligada nesta conta',
   noAccessClosedDescription:
-    'A conexão com IAs externas ainda não está liberada para a sua conta. Você pode usar a Praxis IA aqui dentro ou ver os planos disponíveis.',
+    'A conexão com IAs externas ainda não está liberada para a sua conta. Você pode usar a PraxIA aqui dentro ou ver os planos disponíveis.',
   demoBlockedTitle: 'A conta de exemplo não conecta IA externa.',
   demoBlockedDescription:
     'Peça seu convite para conectar o ChatGPT, o Claude, o Muse ou outra IA na sua própria conta.',

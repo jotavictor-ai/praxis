@@ -78,7 +78,7 @@ O menu lateral junta as opções principais às ferramentas. O celular tem uma b
 | Ferramentas | Ideias | `/ideias` |  |
 | Ferramentas | Compras | `/compras` |  |
 | Ferramentas | Histórico | `/historico` |  |
-| Ferramentas | Praxis IA | `/praxis-ia` |  |
+| Ferramentas | PraxIA | `/praxis-ia` |  |
 | Ferramentas | Jota Fit | `/jota-fit` | `https://jota-fit.web.app` |
 | Ferramentas | Conquistas | `/conquistas` | Com conquista desbloqueada |
 | Ferramentas | Configurações | `/configuracoes` |  |

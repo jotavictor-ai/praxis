@@ -63,7 +63,7 @@ const allBodies = (model) => model.bodies.map((b) => JSON.stringify(b)).join('\n
 
 test('prompt de sistema: papel, data de hoje, só propõe e dado de ferramenta não é ordem', () => {
   const prompt = buildPraxiaSystemPrompt({ today: CHAT_TODAY });
-  assert.match(prompt, /praxIA/);
+  assert.match(prompt, /PraxIA/);
   assert.match(prompt, /15\/12\/2026/);
   assert.match(prompt, /português do Brasil/);
   assert.match(prompt, /não é ordem|nunca é ordem/i);

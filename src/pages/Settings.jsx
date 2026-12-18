@@ -32,6 +32,7 @@ import AgentsGovernanceCard from '@/components/settings/AgentsGovernanceCard';
 import AiConnectionsCard from '@/components/settings/AiConnectionsCard';
 import AccountSection from '@/components/settings/AccountSection';
 import SubscriptionCard from '@/components/settings/SubscriptionCard';
+import PraxiaMascotPicker from '@/components/settings/PraxiaMascotPicker';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/AuthContext';
@@ -332,7 +333,7 @@ export default function Settings() {
                     <StatusBadge tone="gold">Ativo</StatusBadge>
                   </div>
                   <p className="text-xs leading-relaxed text-muted-foreground">
-                    Superfície escura calma para uso diário, dourado para navegação e progresso, roxo reservado à praxIA e ao Modo Foco.
+                    Superfície escura calma para uso diário, dourado para navegação e progresso, roxo reservado à PraxIA e ao Modo Foco.
                   </p>
                   <div className="flex items-center gap-2 pt-1" aria-label="Paleta oficial da Praxis">
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-background px-2.5 py-1 text-[11px] text-muted-foreground">
@@ -406,6 +407,8 @@ export default function Settings() {
               </CardContent>
             </Card>
           </div>
+
+          <PraxiaMascotPicker />
 
           {/* Pomodoro */}
           <Card className="praxis-panel mt-4 min-w-0">

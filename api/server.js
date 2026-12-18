@@ -270,7 +270,7 @@ prepareUserData(controlDb, { personalSeeds: true });
 initAuthSchema(controlDb);
 ensureOAuthTables(controlDb);
 ensureDefaultUser(controlDb);
-// Fase 5: franquia e medidor da praxIA no banco de controle (sobrevive a reinício).
+// Fase 5: franquia e medidor da PraxIA no banco de controle (sobrevive a reinício).
 initAiUsageSchema(controlDb);
 const aiUsage = createAiUsage({ db: controlDb });
 setAiUsage(app, aiUsage);
@@ -421,7 +421,7 @@ app.use('/.well-known', createWellKnownRouter({ controlDb, now: () => Date.now()
 app.use(['/api/oauth', '/api/mcp'], requireMcpEnabled);
 app.use(createApiAuthMiddleware({ db: controlDb, runAs: tenant.runAs, apiKey: FORJA_API_KEY, accountActivity }));
 // Portão de plano (FROZEN LF2/3 5 e 12.2): sem PRAXIS_PLAN_ENFORCEMENT=1 passa tudo; titular e chave dos agentes
-// nunca 402. `attach` só calcula o acesso (cota da praxIA); quem barra é requireEntitlement, montado no mesmo
+// nunca 402. `attach` só calcula o acesso (cota da PraxIA); quem barra é requireEntitlement, montado no mesmo
 // caminho de cada roteador abaixo, para o Express casar o portão como casa a rota (maiúscula, barra final).
 const planGate = createPlanGate({ controlDb });
 const { requireEntitlement } = planGate;
@@ -488,7 +488,7 @@ registerOpsRoutes(app, {
   firebaseMode: firebaseConfig.mode,
   // A exportação leva só o resumo do plano da própria conta (FROZEN LF2/3 2.2).
   planSummary: (req) => planExportSummary(req.praxisAuth?.user?.id ? findAccountRow.get(req.praxisAuth.user.id) : null),
-  // A conta exporta só as próprias linhas do medidor da praxIA (Fase 5).
+  // A conta exporta só as próprias linhas do medidor da PraxIA (Fase 5).
   aiUsage: (req) => aiUsage.exportRows(req.praxisOwner),
   rankingRow: (req) => ranking.exportRow(req.praxisOwner),
 });
@@ -543,7 +543,7 @@ const insightsService = createInsightsService({ storage: storageRuntime.storage 
 app.use(['/api/insights/weekly', '/api/insights/avoidance'], requireEntitlement('reviews_smart'));
 app.use('/api/insights', createInsightsRouter({ insights: insightsService, getLocalDateString }));
 registerPraxiaRoutes(app, { insights: insightsService, getLocalDateString, geminiApiKey: GEMINI_API_KEY, isDemoScope });
-// Franquia e medidor da praxIA (Fase 5): uso da própria conta e, para o titular, por conta.
+// Franquia e medidor da PraxIA (Fase 5): uso da própria conta e, para o titular, por conta.
 registerPraxiaUsageRoutes(app);
 app.use('/api/gamification', createGamificationRouter({ gamification, ranking }));
 app.use('/api/weekly-reviews', createWeeklyReviewsRouter({ weeklyReviews }));
@@ -591,9 +591,9 @@ const services = {
   financeLedger: createFinanceLedgerService({ storage: storageRuntime.storage }),
 };
 app.use('/api/mcp', createMcpRouter({ controlDb, tenant, services, now: () => Date.now(), accountActivity, planGate }));
-// praxIA em conversa (Fase 5): as mesmas ferramentas do MCP; pendência em memória que só a sessão web confirma.
+// PraxIA em conversa (Fase 5): as mesmas ferramentas do MCP; pendência em memória que só a sessão web confirma.
 const praxiaActions = createPraxiaActions({ controlDb, tenant, services, planGate, accountActivity, getLocalDateString, pending: createPendingActions() });
-registerPraxiaChatRoutes(app, { actions: praxiaActions, services, insights: insightsService, getLocalDateString, isDemoScope, planGate, geminiApiKey: GEMINI_API_KEY });
+registerPraxiaChatRoutes(app, { actions: praxiaActions, services, insights: insightsService, getLocalDateString, isDemoScope, planGate, geminiApiKey: GEMINI_API_KEY, readCalendarToday: () => (isLegacyScope() ? calendarServices.getTodayEvents() : []) });
 // Fim da cadeia: erro sem tratamento responde JSON curto, nunca a página HTML com a pilha.
 app.use(finalErrorHandler);
 

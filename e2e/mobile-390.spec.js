@@ -42,7 +42,7 @@ const AUTH_ROUTES = [
   { path: '/crm', name: 'CRM', heading: 'CRM' },
   { path: '/conteudo', name: 'Conteúdo', heading: 'Conteúdo' },
   { path: '/foco', name: 'Foco', heading: 'Modo Foco' },
-  { path: '/praxis-ia', name: 'Praxis IA', heading: 'Praxis IA' },
+  { path: '/praxis-ia', name: 'PraxIA', heading: 'PraxIA' },
   { path: '/configuracoes', name: 'Configurações', heading: 'Configurações' },
   { path: '/captura', name: 'Captura', heading: 'Descarregar meu dia em áudio' },
   { path: '/habitos', name: 'Hábitos' },

@@ -1,5 +1,5 @@
 /**
- * App em processo para a conversa da praxIA (Fase 5): mesma ordem do server.js (auth → portão de plano → rotas),
+ * App em processo para a conversa da PraxIA (Fase 5): mesma ordem do server.js (auth → portão de plano → rotas),
  * serviços reais sobre a camada de storage (SQLite em pasta temporária), um banco por conta, sessões de verdade.
  * Contas: titular (legacy), Bia e Carla (convidadas, termos aceitos) e uma demo. Modelo SEMPRE falso: o teste
  * passa `requestModel` (fetch injetado); nada sai para a rede. Portão de plano ligável por `setEnforcement`.

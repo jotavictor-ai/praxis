@@ -1,5 +1,5 @@
 /**
- * Fase 5 · unidade 1 (FROZEN 3, 8.5 e 8.11): medidor e franquia persistentes da praxIA.
+ * Fase 5 · unidade 1 (FROZEN 3, 8.5 e 8.11): medidor e franquia persistentes da PraxIA.
  * - praxis_ai_usage no banco de controle: contador do dia lido do banco (sobrevive a reinício), tokens e custo.
  * - Um contador só para chat, ask, confront e parse-voice; titular e chave dos agentes com teto de segurança
  *   PRAXIS_OWNER_AI_DAILY_CAP (500) e aviso no log a 80%.
@@ -48,7 +48,7 @@ const memoryUsage = (now = () => NOON, log = { warn() {} }) => {
 test('preço por modelo: custo em micro-dólares por tabela fixa; modelo desconhecido usa o preço mais caro', () => {
   const lite = AI_PRICES['gemini-3.5-flash-lite'];
   const flash = AI_PRICES['gemini-3.5-flash'];
-  assert.ok(lite && flash, 'os dois modelos da praxIA têm preço');
+  assert.ok(lite && flash, 'os dois modelos da PraxIA têm preço');
   for (const entry of [lite, flash]) {
     assert.ok(entry.input_usd_per_million > 0 && entry.output_usd_per_million > 0);
     assert.match(entry.as_of, /^\d{4}-\d{2}-\d{2}$/);

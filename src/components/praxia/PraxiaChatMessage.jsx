@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Clock, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/shared/StatusBadge';
-import PraxiaAvatar from './PraxiaAvatar';
+import PraxiaMascot from './PraxiaMascot';
 import PraxiaActionCard from './PraxiaActionCard';
 import { motionTransition } from '@/lib/motion';
 import { formatResetLabel, formatResetTime, safeInternalLink } from '@/lib/praxiaChat';
@@ -81,7 +81,7 @@ function LocalFactsStrip({ facts }) {
 }
 
 /**
- * Bolha de mensagem da conversa aberta da praxIA.
+ * Bolha de mensagem da conversa aberta da PraxIA.
  * Segurança (FROZEN 8.2 e 8.3): `message.text` é SEMPRE renderizado como texto puro.
  * Nada de markdown, HTML, link automático ou imagem dentro da resposta.
  */
@@ -127,13 +127,13 @@ export default function PraxiaChatMessage({
     return (
       <motion.article
         data-testid="praxia-msg-assistant"
-        aria-label="Aviso de limite da praxIA"
+        aria-label="Aviso de limite da PraxIA"
         initial={reduced ? false : { opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={transition}
         className="flex items-start gap-2.5"
       >
-        <PraxiaAvatar state="atencao" size="xs" className="mt-1" />
+        <PraxiaMascot estado="parado" tamanho={26} decorative className="mt-1" />
         <div className="min-w-0 max-w-[92%] flex-1 space-y-2.5 sm:max-w-[84%]">
           <div
             data-testid="praxia-limit-card"
@@ -182,25 +182,21 @@ export default function PraxiaChatMessage({
     );
   }
 
-  const avatarState = message.isError
-    ? 'erro'
-    : actions.some((a) => a.status === 'pending')
-      ? 'atencao'
-      : actions.some((a) => a.status === 'done')
-        ? 'concluido'
-        : 'disponivel';
+  const mascotState = actions.some((a) => a.status === 'done') && message.route === 'confirm'
+    ? 'comemorando'
+    : 'parado';
 
   return (
     <motion.article
       data-testid="praxia-msg-assistant"
       data-route={message.route || undefined}
-      aria-label="Resposta da praxIA"
+      aria-label="Resposta da PraxIA"
       initial={reduced ? false : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={transition}
       className="flex items-start gap-2.5"
     >
-      <PraxiaAvatar state={avatarState} size="xs" className="mt-1" />
+      <PraxiaMascot estado={mascotState} tamanho={26} decorative className="mt-1" />
       <div className="min-w-0 max-w-[92%] flex-1 space-y-2.5 sm:max-w-[84%]">
         <div
           className={cn(

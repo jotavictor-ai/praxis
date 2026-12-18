@@ -13,7 +13,7 @@
  */
 import { z } from 'zod';
 import { routeMessage } from '../lib/praxiaRouter.js';
-import { answerLocal } from '../lib/praxiaLocal.js';
+import { LocalReadError, answerLocal, buildAccountContextSnapshot, localReadErrorMessage } from '../lib/praxiaLocal.js';
 import { buildPraxiaSystemPrompt } from '../lib/praxiaPrompt.js';
 import { FORBIDDEN_ACTION_LINKS } from '../lib/mcp/errors.js';
 import { reasoningEffortFor } from '../lib/modelReasoning.js';
@@ -157,6 +157,7 @@ export function registerPraxiaChatRoutes(app, {
   planGate = null,
   geminiApiKey = '',
   requestModel = fetch,
+  readCalendarToday = null,
   demoAiLive = demoAiLiveFromEnv,
   now = () => Date.now(),
 }) {
@@ -203,7 +204,19 @@ export function registerPraxiaChatRoutes(app, {
       return { type: 'function', function: { name: toModelName(tool.name), description: tool.description, parameters: jsonSchemaFor(tool) } };
     });
     const historyItems = new Set();
-    const messages = [{ role: 'system', content: buildPraxiaSystemPrompt({ today: getLocalDateString(), plan: planning }) }];
+    const today = getLocalDateString();
+    const basePrompt = buildPraxiaSystemPrompt({ today, plan: planning });
+    let systemContent = basePrompt;
+    try {
+      const snapshot = await buildAccountContextSnapshot({ services, insights, readCalendarToday, today });
+      const encoded = JSON.stringify(snapshot);
+      if (bytes(encoded) <= 3500) {
+        systemContent = `${basePrompt}\n${encoded}`;
+      }
+    } catch {
+      // Falha silenciosa no retrato inicial: o modelo ainda pode consultar ferramentas.
+    }
+    const messages = [{ role: 'system', content: systemContent }];
     for (const item of parsed.history) {
       const entry = { role: item.role, content: item.text };
       historyItems.add(entry);
@@ -308,11 +321,12 @@ export function registerPraxiaChatRoutes(app, {
     const routed = routeMessage(parsed.message);
     if (routed.route === 'local') {
       try {
-        const { reply, facts } = await answerLocal(routed.intent, { services, insights, today: getLocalDateString() });
+        const { reply, facts } = await answerLocal(routed.intent, { services, insights, readCalendarToday, today: getLocalDateString() });
         return res.json({ reply, route: 'local', actions: [], usage: usage(req), facts });
       } catch (err) {
         console.warn(`[praxia] resposta local falhou (${routed.intent}): ${err?.message ?? 'erro'}`);
-        return res.status(500).json({ error: 'Não consegui montar a resposta agora.', code: 'local_failed' });
+        const userMessage = err instanceof LocalReadError ? err.userMessage : localReadErrorMessage(routed.intent);
+        return res.status(500).json({ error: userMessage, code: 'local_failed' });
       }
     }
 
@@ -326,7 +340,7 @@ export function registerPraxiaChatRoutes(app, {
       });
     }
     if (!geminiApiKey) {
-      return res.status(503).json({ error: 'A praxIA está sem acesso ao modelo agora.', code: 'ai_unavailable' });
+      return res.status(503).json({ error: 'A PraxIA está sem acesso ao modelo agora.', code: 'ai_unavailable' });
     }
     try {
       return await converse(req, res, parsed, routed);

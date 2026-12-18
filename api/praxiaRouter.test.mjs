@@ -1,5 +1,5 @@
 /**
- * Fase 5 · unidade 2 (FROZEN 2.1 e 8.7): roteador puro da praxIA.
+ * Fase 5 · unidade 2 (FROZEN 2.1 e 8.7): roteador puro da PraxIA.
  * routeMessage(text) → { route: 'local' | 'chat' | 'plan', intent?, register }.
  * - local: consultas que o servidor responde com os dados, sem modelo e sem cota.
  * - plan: planejar, organizar, priorizar.
@@ -25,10 +25,16 @@ const CASES = [
   ['tarefas atrasadas', 'local', 'atrasadas'],
   ['o que ficou pra tras?', 'local', 'atrasadas'],
   ['tenho alguma coisa atrasada', 'local', 'atrasadas'],
+  // local · hábitos da semana
+  ['Como estão meus hábitos esta semana?', 'local', 'habitos_semana'],
+  ['meus hábitos na semana', 'local', 'habitos_semana'],
   // local · hábitos
   ['Como estão meus hábitos?', 'local', 'habitos'],
   ['como tao meus habitos hj', 'local', 'habitos'],
   ['quais hábitos faltam hoje?', 'local', 'habitos'],
+  // local · agenda
+  ['O que tenho na agenda hoje?', 'local', 'agenda'],
+  ['quais compromissos tenho hoje?', 'local', 'agenda'],
   // local · semana
   ['Como foi minha semana?', 'local', 'semana'],
   ['resumo da semana', 'local', 'semana'],

@@ -8,7 +8,7 @@
  * - Titular (sessão dele ou chave dos agentes) e demonstração: nunca barrados.
  * - Falha aberta: erro ao ler a conta, conta ausente ou coluna faltando = passa.
  * - Sem o direito: 402 plan_required. Direito em read_only: GET/HEAD passam, o resto 402 com read_only.
- * - Com enforcement, `attach` deixa req.praxisAccess para a cota diária da praxIA por plano (modelRequestBudget).
+ * - Com enforcement, `attach` deixa req.praxisAccess para a cota diária da PraxIA por plano (modelRequestBudget).
  */
 import { resolveAccess } from './entitlements.js';
 import { planName, requiredPlanFor } from './plans.js';
@@ -121,7 +121,7 @@ export function createPlanGate({
 
   const exempt = (auth) => !auth || auth.type === 'api_key' || isOwner(auth.user) || isDemo(auth.user);
 
-  /** Global, depois da auth: só calcula req.praxisAccess (cota da praxIA). Nunca barra. */
+  /** Global, depois da auth: só calcula req.praxisAccess (cota da PraxIA). Nunca barra. */
   function attach(req, _res, next) {
     if (!enforcement() || exempt(req.praxisAuth)) return next();
     const access = accessFor(req.praxisAuth.user?.id);

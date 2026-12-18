@@ -46,7 +46,7 @@ test('catálogo: ids de direito estáveis e direitos de cada plano', () => {
   assert.deepEqual(sorted(planEntitlements(null)), sorted(FREE));
 });
 
-test('catálogo: ordem free < pro < business, preços da hipótese do PRD e cota da praxIA', () => {
+test('catálogo: ordem free < pro < business, preços da hipótese do PRD e cota da PraxIA', () => {
   assert.ok(planRank('free') < planRank('pro'));
   assert.ok(planRank('pro') < planRank('business'));
   assert.equal(priceFor('free', 'monthly'), 0);

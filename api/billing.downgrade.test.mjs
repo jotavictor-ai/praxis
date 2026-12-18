@@ -3,11 +3,11 @@
  *
  * Prova unitária (resolveAccess + webhook highest_paid_plan) e prova no server.js real (sandbox isolada,
  * PRAXIS_ENV_ONLY=1, PRAXIS_PLAN_ENFORCEMENT=1, sem segredo e sem serviço real):
- * 1. Conta sobe para Business, salva dados reais em Finanças, Negócios, CRM, Conteúdo e usa 15 conversas da praxIA.
+ * 1. Conta sobe para Business, salva dados reais em Finanças, Negócios, CRM, Conteúdo e usa 15 conversas da PraxIA.
  * 2. Desce Business → Pro: dados de Negócios, CRM e Conteúdo continuam legíveis (200) sem sumir; escrita dá 402
  *    com read_only: true; GET /api/content/cards devolve can_create: false e read_only: true; Pro segue ativo.
  * 3. Desce Pro → Free (ou carência expirada): Finanças manual segue 200 (leitura e escrita); ingest bancária dá 402
- *    com read_only: true; Negócios, CRM e Conteúdo continuam em só leitura (200 sem sumir); praxIA com 15 usadas hoje
+ *    com read_only: true; Negócios, CRM e Conteúdo continuam em só leitura (200 sem sumir); PraxIA com 15 usadas hoje
  *    e limite Free 10 devolve usage 200 sem 500, chat no modelo devolve 200 route='limit' com link '/assinatura' e
  *    pergunta rápida local continua 200; Conexões de IA (MCP) bloqueia com 402 read_only: true.
  */
@@ -124,7 +124,7 @@ test('webhook: grava highest_paid_plan ao confirmar Business e preserva quando d
   }
 });
 
-test('server.js real com enforcement: descida Business → Pro → Free preserva dados em Finanças, Negócios, CRM, Conteúdo, praxIA e Conexões', async (t) => {
+test('server.js real com enforcement: descida Business → Pro → Free preserva dados em Finanças, Negócios, CRM, Conteúdo, PraxIA e Conexões', async (t) => {
   const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'praxis-downgrade-'));
   const apiDir = path.join(sandbox, 'api');
   fs.cpSync(here, apiDir, {
@@ -277,7 +277,7 @@ test('server.js real com enforcement: descida Business → Pro → Free preserva
       now: Date.now(),
     }).access_token;
 
-    // Simula 15 conversas da praxIA feitas hoje (dentro do limite Business 150, acima do Free 10).
+    // Simula 15 conversas da PraxIA feitas hoje (dentro do limite Business 150, acima do Free 10).
     const todayFortaleza = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
     controlDb.prepare(`INSERT INTO praxis_ai_usage (owner_ref, day, route, model, calls, input_tokens, output_tokens, est_cost_micros)
       VALUES (?, ?, 'chat', 'gemini-3.5-flash-lite', 15, 1000, 500, 100)`).run(userId, todayFortaleza);
@@ -358,7 +358,7 @@ test('server.js real com enforcement: descida Business → Pro → Free preserva
   assert.equal(contentFree.json.can_create, false);
   assert.equal(contentFree.json.read_only, true);
 
-  // praxIA com franquia (usou 15 hoje, Free tem 10): uso responde 200 sem 500; pergunta rápida local segue 200.
+  // PraxIA com franquia (usou 15 hoje, Free tem 10): uso responde 200 sem 500; pergunta rápida local segue 200.
   const usageFree = await req('GET', '/api/praxia/usage', { cookie });
   assert.equal(usageFree.status, 200, usageFree.text);
   assert.equal(usageFree.json.used_today, 15);
@@ -382,7 +382,7 @@ test('server.js real com enforcement: descida Business → Pro → Free preserva
   assert.equal(mcpFree.json.read_only, true);
 });
 
-test('praxIA após descida acima da cota (15 usadas no Pro → limite 10 no Free): devolve route=limit com link /assinatura sem chamar modelo', async (t) => {
+test('PraxIA após descida acima da cota (15 usadas no Pro → limite 10 no Free): devolve route=limit com link /assinatura sem chamar modelo', async (t) => {
   const db = new Database(':memory:');
   t.after(() => db.close());
   initAiUsageSchema(db);

@@ -183,7 +183,7 @@ export default function PraxiaKeyMoment() {
               Fale como quem manda um áudio.
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground sm:text-base">
-              A praxIA separa tarefa com hora, conta com vencimento e hábito na rotina, e já encaixa no seu dia.
+              A PraxIA separa tarefa com hora, conta com vencimento e hábito na rotina, e já encaixa no seu dia.
             </p>
           </div>
 
@@ -198,9 +198,9 @@ export default function PraxiaKeyMoment() {
           </button>
         </div>
 
-        {/* Palco: esquerda = cartao da praxIA, centro = ponte, direita = linha do tempo Hoje */}
+        {/* Palco: esquerda = cartao da PraxIA, centro = ponte, direita = linha do tempo Hoje */}
         <div className="mt-7 grid grid-cols-1 items-stretch gap-4 lg:mt-9 lg:grid-cols-[minmax(0,0.96fr)_44px_minmax(0,1.04fr)] lg:gap-3">
-          {/* Cartao da praxIA */}
+          {/* Cartao da PraxIA */}
           <div className="flex flex-col justify-between rounded-2xl border border-ai/30 bg-background/85 p-4 sm:p-5">
             <div>
               <div className="flex items-center justify-between gap-2">
@@ -221,7 +221,7 @@ export default function PraxiaKeyMoment() {
                     ) : (
                       <>
                         <Mic className="h-3 w-3 shrink-0" aria-hidden />
-                        praxIA organizando
+                        PraxIA organizando
                       </>
                     )}
                   </span>
@@ -245,7 +245,7 @@ export default function PraxiaKeyMoment() {
 
               {/* Frase digitada */}
               <div
-                aria-label="Frase enviada para a praxIA"
+                aria-label="Frase enviada para a PraxIA"
                 className="mt-4 min-h-[4.25rem] rounded-xl border border-white/[0.08] bg-card/90 px-3.5 py-3 text-sm leading-relaxed text-foreground"
               >
                 <span className="text-ai-foreground/80">&ldquo;</span>
@@ -267,7 +267,7 @@ export default function PraxiaKeyMoment() {
               </div>
 
               {/* Fichas extraidas antes de voar para o dia */}
-              <div className="mt-4 space-y-2" aria-label="Itens identificados pela praxIA">
+              <div className="mt-4 space-y-2" aria-label="Itens identificados pela PraxIA">
                 {PRAXIA_HERO_ITEMS.map((item, idx) => {
                   const style = ITEM_STYLE[item.tone];
                   const Icon = style.icon;
@@ -306,7 +306,7 @@ export default function PraxiaKeyMoment() {
             </p>
           </div>
 
-          {/* Ponte visual entre o cartao da praxIA e o Hoje */}
+          {/* Ponte visual entre o cartao da PraxIA e o Hoje */}
           <div className="flex items-center justify-center py-1 lg:flex-col lg:py-0" aria-hidden>
             <div
               data-active={isOrganizing && typedCount >= PRAXIA_HERO_CHUNKS.length ? 'true' : 'false'}
@@ -352,7 +352,7 @@ export default function PraxiaKeyMoment() {
               </div>
 
               {/* Trilha do dia com os 3 encaixes */}
-              <ol className="mt-4 space-y-2.5" aria-label="Linha do tempo organizada pela praxIA">
+              <ol className="mt-4 space-y-2.5" aria-label="Linha do tempo organizada pela PraxIA">
                 {PRAXIA_HERO_ITEMS.map((item, idx) => {
                   const docked = idx < dockedCount;
                   const checked = Boolean(checkedIds[item.id]);
@@ -475,7 +475,7 @@ export default function PraxiaKeyMoment() {
             <p className="mt-4 text-xs text-muted-foreground">
               {settled
                 ? 'Toque em qualquer círculo para testar o check, ou clique em Ver de novo.'
-                : 'A praxIA encaixa cada item na hora certa do seu dia.'}
+                : 'A PraxIA encaixa cada item na hora certa do seu dia.'}
             </p>
           </div>
         </div>

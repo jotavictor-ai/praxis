@@ -1,5 +1,5 @@
 /**
- * Fase 5 · unidade 3 (FROZEN 2.2 com 8.1, 8.2, 8.4 e 8.6 do Argos): política de ações da praxIA e confirmação.
+ * Fase 5 · unidade 3 (FROZEN 2.2 com 8.1, 8.2, 8.4 e 8.6 do Argos): política de ações da PraxIA e confirmação.
  * - Mesmas ferramentas e esquemas do MCP, no escopo de dados de quem pediu.
  * - Leitura executa; criação da própria pessoa só direto com intenção de registro e no máximo 3 por pedido;
  *   o resto vira pendência (10 min, action_id de 128 bits) que SÓ a sessão web da pessoa confirma.

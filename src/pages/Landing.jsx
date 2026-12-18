@@ -229,7 +229,7 @@ export default function Landing() {
               </svg>
 
               <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-muted-foreground sm:mt-6 sm:text-lg sm:leading-8">
-                Fale o que está na cabeça e a praxIA monta o seu dia: tarefa com hora, hábito na rotina e conta para pagar. Prefere organizar na mão? Também funciona.
+                Fale o que está na cabeça e a PraxIA monta o seu dia: tarefa com hora, hábito na rotina e conta para pagar. Prefere organizar na mão? Também funciona.
               </p>
 
               <div className="mt-7 sm:mt-8">
@@ -518,7 +518,7 @@ export default function Landing() {
                     </li>
                     <li className="flex gap-2.5">
                       <Check className="mt-0.5 h-4 w-4 shrink-0 text-success-foreground" aria-hidden />
-                      A praxIA sugere, você decide
+                      A PraxIA sugere, você decide
                     </li>
                     <li className="flex gap-2.5">
                       <Check className="mt-0.5 h-4 w-4 shrink-0 text-success-foreground" aria-hidden />

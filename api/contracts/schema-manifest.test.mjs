@@ -143,7 +143,7 @@ test('tabelas de identidade (usuários, sessões, convites, pedidos, identidades
       // Fases 2 e 3: eventos de cobrança, só de controle (SQLite).
       ['praxis_billing_events', 'billingEvents/{eventId}', false],
       ['praxis_pending_billing_cancels', 'pendingBillingCancels/{cancelId}', false],
-      // Fase 5: medidor da praxIA, só de controle (SQLite).
+      // Fase 5: medidor da PraxIA, só de controle (SQLite).
       ['praxis_ai_usage', 'aiUsage/{ownerDayRouteModel}', false],
       // Fase E: ranking mensal opt-in, só de controle (SQLite).
       ['praxis_ranking_entries', 'rankingEntries/{ownerRef}', false],

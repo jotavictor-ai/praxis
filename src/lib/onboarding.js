@@ -70,7 +70,7 @@ const FIRST_STEPS_KEYS = new Set(['praxia', 'installed']);
 
 /**
  * Monta o mapa completo de módulos da conta nova a partir das escolhas do passo 1.
- * Tarefas, Hábitos, Revisar, Praxis IA, Histórico e Configurações ficam sempre ligados.
+ * Tarefas, Hábitos, Revisar, PraxIA, Histórico e Configurações ficam sempre ligados.
  * CRM, Conteúdo, Jota Fit e Frentes ficam sempre desligados para conta nova.
  */
 export function buildOnboardingModulesMap(selectedIds = DEFAULT_SELECTED_MODULE_IDS) {
@@ -203,7 +203,7 @@ function extractFallbackTime(rawTitle) {
 }
 
 /**
- * Separador de reserva quando a praxIA falha ou passa de 8 s:
+ * Separador de reserva quando a PraxIA falha ou passa de 8 s:
  * quebra por linha, vírgula, ponto e vírgula e " e " entre ações; extrai hora válida; limpa espaços; até 10 itens.
  */
 export function splitFallbackTasks(text, maxItems = MAX_ONBOARDING_TASKS) {

@@ -40,7 +40,7 @@ const controlTables = new Set([
   // Eventos de cobrança: fora da exportação da conta (ela exporta só o próprio resumo de plano).
   'praxis_billing_events',
   'praxis_pending_billing_cancels',
-  // Medidor da praxIA (Fase 5): fora da exportação genérica; a conta exporta só as próprias linhas (ai_usage).
+  // Medidor da PraxIA (Fase 5): fora da exportação genérica; a conta exporta só as próprias linhas (ai_usage).
   'praxis_ai_usage',
 ]);
 

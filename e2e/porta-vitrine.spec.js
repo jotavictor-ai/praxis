@@ -473,7 +473,7 @@ test.describe('Frente B · Vitrine · Head, SEO e busca (B3)', () => {
 
     const title = 'Praxis · Seu dia organizado, pela sua IA ou por você';
     const description =
-      'Tarefas, hábitos, foco e dinheiro num app só. Fale o que está na cabeça e a praxIA monta o seu dia. Teste sem cadastro.';
+      'Tarefas, hábitos, foco e dinheiro num app só. Fale o que está na cabeça e a PraxIA monta o seu dia. Teste sem cadastro.';
 
     await expect(page).toHaveTitle(title);
     expect(description.length).toBeLessThanOrEqual(155);
@@ -528,7 +528,7 @@ test.describe('Frente B · Vitrine · Head, SEO e busca (B3)', () => {
     expect(ld.aggregateRating).toBeUndefined();
 
     expect(meta.noscriptHtml).toContain('Seu dia organizado.');
-    expect(meta.noscriptHtml).toContain('Fale o que está na cabeça e a praxIA monta o seu dia');
+    expect(meta.noscriptHtml).toContain('Fale o que está na cabeça e a PraxIA monta o seu dia');
     expect(meta.noscriptHtml).toContain('Quanto vai custar?');
     expect(meta.noscriptHtml).toContain('Posso apagar minha conta?');
     expect(meta.cspViolations).toEqual([]);

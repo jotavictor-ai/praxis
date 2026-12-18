@@ -2,7 +2,7 @@
  * FROZEN LF2/3 seção 5 com a revisão do Argos (12.1, 12.2, 12.14): portão de plano no servidor.
  * Aqui o portão roda montado por roteador como em server.js (roteadores falsos): matriz plano × rota ligada e
  * desligada, maiúscula e barra final, titular e chave nunca 402, só leitura, falha aberta, MCP por ferramenta pelo
- * router de verdade e a cota da praxIA. As montagens do server.js de verdade: planGate.server.test.mjs.
+ * router de verdade e a cota da PraxIA. As montagens do server.js de verdade: planGate.server.test.mjs.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -302,7 +302,7 @@ test('MCP sem enforcement: a decisão do portão nem consulta a conta', () => {
   assert.equal(consultas, 0);
 });
 
-test('cota da praxIA por plano entra no modelRequestBudget só com enforcement', () => {
+test('cota da PraxIA por plano entra no modelRequestBudget só com enforcement', () => {
   const quota = createDailyQuota({ now: () => NOW, limits: { model: 60, transcribe: 20 } });
   let usados = 0;
   while (quota.consume('u-free', 'model', 10).allowed) usados += 1;

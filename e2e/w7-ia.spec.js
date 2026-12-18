@@ -4,17 +4,17 @@ import { latestRelease } from '../src/data/changelog.js';
 
 test.skip(process.env.PRAXIS_E2E_LOCAL_STACK !== '1', 'Requer a pilha local descartável.');
 
-test('Praxis IA mostra conversa aberta, atalhos, evidência local e links de voz e conexões', async ({ page }) => {
+test('PraxIA mostra conversa aberta, atalhos, evidência local e links de voz e conexões', async ({ page }) => {
   await page.addInitScript((id) => localStorage.setItem('praxis:last-seen-release', id), latestRelease.id);
   expect((await page.request.post('/api/auth/login', { data: { password: process.env.PRAXIS_E2E_PASSWORD } })).ok()).toBe(true);
   expect((await page.request.post('/api/habits', { data: { title: 'Ler dez minutos' } })).ok()).toBe(true);
   await page.goto('/praxis-ia');
 
-  await expect(page.getByRole('heading', { name: 'Praxis IA', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'PraxIA', level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: /captura por voz/i })).toHaveAttribute('href', '/captura');
   await expect(page.getByRole('link', { name: /conexões/i })).toHaveAttribute('href', '/conexoes');
 
-  await page.getByRole('button', { name: 'Como foi minha semana?', exact: true }).click();
+  await page.getByRole('button', { name: 'Como estão meus hábitos esta semana?', exact: true }).click();
   await expect(page.getByTestId('praxia-evidence')).toBeVisible();
   await expect(page.getByTestId('praxia-period')).toContainText('Período:');
   await expect(page.getByTestId('fact-habits')).toContainText('hábitos previstos');

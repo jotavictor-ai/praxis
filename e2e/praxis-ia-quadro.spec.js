@@ -5,9 +5,9 @@ import { latestRelease } from '../src/data/changelog.js';
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza' }).format(new Date());
 const password = process.env.PRAXIS_E2E_PASSWORD;
 const shots = process.env.PRAXIS_P3_SHOTS;
-const questions = ['Como foi minha semana?', 'Qual hábito priorizar hoje?', 'O que estou adiando?', 'Como está meu foco?'];
+const questions = ['Como estão meus hábitos esta semana?', 'O que tenho hoje?', 'Qual tarefa está atrasada?', 'Como foi meu foco?'];
 const chatMessages = questions;
-const names = ['semana', 'habito', 'adiamentos', 'foco'];
+const names = ['habitos-semana', 'hoje', 'atrasadas', 'foco'];
 const habit = 'Leitura diária';
 const task = 'Leitura da proposta';
 const idea = 'Leitura em grupo';
@@ -63,7 +63,7 @@ for (const width of [390, 1440]) {
     test('chips e busca levam aos registros da conta', async ({ page }) => {
       await signedIn(page);
       await page.goto('/');
-      await page.getByTestId('day-tools').getByRole('link', { name: 'Praxis IA' }).click();
+      await page.getByTestId('day-tools').getByRole('link', { name: 'PraxIA' }).click();
       const thread = page.getByTestId('praxia-thread');
       for (const [index, title] of questions.entries()) {
         const chatDone = page.waitForResponse((res) => res.url().endsWith('/api/praxia/chat') && res.request().method() === 'POST');
@@ -75,7 +75,7 @@ for (const width of [390, 1440]) {
         const answer = thread.getByTestId('praxia-msg-assistant').nth(index);
         await expect(userMessage).toHaveText(title);
         await expect(answer).toHaveAttribute('data-route', 'local');
-        await expect(answer.getByTestId('praxia-reply-text')).toContainText([/marcações|desde segunda/, /Leitura diária/, /Agendar a revisão/, /25 minutos/][index]);
+        await expect(answer.getByTestId('praxia-reply-text')).toContainText([/Leitura diária/, /Leitura da proposta/, /Nenhuma tarefa atrasada/, /25 minutos/][index]);
         const chat = await post(page.request, 'praxia/chat', { message: chatMessages[index] });
         expect(chat.route).toBe('local');
         const { facts } = chat;
@@ -102,7 +102,7 @@ for (const width of [390, 1440]) {
       await expect(page.getByRole('dialog').getByLabel('Título da tarefa')).toHaveValue(task);
       await page.keyboard.press('Escape');
       await page.goto('/praxis-ia');
-      await expect(page.getByRole('heading', { name: 'Praxis IA', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'PraxIA', exact: true })).toBeVisible();
       search = await openSearch();
       await search.getByRole('option', { name: new RegExp(habit) }).click();
       await expect(page.getByRole('dialog').getByPlaceholder('Ex.: Beber água')).toHaveValue(habit);
@@ -195,8 +195,8 @@ test('resposta sem registros ainda mostra período e não inventa contagens', as
     }),
   }));
   await page.goto('/praxis-ia');
-  await page.getByRole('button', { name: 'Como está meu foco?' }).click();
-  await expect(page.getByTestId('praxia-msg-user').last()).toHaveText('Como está meu foco?');
+  await page.getByRole('button', { name: 'Como foi meu foco?' }).click();
+  await expect(page.getByTestId('praxia-msg-user').last()).toHaveText('Como foi meu foco?');
   await expect(page.getByTestId('praxia-reply-text').last()).toHaveText('Ainda não tenho dado de foco nesta semana.');
   const evidence = page.getByTestId('praxia-evidence');
   await expect(evidence.getByTestId('praxia-period')).toContainText(`${today.slice(8, 10)}/${today.slice(5, 7)}`);
@@ -223,7 +223,7 @@ test('sessão perdida ao mover para Feito guarda a intenção sem concluir sozin
   await expect.poll(async () => (await get(page.request, 'tasks/' + row.id)).status).toBe('completed');
 });
 
-test('a segunda conta abre sem dados da primeira na busca e na Praxis IA', async ({ page }) => {
+test('a segunda conta abre sem dados da primeira na busca e na PraxIA', async ({ page }) => {
   await post(page.request, 'auth/login', { username: process.env.PRAXIS_E2E_USER2, password: process.env.PRAXIS_E2E_PASSWORD2 });
   expect((await get(page.request, 'search?q=leitura')).results).toEqual([]);
   const empty = await post(page.request, 'praxia/ask', { question_id: 'foco' });

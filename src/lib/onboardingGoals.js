@@ -28,7 +28,7 @@ export const AI_MODES = Object.freeze([
   },
   {
     id: 'praxia',
-    title: 'Com a praxIA',
+    title: 'Com a PraxIA',
     description: 'A IA que já vem dentro da Praxis para organizar e responder sobre o seu dia.',
   },
   {
@@ -124,7 +124,7 @@ export function normalizeAiMode(rawMode, fallback = 'praxia') {
 
 /**
  * Constrói o mapa completo de módulos da conta a partir dos objetivos marcados (FROZEN 7.2).
- * - Hoje, Hábitos e tarefas, Configurações, Histórico e praxIA ficam sempre ligados.
+ * - Hoje, Hábitos e tarefas, Configurações, Histórico e PraxIA ficam sempre ligados.
  * - Frentes e Jota Fit nunca entram por onboarding.
  * - Sem marcar nada -> padrão `rotina`.
  */

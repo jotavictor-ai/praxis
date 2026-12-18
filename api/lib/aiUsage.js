@@ -1,5 +1,5 @@
 /**
- * Medidor e franquia da praxIA (FROZEN Fase 5, seção 3, com 8.5 e 8.11 do Argos).
+ * Medidor e franquia da PraxIA (FROZEN Fase 5, seção 3, com 8.5 e 8.11 do Argos).
  *
  * - Tabela de controle praxis_ai_usage: uma linha por (dono, dia, rota, modelo) com contagens e tokens. Nada de
  *   texto da conversa. owner_ref = id da conta ou 'legacy' (titular e chave dos agentes).
@@ -8,7 +8,7 @@
  *   (record) na linha do modelo usado, sem gastar outra unidade.
  * - chat, ask, confront e parse-voice dividem o mesmo contador (a soma ignora a rota).
  * - Teto do dia: titular e chave → PRAXIS_OWNER_AI_DAILY_CAP (500), com aviso no log a 80%; conta com o portão
- *   de plano ligado → praxIA/dia do plano; senão → PRAXIS_MODEL_DAILY_QUOTA (60; 0 fecha), como antes.
+ *   de plano ligado → PraxIA/dia do plano; senão → PRAXIS_MODEL_DAILY_QUOTA (60; 0 fecha), como antes.
  * - O dia vira à meia-noite de Fortaleza (UTC-3, sem horário de verão), igual à cota antiga.
  */
 import Database from 'better-sqlite3';

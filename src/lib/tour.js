@@ -49,7 +49,7 @@ export const TOUR_STEPS = Object.freeze([
     route: '/praxis-ia',
     target: 'praxia-perguntas',
     title: 'Pergunte sobre a semana',
-    body: 'Na conta de exemplo, as respostas seguem regras simples. Na sua conta, a praxIA lê os seus registros.',
+    body: 'Na conta de exemplo, as respostas seguem regras simples. Na sua conta, a PraxIA lê os seus registros.',
   }),
 ]);
 

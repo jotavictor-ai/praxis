@@ -55,7 +55,7 @@ test('APP_INSIDE_TABS, FAQ_ITEMS e textos da Landing seguem contrato sem travess
     ['hoje', 'habitos', 'tarefas', 'financas', 'negocios', 'praxia'],
   );
   assert.equal(screenAltText(APP_INSIDE_TABS[0]), 'Tela Hoje do Praxis com dados de exemplo');
-  assert.equal(screenAltText(APP_INSIDE_TABS[5]), 'Tela praxIA do Praxis com dados de exemplo');
+  assert.equal(screenAltText(APP_INSIDE_TABS[5]), 'Tela PraxIA do Praxis com dados de exemplo');
   assert.equal(PRAXIA_KEY_PHRASE, 'amanhã 9h reunião com a Carla, pagar a luz na sexta, treinar às 19h');
   assert.equal(PRAXIA_HERO_ITEMS.length, 3);
   assert.equal(FAQ_ITEMS.length, 8);
@@ -105,13 +105,13 @@ test('LANDING_PLANS mantem ids, campos obrigatorios, textos fechados e precos co
     'Hoje, hábitos e tarefas',
     'Metas, foco, ideias e compras',
     'Finanças do dia a dia',
-    'praxIA para começar',
+    'PraxIA para começar',
   ]);
   assert.equal(LANDING_PLANS[1].tagline, 'Para quem quer a IA trabalhando junto.');
   assert.equal(LANDING_PLANS[1].featured, true);
   assert.deepEqual(LANDING_PLANS[1].highlights, [
     'Tudo do Free',
-    'praxIA com mais conversa por dia',
+    'PraxIA com mais conversa por dia',
     'Fale em vez de digitar',
     'Ligue a IA que você já usa',
     'Finanças completas e revisões da semana',

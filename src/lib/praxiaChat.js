@@ -1,5 +1,5 @@
 /**
- * Regras puras da conversa da praxIA (Fase 5, FROZEN seções 2, 3, 5.1 e 8).
+ * Regras puras da conversa da PraxIA (Fase 5, FROZEN seções 2, 3, 5.1 e 8).
  * Sem React e só imports relativos com extensão .js para rodar direto no Node.
  */
 import { fortalezaDateKey, fortalezaNowTimeHHMM } from './dates.js';
@@ -319,6 +319,9 @@ export function formatChatError(err) {
   }
   if (code === 'action_not_found' || status === 404) {
     return 'Essa confirmação expirou ou já foi usada. Peça de novo se ainda precisar.';
+  }
+  if (code === 'local_failed' && typeof err?.body?.error === 'string' && err.body.error.trim()) {
+    return err.body.error.trim();
   }
   if (code === 'ai_unavailable' || status === 503) {
     return 'A conversa inteligente está indisponível agora. Os atalhos rápidos continuam funcionando.';

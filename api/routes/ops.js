@@ -70,7 +70,7 @@ export function readBackupMeta(backupDir, { owner, now = Date.now() } = {}) {
 /**
  * planSummary(req): resumo do plano da própria conta para a exportação (FROZEN LF2/3 2.2), sem ids do Asaas.
  * Sem a função, a exportação fica como antes.
- * aiUsage(req): linhas do medidor da praxIA da própria conta (Fase 5); sem a função, nada muda.
+ * aiUsage(req): linhas do medidor da PraxIA da própria conta (Fase 5); sem a função, nada muda.
  */
 export function registerOpsRoutes(app, { apiDir, storage, firebaseMode = 'off', planSummary = null, aiUsage = null, rankingRow = null }) {
   app.get('/api/health', (req, res) => {

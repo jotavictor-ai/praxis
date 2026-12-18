@@ -359,7 +359,7 @@ function NoAccessBanner({ mode }) {
           <Button asChild variant="ai" shape="pill" className="praxis-touch-target shrink-0 px-5">
             <Link to="/praxis-ia">
               <Sparkles className="h-4 w-4" aria-hidden="true" />
-              <span>Abrir Praxis IA</span>
+              <span>Abrir PraxIA</span>
             </Link>
           </Button>
           <Button asChild variant="outline" shape="pill" className="praxis-touch-target shrink-0 px-5">
@@ -484,7 +484,7 @@ export default function Conexoes() {
             <Button asChild variant="ai" shape="pill" className="praxis-touch-target px-4">
               <Link to="/praxis-ia">
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
-                <span>Praxis IA</span>
+                <span>PraxIA</span>
               </Link>
             </Button>
           </>

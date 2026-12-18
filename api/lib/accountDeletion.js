@@ -131,7 +131,7 @@ export function deleteAccountRecords(controlDb, userId, { now = Date.now(), back
     if (hasTable('praxis_billing_events')) {
       controlDb.prepare('UPDATE praxis_billing_events SET user_id = NULL WHERE user_id = ?').run(userId);
     }
-    // Fase 5: o medidor da praxIA guarda o id em claro; some com a conta.
+    // Fase 5: o medidor da PraxIA guarda o id em claro; some com a conta.
     if (hasTable('praxis_ai_usage')) controlDb.prepare('DELETE FROM praxis_ai_usage WHERE owner_ref = ?').run(userId);
     // Fase E: participação no ranking opt-in sai com a conta.
     if (hasTable('praxis_ranking_entries')) controlDb.prepare('DELETE FROM praxis_ranking_entries WHERE owner_ref = ?').run(userId);

@@ -384,7 +384,7 @@ test('A2 (servidor real): visitante vê só tarefas da semente, travas da demo v
   assert.equal(settings.status, 200);
   assert.equal(settings.json.full_name, 'Alex Mendes');
 
-  // Travas da demo: praxIA responde por regra local e /api/calendar devolve 403
+  // Travas da demo: PraxIA responde por regra local e /api/calendar devolve 403
   const praxia = await httpJson(api.base, 'POST', '/api/praxia/ask', {
     cookie: demoCookie,
     body: { question_id: 'semana' },

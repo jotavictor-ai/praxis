@@ -266,7 +266,7 @@ test('conta com MCP fechado e conta demo explicam por que não conectam e o que 
       const card = page.getByTestId('conexoes-closed-gate');
       await expect(card).toBeVisible();
       await expect(card).toContainText('Conexão externa desligada nesta conta');
-      await expect(card.getByRole('link', { name: 'Abrir Praxis IA' })).toHaveAttribute('href', '/praxis-ia');
+      await expect(card.getByRole('link', { name: 'Abrir PraxIA' })).toHaveAttribute('href', '/praxis-ia');
       await expect(card.getByRole('link', { name: 'Ver planos' })).toHaveAttribute('href', '/assinatura');
       await expect(page.getByTestId('conexoes-endpoint-card')).toHaveCount(0);
       expect(calls.filter((c) => c.key === 'listConnections')).toHaveLength(0);

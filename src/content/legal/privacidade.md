@@ -15,7 +15,7 @@ Esta política explica quais dados a Praxis usa, para quê, com quem eles passam
 - Usamos seus dados para fazer a Praxis funcionar para você. Só isso.
 - Não vendemos seus dados e não os usamos para publicidade.
 - Usamos só cookies necessários: um para manter você conectado e outro para reconhecer um aparelho em que você já entrou (proteção contra bloqueio da sua conta por terceiros). Não há cookies de publicidade nem rastreamento de outras empresas.
-- Quando você usa a praxIA ou a transcrição de voz, o texto ou o áudio vai ao Google (Gemini) para ser processado, pela versão paga, que não usa esse conteúdo para treinar modelos.
+- Quando você usa a PraxIA ou a transcrição de voz, o texto ou o áudio vai ao Google (Gemini) para ser processado, pela versão paga, que não usa esse conteúdo para treinar modelos.
 - Você pode exportar todos os seus dados, corrigi-los e apagar a sua conta quando quiser.
 
 ## 2. Quem é o responsável pelos seus dados
@@ -48,7 +48,7 @@ Canal de privacidade (e-mail do encarregado): [PENDENTE: e-mail de contato, deci
 - Áudios que você grava e o texto transcrito deles.
 - Lançamentos de finanças pessoais, somente se você lançar ou importar. A Praxis não se conecta ao seu banco.
 - Nas contas que têm essas funções: contatos, conteúdos e dados de negócios que você cadastrar.
-- Conversas com a praxIA.
+- Conversas com a PraxIA.
 
 Você decide o que escreve. Se registrar informações sensíveis, como dados de saúde em um hábito ou em uma anotação, elas serão tratadas como o resto do seu conteúdo: guardadas na sua conta e usadas apenas para mostrar a você e para as funções que você pedir.
 
@@ -59,7 +59,7 @@ Você decide o que escreve. Se registrar informações sensíveis, como dados de
 
 ## 4. Para que usamos e com que base na lei
 
-- **Criar e manter a sua conta, guardar seu conteúdo e entregar as funções da Praxis, inclusive praxIA, transcrição e backups:** Execução do contrato com você (art. 7º, V)
+- **Criar e manter a sua conta, guardar seu conteúdo e entregar as funções da Praxis, inclusive PraxIA, transcrição e backups:** Execução do contrato com você (art. 7º, V)
 - **Login pelo Google ou Firebase:** Execução do contrato com você (art. 7º, V)
 - **Segurança, prevenção de abuso e de fraude, controle de convites e limites de uso, registros de auditoria:** Legítimo interesse (art. 7º, IX), sempre de forma limitada e sem prejudicar seus direitos
 - **Guardar registros que a lei exija:** Cumprimento de obrigação legal (art. 7º, II)
@@ -76,7 +76,7 @@ Para a Praxis funcionar, usamos alguns fornecedores que tratam dados em nosso no
 - **Hostinger:** Servidor (VPS) onde ficam a sua conta e o seu banco de dados. Quais dados: Todos os dados da conta e os backups
 - **Vercel:** Entrega o site (as telas do aplicativo) ao seu navegador. Quais dados: Dados técnicos de acesso ao site
 - **Google (Firebase Authentication):** Login com conta Google ou com e-mail e senha. Quais dados: Identificador da conta, e-mail, verificação do e-mail, nome
-- **Google (Gemini):** Processa os pedidos à praxIA e a transcrição de áudio. Quais dados: O texto ou o áudio que você envia nessas funções. O processamento é feito pela API paga do Google, cujas condições não permitem usar esse conteúdo para treinar modelos.
+- **Google (Gemini):** Processa os pedidos à PraxIA e a transcrição de áudio. Quais dados: O texto ou o áudio que você envia nessas funções. O processamento é feito pela API paga do Google, cujas condições não permitem usar esse conteúdo para treinar modelos.
 - **Serviço de notificação do seu navegador:** Entrega as notificações que você ativou. Quais dados: O conteúdo do aviso e o identificador gerado pelo navegador
 
 Além deles:

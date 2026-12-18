@@ -12,7 +12,7 @@ export const LANDING_PLANS = [
       'Hoje, hábitos e tarefas',
       'Metas, foco, ideias e compras',
       'Finanças do dia a dia',
-      'praxIA para começar',
+      'PraxIA para começar',
     ],
   },
   {
@@ -23,7 +23,7 @@ export const LANDING_PLANS = [
     prices: { monthly_cents: 2990, yearly_cents: 29900 },
     highlights: [
       'Tudo do Free',
-      'praxIA com mais conversa por dia',
+      'PraxIA com mais conversa por dia',
       'Fale em vez de digitar',
       'Ligue a IA que você já usa',
       'Finanças completas e revisões da semana',

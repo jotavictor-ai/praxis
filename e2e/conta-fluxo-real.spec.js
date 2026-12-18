@@ -208,7 +208,7 @@ test('1. Convite por e-mail: termos, criação no Firebase, confirmação REST, 
 
     const gate = page.getByTestId('onboarding-gate');
     await expect(gate).toBeVisible({ timeout: 30_000 });
-    // Onboarding de 5 etapas (0e903ce): a primeira tela é a saudação da praxIA.
+    // Onboarding de 5 etapas (0e903ce): a primeira tela é a saudação da PraxIA.
     await expect(gate.getByTestId('onboarding-step-1')).toBeVisible();
 
     const meRes = await page.request.get('/api/auth/me');
@@ -261,7 +261,7 @@ test('2. Convite por Google (1440): termos, popup do emulador e conta nova entra
 
     const gate = page.getByTestId('onboarding-gate');
     await expect(gate).toBeVisible({ timeout: 30_000 });
-    // Onboarding de 5 etapas (0e903ce): a primeira tela é a saudação da praxIA.
+    // Onboarding de 5 etapas (0e903ce): a primeira tela é a saudação da PraxIA.
     await expect(gate.getByTestId('onboarding-step-1')).toBeVisible();
 
     const meRes = await page.request.get('/api/auth/me');

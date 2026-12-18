@@ -93,7 +93,7 @@ export const FLOW_STEPS = [
   {
     number: '02',
     iconKey: 'ai',
-    title: 'A praxIA organiza',
+    title: 'A PraxIA organiza',
     description: 'Cada coisa vai para o lugar certo: tarefa com hora, hábito na rotina, conta com vencimento.',
   },
   {
@@ -147,7 +147,7 @@ export const APP_INSIDE_TABS = [
   },
   {
     slug: 'praxia',
-    label: 'praxIA',
+    label: 'PraxIA',
     title: 'Pergunte sobre a sua semana.',
     description: '"Como foi minha semana?" "O que estou adiando?" A resposta vem dos seus registros, não de frase pronta.',
     metric: '22/25 hábitos na semana',
@@ -180,7 +180,7 @@ export const DEMO_SCREEN_STATS = [
     value: 22,
     suffix: '/25',
     label: 'hábitos feitos na semana',
-    source: 'Tela praxIA',
+    source: 'Tela PraxIA',
     tone: 'ai',
   },
   {
@@ -227,7 +227,7 @@ export const FAQ_ITEMS = [
   {
     id: 'obrigado-ia',
     question: 'Sou obrigado a usar a IA?',
-    answer: 'Não. Dá para fazer tudo na mão. A praxIA entra quando você quer falar em vez de digitar, ou quer uma leitura da sua semana.',
+    answer: 'Não. Dá para fazer tudo na mão. A PraxIA entra quando você quer falar em vez de digitar, ou quer uma leitura da sua semana.',
   },
   {
     id: 'onde-dados',
@@ -236,7 +236,7 @@ export const FAQ_ITEMS = [
   },
   {
     id: 'praxia-envia',
-    question: 'A praxIA manda mensagem ou publica algo por mim?',
+    question: 'A PraxIA manda mensagem ou publica algo por mim?',
     answer: 'Não. Ela organiza e responde dentro do app. Nada sai para fora sem você mandar.',
   },
   {

@@ -298,7 +298,7 @@ test('marcas locais de primeiros passos ficam isoladas por conta e calculam prog
   assert.equal(skippedOnly.allDone, false);
 });
 
-test('parseTasksWithTimeout usa resposta da praxIA quando vem no prazo e cai no separador de reserva em erro ou timeout', async () => {
+test('parseTasksWithTimeout usa resposta da PraxIA quando vem no prazo e cai no separador de reserva em erro ou timeout', async () => {
   const fast = await parseTasksWithTimeout(
     'Responder orçamento e pagar a luz',
     async () => ({

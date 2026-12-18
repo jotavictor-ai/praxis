@@ -100,7 +100,7 @@ test('1. fluxo completo das 5 etapas cria tarefas reais, conclui uma com XP, sal
   // Etapa 3: como usar IA
   await expect(dialog.getByRole('heading', { name: 'Como você quer usar IA?' })).toBeVisible();
   await expectNoEmDash(dialog, 'etapa 3');
-  await dialog.getByRole('radio', { name: /Com a praxIA/ }).click();
+  await dialog.getByRole('radio', { name: /Com a PraxIA/ }).click();
   await dialog.getByRole('button', { name: 'Continuar' }).click();
 
   // Etapa 4: primeira conquista (separador local sem IA + concluir 1 tarefa)

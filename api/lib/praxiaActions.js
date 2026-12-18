@@ -1,5 +1,5 @@
 /**
- * Política de ações da praxIA (FROZEN F5 2.2, com 8.1, 8.2, 8.4, 8.6 e 8.7 do Argos).
+ * Política de ações da PraxIA (FROZEN F5 2.2, com 8.1, 8.2, 8.4, 8.6 e 8.7 do Argos).
  *
  * - As mesmas ferramentas e esquemas do MCP (catálogo canônico), sempre no escopo de dados de quem pediu.
  * - Leitura executa. Criação de item da própria pessoa (tarefa, captura, compra, hábito de hoje) executa direto só

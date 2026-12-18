@@ -1,5 +1,5 @@
 /**
- * Fase 5 · unidade 2 (FROZEN 2.1, princípio 4): respostas locais da praxIA, montadas pelo servidor com as mesmas
+ * Fase 5 · unidade 2 (FROZEN 2.1, princípio 4): respostas locais da PraxIA, montadas pelo servidor com as mesmas
  * leituras do MCP e do /ask (sem SQL novo), sem modelo e sem cota. Sem dado → frase honesta, nunca zero inventado.
  */
 import test from 'node:test';
@@ -56,7 +56,7 @@ test('hábitos, semana, foco e adiando reaproveitam as respostas do /ask (com a 
   const empty = await app.as('u-bia', () => answerLocal('habitos', ctx(app)));
   assert.equal(empty.reply, 'Ainda não tenho dado de hábitos para hoje.');
   const focus = await app.as('u-bia', () => answerLocal('foco', ctx(app)));
-  assert.equal(focus.reply, 'Ainda não tenho dado de foco nesta semana.');
+  assert.match(focus.reply, /Ainda não tenho dado de foco nesta semana\./);
   const week = await app.as('u-bia', () => answerLocal('semana', ctx(app)));
   assert.match(week.reply, /Ainda não tenho dado de hábitos nesta semana\./);
   const later = await app.as('u-owner', () => answerLocal('adiando', ctx(app)));

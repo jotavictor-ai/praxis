@@ -19,7 +19,7 @@ export const MODULE_CATALOG = [
   { id: 'conteudo', path: '/conteudo', label: 'Conteúdo', group: 'Trabalho e negócios', core: false, defaultOn: true },
   // Decisão do João (10/12): Frentes sai do menu padrão e segue ativa como memória operacional dos agentes.
   { id: 'frentes', path: '/frentes', label: 'Frentes (memória dos agentes)', group: 'Trabalho e negócios', core: false, defaultOn: false },
-  { id: 'praxis-ia', path: '/praxis-ia', label: 'Praxis IA', group: 'Sistema', core: false, defaultOn: true },
+  { id: 'praxis-ia', path: '/praxis-ia', label: 'PraxIA', group: 'Sistema', core: false, defaultOn: true },
   { id: 'historico', path: '/historico', label: 'Histórico', group: 'Sistema', core: false, defaultOn: true },
   { id: 'configuracoes', path: '/configuracoes', label: 'Configurações', group: 'Sistema', core: true, defaultOn: true },
 ];

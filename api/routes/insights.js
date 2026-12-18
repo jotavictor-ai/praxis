@@ -94,7 +94,7 @@ export function registerPraxiaRoutes(app, {
   app.post('/api/praxia/ask', asyncRoute(async (req, res) => {
     const question = req.body?.question_id;
     if (!PRAXIA_QUESTIONS.includes(question)) {
-      return res.status(400).json({ error: 'Escolha uma das perguntas da Praxis IA.' });
+      return res.status(400).json({ error: 'Escolha uma das perguntas da PraxIA.' });
     }
     const { facts, phrasings } = await insights.ask(question, getLocalDateString());
     const answer = { answer_lines: phrasings.map(([first]) => first), facts, generated_by: 'regra' };
@@ -112,7 +112,7 @@ export function registerPraxiaRoutes(app, {
           model,
           reasoning_effort: reasoningEffortFor(model),
           messages: [
-            { role: 'system', content: 'Você é a Praxis IA. Escolha a redação mais natural de cada grupo de frases equivalentes. Devolva JSON {"lines":[...]} com uma frase literal de cada grupo, na ordem recebida.' },
+            { role: 'system', content: 'Você é a PraxIA. Escolha a redação mais natural de cada grupo de frases equivalentes. Devolva JSON {"lines":[...]} com uma frase literal de cada grupo, na ordem recebida.' },
             { role: 'user', content: JSON.stringify(phrasings) },
           ],
           response_format: { type: 'json_object' }, temperature: 0.3,

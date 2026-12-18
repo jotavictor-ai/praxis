@@ -14,7 +14,7 @@ Rascunho em revisão. Este texto ainda passará por advogado antes da versão fi
 - Nesta fase a Praxis está em teste fechado: só entra quem recebe convite, e o uso é gratuito.
 - O que você guarda na Praxis é seu. Não vendemos seus dados e não usamos seus dados para publicidade.
 - Você pode exportar tudo e apagar a sua conta quando quiser, em Configurações.
-- As respostas da praxIA são geradas por inteligência artificial e podem conter erros.
+- As respostas da PraxIA são geradas por inteligência artificial e podem conter erros.
 
 ## 2. Quem oferece a Praxis
 
@@ -79,14 +79,14 @@ Não vendemos seu conteúdo, não o usamos para publicidade e não o mostramos a
 
 Se você guardar na Praxis dados de outras pessoas (por exemplo, contatos de clientes no CRM), você é responsável por ter um motivo legítimo para isso, por usar esses dados de acordo com a lei e por atender essas pessoas se elas pedirem algo sobre os próprios dados. Nós tratamos esses dados apenas para prestar o serviço a você.
 
-## 9. praxIA e transcrição de voz
+## 9. PraxIA e transcrição de voz
 
-A praxIA, assistente dentro do aplicativo, e a transcrição de áudio usam a inteligência artificial do Google (Gemini), contratada na versão paga, cujas condições não permitem ao Google usar o que você envia para treinar modelos. Quando você usa essas funções, o texto ou o áudio enviado vai ao Google para ser processado e a resposta volta para a sua conta.
+A PraxIA, assistente dentro do aplicativo, e a transcrição de áudio usam a inteligência artificial do Google (Gemini), contratada na versão paga, cujas condições não permitem ao Google usar o que você envia para treinar modelos. Quando você usa essas funções, o texto ou o áudio enviado vai ao Google para ser processado e a resposta volta para a sua conta.
 
-A praxIA está disponível para todas as contas. Vale para todos:
+A PraxIA está disponível para todas as contas. Vale para todos:
 
 - As respostas são geradas automaticamente e podem estar erradas, incompletas ou desatualizadas. Confira antes de agir.
-- A praxIA não substitui orientação de profissional (médico, nutricionista, psicólogo, contador, advogado, consultor financeiro ou outro).
+- A PraxIA não substitui orientação de profissional (médico, nutricionista, psicólogo, contador, advogado, consultor financeiro ou outro).
 - Há um limite diário de uso por conta. Quando ele acaba, a função volta a funcionar no dia seguinte.
 
 ## 10. Conectar a sua própria IA
@@ -112,7 +112,7 @@ Não é permitido usar a Praxis para:
 - sobrecarregar o serviço de propósito, inclusive com automações abusivas;
 - revender, alugar ou ceder o acesso à Praxis sem nossa autorização;
 - copiar o aplicativo ou usá-lo para criar um produto concorrente;
-- usar a praxIA para produzir conteúdo que viole a lei ou os direitos de alguém.
+- usar a PraxIA para produzir conteúdo que viole a lei ou os direitos de alguém.
 
 ## 13. Suspensão e encerramento da conta
 
@@ -130,7 +130,7 @@ Podemos suspender ou encerrar uma conta que descumpra estes termos ou coloque em
 
 Fazemos backups diários e trabalhamos para manter a Praxis estável e segura, mas não conseguimos garantir que ela nunca vá falhar ou sair do ar, principalmente nesta fase de teste.
 
-Não respondemos por decisões que você tome com base em respostas da praxIA sem conferir, nem pelo que fizer uma IA que você mesmo conectou, dentro do que você autorizou.
+Não respondemos por decisões que você tome com base em respostas da PraxIA sem conferir, nem pelo que fizer uma IA que você mesmo conectou, dentro do que você autorizou.
 
 Nada nestes termos tira os direitos que a lei garante a você, inclusive os do Código de Defesa do Consumidor.
 

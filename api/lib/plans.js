@@ -25,7 +25,7 @@ function deepFreeze(value) {
 }
 
 /**
- * praxia_daily: teto diário da praxIA pelo plano, aplicado só com PRAXIS_PLAN_ENFORCEMENT=1.
+ * praxia_daily: teto diário da PraxIA pelo plano, aplicado só com PRAXIS_PLAN_ENFORCEMENT=1.
  * null = sem teto do plano (interno e demo seguem a cota de env de hoje).
  * Textos (name, tagline, highlights) vão para a tela: sem termo técnico (princípio 7).
  */
@@ -35,7 +35,7 @@ export const PLAN_CATALOG = deepFreeze({
     name: 'Free',
     tagline: 'Para organizar o dia.',
     entitlements: FREE,
-    highlights: ['Hoje, hábitos e tarefas', 'Metas, foco, ideias e compras', 'Finanças do dia a dia', 'praxIA para começar'],
+    highlights: ['Hoje, hábitos e tarefas', 'Metas, foco, ideias e compras', 'Finanças do dia a dia', 'PraxIA para começar'],
     praxia_daily: 10,
     prices: { monthly_cents: 0, yearly_cents: 0 },
     purchasable: false,
@@ -48,7 +48,7 @@ export const PLAN_CATALOG = deepFreeze({
     entitlements: PRO,
     highlights: [
       'Tudo do Free',
-      'praxIA com mais conversa por dia',
+      'PraxIA com mais conversa por dia',
       'Fale em vez de digitar',
       'Ligue a IA que você já usa',
       'Finanças completas e revisões da semana',
@@ -131,7 +131,7 @@ export function priceFor(plan, cycle) {
   return null;
 }
 
-/** Teto diário da praxIA pelo plano efetivo; null = sem teto do plano. */
+/** Teto diário da PraxIA pelo plano efetivo; null = sem teto do plano. */
 export function praxiaDailyLimit(plan) {
   return PLAN_CATALOG[normalizePlan(plan)].praxia_daily;
 }
