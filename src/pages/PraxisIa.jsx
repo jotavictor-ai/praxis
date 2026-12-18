@@ -15,6 +15,7 @@ import PraxiaChatMessage from '@/components/praxia/PraxiaChatMessage';
 import PraxiaThinking from '@/components/praxia/PraxiaThinking';
 import PraxiaUnavailableState from '@/components/praxia/PraxiaUnavailableState';
 import { PageHero } from '@/components/layout/PraxisPage';
+import { SectionLoadError } from '@/components/shared/SectionRead';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { usePraxiaAccess } from '@/hooks/usePraxiaAccess';
@@ -168,6 +169,14 @@ export default function PraxisIa() {
         </section>
       ) : (
         <>
+          {conversation.usageRead?.status === 'error' ? (
+            <SectionLoadError
+              what="o status da PraxIA"
+              read={conversation.usageRead}
+              testId="praxia-usage-error"
+            />
+          ) : null}
+
           {/* Área principal da conversa */}
           <section
             aria-label="Conversa com a PraxIA"

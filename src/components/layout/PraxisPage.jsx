@@ -221,6 +221,7 @@ export function PraxisEmptyState({ icon: Icon, title, description, action, actio
   const ai = tone === 'ai';
   return (
     <Card
+      data-praxis-empty="true"
       className={cn(
         'min-w-0 border-dashed bg-card/40 shadow-none',
         gold ? 'border-primary/25' : ai ? 'border-ai/25 bg-card/65' : 'border-border/60',

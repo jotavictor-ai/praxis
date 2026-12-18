@@ -21,6 +21,8 @@ import {
 } from '@/lib/voiceCaptureLimits';
 import { humanizeCaptureError } from '@/lib/captureErrorMessage';
 import { PageHero, StatTile } from '@/components/layout/PraxisPage';
+import { SectionLoadError } from '@/components/shared/SectionRead';
+import { buildSectionRead } from '@/lib/readState';
 import PraxiaAvatar, { praxiaStateLabel } from '@/components/praxia/PraxiaAvatar';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { getCategoriesForUser } from '@/lib/categories';
@@ -75,11 +77,13 @@ export default function VoiceCapture() {
   const queryClient = useQueryClient();
   const saveWithChoice = useDuplicateChoice();
 
-  const { data: pending } = useQuery({
+  const pendingQuery = useQuery({
     queryKey: ['captures', 'pending-count'],
     queryFn: () => praxisApi.captures.pendingCount(),
     staleTime: 20_000,
   });
+  const pending = pendingQuery.data;
+  const pendingRead = buildSectionRead([pendingQuery]);
   const inboxCount = pending?.count ?? 0;
 
   const clearError = () => {
@@ -535,9 +539,13 @@ export default function VoiceCapture() {
         )}
       />
 
-      <div className="max-w-md">
-        <StatTile label="Capturas para revisar" value={pending ? inboxCount : null} period="Na sua fila agora" emphasis="hero" tone="ai" />
-      </div>
+      {pendingRead.status === 'error' ? (
+        <SectionLoadError what="a fila de capturas" read={pendingRead} testId="captura-fila-erro" />
+      ) : (
+        <div className="max-w-md">
+          <StatTile label="Capturas para revisar" value={pending ? inboxCount : null} period="Na sua fila agora" emphasis="hero" tone="ai" />
+        </div>
+      )}
 
       <Link to="/" className="sr-only">Hoje</Link>
 

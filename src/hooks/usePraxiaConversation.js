@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { praxisApi } from '@/api/praxisClient';
 import { useAuth } from '@/lib/AuthContext';
+import { buildSectionRead } from '@/lib/readState';
 import {
   MAX_MESSAGE_LENGTH,
   buildRequestHistory,
@@ -83,6 +84,7 @@ export function usePraxiaConversation({ enabled = true, onMascotStateChange = nu
     staleTime: 30_000,
   });
 
+  const usageRead = buildSectionRead([usageQuery]);
   const currentUsage = liveUsage || usageQuery.data || null;
   const usageText = formatUsageCounter(currentUsage);
 
@@ -292,6 +294,7 @@ export function usePraxiaConversation({ enabled = true, onMascotStateChange = nu
     busyActionMap,
     currentUsage,
     usageText,
+    usageRead,
     mascotState,
     avatarState,
     canSend: draft.trim().length > 0 && !isSending,

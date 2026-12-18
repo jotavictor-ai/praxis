@@ -245,6 +245,16 @@ export default function Achievements() {
           </div>
         ) : (
           <div className="space-y-4">
+            {unlockedCount === 0 ? (
+              <PraxisEmptyState
+                compact
+                icon={Trophy}
+                tone="gold"
+                title="Nenhuma conquista desbloqueada ainda"
+                description="Conclua sua primeira tarefa ou hábito hoje para ganhar XP e liberar medalhas."
+                action={<Button asChild variant="outline" shape="pill"><Link to="/">Ir para o Hoje</Link></Button>}
+              />
+            ) : null}
             <div className="space-y-1">
               <SectionHeading
                 title="Medalhas e destaques"
