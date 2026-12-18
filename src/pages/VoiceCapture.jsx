@@ -26,6 +26,8 @@ import { StatusBadge } from '@/components/shared/StatusBadge';
 import { getCategoriesForUser } from '@/lib/categories';
 import { useAuth } from '@/lib/AuthContext';
 import { usesNeutralLabels } from '@/lib/demoUser';
+import { getEntitlementAccess } from '@/lib/planAccess';
+import PlanRequiredCard from '@/components/shared/PlanRequiredCard';
 
 const PHASE_COPY = {
   sending: { icon: Upload, title: 'Enviando áudio…', hint: 'Conexão com o servidor.' },
@@ -36,6 +38,7 @@ const PHASE_COPY = {
 
 export default function VoiceCapture() {
   const { user } = useAuth();
+  const voiceAccess = getEntitlementAccess(user, 'voice');
   const isLegacyOwner = !usesNeutralLabels(user);
   const categories = React.useMemo(() => {
     const map = getCategoriesForUser(user);
@@ -474,6 +477,39 @@ export default function VoiceCapture() {
         : items.length > 0
           ? 'concluido'
           : 'disponivel';
+
+  if (voiceAccess !== 'allowed' && !captureParam) {
+    return (
+      <div className="praxis-page max-w-2xl space-y-6">
+        <PageHero
+          accent="ai"
+          kicker="Voz & praxIA"
+          kickerIcon={Mic}
+          title="Descarregar meu dia em áudio"
+          description="Fale sem se preocupar em organizar. A praxIA separa tarefas e hábitos para você revisar antes de salvar."
+          action={(
+            <Button asChild variant="outline" shape="pill" size="sm" className="relative praxis-touch-target shrink-0 rounded-full px-4">
+              <Link to="/capturas">
+                <Inbox className="w-4 h-4 mr-1" />
+                <span>Capturas</span>
+              </Link>
+            </Button>
+          )}
+        />
+        <PlanRequiredCard
+          error={{
+            status: 402,
+            body: {
+              code: 'plan_required',
+              entitlement: 'voice',
+              required_plan: 'pro',
+              read_only: voiceAccess === 'read_only',
+            },
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="praxis-page max-w-2xl">

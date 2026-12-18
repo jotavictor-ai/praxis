@@ -35,10 +35,12 @@ export default function BusinessOpportunities({ overview, today, hidden, onOpenD
       </SectionRead>}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SectionHeading title="Negócios em aberto" />
-        <Button type="button" variant="outline" className="h-10 rounded-full border-white/15 px-4" onClick={() => onNew()}>
-          <Plus className="mr-1.5 h-4 w-4" aria-hidden />
-          Nova oportunidade
-        </Button>
+        {onNew ? (
+          <Button type="button" variant="outline" className="h-10 rounded-full border-white/15 px-4" onClick={() => onNew()}>
+            <Plus className="mr-1.5 h-4 w-4" aria-hidden />
+            Nova oportunidade
+          </Button>
+        ) : null}
       </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-4">
         {columns.map((column) => (
@@ -60,7 +62,8 @@ export default function BusinessOpportunities({ overview, today, hidden, onOpenD
               </div>
             ) : (
               <PraxisEmptyState compact title={`Nenhuma oportunidade em ${column.label}.`}
-                actionLabel="Adicionar neste estágio" onAction={() => onNew(column.stage)} />
+                actionLabel={onNew ? 'Adicionar neste estágio' : undefined}
+                onAction={onNew ? () => onNew(column.stage) : undefined} />
             )}
           </section>
         ))}

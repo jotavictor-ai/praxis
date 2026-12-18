@@ -20,7 +20,7 @@ Ao mudar o esquema, atualize o manifesto e a ficha da tabela. Rode `node scripts
 
 <!-- docs-gen:inicio tabelas -->
 
-O manifesto contém 98 tabelas e 1046 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
+O manifesto contém 98 tabelas e 1047 colunas. O registro de storage também oferece consultas sobre várias tabelas: `achievementFacts`, `dataExport`, `insightsRead`, `reviewFacts`.
 
 ### Rotina
 
@@ -312,7 +312,7 @@ O manifesto contém 98 tabelas e 1046 colunas. O registro de storage também ofe
 | `praxis_oauth_tokens` | `token_hash TEXT`, `kind TEXT`, `family_id TEXT`, `client_id TEXT`, `user_id TEXT`, `scope TEXT`, `resource TEXT`, `created_at TEXT`, `expires_at TEXT`, `last_used_at TEXT`, `rotated_at TEXT`, `revoked_at TEXT` |
 | `praxis_pending_purges` | `id TEXT`, `queued_at TEXT` |
 | `praxis_sessions` | `id TEXT`, `user_id TEXT`, `token TEXT`, `expires_at TEXT`, `created_date TEXT`, `token_hash TEXT` |
-| `praxis_users` | `id TEXT`, `username TEXT`, `password_hash TEXT`, `display_name TEXT`, `created_date TEXT`, `legacy_owner INTEGER`, `is_demo INTEGER`, `onboarding_status TEXT`, `onboarding_completed_at TEXT`, `first_steps_dismissed_at TEXT`, `demo_expires_at TEXT`, `terms_version TEXT`, `terms_accepted_at TEXT`, `password_login INTEGER`, `plan TEXT`, `plan_status TEXT`, `billing_cycle TEXT`, `trial_ends_at TEXT`, `paid_until TEXT`, `overdue_since TEXT`, `price_cents INTEGER`, `asaas_customer_id TEXT`, `asaas_subscription_id TEXT`, `pending_plan TEXT`, `pending_plan_cycle TEXT`, `had_paid_plan INTEGER`, `plan_changed_at TEXT`, `onboarding_modules_json TEXT`, `onboarding_ai_mode TEXT`, `onboarding_goals_json TEXT`, `asaas_pending_payment_id TEXT`, `pending_payment_cents INTEGER`, `pending_payment_kind TEXT`, `pending_billing_type TEXT`, `pending_checkout_ref TEXT` |
+| `praxis_users` | `id TEXT`, `username TEXT`, `password_hash TEXT`, `display_name TEXT`, `created_date TEXT`, `legacy_owner INTEGER`, `is_demo INTEGER`, `onboarding_status TEXT`, `onboarding_completed_at TEXT`, `first_steps_dismissed_at TEXT`, `demo_expires_at TEXT`, `terms_version TEXT`, `terms_accepted_at TEXT`, `password_login INTEGER`, `plan TEXT`, `plan_status TEXT`, `billing_cycle TEXT`, `trial_ends_at TEXT`, `paid_until TEXT`, `overdue_since TEXT`, `price_cents INTEGER`, `asaas_customer_id TEXT`, `asaas_subscription_id TEXT`, `pending_plan TEXT`, `pending_plan_cycle TEXT`, `had_paid_plan INTEGER`, `plan_changed_at TEXT`, `onboarding_modules_json TEXT`, `onboarding_ai_mode TEXT`, `onboarding_goals_json TEXT`, `asaas_pending_payment_id TEXT`, `pending_payment_cents INTEGER`, `pending_payment_kind TEXT`, `pending_billing_type TEXT`, `pending_checkout_ref TEXT`, `highest_paid_plan TEXT` |
 
 </details>
 

@@ -6628,6 +6628,14 @@
           "defaultSql": null,
           "pkPosition": 0,
           "targetEncoding": "preserve_value_and_null_semantics"
+        },
+        {
+          "name": "highest_paid_plan",
+          "sqlType": "TEXT",
+          "nullable": true,
+          "defaultSql": null,
+          "pkPosition": 0,
+          "targetEncoding": "preserve_value_and_null_semantics"
         }
       ],
       "indexes": [

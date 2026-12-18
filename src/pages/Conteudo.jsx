@@ -4,6 +4,10 @@ import { useSearchParams } from 'react-router-dom';
 import { Clapperboard, Plus, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { praxisApi } from '@/api/praxisClient';
+import { useAuth } from '@/lib/AuthContext';
+import { failureMessage } from '@/lib/apiFailure';
+import { getEntitlementAccess } from '@/lib/planAccess';
+import { PlanReadOnlyCard } from '@/components/shared/PlanRequiredCard';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PageHero, PraxisEmptyState, SectionHeading } from '@/components/layout/PraxisPage';
@@ -19,6 +23,7 @@ import { ConteudoSkeleton } from '@/components/layout/PageSkeletons';
 import { contentOverview } from '@/lib/content';
 
 export default function Conteudo() {
+  const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const profile = PROFILES.includes(params.get('perfil')) ? params.get('perfil') : '';
   const stage = Object.hasOwn(STAGES, params.get('etapa')) ? params.get('etapa') : '';
@@ -44,7 +49,8 @@ export default function Conteudo() {
       toast.success('Peça criada.');
     },
   });
-  const start = list.data?.can_create ? () => { creation.reset(); setCreating(true); } : undefined;
+  const isReadOnly = Boolean(list.data?.read_only) || getEntitlementAccess(user, 'content') === 'read_only';
+  const start = !isReadOnly && list.data?.can_create ? () => { creation.reset(); setCreating(true); } : undefined;
   if (list.isPending) return <ConteudoSkeleton />;
   const cards = list.data?.cards;
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Fortaleza', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -66,6 +72,7 @@ export default function Conteudo() {
         <ContentStats overview={overview} stage={stage} onFilterApproval={chooseStageFromHero}/>
       </>}
     </PageHero>
+    {isReadOnly ? <PlanReadOnlyCard requiredPlan="business" moduleLabel="Conteúdo" /> : null}
     <section id="quadro-de-pecas" tabIndex={-1} aria-label="Quadro de peças" className="min-w-0 space-y-4 focus:outline-none">
       <SectionHeading title="Quadro de peças" trailing={<div className="flex flex-wrap gap-3">
         <Field label="Buscar peças"><Input type="search" placeholder="Buscar peças" value={search} onChange={event => setSearch(event.target.value)} className="h-11 rounded-xl border-border bg-card text-base sm:text-sm"/></Field>
@@ -85,10 +92,10 @@ export default function Conteudo() {
       </SectionRead>
     </section>
     {cards?.length > 0 && <ContentWeek week={overview.week} open={id => navigate({ peca: id })}/>}
-    {id && <PieceDetail key={id} id={id} close={() => navigate({ peca: null })}/>}
-    {creating && <ContentPanel title="Nova peça" description="A peça começa em Ideia, com a Íris." close={() => setCreating(false)}>
+    {id && <PieceDetail key={id} id={id} close={() => navigate({ peca: null })} readOnly={isReadOnly}/>}
+    {creating && !isReadOnly && <ContentPanel title="Nova peça" description="A peça começa em Ideia, com a Íris." close={() => setCreating(false)}>
       <PieceForm profile={profile} save={fields => creation.mutate(fields)} busy={creation.isPending}
-        error={creation.error && (creation.error.body?.message || 'Não foi possível criar a peça. Tente novamente.')} cancel={() => setCreating(false)}/>
+        error={creation.error && failureMessage(creation.error, 'Não foi possível criar a peça. Tente novamente.')} cancel={() => setCreating(false)}/>
     </ContentPanel>}
   </div>;
 }

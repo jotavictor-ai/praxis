@@ -312,15 +312,17 @@ export function createAsaasWebhook({
       const extended = candidate > before;
       const changedAt = promoted ? iso(now()) : row.plan_changed_at;
       const clearPending = promoted || isMatchedPending;
+      const prevHighest = PAID.has(row.highest_paid_plan) ? row.highest_paid_plan : (PAID.has(row.plan) ? row.plan : null);
+      const nextHighest = !prevHighest || planRank(plan) > planRank(prevHighest) ? plan : prevHighest;
       controlDb.prepare(`UPDATE praxis_users SET plan = ?, billing_cycle = ?, pending_plan = ?, pending_plan_cycle = ?,
-        paid_until = ?, plan_status = 'active', overdue_since = NULL, had_paid_plan = 1, plan_changed_at = ?,
+        paid_until = ?, plan_status = 'active', overdue_since = NULL, had_paid_plan = 1, highest_paid_plan = ?, plan_changed_at = ?,
         asaas_subscription_id = ?, asaas_pending_payment_id = ?, pending_payment_cents = ?,
         pending_payment_kind = ?, pending_billing_type = ?, pending_checkout_ref = ? WHERE id = ?`)
         .run(
           plan, cycle,
           promoted ? null : row.pending_plan,
           promoted ? null : row.pending_plan_cycle,
-          iso(newPaidUntil), changedAt,
+          iso(newPaidUntil), nextHighest, changedAt,
           clearSubId ? null : row.asaas_subscription_id,
           clearPending ? null : row.asaas_pending_payment_id,
           clearPending ? null : row.pending_payment_cents,

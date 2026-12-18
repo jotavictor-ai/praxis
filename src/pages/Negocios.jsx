@@ -16,7 +16,9 @@ import BusinessSheet from '@/components/business/BusinessSheet';
 import { useInfraOverview, useNow } from '@/components/business/infra/InfraBits';
 import { useHideMoney } from '@/hooks/useHideMoney';
 import { buildSectionRead, isReadable } from '@/lib/readState';
-import { isPlanRequiredError } from '@/lib/planAccess';
+import { getEntitlementAccess, isPlanRequiredError } from '@/lib/planAccess';
+import { useAuth } from '@/lib/AuthContext';
+import { PlanReadOnlyCard } from '@/components/shared/PlanRequiredCard';
 import {
   DEFAULT_BUSINESS_TAB,
   OPPORTUNITY_STAGES,
@@ -204,6 +206,8 @@ function CommandHero({ overview, activeDeals, infraRead, infraOverview, boardRea
 }
 
 export default function Negocios() {
+  const { user } = useAuth();
+  const isReadOnly = getEntitlementAccess(user, 'business') === 'read_only';
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = resolveBusinessTab(searchParams.get('aba'));
   const hide = useHideMoney();
@@ -300,7 +304,7 @@ export default function Negocios() {
         tone="gold"
         title="Nenhum cliente nem negócio ainda"
         description="Clientes, projetos, serviços e oportunidades aparecem aqui."
-        action={
+        action={!isReadOnly ? (
           <>
             <Button type="button" className="h-11 rounded-full px-5 font-semibold" onClick={newClient}>
               Novo cliente
@@ -309,7 +313,7 @@ export default function Negocios() {
               Novo negócio
             </Button>
           </>
-        }
+        ) : undefined}
       />
     );
   } else if (tab === 'visao') {
@@ -321,7 +325,7 @@ export default function Negocios() {
         onOpenDeal={openDeal}
         onOpenClient={openClient}
         onGoTab={goTab}
-        onNewDeal={newDeal}
+        onNewDeal={isReadOnly ? undefined : newDeal}
       />
     );
   } else if (tab === 'portfolio') {
@@ -330,7 +334,7 @@ export default function Negocios() {
         overview={overview}
         otherClients={otherClients}
         hidden={hide.hidden}
-        onNew={() => newDeal()}
+        onNew={isReadOnly ? undefined : () => newDeal()}
         archiveOpen={archiveOpen}
         onToggleArchive={() => setArchiveOpen((value) => !value)}
         archiveRead={archiveRead}
@@ -342,7 +346,7 @@ export default function Negocios() {
     );
   } else if (tab === 'oportunidades') {
     content = (
-      <BusinessOpportunities overview={overview} today={today} hidden={hide.hidden} onOpenDeal={openDeal} onNew={newOpportunity} />
+      <BusinessOpportunities overview={overview} today={today} hidden={hide.hidden} onOpenDeal={openDeal} onNew={isReadOnly ? undefined : newOpportunity} />
     );
   }
 
@@ -350,7 +354,7 @@ export default function Negocios() {
     <div className="praxis-page space-y-6">
       <PageHero data-testid="negocios-cabecalho" title="Negócios" kicker="Controle de Missão" kickerIcon={Briefcase}
         accessory={<HideMoneyButton hide={hide} className="order-1 ml-auto sm:order-2" />}
-        action={(
+        action={!isReadOnly ? (
           <>
             <Button type="button" className="min-h-11 flex-auto gap-1.5 rounded-full px-3 font-semibold transition-transform motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none sm:flex-none sm:px-4" onClick={() => newDeal()}>
               <Plus className="h-4 w-4" aria-hidden />
@@ -361,7 +365,7 @@ export default function Negocios() {
               Novo cliente
             </Button>
           </>
-        )}
+        ) : undefined}
       >
         {readable && tab !== 'dinheiro' && tab !== 'infra' && tab !== 'quadro' ? (
           tab === 'visao' ? (
@@ -404,6 +408,8 @@ export default function Negocios() {
         ) : null}
       </PageHero>
 
+      {isReadOnly ? <PlanReadOnlyCard requiredPlan="business" moduleLabel="Negócios" /> : null}
+
       <BusinessTabs tab={tab} onChange={goTab} badges={tabBadges} />
 
       <div
@@ -420,7 +426,7 @@ export default function Negocios() {
         </div>}
       </div>
 
-      <BusinessSheet panel={panel || linkedPanel} onPanel={changePanel} onClose={() => changePanel(null)} today={today} hidden={hide.hidden} />
+      <BusinessSheet panel={panel || linkedPanel} onPanel={changePanel} onClose={() => changePanel(null)} today={today} hidden={hide.hidden} readOnly={isReadOnly} />
     </div>
   );
 }

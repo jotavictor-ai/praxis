@@ -12,9 +12,21 @@ export function createContentRouter(options) {
     req.contentScope = { demo: Boolean(req.praxisAuth.user?.is_demo) };
     next();
   });
+  const isReadOnly = (req) => Boolean(
+    req.praxisAccess?.enforced
+    && Array.isArray(req.praxisAccess.read_only)
+    && req.praxisAccess.read_only.includes('content')
+    && !req.praxisAccess.entitlements?.includes('content'),
+  );
   const send = (run, status = 200) => asyncRoute(async (req, res) => res.status(status).json(await run(req)));
-  router.get('/cards', send(req => content.list(req.query, req.contentActor, req.contentScope)));
-  router.get('/cards/:id', send(req => content.detail(req.params.id, req.contentActor)));
+  router.get('/cards', send(async (req) => {
+    const data = await content.list(req.query, req.contentActor, req.contentScope);
+    return isReadOnly(req) ? { ...data, can_create: false, read_only: true } : data;
+  }));
+  router.get('/cards/:id', send(async (req) => {
+    const data = await content.detail(req.params.id, req.contentActor);
+    return isReadOnly(req) ? { ...data, read_only: true } : data;
+  }));
   for (const action of ['approve', 'reject', 'request-adjustment']) {
     router.post('/cards/:id/' + action, send(req => content.review(req.params.id, action, req.body, req.contentActor)));
   }

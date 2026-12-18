@@ -57,6 +57,8 @@ import OrganizationTab from "@/components/finance/OrganizationTab";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/AuthContext";
 import { usesNeutralLabels } from "@/lib/demoUser";
+import { getEntitlementAccess } from "@/lib/planAccess";
+import { PlanReadOnlyCard } from "@/components/shared/PlanRequiredCard";
 
 function invalidateFinance(queryClient) {
   queryClient.invalidateQueries({ queryKey: ["finance"] });
@@ -115,6 +117,7 @@ function ProgressBar({ value, max, className }) {
 
 export default function Financas() {
   const { user } = useAuth();
+  const financeFullReadOnly = getEntitlementAccess(user, "finance_full") === "read_only";
   // Nome do banco é do titular; demo e outras contas veem um rótulo neutro.
   const balanceLabel = usesNeutralLabels(user) ? "Saldo da conta principal" : "Saldo do Inter";
   const queryClient = useQueryClient();
@@ -433,6 +436,13 @@ export default function Financas() {
       )} />
 
       <StaleCopyNote read={read} />
+      {financeFullReadOnly ? (
+        <PlanReadOnlyCard
+          requiredPlan="pro"
+          moduleLabel="sincronização bancária"
+          description="Seus lançamentos manuais seguem funcionando normalmente e o histórico importado continua guardado. Volte a assinar o Pro para sincronizar contas bancárias de novo."
+        />
+      ) : null}
       <WalletHero onOrganize={() => goTo({ aba: "orcamento" })} overview={overview} hide={hide} />
       <FinanceTabs tab={tab} onChange={(id) => goTo({ aba: id })} />
 

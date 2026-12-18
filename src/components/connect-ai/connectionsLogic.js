@@ -3,7 +3,7 @@
  * Sem React e só imports relativos com extensão .js para rodar direto no Node.
  */
 import { fortalezaDateKey } from '../../lib/dates.js';
-import { isDemoAccess, isLegacyOwnerUser, isPlanEnforced } from '../../lib/planAccess.js';
+import { getEntitlementAccess, isDemoAccess, isLegacyOwnerUser, isPlanEnforced } from '../../lib/planAccess.js';
 
 export const CONNECTIONS_COPY = Object.freeze({
   title: 'Conexões de IA',
@@ -244,6 +244,9 @@ export function groupConnectionsByProvider(connections) {
  */
 export function resolveConnectionsAccessMode(user) {
   if (isDemoAccess(user)) return 'demo';
+  if (isPlanEnforced(user) && getEntitlementAccess(user, 'mcp') !== 'allowed') {
+    return 'plan_required';
+  }
   if (user?.mcp_enabled === true) return 'enabled';
   if (isPlanEnforced(user)) return 'plan_required';
   return 'coming_soon';

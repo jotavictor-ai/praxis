@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { SectionLoadError, SectionLoading } from '@/components/shared/SectionRead';
+import { PlanReadOnlyCard } from '@/components/shared/PlanRequiredCard';
 import { buildSectionRead } from '@/lib/readState';
 import {
   OPPORTUNITY_STAGES,
@@ -299,7 +300,7 @@ function NoteInput({ onSubmit, busy, inputRef }) {
   );
 }
 
-function DealPanel({ id, fallbackTitle, today, hidden, onOpenClient }) {
+function DealPanel({ id, fallbackTitle, today, hidden, onOpenClient, readOnly = false }) {
   const noteRef = useRef(null);
   const invalidate = useInvalidateBusiness();
   const query = useQuery({ queryKey: ['business', 'deal', id], queryFn: () => praxisApi.business.deals.get(id) });
@@ -436,14 +437,15 @@ function DealPanel({ id, fallbackTitle, today, hidden, onOpenClient }) {
       <SheetHead
         title={title}
         description={description}
-        actions={
+        actions={!readOnly ? (
           <Button type="button" variant="outline" className={OUTLINE_PILL} onClick={() => setEditing(true)}>
             <Pencil className="mr-1.5 h-3.5 w-3.5" aria-hidden />
             Editar
           </Button>
-        }
+        ) : null}
       />
       <div className="mt-6 space-y-4" data-testid="detalhe-negocio">
+        {readOnly ? <PlanReadOnlyCard requiredPlan="business" moduleLabel="Negócios" /> : null}
         <NextStepBlock deal={deal} frente={data.frente} today={today} />
         {deal.stage === 'perdido' && deal.lost_reason ? (
           <p className="rounded-xl border border-white/[0.06] px-4 py-3 text-sm text-stone-300 [overflow-wrap:anywhere]">
@@ -451,7 +453,7 @@ function DealPanel({ id, fallbackTitle, today, hidden, onOpenClient }) {
             {deal.lost_reason}
           </p>
         ) : null}
-        <StageChanger key={deal.id} deal={deal} onSubmit={changeStage} busy={stage.isPending} message={stageMessage} />
+        {!readOnly ? <StageChanger key={deal.id} deal={deal} onSubmit={changeStage} busy={stage.isPending} message={stageMessage} /> : null}
         {scope ? (
           <DetailSection title="Escopo">
             <p className="whitespace-pre-line text-sm leading-relaxed text-stone-200 [overflow-wrap:anywhere]">{scope}</p>
@@ -462,8 +464,8 @@ function DealPanel({ id, fallbackTitle, today, hidden, onOpenClient }) {
         <DealHealth dealId={deal.id} />
         <section className="space-y-3 pt-2">
           <h3 className="text-sm font-semibold text-stone-100">Linha do tempo</h3>
-          <BusinessTimeline events={data.events || []} today={today} actionLabel="Escrever nota" onAction={() => noteRef.current?.focus()} />
-          <NoteInput inputRef={noteRef} onSubmit={addNote} busy={note.isPending} />
+          <BusinessTimeline events={data.events || []} today={today} actionLabel={readOnly ? undefined : 'Escrever nota'} onAction={readOnly ? undefined : () => noteRef.current?.focus()} />
+          {!readOnly ? <NoteInput inputRef={noteRef} onSubmit={addNote} busy={note.isPending} /> : null}
         </section>
       </div>
     </>
@@ -472,7 +474,7 @@ function DealPanel({ id, fallbackTitle, today, hidden, onOpenClient }) {
 
 // --- Cliente ---
 
-function ClientPanel({ id, fallbackTitle, today, onOpenDeal, onNewDeal }) {
+function ClientPanel({ id, fallbackTitle, today, onOpenDeal, onNewDeal, readOnly = false }) {
   const invalidate = useInvalidateBusiness();
   const query = useQuery({ queryKey: ['business', 'client', id], queryFn: () => praxisApi.business.clients.get(id) });
   const read = buildSectionRead([query]);
@@ -555,7 +557,7 @@ function ClientPanel({ id, fallbackTitle, today, onOpenDeal, onNewDeal }) {
             <span>{clientKindLabel(client.kind)}</span>
           </>
         }
-        actions={
+        actions={!readOnly ? (
           <>
             <Button type="button" variant="outline" className={OUTLINE_PILL} onClick={() => setEditing(true)}>
               <Pencil className="mr-1.5 h-3.5 w-3.5" aria-hidden />
@@ -566,9 +568,10 @@ function ClientPanel({ id, fallbackTitle, today, onOpenDeal, onNewDeal }) {
               Novo negócio
             </Button>
           </>
-        }
+        ) : null}
       />
       <div className="mt-6 space-y-4" data-testid="detalhe-cliente">
+        {readOnly ? <PlanReadOnlyCard requiredPlan="business" moduleLabel="Negócios" /> : null}
         {facts.length || notes ? (
           <DetailSection title="Contato">
             {facts.length ? (
@@ -605,13 +608,13 @@ function ClientPanel({ id, fallbackTitle, today, onOpenDeal, onNewDeal }) {
               ))}
             </ul>
           ) : (
-            <PraxisEmptyState compact title="Nenhum negócio com este cliente ainda." actionLabel="Vincular novo negócio" onAction={() => onNewDeal(client)} />
+            <PraxisEmptyState compact title="Nenhum negócio com este cliente ainda." actionLabel={readOnly ? undefined : 'Vincular novo negócio'} onAction={readOnly ? undefined : () => onNewDeal(client)} />
           )}
         </DetailSection>
 
         <section className="space-y-3 pt-2">
           <h3 className="text-sm font-semibold text-stone-100">Linha do tempo</h3>
-          <BusinessTimeline events={query.data.events || []} today={today} actionLabel="Editar cadastro" onAction={() => setEditing(true)} />
+          <BusinessTimeline events={query.data.events || []} today={today} actionLabel={readOnly ? undefined : 'Editar cadastro'} onAction={readOnly ? undefined : () => setEditing(true)} />
         </section>
       </div>
     </>
@@ -688,7 +691,7 @@ function NewDealPanel({ preset, onCreated, onCancel }) {
  * Painel de detalhe: lateral no computador, tela cheia no celular. Abre em leitura; edição sob demanda.
  * `panel`: { view: 'deal'|'client'|'newClient'|'newDeal', id?, title?, preset? }.
  */
-export default function BusinessSheet({ panel, onPanel, onClose, today, hidden }) {
+export default function BusinessSheet({ panel, onPanel, onClose, today, hidden, readOnly = false }) {
   const contentRef = useRef(null);
   const key = panel ? `${panel.view}:${panel.id || ''}` : 'fechado';
 
@@ -703,7 +706,7 @@ export default function BusinessSheet({ panel, onPanel, onClose, today, hidden }
     <Sheet open={Boolean(panel)} onOpenChange={(open) => (open ? null : onClose())}>
       <SheetContent ref={contentRef} side="right" className={SHEET_CLASS} data-testid="painel-negocios">
         {panel?.view === 'deal' ? (
-          <DealPanel key={key} id={panel.id} fallbackTitle={panel.title} today={today} hidden={hidden} onOpenClient={openClient} />
+          <DealPanel key={key} id={panel.id} fallbackTitle={panel.title} today={today} hidden={hidden} onOpenClient={openClient} readOnly={readOnly} />
         ) : null}
         {panel?.view === 'client' ? (
           <ClientPanel
@@ -713,10 +716,15 @@ export default function BusinessSheet({ panel, onPanel, onClose, today, hidden }
             today={today}
             onOpenDeal={openDeal}
             onNewDeal={(client) => onPanel({ view: 'newDeal', preset: { client_id: client.id, stage: 'potencial' } })}
+            readOnly={readOnly}
           />
         ) : null}
-        {panel?.view === 'newClient' ? <NewClientPanel key={key} onCreated={openClient} onCancel={onClose} /> : null}
-        {panel?.view === 'newDeal' ? <NewDealPanel key={key} preset={panel.preset || {}} onCreated={openDeal} onCancel={onClose} /> : null}
+        {panel?.view === 'newClient' ? (
+          readOnly ? <PlanReadOnlyCard requiredPlan="business" moduleLabel="Negócios" /> : <NewClientPanel key={key} onCreated={openClient} onCancel={onClose} />
+        ) : null}
+        {panel?.view === 'newDeal' ? (
+          readOnly ? <PlanReadOnlyCard requiredPlan="business" moduleLabel="Negócios" /> : <NewDealPanel key={key} preset={panel.preset || {}} onCreated={openDeal} onCancel={onClose} />
+        ) : null}
       </SheetContent>
     </Sheet>
   );

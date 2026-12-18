@@ -213,7 +213,7 @@ export function ClientList({ open, newLead, summary }) {
             icon={UsersRound}
             title={waiting ? 'Aguardando dados' : any ? 'Nenhuma conta com esses filtros' : 'A carteira está vazia'}
             description={waiting ? coverageNotice(missing) : any ? undefined : 'Importe a carteira ou crie o primeiro lead.'}
-            actionLabel={any ? 'Limpar filtros' : 'Novo lead'}
+            actionLabel={any ? 'Limpar filtros' : (newLead ? 'Novo lead' : undefined)}
             onAction={any ? () => setFilters({ q: '', segment: '', state: '', action: '', tag: '' }) : newLead}
           />
         )}
@@ -233,7 +233,7 @@ export function Radar({open,mark,goClients}) {
               <p className="text-sm text-muted-foreground">{a.freshness.months_since} meses sem comprar · Última compra em {monthName(a.freshness.last_purchase)}</p>
               {a.next_action_due && <span className="mt-1 inline-flex rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary">Retorno marcado</span>}</div>
             <div className="flex items-baseline gap-2 sm:block"><p className="praxis-stat-label">Valor em jogo</p><p className="text-xl font-semibold tabular-nums">{money(a.freshness.at_stake_cents)}</p></div>
-            <SmallButton className="justify-self-start" onClick={() => mark(a)}><CalendarPlus aria-hidden/>{a.next_action_due ? 'Alterar retorno' : 'Marcar retorno'}</SmallButton>
+            {mark ? <SmallButton className="justify-self-start" onClick={() => mark(a)}><CalendarPlus aria-hidden/>{a.next_action_due ? 'Alterar retorno' : 'Marcar retorno'}</SmallButton> : null}
           </article>)}</div> : <PraxisEmptyState title="Nenhuma conta esfriou no Radar" description="O Radar considera contas da carteira com compras em pelo menos dois meses fechados." actionLabel="Ver clientes" onAction={goClients}/>}
     </Read></div>;
 }

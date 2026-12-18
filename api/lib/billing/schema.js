@@ -28,6 +28,8 @@ export const BILLING_USER_COLUMNS = Object.freeze([
   ['pending_payment_kind', 'TEXT'],
   ['pending_billing_type', 'TEXT'],
   ['pending_checkout_ref', 'TEXT'],
+  // Fase F (Unidade 3): maior plano pago que a conta já teve, para preservar modo só leitura na descida Business → Pro → Free.
+  ['highest_paid_plan', 'TEXT'],
 ]);
 
 /**

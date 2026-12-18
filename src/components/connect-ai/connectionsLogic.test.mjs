@@ -247,6 +247,21 @@ test('resolveConnectionsAccessMode e canViewMuseSteps seguem FROZEN 5.2 e 8.10',
     }),
     'coming_soon',
   );
+  // Conta que tinha mcp_enabled no Pro e desceu para Free com enforcement ligado deve cair para plan_required.
+  assert.equal(
+    resolveConnectionsAccessMode({
+      mcp_enabled: true,
+      legacy_owner: false,
+      access: {
+        enforced: true,
+        plan: 'pro',
+        effective_plan: 'free',
+        entitlements: ['core', 'praxia_basic'],
+        read_only: ['mcp', 'voice', 'finance_full', 'reviews_smart', 'praxia_plus'],
+      },
+    }),
+    'plan_required',
+  );
 
   assert.equal(canViewMuseSteps({ legacy_owner: true }), true);
   assert.equal(canViewMuseSteps({ legacy_owner: false }), false);
